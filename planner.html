@@ -1,27 +1,38 @@
 <!doctype html>
-<html lang="en" data-concept="journey" data-root="../" data-concept-root="./">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Leg planner · Via Francigena 2027</title>
-    <meta name="description" content="Pick start and end stages to compute days, distance, ascent, and download a custom GPX." />
-    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <title>Leg planner | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="Plan any stretch of the Via Francigena: live distance, ascent, rest days, and a custom merged GPX download."
+    />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#3d1f28" />
     <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
   </head>
-  <body class="concept-journey">
+  <body>
     <div id="app-chrome-header"></div>
-    <main id="main" class="wrap journey-body">
-      <header style="margin-bottom:1.25rem">
-        <p class="muted" style="letter-spacing:0.14em;text-transform:uppercase;font-size:0.78rem">Pilgrimage leg planner</p>
-        <h1 style="margin:0.2rem 0 0.5rem">Build your stretch</h1>
-        <p class="muted" style="max-width:40rem">
-          Choose any start and end day. We’ll tally walking stages, rest days, kilometres, miles, ascent and descent —
-          then merge a custom GPX for download.
+    <header class="planner-hero">
+      <div class="wrap">
+        <p class="eyebrow">Pilgrimage leg planner</p>
+        <h1>Build your stretch</h1>
+        <p class="lede">
+          Choose any start and end day. Totals update live — days, rest days, kilometres, miles, ascent and
+          descent — with a highlighted map and custom GPX download.
         </p>
-      </header>
-      <div class="journey-explorer">
-        <section class="planner-panel">
+      </div>
+    </header>
+    <main id="main" class="wrap planner-body">
+      <div class="planner-layout">
+        <section class="panel">
+          <h2>Regions</h2>
+          <p class="muted">Select a chapter to focus the map, then refine your start and end stages.</p>
+          <div class="chapter-grid" id="chapter-grid" role="listbox" aria-label="Regions"></div>
+
           <h2>Select leg</h2>
           <form class="planner-fields" id="planner-form">
             <label>
@@ -32,9 +43,9 @@
               End stage
               <select id="end-stage" required></select>
             </label>
-            <button class="btn btn-primary" type="submit">Calculate leg</button>
           </form>
-          <div class="planner-stats" id="planner-stats" hidden>
+
+          <div class="planner-stats" id="planner-stats">
             <div><strong id="stat-days">—</strong><span>days (incl. rest)</span></div>
             <div><strong id="stat-rest">—</strong><span>rest days</span></div>
             <div><strong id="stat-km">—</strong><span>kilometres</span></div>
@@ -43,15 +54,16 @@
             <div><strong id="stat-descent">—</strong><span>descent (m)</span></div>
           </div>
           <p id="planner-summary" class="muted"></p>
-          <button class="btn btn-secondary" type="button" id="download-leg-gpx" hidden>Download leg GPX</button>
+          <button class="btn btn-primary" type="button" id="download-leg-gpx">Download leg GPX</button>
           <p class="muted" id="gpx-status" role="status" aria-live="polite"></p>
         </section>
-        <div class="journey-sticky-map" role="region" aria-label="Selected leg map">
-          <div id="leg-map"></div>
+
+        <div class="planner-map" role="region" aria-label="Selected leg map">
+          <div id="planner-map"></div>
         </div>
       </div>
     </main>
     <div id="app-chrome-footer"></div>
-    <script type="module" src="/src/concepts/journey-planner.ts"></script>
+    <script type="module" src="/src/planner-page.ts"></script>
   </body>
 </html>

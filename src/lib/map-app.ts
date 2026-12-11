@@ -217,6 +217,89 @@ export function createStageMarker(
   return new Marker({ element: el, anchor: "center" }).setLngLat([stage.lon, stage.lat]);
 }
 
+export function createMilestoneMarker(
+  label: string,
+  lat: number,
+  lon: number,
+  onClick?: () => void,
+): Marker {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "vf-milestone";
+  el.setAttribute("aria-label", label);
+  el.innerHTML = `<span class="vf-milestone__dot"></span><span class="vf-milestone__label">${label}</span>`;
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick?.();
+  });
+  return new Marker({ element: el, anchor: "bottom" }).setLngLat([lon, lat]);
+}
+
+/** Tiny dots along the route at overview zoom (non-interactive). */
+export function createStageDot(stage: Stage): Marker {
+  const el = document.createElement("div");
+  el.className = "vf-stage-dot";
+  el.setAttribute("aria-hidden", "true");
+  return new Marker({ element: el, anchor: "center" }).setLngLat([stage.lon, stage.lat]);
+}
+
+export type MarkerMode = "overview" | "detail";
+
+export class ProgressiveMarkers {
+  private stageMarkers: Marker[] = [];
+  private milestoneMarkers: Marker[] = [];
+  private stageDots: Marker[] = [];
+  private mode: MarkerMode = "overview";
+  private forceDetail = false;
+
+  constructor(
+    private map: MapLibreMap,
+    stages: Stage[],
+    milestones: { label: string; lat: number; lon: number; onClick?: () => void }[],
+    onStageClick?: (stage: Stage) => void,
+  ) {
+    this.stageMarkers = stages.map((s) => createStageMarker(s, onStageClick));
+    this.stageDots = stages.filter((s) => !s.rest).map((s) => createStageDot(s));
+    this.milestoneMarkers = milestones.map((m) =>
+      createMilestoneMarker(m.label, m.lat, m.lon, m.onClick),
+    );
+    this.map.on("zoom", () => this.sync());
+    this.map.on("zoomend", () => this.sync());
+    this.sync();
+  }
+
+  setForceDetail(force: boolean): void {
+    this.forceDetail = force;
+    this.sync();
+  }
+
+  private desired(): MarkerMode {
+    if (this.forceDetail) return "detail";
+    return this.map.getZoom() >= 8.5 ? "detail" : "overview";
+  }
+
+  sync(): void {
+    const next = this.desired();
+    if (next === this.mode && this.milestoneMarkers[0]) {
+      // still refresh visibility if forced mid-mode
+    }
+    this.mode = next;
+    if (next === "overview") {
+      this.stageMarkers.forEach((m) => m.remove());
+      this.milestoneMarkers.forEach((m) => m.addTo(this.map));
+      this.stageDots.forEach((m) => m.addTo(this.map));
+    } else {
+      this.milestoneMarkers.forEach((m) => m.remove());
+      this.stageDots.forEach((m) => m.remove());
+      this.stageMarkers.forEach((m) => m.addTo(this.map));
+    }
+  }
+
+  destroy(): void {
+    [...this.stageMarkers, ...this.milestoneMarkers, ...this.stageDots].forEach((m) => m.remove());
+  }
+}
+
 export function highlightStageLine(map: MapLibreMap, stageId: string | null): void {
   if (!map.getLayer("vf-route-line")) return;
   if (!stageId) {

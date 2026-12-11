@@ -1,66 +1,43 @@
 <!doctype html>
-<html lang="en" data-concept="editorial" data-root="./" data-concept-root="./">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Route map | Via Francigena 2027</title>
     <meta
       name="description"
-      content="Explore the Via Francigena pilgrimage route from Aigle to Rome with an interactive map, stage list, elevation profiles, and GPX downloads."
+      content="Interactive Via Francigena map with Editorial, Alpine 3D and Topo basemaps, stage filters, and GPX downloads."
     />
-    <meta property="og:title" content="Route map — Via Francigena 2027" />
-    <meta
-      property="og:description"
-      content="Full-height map of 50 walking stages and 10 rest days with real trail geometry."
-    />
-    <meta property="og:image" content="./og-image.svg" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#3d1f28" />
-    <link
-      href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css"
-      rel="stylesheet"
-    />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
   </head>
   <body class="map-page">
     <div id="app-chrome-header"></div>
     <main id="main" class="map-shell">
-      <div class="map-toolbar">
-        <div>
-          <strong class="display" style="font-size: 1.15rem; color: var(--burgundy-deep)"
-            >Route explorer</strong
-          >
-          <span class="muted" style="display: block; font-size: 0.9rem"
-            >Aigle → Rome · synced map &amp; stage list</span
-          >
-        </div>
-        <div class="map-toolbar__controls">
-          <div class="segmented" role="group" aria-label="Basemap style">
-            <button type="button" id="basemap-editorial" aria-pressed="true">Editorial</button>
-            <button type="button" id="basemap-topo" aria-pressed="false">Topo</button>
-          </div>
-          <a class="btn btn-secondary" href="./data/gpx/full-route.gpx" download>Download full GPX</a>
-        </div>
-      </div>
-
       <div class="map-layout" id="map-layout">
         <div class="map-canvas-wrap">
-          <div
-            id="map"
-            role="region"
-            aria-label="Interactive Via Francigena pilgrimage map"
-          ></div>
-          <div class="map-floating map-floating--tl" aria-label="Map controls">
+          <div id="map" role="region" aria-label="Interactive Via Francigena pilgrimage map"></div>
+
+          <div class="map-glass map-glass--tl" aria-label="Map controls">
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
             <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
             <button type="button" id="locate-me" aria-label="Show my location">⌖</button>
           </div>
+
+          <div class="map-glass map-glass--tr">
+            <div class="segmented" role="group" aria-label="Basemap style">
+              <button type="button" id="basemap-editorial" aria-pressed="true">Editorial</button>
+              <button type="button" id="basemap-alpine" aria-pressed="false">Alpine 3D</button>
+              <button type="button" id="basemap-topo" aria-pressed="false">Topo</button>
+            </div>
+            <a class="btn btn-ghost" style="min-height:40px;padding:0 0.75rem;font-size:0.8rem" id="dl-full-gpx" href="./data/gpx/full-route.gpx" download>GPX</a>
+          </div>
+
           <button type="button" class="sheet-toggle" id="sheet-toggle" aria-expanded="false">
-            Stages &amp; filters
+            50 stages · 1,104.8 km — browse &amp; filter
           </button>
         </div>
 
@@ -69,6 +46,11 @@
             <div class="sheet-handle" aria-hidden="true"></div>
             <h2>Stages</h2>
             <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
+            <div class="slope-legend" id="slope-legend" hidden aria-label="Slope colour legend">
+              <span><i style="background:#1b4332"></i>gentle</span>
+              <span><i style="background:#f4a261"></i>moderate</span>
+              <span><i style="background:#9b2226"></i>steep</span>
+            </div>
             <form class="filters" id="filters" role="search">
               <label class="sr-only" for="filter-q">Search stages</label>
               <input id="filter-q" type="search" placeholder="Search places or stages…" autocomplete="off" />
@@ -87,24 +69,13 @@
                 <option value="Very Demanding">Very Demanding</option>
                 <option value="Rest">Rest</option>
               </select>
-              <label class="sr-only" for="filter-region">Region</label>
-              <select id="filter-region">
-                <option value="all">All regions</option>
-                <option value="switzerland">Switzerland</option>
-                <option value="aosta-piemonte">Aosta / Piemonte</option>
-                <option value="lombardy-emilia-liguria">Lombardy / Emilia / Liguria</option>
-                <option value="tuscany">Tuscany</option>
-                <option value="lazio">Lazio</option>
-              </select>
             </form>
           </div>
           <ul class="stage-list" id="stage-list"></ul>
           <div class="elevation-dock" id="elevation-dock" hidden>
             <h3 id="elev-title">Elevation</h3>
             <div class="elev-live" id="elev-live" aria-live="polite"></div>
-            <div class="chart-wrap">
-              <canvas id="elev-chart" aria-label="Stage elevation profile"></canvas>
-            </div>
+            <div class="chart-wrap"><canvas id="elev-chart" aria-label="Stage elevation profile"></canvas></div>
           </div>
         </aside>
       </div>

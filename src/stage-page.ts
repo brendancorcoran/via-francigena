@@ -1,13 +1,13 @@
 import "./styles/base.css";
 import "./styles/stage.css";
 import "./styles/map.css";
-import "./styles/switcher.css";
 import { Marker } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { dataUrl } from "./lib/paths";
-// dataUrl used for GPX links
 import {
   appleMapsUrl,
+  cleanNotes,
+  cleanTravelNote,
   formatLongDate,
   getStages,
   googleMapsUrl,
@@ -18,16 +18,17 @@ import {
 } from "./lib/stages";
 import {
   addSingleStageTrack,
+  addSlopeRoute,
   createMap,
   enableLocate,
   fitToFeature,
   pointAlongTrack,
 } from "./lib/map-app";
+import { setTerrainMode } from "./lib/terrain";
 import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
 import type { Stage } from "./lib/types";
+import type { Chart } from "chart.js";
 
-document.documentElement.dataset.concept = "editorial";
-document.documentElement.dataset.root = "./";
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("stage");
@@ -69,20 +70,22 @@ function renderActions(stage: Stage): void {
         ? ""
         : `<a class="btn btn-primary" href="${gpx}" download>Download GPX</a>`
     }
-    <a class="btn btn-secondary" href="${googleMapsUrl(destLat, destLon)}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
-    <a class="btn btn-ghost" href="${appleMapsUrl(destLat, destLon, label)}" target="_blank" rel="noopener noreferrer">Apple Maps / Directions</a>
-    <button type="button" class="btn btn-ghost" onclick="window.print()">Print stage sheet</button>
+    <a class="btn btn-secondary" href="${googleMapsUrl(destLat, destLon)}" target="_blank" rel="noopener noreferrer">Google Maps</a>
+    <a class="btn btn-ghost" href="${appleMapsUrl(destLat, destLon, label)}" target="_blank" rel="noopener noreferrer">Apple Maps</a>
+    <button type="button" class="btn btn-ghost" onclick="window.print()">Print</button>
   `;
 }
 
 function renderNotes(stage: Stage): void {
   const el = document.querySelector("#stage-notes")!;
   const bits: string[] = [];
-  if (stage.transport) {
-    bits.push(`<p><strong>Travel:</strong> ${escapeHtml(stage.transport)}</p>`);
+  const travel = cleanTravelNote(stage.transport);
+  const notes = cleanNotes(stage.notes);
+  if (travel) {
+    bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
   }
-  if (stage.notes) {
-    bits.push(`<p><strong>Notes:</strong> ${escapeHtml(stage.notes)}</p>`);
+  if (notes) {
+    bits.push(`<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>`);
   }
   if (!bits.length) {
     bits.push(`<p class="muted">No additional travel notes for this day.</p>`);
@@ -185,36 +188,56 @@ async function boot(): Promise<void> {
   content.hidden = false;
 
   const map = createMap(document.querySelector("#stage-map")!, "editorial");
-  // compact controls
   const locateBtn = document.createElement("button");
   locateBtn.type = "button";
   locateBtn.className = "btn btn-ghost";
-  locateBtn.style.position = "absolute";
-  locateBtn.style.top = "0.5rem";
-  locateBtn.style.left = "0.5rem";
-  locateBtn.style.zIndex = "2";
-  locateBtn.style.minWidth = "44px";
+  locateBtn.style.cssText =
+    "position:absolute;top:0.5rem;left:0.5rem;z-index:2;min-width:44px;min-height:44px";
   locateBtn.setAttribute("aria-label", "Show my location");
   locateBtn.textContent = "⌖";
   document.querySelector("#stage-map-wrap")!.appendChild(locateBtn);
   enableLocate(map, locateBtn);
 
+  let feature: GeoJSON.Feature | null = null;
+  let scrub: Marker | null = null;
+  let elevChart: Chart | null = null;
+  let terrain3d = false;
+
+  const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
+  const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
+
+  async function applyTerrain(enabled: boolean): Promise<void> {
+    terrain3d = enabled;
+    btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
+    btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
+    await setTerrainMode(map, enabled);
+    if (feature) {
+      if (enabled) await addSlopeRoute(map, feature);
+      else if (map.getLayer("vf-slope")) {
+        map.removeLayer("vf-slope");
+        if (map.getSource("vf-slope")) map.removeSource("vf-slope");
+      }
+      fitToFeature(map, feature, 56, true);
+    }
+  }
+
+  btn2d?.addEventListener("click", () => void applyTerrain(false));
+  btn3d?.addEventListener("click", () => void applyTerrain(true));
+
   map.on("load", async () => {
+    map.resize();
     new Marker({ color: "#6b2030" }).setLngLat([stage.lon, stage.lat]).addTo(map);
     if (!stage.rest) {
-      new Marker({ color: "#c9a227" })
-        .setLngLat([stage.endLon, stage.endLat])
-        .addTo(map);
-      const feature = await addSingleStageTrack(map, String(stage.id));
+      new Marker({ color: "#c9a227" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
+      feature = await addSingleStageTrack(map, String(stage.id));
       if (feature) {
         fitToFeature(map, feature, 56);
         const points = buildElevationPoints(
           (feature.properties?.distances_m as number[]) || [],
           (feature.properties?.elevations as number[]) || [],
         );
-        let scrub: Marker | null = null;
         const live = document.querySelector("#stage-elev-live");
-        renderElevationChart(
+        elevChart = renderElevationChart(
           document.querySelector("#stage-elev-chart")!,
           points,
           (detail) => {
@@ -230,7 +253,7 @@ async function boot(): Promise<void> {
               scrub = null;
               return;
             }
-            const ll = pointAlongTrack(feature, detail.distanceKm);
+            const ll = pointAlongTrack(feature!, detail.distanceKm);
             if (!ll) return;
             if (!scrub) {
               const el = document.createElement("div");
@@ -239,14 +262,20 @@ async function boot(): Promise<void> {
             } else scrub.setLngLat(ll);
           },
         );
+        // Stage 5 Alpine default for dramatic Great St Bernard view
+        if (String(stage.id) === "5") void applyTerrain(true);
       } else {
         map.flyTo({ center: [stage.lon, stage.lat], zoom: 11 });
       }
     } else {
       map.flyTo({ center: [stage.lon, stage.lat], zoom: 12 });
       document.querySelector(".elev-panel")?.setAttribute("hidden", "");
+      document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
     }
   });
+
+  void elevChart;
+  void terrain3d;
 }
 
 boot().catch((err) => {

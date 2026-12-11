@@ -142,3 +142,20 @@ export function isAccommodationTbd(stage: Stage): boolean {
       /tbc/i.test(a.address),
   );
 }
+
+/** Skip raw placeholders like "Nope" / "N/A" from the source dataset. */
+export function cleanTravelNote(transport: string | undefined | null): string | null {
+  if (!transport) return null;
+  const t = transport.trim();
+  if (!t) return null;
+  if (/^(nope|n\/a|na|none|nil|-|—|–)$/i.test(t)) return null;
+  return t;
+}
+
+export function cleanNotes(notes: string | undefined | null): string | null {
+  if (!notes) return null;
+  const t = notes.trim();
+  if (!t) return null;
+  if (/^(nope|n\/a|na|none|nil|-|—|–)$/i.test(t)) return null;
+  return t;
+}

@@ -1,8 +1,7 @@
 :root {
-  /* Warm parchment editorial palette — AA-safe bronze (not pale gold) */
   --cream: #f3e8d8;
   --cream-deep: #e8d7c0;
-  --parchment: #faf4ea;
+  --parchment: #faf6ee;
   --ink: #2a1c18;
   --ink-muted: #5c4638;
   --burgundy: #6b2030;
@@ -22,8 +21,9 @@
   --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
   --font-body: "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif;
   --max: 72rem;
-  --sidebar: 22rem;
   --header-h: 3.75rem;
+  --hero-cream: #faf6ee;
+  --hero-muted: #d8d2c7;
   color-scheme: light;
 }
 

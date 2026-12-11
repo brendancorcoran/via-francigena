@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-concept="editorial" data-root="./" data-concept-root="./">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,19 +8,11 @@
       name="description"
       content="Via Francigena stage details with real walking track, elevation profile, accommodation, and GPX download."
     />
-    <meta property="og:title" content="Stage details — Via Francigena 2027" />
-    <meta property="og:image" content="./og-image.svg" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#3d1f28" />
-    <link
-      href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css"
-      rel="stylesheet"
-    />
-    <link
-      href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css"
-      rel="stylesheet"
-    />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
   </head>
   <body>
     <div id="app-chrome-header"></div>
@@ -32,26 +24,31 @@
           <h1 id="stage-title"></h1>
           <p class="muted" id="stage-subtitle"></p>
           <div class="stage-facts" id="stage-facts"></div>
-          <div class="stage-actions" id="stage-actions"></div>
         </header>
 
         <div class="stage-grid">
           <div>
-            <div
-              class="stage-map"
-              id="stage-map-wrap"
-              role="region"
-              aria-label="Stage route map"
-            >
+            <div class="stage-map" id="stage-map-wrap" role="region" aria-label="Stage route map">
               <div id="stage-map"></div>
+              <div class="map-glass stage-map-tools">
+                <div class="segmented" role="group" aria-label="Terrain mode">
+                  <button type="button" id="terrain-2d" aria-pressed="true">2D</button>
+                  <button type="button" id="terrain-3d" aria-pressed="false">3D Terrain</button>
+                </div>
+                <div class="slope-legend" aria-label="Slope colour legend">
+                  <span><i style="background:#1b4332"></i>gentle</span>
+                  <span><i style="background:#e76f51"></i>steep</span>
+                </div>
+              </div>
             </div>
-            <section class="panel elev-panel" style="margin-top: 1rem" aria-labelledby="elev-heading">
+            <section class="panel elev-panel" style="margin-top: 0.85rem" aria-labelledby="elev-heading">
               <h2 id="elev-heading">Elevation profile</h2>
               <div class="elev-live" id="stage-elev-live" aria-live="polite"></div>
               <div class="chart-wrap">
                 <canvas id="stage-elev-chart" aria-label="Elevation profile chart"></canvas>
               </div>
             </section>
+            <div class="stage-actions" id="stage-actions"></div>
           </div>
 
           <div>

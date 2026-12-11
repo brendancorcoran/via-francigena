@@ -14,15 +14,7 @@ export default defineConfig({
         route: resolve(root, "route.html"),
         stage: resolve(root, "stage.html"),
         join: resolve(root, "join.html"),
-        alpineHome: resolve(root, "alpine/index.html"),
-        alpineRoute: resolve(root, "alpine/route.html"),
-        alpineStage: resolve(root, "alpine/stage.html"),
-        alpineJoin: resolve(root, "alpine/join.html"),
-        journeyHome: resolve(root, "journey/index.html"),
-        journeyRoute: resolve(root, "journey/route.html"),
-        journeyStage: resolve(root, "journey/stage.html"),
-        journeyJoin: resolve(root, "journey/join.html"),
-        journeyPlanner: resolve(root, "journey/planner.html"),
+        planner: resolve(root, "planner.html"),
       },
     },
     target: "es2022",
@@ -32,7 +24,6 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: "autoUpdate",
-      // Nested concept pages break relative registerSW injection — register manually via chrome.ts
       injectRegister: false,
       includeAssets: ["favicon.svg", "robots.txt", "sitemap.xml", "og-image.svg", "data/**/*"],
       manifest: {

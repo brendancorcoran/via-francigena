@@ -1,29 +1,29 @@
 import "./styles/base.css";
 import "./styles/map.css";
-import "./styles/switcher.css";
 import { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { headerHTML, initChrome } from "./lib/chrome";
-import { formatShortDate, getStages, regionFilterValue } from "./lib/stages";
+import { formatShortDate, getStages } from "./lib/stages";
 import { REGIONS, regionForStage } from "./lib/regions";
+import { resolveMilestones } from "./lib/milestones";
 import {
   addRouteLayers,
+  addSlopeRoute,
   createMap,
-  createStageMarker,
   enableLocate,
   fitToCollection,
   fitToFeature,
   highlightStageLine,
   pointAlongTrack,
+  ProgressiveMarkers,
   setBasemap,
   type BasemapId,
 } from "./lib/map-app";
+import { setTerrainMode, enableTerrain } from "./lib/terrain";
 import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
 import { dataUrl } from "./lib/paths";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
-document.documentElement.dataset.concept = "editorial";
-document.documentElement.dataset.root = "./";
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 initChrome("route");
 
@@ -34,37 +34,24 @@ const elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
 const elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
 const elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
 const elevLive = document.querySelector<HTMLElement>("#elev-live");
+const slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
 const qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
 const typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
 const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
-const regionSelect = document.querySelector<HTMLSelectElement>("#filter-region")!;
-const regionPills = document.querySelector<HTMLElement>("#region-pills");
+const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
 
 let stages: Stage[] = [];
 let map: MapLibreMap;
-let markers: Marker[] = [];
+let progressive: ProgressiveMarkers | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
 let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
+let alpineMode = false;
 
 function escapeHtml(s: string): string {
-  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-function matchesFilters(stage: Stage): boolean {
-  const q = qInput.value.trim().toLowerCase();
-  if (q) {
-    const hay = `${stage.title} ${stage.start} ${stage.end} ${stage.id}`.toLowerCase();
-    if (!hay.includes(q)) return false;
-  }
-  if (typeSelect.value === "walking" && stage.rest) return false;
-  if (typeSelect.value === "rest" && !stage.rest) return false;
-  if (diffSelect.value !== "all" && stage.difficulty !== diffSelect.value) return false;
-  if (regionSelect.value !== "all" && regionFilterValue(stage) !== regionSelect.value) return false;
-  if (activeRegion && regionForStage(stage).id !== activeRegion) return false;
-  return true;
+  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 function setSheet(mode: "closed" | "peek" | "open"): void {
@@ -72,15 +59,24 @@ function setSheet(mode: "closed" | "peek" | "open"): void {
   if (mode === "open") layoutEl.classList.add("sheet-open");
   if (mode === "peek") layoutEl.classList.add("sheet-peek");
   sheetToggle.setAttribute("aria-expanded", mode !== "closed" ? "true" : "false");
-  sheetToggle.textContent =
-    mode === "open" ? "Collapse stages" : mode === "peek" ? "Expand stages" : "Stages & filters";
+}
+
+function matchesFilters(stage: Stage): boolean {
+  const q = qInput.value.trim().toLowerCase();
+  if (q && !`${stage.title} ${stage.start} ${stage.end} ${stage.id}`.toLowerCase().includes(q)) {
+    return false;
+  }
+  if (typeSelect.value === "walking" && stage.rest) return false;
+  if (typeSelect.value === "rest" && !stage.rest) return false;
+  if (diffSelect.value !== "all" && stage.difficulty !== diffSelect.value) return false;
+  if (activeRegion && regionForStage(stage).id !== activeRegion) return false;
+  return true;
 }
 
 function renderRegionPills(): void {
-  if (!regionPills) return;
   regionPills.innerHTML = REGIONS.map(
     (r) =>
-      `<button type="button" data-region="${r.id}" aria-pressed="${activeRegion === r.id ? "true" : "false"}">${escapeHtml(r.short)}</button>`,
+      `<button type="button" data-region="${r.id}" aria-pressed="${activeRegion === r.id}">${escapeHtml(r.short)}</button>`,
   ).join("");
   regionPills.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -90,9 +86,12 @@ function renderRegionPills(): void {
       renderList();
       if (activeRegion) {
         const region = REGIONS.find((r) => r.id === activeRegion)!;
-        map.flyTo({ center: region.center, zoom: region.zoom, speed: 0.8, curve: 1.35 });
+        progressive?.setForceDetail(true);
+        map.flyTo({ center: region.center, zoom: Math.max(region.zoom, 8.6), speed: 0.8 });
         const first = stages.find((s) => region.stageIds.includes(String(s.id)) && !s.rest);
         if (first) void selectStage(first, false);
+      } else {
+        progressive?.setForceDetail(false);
       }
     });
   });
@@ -134,6 +133,7 @@ function renderList(): void {
 
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   activeId = String(stage.id);
+  progressive?.setForceDetail(true);
   highlightStageLine(map, activeId);
   renderList();
 
@@ -146,16 +146,12 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   if (feature) {
     stageFeatures.set(activeId, feature);
     fitToFeature(map, feature, 64, true);
+    if (alpineMode) await addSlopeRoute(map, feature);
     showElevation(stage, feature);
   } else {
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     elevDock.hidden = true;
   }
-
-  markers.forEach((m) => {
-    const el = m.getElement();
-    el.classList.toggle("is-active", el.getAttribute("aria-label")?.startsWith(stage.title) ?? false);
-  });
 
   if (window.matchMedia("(max-width: 959px)").matches) setSheet("open");
 
@@ -182,38 +178,56 @@ function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
   elevDock.hidden = false;
   elevTitle.textContent = `Elevation · ${stage.title}`;
   elevChart?.destroy();
-  elevChart = renderElevationChart(elevCanvas, points, (detail) => {
-    if (elevLive) {
-      elevLive.innerHTML = detail
-        ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
-           <span><strong>${Math.round(detail.elevation)}</strong> m</span>
-           <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
-        : "";
-    }
-    if (!detail) {
-      scrubMarker?.remove();
-      scrubMarker = null;
-      return;
-    }
-    const ll = pointAlongTrack(feature, detail.distanceKm);
-    if (!ll) return;
-    if (!scrubMarker) {
-      const el = document.createElement("div");
-      el.className = "scrub-dot";
-      scrubMarker = new Marker({ element: el }).setLngLat(ll).addTo(map);
-    } else scrubMarker.setLngLat(ll);
-  });
+  elevChart = renderElevationChart(
+    elevCanvas,
+    points,
+    (detail) => {
+      if (elevLive) {
+        elevLive.innerHTML = detail
+          ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
+             <span><strong>${Math.round(detail.elevation)}</strong> m</span>
+             <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
+          : "";
+      }
+      if (!detail) {
+        scrubMarker?.remove();
+        scrubMarker = null;
+        return;
+      }
+      const ll = pointAlongTrack(feature, detail.distanceKm);
+      if (!ll) return;
+      if (!scrubMarker) {
+        const el = document.createElement("div");
+        el.className = "scrub-dot";
+        scrubMarker = new Marker({ element: el }).setLngLat(ll).addTo(map);
+      } else scrubMarker.setLngLat(ll);
+    },
+    alpineMode ? "#e76f51" : "#6b2030",
+    alpineMode ? "rgba(231,111,81,0.18)" : "rgba(107,32,48,0.18)",
+  );
 }
 
-function placeMarkers(): void {
-  markers.forEach((m) => m.remove());
-  markers = stages.map((stage) => {
-    const marker = createStageMarker(stage, (s) => {
-      void selectStage(s, true);
-    });
-    marker.addTo(map);
-    return marker;
-  });
+async function reapplyLayers(): Promise<void> {
+  const fc = await addRouteLayers(
+    map,
+    dataUrl("data/geojson/stages-overview.geojson"),
+    alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
+  );
+  for (const f of fc.features) {
+    const id = String(f.properties?.id ?? "");
+    if (id) stageFeatures.set(id, f);
+  }
+  if (alpineMode) {
+    const full = await fetch(dataUrl("data/geojson/full-route.geojson")).then((r) =>
+      r.ok ? r.json() : null,
+    );
+    if (full) await addSlopeRoute(map, full);
+    enableTerrain(map);
+    slopeLegend!.hidden = false;
+  } else {
+    slopeLegend!.hidden = true;
+  }
+  if (activeId) highlightStageLine(map, activeId);
 }
 
 async function boot(): Promise<void> {
@@ -228,51 +242,78 @@ async function boot(): Promise<void> {
     else if (layoutEl.classList.contains("sheet-peek")) setSheet("closed");
     else setSheet("open");
   });
-
-  // Start mobile in peek so map stays primary
   if (window.matchMedia("(max-width: 959px)").matches) setSheet("peek");
 
   map.on("load", async () => {
-    const fc = await addRouteLayers(map);
-    for (const f of fc.features) {
-      const id = String(f.properties?.id ?? "");
-      if (id) stageFeatures.set(id, f);
-    }
-    fitToCollection(map, fc, 48, true);
-    placeMarkers();
+    await reapplyLayers();
+    fitToCollection(map, await fetch(dataUrl("data/geojson/stages-overview.geojson")).then((r) => r.json()), 48, true);
+
+    const milestones = resolveMilestones(stages).map((m) => ({
+      label: m.label,
+      lat: m.lat,
+      lon: m.lon,
+      onClick: () => {
+        const stage = stages.find((s) => String(s.id) === m.stageId);
+        if (stage) void selectStage(stage, true);
+      },
+    }));
+    progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
     renderList();
     renderRegionPills();
 
-    const focus = new URLSearchParams(location.search).get("id");
+    const params = new URLSearchParams(location.search);
+    const region = params.get("region");
+    const focus = params.get("id");
+    if (region && REGIONS.some((r) => r.id === region)) {
+      activeRegion = region;
+      renderRegionPills();
+      const r = REGIONS.find((x) => x.id === region)!;
+      progressive.setForceDetail(true);
+      map.flyTo({ center: r.center, zoom: Math.max(r.zoom, 8.6), speed: 0.8 });
+      renderList();
+    }
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
       if (stage) void selectStage(stage, true);
     }
   });
 
-  for (const el of [qInput, typeSelect, diffSelect, regionSelect]) {
+  for (const el of [qInput, typeSelect, diffSelect]) {
     el.addEventListener("input", renderList);
     el.addEventListener("change", renderList);
   }
 
-  const editorial = document.querySelector<HTMLButtonElement>("#basemap-editorial")!;
-  const topo = document.querySelector<HTMLButtonElement>("#basemap-topo")!;
-  const apply = async (id: BasemapId) => {
-    editorial.setAttribute("aria-pressed", id === "editorial" ? "true" : "false");
-    topo.setAttribute("aria-pressed", id === "topo" ? "true" : "false");
-    setBasemap(map, id);
+  const setMode = async (id: BasemapId) => {
+    alpineMode = id === "alpine";
+    document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", id === "editorial" ? "true" : "false");
+    document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", id === "alpine" ? "true" : "false");
+    document.querySelector("#basemap-topo")!.setAttribute("aria-pressed", id === "topo" ? "true" : "false");
+    setBasemap(map, id === "alpine" ? "alpine" : id);
     map.once("style.load", async () => {
-      const fc = await addRouteLayers(map);
-      for (const f of fc.features) {
-        const sid = String(f.properties?.id ?? "");
-        if (sid) stageFeatures.set(sid, f);
+      await reapplyLayers();
+      progressive?.destroy();
+      const milestones = resolveMilestones(stages).map((m) => ({
+        label: m.label,
+        lat: m.lat,
+        lon: m.lon,
+        onClick: () => {
+          const stage = stages.find((s) => String(s.id) === m.stageId);
+          if (stage) void selectStage(stage, true);
+        },
+      }));
+      progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
+      if (alpineMode) await setTerrainMode(map, true);
+      else await setTerrainMode(map, false);
+      if (activeId) {
+        const stage = stages.find((s) => String(s.id) === activeId);
+        if (stage) void selectStage(stage, false);
       }
-      placeMarkers();
-      if (activeId) highlightStageLine(map, activeId);
     });
   };
-  editorial.addEventListener("click", () => void apply("editorial"));
-  topo.addEventListener("click", () => void apply("topo"));
+
+  document.querySelector("#basemap-editorial")!.addEventListener("click", () => void setMode("editorial"));
+  document.querySelector("#basemap-alpine")!.addEventListener("click", () => void setMode("alpine"));
+  document.querySelector("#basemap-topo")!.addEventListener("click", () => void setMode("topo"));
 }
 
-boot().catch((err) => console.error(err));
+boot().catch(console.error);
