@@ -1,0 +1,104 @@
+import type { Stage } from "./types";
+
+export interface RegionChapter {
+  id: string;
+  name: string;
+  short: string;
+  /** Inclusive stage id list (walking + rest day letter ids). */
+  stageIds: string[];
+  blurb: string;
+  center: [number, number];
+  zoom: number;
+}
+
+/** Eight Via Francigena chapters aligned to the OSM country/region relations. */
+export const REGIONS: RegionChapter[] = [
+  {
+    id: "switzerland",
+    name: "Switzerland",
+    short: "CH",
+    stageIds: ["A", "1", "2", "3", "4", "5"],
+    blurb: "From Aigle through the Rhône valley to the Great St Bernard Pass.",
+    center: [7.05, 46.05],
+    zoom: 9,
+  },
+  {
+    id: "aosta",
+    name: "Aosta Valley",
+    short: "Aosta",
+    stageIds: ["6", "7", "B", "8", "9", "10"],
+    blurb: "Descend into Italy and walk the Valle d’Aosta to Pont-Saint-Martin.",
+    center: [7.45, 45.75],
+    zoom: 9.2,
+  },
+  {
+    id: "piedmont",
+    name: "Piedmont",
+    short: "Piedmont",
+    stageIds: ["11", "12", "C", "13", "14", "15"],
+    blurb: "Ivrea, the rice plains, and the approach toward the Po.",
+    center: [8.05, 45.4],
+    zoom: 9,
+  },
+  {
+    id: "lombardy",
+    name: "Lombardy",
+    short: "Lombardy",
+    stageIds: ["16", "17", "18", "D", "19", "20"],
+    blurb: "Mortara to Pavia and the Lombard lowlands beside the Po.",
+    center: [9.0, 45.2],
+    zoom: 9.2,
+  },
+  {
+    id: "emilia",
+    name: "Emilia-Romagna",
+    short: "Emilia",
+    stageIds: ["21", "22", "23", "E", "24", "25", "26"],
+    blurb: "Piacenza to the Cisa Pass — the climb toward Tuscany.",
+    center: [10.0, 44.75],
+    zoom: 8.8,
+  },
+  {
+    id: "liguria",
+    name: "Liguria",
+    short: "Liguria",
+    stageIds: ["27", "F", "28", "29", "30"],
+    blurb: "Pontremoli, Aulla and Sarzana — the Lunigiana corridor.",
+    center: [9.95, 44.25],
+    zoom: 9.4,
+  },
+  {
+    id: "tuscany",
+    name: "Tuscany",
+    short: "Tuscany",
+    stageIds: ["31", "32", "G", "33", "34", "35", "36", "37", "38", "H", "39", "40", "41", "I"],
+    blurb: "Lucca, San Gimignano, Siena and the Val d’Orcia to Radicofani.",
+    center: [11.2, 43.4],
+    zoom: 8.2,
+  },
+  {
+    id: "lazio",
+    name: "Lazio / Rome",
+    short: "Lazio",
+    stageIds: ["42", "43", "44", "45", "46", "47", "J", "48", "49", "50"],
+    blurb: "From Radicofani into Lazio and the final approach to St Peter’s.",
+    center: [12.2, 42.3],
+    zoom: 8.4,
+  },
+];
+
+export function regionForStage(stage: Stage): RegionChapter {
+  const id = String(stage.id);
+  return REGIONS.find((r) => r.stageIds.includes(id)) || REGIONS[0];
+}
+
+export function stagesInRegion(stages: Stage[], regionId: string): Stage[] {
+  const region = REGIONS.find((r) => r.id === regionId);
+  if (!region) return [];
+  const set = new Set(region.stageIds);
+  return stages.filter((s) => set.has(String(s.id)));
+}
+
+export function regionQuickJumpOptions(): { id: string; label: string }[] {
+  return REGIONS.map((r) => ({ id: r.id, label: r.short }));
+}

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-concept="journey" data-root="../" data-concept-root="./">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Journey · Via Francigena 2027</title>
+    <meta name="description" content="Interactive journey story-map with region chapters and pilgrimage leg planner." />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
+  </head>
+  <body class="concept-journey">
+    <div id="app-chrome-header"></div>
+    <main id="main">
+      <section class="journey-hero">
+        <div class="wrap">
+          <p style="letter-spacing:0.16em;text-transform:uppercase;font-size:0.78rem;color:#d4bc6a;margin:0 0 0.75rem">
+            Concept 3 · Interactive journey
+          </p>
+          <h1>Walk the story to Rome</h1>
+          <p class="lede">
+            Eight region chapters from the Swiss Alps to St Peter’s — plus a leg planner that builds a
+            custom GPX for any stretch of the pilgrimage.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1.25rem">
+            <a class="btn btn-primary" href="./route.html">Chapter explorer</a>
+            <a class="btn btn-secondary" href="./planner.html" style="background:transparent;border:1.5px solid #c9a227;color:#f7f1e8">Leg planner</a>
+          </div>
+          <div class="journey-hero-map route-draw-anim" role="region" aria-label="Animated route overview">
+            <div id="hero-map"></div>
+          </div>
+        </div>
+      </section>
+      <section class="journey-body">
+        <div class="wrap">
+          <h2>Eight chapters</h2>
+          <p class="muted" style="max-width:40rem">Select a region to open the explorer focused on that segment of the Via Francigena.</p>
+          <div class="chapter-grid" id="chapter-grid"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1rem">
+            <a class="btn btn-primary" href="./planner.html">Plan a custom leg</a>
+            <a class="btn btn-secondary" href="./join.html">How to join</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/concepts/journey-home.ts"></script>
+  </body>
+</html>

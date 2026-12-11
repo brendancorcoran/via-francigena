@@ -1,8 +1,11 @@
 import "./styles/base.css";
 import "./styles/stage.css";
 import "./styles/map.css";
+import "./styles/switcher.css";
 import { Marker } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
+import { dataUrl } from "./lib/paths";
+// dataUrl used for GPX links
 import {
   appleMapsUrl,
   formatLongDate,
@@ -23,6 +26,8 @@ import {
 import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
 import type { Stage } from "./lib/types";
 
+document.documentElement.dataset.concept = "editorial";
+document.documentElement.dataset.root = "./";
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("stage");
@@ -57,7 +62,7 @@ function renderActions(stage: Stage): void {
   const destLat = stage.rest ? stage.lat : stage.endLat;
   const destLon = stage.rest ? stage.lon : stage.endLon;
   const label = stage.rest ? stage.start : stage.end;
-  const gpx = stage.rest ? "" : `./data/gpx/stage-${stage.id}.gpx`;
+  const gpx = stage.rest ? "" : dataUrl(`data/gpx/stage-${stage.id}.gpx`);
   el.innerHTML = `
     ${
       stage.rest
@@ -208,16 +213,24 @@ async function boot(): Promise<void> {
           (feature.properties?.elevations as number[]) || [],
         );
         let scrub: Marker | null = null;
+        const live = document.querySelector("#stage-elev-live");
         renderElevationChart(
           document.querySelector("#stage-elev-chart")!,
           points,
-          (distanceKm) => {
-            if (distanceKm == null) {
+          (detail) => {
+            if (live) {
+              live.innerHTML = detail
+                ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
+                   <span><strong>${Math.round(detail.elevation)}</strong> m</span>
+                   <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
+                : "";
+            }
+            if (!detail) {
               scrub?.remove();
               scrub = null;
               return;
             }
-            const ll = pointAlongTrack(feature, distanceKm);
+            const ll = pointAlongTrack(feature, detail.distanceKm);
             if (!ll) return;
             if (!scrub) {
               const el = document.createElement("div");

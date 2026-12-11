@@ -6,32 +6,40 @@ import {
   setWorkerUrl,
   type GeoJSONSource,
   type LngLatBoundsLike,
+  type StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import {
-  editorialStyle,
-  topoStyle,
-  ROUTE_COLOR,
-  ROUTE_HALO,
-} from "./map-styles";
+import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
+import { alpineStyle } from "./terrain";
+import { dataUrl } from "./paths";
+import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
 
-// Bundle MapLibre's worker so Vite/relative-base deploys resolve it correctly
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.url).href);
 
-export type BasemapId = "editorial" | "topo";
+export type BasemapId = "editorial" | "topo" | "alpine";
+
+export function styleFor(basemap: BasemapId): StyleSpecification {
+  if (basemap === "topo") return topoStyle();
+  if (basemap === "alpine") return alpineStyle();
+  return editorialStyle();
+}
 
 export function createMap(
   container: HTMLElement,
   basemap: BasemapId = "editorial",
+  opts: { pitch?: number; bearing?: number; zoom?: number; center?: [number, number] } = {},
 ): MapLibreMap {
   return new MapLibreMap({
     container,
-    style: basemap === "topo" ? topoStyle() : editorialStyle(),
-    center: [10.2, 44.2],
-    zoom: 5.5,
+    style: styleFor(basemap),
+    center: opts.center ?? [10.2, 44.2],
+    zoom: opts.zoom ?? 5.5,
+    pitch: opts.pitch ?? 0,
+    bearing: opts.bearing ?? 0,
     attributionControl: { compact: true },
     cooperativeGestures: true,
+    maxPitch: 70,
   });
 }
 
@@ -40,7 +48,7 @@ export function setBasemap(map: MapLibreMap, basemap: BasemapId): void {
   const zoom = map.getZoom();
   const bearing = map.getBearing();
   const pitch = map.getPitch();
-  map.setStyle(basemap === "topo" ? topoStyle() : editorialStyle());
+  map.setStyle(styleFor(basemap));
   map.once("style.load", () => {
     map.jumpTo({ center, zoom, bearing, pitch });
   });
@@ -48,10 +56,13 @@ export function setBasemap(map: MapLibreMap, basemap: BasemapId): void {
 
 export async function addRouteLayers(
   map: MapLibreMap,
-  geojsonUrl = "./data/geojson/stages-overview.geojson",
+  geojsonUrl = dataUrl("data/geojson/stages-overview.geojson"),
+  colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.FeatureCollection> {
   const res = await fetch(geojsonUrl);
   const data = (await res.json()) as GeoJSON.FeatureCollection;
+  const line = colors.line ?? ROUTE_COLOR;
+  const halo = colors.halo ?? ROUTE_HALO;
 
   if (map.getSource("vf-route")) {
     (map.getSource("vf-route") as GeoJSONSource).setData(data);
@@ -61,41 +72,58 @@ export async function addRouteLayers(
       id: "vf-route-halo",
       type: "line",
       source: "vf-route",
-      paint: {
-        "line-color": ROUTE_HALO,
-        "line-width": 7,
-        "line-opacity": 0.55,
-      },
+      paint: { "line-color": halo, "line-width": 7, "line-opacity": 0.55 },
       layout: { "line-join": "round", "line-cap": "round" },
     });
     map.addLayer({
       id: "vf-route-line",
       type: "line",
       source: "vf-route",
-      paint: {
-        "line-color": ROUTE_COLOR,
-        "line-width": 3.5,
-        "line-opacity": 0.95,
-      },
+      paint: { "line-color": line, "line-width": 3.5, "line-opacity": 0.95 },
       layout: { "line-join": "round", "line-cap": "round" },
     });
   }
   return data;
 }
 
+export async function addSlopeRoute(
+  map: MapLibreMap,
+  feature: GeoJSON.Feature,
+): Promise<void> {
+  if (feature.geometry.type !== "LineString") return;
+  const elevs = (feature.properties?.elevations as number[]) || [];
+  const coords = feature.geometry.coordinates;
+  const fc = slopeSegments(coords, elevs, 2);
+  if (map.getSource("vf-slope")) {
+    (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
+  } else {
+    map.addSource("vf-slope", { type: "geojson", data: fc });
+    map.addLayer({
+      id: "vf-slope",
+      type: "line",
+      source: "vf-slope",
+      paint: {
+        "line-color": slopeColorExpression(),
+        "line-width": 5,
+        "line-opacity": 0.95,
+      },
+      layout: { "line-join": "round", "line-cap": "round" },
+    });
+  }
+}
+
 export async function addSingleStageTrack(
   map: MapLibreMap,
   stageId: string,
+  colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.Feature | null> {
-  const url = `./data/geojson/stage-${stageId}.geojson`;
+  const url = dataUrl(`data/geojson/stage-${stageId}.geojson`);
   const res = await fetch(url);
   if (!res.ok) return null;
   const feature = (await res.json()) as GeoJSON.Feature;
-
-  const fc: GeoJSON.FeatureCollection = {
-    type: "FeatureCollection",
-    features: [feature],
-  };
+  const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [feature] };
+  const line = colors.line ?? ROUTE_COLOR;
+  const halo = colors.halo ?? ROUTE_HALO;
 
   if (map.getSource("vf-stage")) {
     (map.getSource("vf-stage") as GeoJSONSource).setData(fc);
@@ -105,21 +133,26 @@ export async function addSingleStageTrack(
       id: "vf-stage-halo",
       type: "line",
       source: "vf-stage",
-      paint: { "line-color": ROUTE_HALO, "line-width": 8, "line-opacity": 0.55 },
+      paint: { "line-color": halo, "line-width": 8, "line-opacity": 0.55 },
       layout: { "line-join": "round", "line-cap": "round" },
     });
     map.addLayer({
       id: "vf-stage-line",
       type: "line",
       source: "vf-stage",
-      paint: { "line-color": ROUTE_COLOR, "line-width": 4 },
+      paint: { "line-color": line, "line-width": 4 },
       layout: { "line-join": "round", "line-cap": "round" },
     });
   }
   return feature;
 }
 
-export function fitToFeature(map: MapLibreMap, feature: GeoJSON.Feature, pad = 48): void {
+export function fitToFeature(
+  map: MapLibreMap,
+  feature: GeoJSON.Feature,
+  pad = 48,
+  fly = false,
+): void {
   const bounds = new LngLatBounds();
   const geom = feature.geometry;
   if (geom.type === "LineString") {
@@ -128,11 +161,20 @@ export function fitToFeature(map: MapLibreMap, feature: GeoJSON.Feature, pad = 4
     bounds.extend(geom.coordinates as [number, number]);
   }
   if (!bounds.isEmpty()) {
-    map.fitBounds(bounds as LngLatBoundsLike, { padding: pad, maxZoom: 13, duration: 600 });
+    map.fitBounds(bounds as LngLatBoundsLike, {
+      padding: pad,
+      maxZoom: 13,
+      duration: fly ? 1100 : 600,
+    });
   }
 }
 
-export function fitToCollection(map: MapLibreMap, fc: GeoJSON.FeatureCollection, pad = 40): void {
+export function fitToCollection(
+  map: MapLibreMap,
+  fc: GeoJSON.FeatureCollection,
+  pad = 40,
+  fly = false,
+): void {
   const bounds = new LngLatBounds();
   for (const f of fc.features) {
     const g = f.geometry;
@@ -144,28 +186,35 @@ export function fitToCollection(map: MapLibreMap, fc: GeoJSON.FeatureCollection,
     }
   }
   if (!bounds.isEmpty()) {
-    map.fitBounds(bounds as LngLatBoundsLike, { padding: pad, duration: 700 });
+    map.fitBounds(bounds as LngLatBoundsLike, { padding: pad, duration: fly ? 1200 : 700 });
   }
+}
+
+export function flyToStage(map: MapLibreMap, stage: Stage, zoom = 11): void {
+  map.flyTo({
+    center: [stage.lon, stage.lat],
+    zoom,
+    speed: 0.85,
+    curve: 1.4,
+    essential: true,
+  });
 }
 
 export function createStageMarker(
   stage: Stage,
   onClick?: (stage: Stage) => void,
+  className = "",
 ): Marker {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = `vf-marker${stage.rest ? " is-rest" : ""}`;
+  el.className = `vf-marker${stage.rest ? " is-rest" : ""}${className ? ` ${className}` : ""}`;
   el.setAttribute("aria-label", `${stage.title}, ${stage.date}`);
   el.innerHTML = `<span class="vf-marker__pin">${stage.rest ? "R" : stage.id}</span>`;
   el.addEventListener("click", (e) => {
     e.stopPropagation();
     onClick?.(stage);
   });
-
-  return new Marker({ element: el, anchor: "center" }).setLngLat([
-    stage.lon,
-    stage.lat,
-  ]);
+  return new Marker({ element: el, anchor: "center" }).setLngLat([stage.lon, stage.lat]);
 }
 
 export function highlightStageLine(map: MapLibreMap, stageId: string | null): void {
@@ -173,22 +222,40 @@ export function highlightStageLine(map: MapLibreMap, stageId: string | null): vo
   if (!stageId) {
     map.setPaintProperty("vf-route-line", "line-opacity", 0.95);
     map.setPaintProperty("vf-route-line", "line-width", 3.5);
-    if (map.getLayer("vf-route-halo")) {
-      map.setPaintProperty("vf-route-halo", "line-opacity", 0.55);
-    }
+    if (map.getLayer("vf-route-halo")) map.setPaintProperty("vf-route-halo", "line-opacity", 0.55);
     return;
   }
   map.setPaintProperty("vf-route-line", "line-opacity", [
     "case",
     ["==", ["get", "id"], stageId],
     1,
-    0.25,
+    0.22,
   ]);
   map.setPaintProperty("vf-route-line", "line-width", [
     "case",
     ["==", ["get", "id"], stageId],
     5.5,
-    2.5,
+    2.2,
+  ]);
+}
+
+export function highlightRegionStages(map: MapLibreMap, stageIds: string[]): void {
+  if (!map.getLayer("vf-route-line")) return;
+  if (!stageIds.length) {
+    highlightStageLine(map, null);
+    return;
+  }
+  map.setPaintProperty("vf-route-line", "line-opacity", [
+    "case",
+    ["in", ["get", "id"], ["literal", stageIds]],
+    1,
+    0.15,
+  ]);
+  map.setPaintProperty("vf-route-line", "line-width", [
+    "case",
+    ["in", ["get", "id"], ["literal", stageIds]],
+    5,
+    2,
   ]);
 }
 
@@ -203,16 +270,13 @@ export function pointAlongTrack(
   const target = distanceKm * 1000;
   let i = 0;
   while (i < distances.length - 1 && distances[i] < target) i += 1;
-  const coords = geom.coordinates;
-  const idx = Math.min(i, coords.length - 1);
-  const c = coords[idx];
+  const c = geom.coordinates[Math.min(i, geom.coordinates.length - 1)];
   return [c[0], c[1]];
 }
 
 export function enableLocate(map: MapLibreMap, button: HTMLButtonElement): void {
   button.addEventListener("click", () => {
     if (!navigator.geolocation) {
-      button.textContent = "!";
       button.title = "Geolocation not available";
       return;
     }

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-concept="alpine" data-root="../" data-concept-root="./">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Alpine 3D route · Via Francigena 2027</title>
+    <meta name="description" content="3D terrain Via Francigena explorer with slope-coloured tracks." />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
+  </head>
+  <body class="concept-alpine map-page">
+    <div id="app-chrome-header"></div>
+    <main id="main" class="map-shell">
+      <div class="map-toolbar">
+        <div>
+          <strong class="display" style="font-size:1.15rem">Alpine 3D explorer</strong>
+          <span class="muted" style="display:block;font-size:0.9rem">Terrain · slope colour · live grade</span>
+        </div>
+        <div class="map-toolbar__controls">
+          <div class="segmented" role="group" aria-label="Terrain mode">
+            <button type="button" id="terrain-2d" aria-pressed="true">2D</button>
+            <button type="button" id="terrain-3d" aria-pressed="false">3D Terrain</button>
+          </div>
+          <a class="btn btn-secondary" id="dl-full-gpx" href="#">Download full GPX</a>
+        </div>
+      </div>
+      <div class="map-layout sheet-peek" id="map-layout">
+        <div class="map-canvas-wrap">
+          <div id="map" role="region" aria-label="Alpine 3D Via Francigena map"></div>
+          <div class="map-floating map-floating--tl">
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="locate-me" aria-label="Show my location">⌖</button>
+          </div>
+          <button type="button" class="sheet-toggle" id="sheet-toggle" aria-expanded="true">Expand stages</button>
+        </div>
+        <aside class="stage-panel" id="stage-panel" aria-label="Stage list">
+          <div class="stage-panel__header">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <h2>Stages</h2>
+            <div class="slope-legend" aria-label="Slope colour legend">
+              <span><i style="background:#1b4332"></i>0–4%</span>
+              <span><i style="background:#95d5b2"></i>8%</span>
+              <span><i style="background:#f4a261"></i>12%</span>
+              <span><i style="background:#e76f51"></i>18%</span>
+              <span><i style="background:#9b2226"></i>28%+</span>
+            </div>
+            <form class="filters" id="filters" role="search">
+              <label class="sr-only" for="filter-q">Search</label>
+              <input id="filter-q" type="search" placeholder="Search stages…" autocomplete="off" />
+              <label class="sr-only" for="filter-type">Type</label>
+              <select id="filter-type">
+                <option value="all">All days</option>
+                <option value="walking">Walking</option>
+                <option value="rest">Rest</option>
+              </select>
+            </form>
+          </div>
+          <ul class="stage-list" id="stage-list"></ul>
+          <div class="elevation-dock" id="elevation-dock" hidden>
+            <h3 id="elev-title">Elevation</h3>
+            <div class="elev-live" id="elev-live" aria-live="polite"></div>
+            <div class="chart-wrap"><canvas id="elev-chart" aria-label="Elevation profile"></canvas></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/src/concepts/alpine-route.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,157 @@
+:root {
+  --al-bg: #f4f6f5;
+  --al-ink: #0f1720;
+  --al-muted: #4b5a67;
+  --al-slate: #1c2b36;
+  --al-green: #1b4332;
+  --al-green-bright: #2d6a4f;
+  --al-amber: #e76f51;
+  --al-amber-soft: #f4a261;
+  --al-paper: #ffffff;
+  --al-line: rgba(15, 23, 32, 0.12);
+  --font-display: "Fraunces", "Iowan Old Style", Palatino, serif;
+  --font-body: "Source Sans 3", "Segoe UI", sans-serif;
+  --touch: 44px;
+}
+
+body.concept-alpine {
+  background:
+    radial-gradient(900px 500px at 100% -10%, rgba(231, 111, 81, 0.12), transparent 50%),
+    radial-gradient(700px 400px at 0% 0%, rgba(45, 106, 79, 0.1), transparent 45%),
+    linear-gradient(180deg, #eef2f0 0%, var(--al-bg) 40%, #e7ece9 100%);
+  color: var(--al-ink);
+  font-family: var(--font-body);
+}
+
+body.concept-alpine .site-header {
+  background: linear-gradient(180deg, #0f1720 0%, #1c2b36 100%);
+  border-bottom: 2px solid var(--al-amber);
+}
+
+body.concept-alpine .brand strong {
+  color: #f4a261;
+}
+
+body.concept-alpine .site-nav a[aria-current="page"] {
+  background: var(--al-green);
+}
+
+body.concept-alpine .btn-primary {
+  background: var(--al-green);
+  box-shadow: 0 6px 18px rgba(27, 67, 50, 0.28);
+}
+
+body.concept-alpine .btn-primary:hover {
+  background: #081c15;
+  color: #fff;
+}
+
+body.concept-alpine .btn-secondary {
+  color: var(--al-green);
+  border-color: var(--al-green);
+}
+
+body.concept-alpine h1,
+body.concept-alpine h2,
+body.concept-alpine h3,
+body.concept-alpine .display {
+  color: var(--al-slate);
+  font-family: var(--font-display);
+}
+
+.alpine-hero {
+  padding: clamp(2rem, 6vw, 3.5rem) 0 1.5rem;
+}
+
+.alpine-hero .wrap {
+  display: grid;
+  gap: 1rem;
+}
+
+.alpine-hero h1 {
+  margin: 0;
+  font-size: clamp(2.2rem, 7vw, 3.6rem);
+  max-width: 14ch;
+}
+
+.alpine-hero .lede {
+  max-width: 38rem;
+  color: var(--al-muted);
+  font-size: 1.1rem;
+}
+
+.alpine-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto 2rem;
+}
+
+@media (min-width: 720px) {
+  .alpine-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.alpine-stats .stat {
+  background: var(--al-paper);
+  border: 1px solid var(--al-line);
+  border-radius: 14px;
+  padding: 1rem;
+}
+
+.alpine-stats .stat strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--al-green);
+}
+
+.slope-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: #2a3a44; /* AA on cream toolbars */
+}
+
+.slope-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.slope-legend i {
+  width: 0.85rem;
+  height: 0.35rem;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+body.concept-alpine .segmented button[aria-pressed="true"] {
+  background: var(--al-green);
+}
+
+body.concept-alpine .stage-list .idx {
+  background: var(--al-green);
+}
+
+body.concept-alpine .stage-list .meta strong {
+  color: var(--al-green);
+}
+
+body.concept-alpine .vf-marker__pin {
+  background: #1b4332;
+  border-color: #e76f51;
+  color: #ffffff;
+}
+
+body.concept-alpine .map-toolbar {
+  background: rgba(244, 246, 245, 0.95);
+}
+
+body.concept-alpine .stage-panel {
+  background: #eef2f0;
+}

@@ -1,10 +1,11 @@
 import type { RouteStats, Stage } from "./types";
+import { dataUrl } from "./paths";
 
 let cache: Stage[] | null = null;
 
 export async function getStages(): Promise<Stage[]> {
   if (cache) return cache;
-  const response = await fetch("./data/stages.json");
+  const response = await fetch(dataUrl("data/stages.json"));
   if (!response.ok) throw new Error("Could not load stages.json");
   cache = (await response.json()) as Stage[];
   return cache;

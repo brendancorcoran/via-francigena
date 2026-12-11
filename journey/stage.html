@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-concept="journey" data-root="../" data-concept-root="./">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stage · Journey · Via Francigena 2027</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
+  </head>
+  <body class="concept-journey">
+    <div id="app-chrome-header"></div>
+    <main id="main" class="wrap">
+      <p id="stage-loading" class="muted" style="padding:2rem 0">Loading stage…</p>
+      <article id="stage-content" hidden>
+        <header class="stage-hero">
+          <p class="kicker" id="stage-date" style="color:#b23a48"></p>
+          <h1 id="stage-title"></h1>
+          <p class="muted" id="stage-subtitle"></p>
+          <p id="stage-region" class="muted"></p>
+          <div class="stage-facts" id="stage-facts"></div>
+          <div class="stage-actions" id="stage-actions"></div>
+        </header>
+        <div class="stage-grid">
+          <div>
+            <div class="stage-map" id="stage-map-wrap" role="region" aria-label="Stage map"><div id="stage-map"></div></div>
+            <section class="panel elev-panel" style="margin-top:1rem">
+              <h2>Elevation</h2>
+              <div class="elev-live" id="stage-elev-live" aria-live="polite"></div>
+              <div class="chart-wrap"><canvas id="stage-elev-chart"></canvas></div>
+            </section>
+          </div>
+          <div>
+            <section class="panel"><h2>Notes</h2><div id="stage-notes"></div></section>
+            <section class="panel" style="margin-top:1rem"><h2>Accommodation</h2><div id="stage-stay"></div></section>
+          </div>
+        </div>
+        <nav class="pager" id="stage-pager"></nav>
+      </article>
+    </main>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/concepts/journey-stage.ts"></script>
+  </body>
+</html>

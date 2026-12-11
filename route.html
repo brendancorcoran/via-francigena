@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-concept="editorial" data-root="./" data-concept-root="./">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,7 +66,9 @@
 
         <aside class="stage-panel" id="stage-panel" aria-label="Stage list and filters">
           <div class="stage-panel__header">
+            <div class="sheet-handle" aria-hidden="true"></div>
             <h2>Stages</h2>
+            <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
             <form class="filters" id="filters" role="search">
               <label class="sr-only" for="filter-q">Search stages</label>
               <input id="filter-q" type="search" placeholder="Search places or stages…" autocomplete="off" />
@@ -99,6 +101,7 @@
           <ul class="stage-list" id="stage-list"></ul>
           <div class="elevation-dock" id="elevation-dock" hidden>
             <h3 id="elev-title">Elevation</h3>
+            <div class="elev-live" id="elev-live" aria-live="polite"></div>
             <div class="chart-wrap">
               <canvas id="elev-chart" aria-label="Stage elevation profile"></canvas>
             </div>

@@ -1,8 +1,11 @@
 import "./styles/base.css";
 import "./styles/home.css";
+import "./styles/switcher.css";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { computeStats, getStages } from "./lib/stages";
 
+document.documentElement.dataset.concept = "editorial";
+document.documentElement.dataset.root = "./";
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("home");

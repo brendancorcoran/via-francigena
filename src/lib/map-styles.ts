@@ -17,8 +17,7 @@ export function editorialStyle(): StyleSpecification {
           "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
         ],
         tileSize: 256,
-        attribution:
-          'Tiles © <a href="https://www.esri.com/">Esri</a> — source: Esri, TomTom, Garmin, FAO, NOAA, USGS',
+        attribution: "Tiles © Esri — Esri, TomTom, Garmin, FAO, NOAA, USGS",
         maxzoom: 16,
       },
       esriRef: {
@@ -72,8 +71,7 @@ export function topoStyle(): StyleSpecification {
           "https://c.tile.opentopomap.org/{z}/{x}/{y}.png",
         ],
         tileSize: 256,
-        attribution:
-          '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+        attribution: "© OpenStreetMap © OpenTopoMap (CC-BY-SA)",
         maxzoom: 17,
       },
     },

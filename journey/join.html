@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-concept="journey" data-root="../" data-concept-root="./">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Join · Journey · Via Francigena 2027</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
+  </head>
+  <body class="concept-journey">
+    <div id="app-chrome-header"></div>
+    <main id="main" class="wrap journey-body">
+      <h1>How to join</h1>
+      <section class="planner-panel">
+        <p>Flexible drop-in, drop-out pilgrimage. Use the <a href="./planner.html">leg planner</a> to choose your stretch, then get in touch.</p>
+        <ol>
+          <li>Pick stages and dates.</li>
+          <li>Email <a href="mailto:OLWViaFrancigena@proton.me">OLWViaFrancigena@proton.me</a> or join WhatsApp.</li>
+          <li>Arrange your own travel and accommodation.</li>
+        </ol>
+        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1rem">
+          <a class="btn btn-primary" href="https://chat.whatsapp.com/Gcf1jzwKEqG2m1DYR3qqO0" target="_blank" rel="noopener noreferrer">WhatsApp group</a>
+          <button class="btn btn-secondary" type="button" id="copy-email">Copy email</button>
+        </div>
+        <p id="copy-status" class="muted" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/concepts/journey-join.ts"></script>
+  </body>
+</html>

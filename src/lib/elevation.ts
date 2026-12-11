@@ -6,15 +6,16 @@ import {
   LinearScale,
   Filler,
   Tooltip,
-  CategoryScale,
   type ChartConfiguration,
 } from "chart.js";
 
-Chart.register(LineController, LineElement, PointElement, LinearScale, Filler, Tooltip, CategoryScale);
+Chart.register(LineController, LineElement, PointElement, LinearScale, Filler, Tooltip);
 
 export interface ElevationPoint {
   distanceKm: number;
   elevation: number;
+  /** Segment grade percent toward next point (0 at end). */
+  gradePct: number;
 }
 
 export function buildElevationPoints(
@@ -23,25 +24,40 @@ export function buildElevationPoints(
 ): ElevationPoint[] {
   const n = Math.min(distancesM.length, elevations.length);
   if (n === 0) return [];
-  // Downsample for chart performance
-  const maxPts = 120;
+  const maxPts = 140;
   const step = Math.max(1, Math.floor(n / maxPts));
-  const pts: ElevationPoint[] = [];
-  for (let i = 0; i < n; i += step) {
-    pts.push({ distanceKm: distancesM[i] / 1000, elevation: elevations[i] });
-  }
-  if ((n - 1) % step !== 0) {
-    pts.push({ distanceKm: distancesM[n - 1] / 1000, elevation: elevations[n - 1] });
-  }
+  const idxs: number[] = [];
+  for (let i = 0; i < n; i += step) idxs.push(i);
+  if (idxs[idxs.length - 1] !== n - 1) idxs.push(n - 1);
+
+  const pts: ElevationPoint[] = idxs.map((i, k) => {
+    const next = idxs[Math.min(k + 1, idxs.length - 1)];
+    const run = Math.max(1, distancesM[next] - distancesM[i]);
+    const rise = elevations[next] - elevations[i];
+    const gradePct = k === idxs.length - 1 ? 0 : (rise / run) * 100;
+    return {
+      distanceKm: distancesM[i] / 1000,
+      elevation: elevations[i],
+      gradePct: Math.round(gradePct * 10) / 10,
+    };
+  });
   return pts;
 }
 
-export type ScrubHandler = (distanceKm: number | null, elevation: number | null) => void;
+export type ScrubDetail = {
+  distanceKm: number;
+  elevation: number;
+  gradePct: number;
+} | null;
+
+export type ScrubHandler = (detail: ScrubDetail) => void;
 
 export function renderElevationChart(
   canvas: HTMLCanvasElement,
   points: ElevationPoint[],
   onScrub?: ScrubHandler,
+  accent = "#6b2030",
+  fill = "rgba(107, 32, 48, 0.18)",
 ): Chart | null {
   if (!points.length) return null;
 
@@ -56,14 +72,14 @@ export function renderElevationChart(
         {
           label: "Elevation (m)",
           data,
-          borderColor: "#6b2030",
-          backgroundColor: "rgba(107, 32, 48, 0.18)",
+          borderColor: accent,
+          backgroundColor: fill,
           fill: true,
           tension: 0.25,
           pointRadius: 0,
-          pointHoverRadius: 5,
-          pointHoverBackgroundColor: "#c9a227",
-          borderWidth: 2,
+          pointHoverRadius: 6,
+          pointHoverBackgroundColor: accent,
+          borderWidth: 2.5,
         },
       ],
     },
@@ -76,10 +92,14 @@ export function renderElevationChart(
         tooltip: {
           callbacks: {
             title: (items) => {
-              const x = Number(items[0]?.label ?? 0);
-              return `${x.toFixed(1)} km`;
+              const idx = items[0]?.dataIndex ?? 0;
+              const p = points[idx];
+              return `${p.distanceKm.toFixed(1)} km`;
             },
-            label: (item) => ` ${Math.round(Number(item.raw))} m`,
+            label: (item) => {
+              const p = points[item.dataIndex];
+              return ` ${Math.round(p.elevation)} m · ${p.gradePct >= 0 ? "+" : ""}${p.gradePct}%`;
+            },
           },
         },
       },
@@ -99,12 +119,15 @@ export function renderElevationChart(
       onHover: (_evt, elements) => {
         if (!onScrub) return;
         if (!elements.length) {
-          onScrub(null, null);
+          onScrub(null);
           return;
         }
-        const idx = elements[0].index;
-        const p = points[idx];
-        onScrub(p.distanceKm, p.elevation);
+        const p = points[elements[0].index];
+        onScrub({
+          distanceKm: p.distanceKm,
+          elevation: p.elevation,
+          gradePct: p.gradePct,
+        });
       },
     },
   };

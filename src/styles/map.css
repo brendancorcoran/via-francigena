@@ -247,9 +247,19 @@
 }
 
 .maplibregl-ctrl-attrib a,
-.maplibre-popup a {
+.maplibre-popup a,
+.journey-hero a,
+.concept-journey main a {
   text-decoration: underline !important;
   text-underline-offset: 0.15em;
+}
+
+.concept-journey .btn,
+.concept-journey .chapter-card,
+.concept-journey .stage-list a,
+.concept-journey .site-nav a,
+.concept-journey .brand {
+  text-decoration: none !important;
 }
 
 .maplibre-popup .maplibregl-popup-content {
@@ -335,13 +345,85 @@
   }
 }
 
-/* Mobile bottom sheet open state */
+.region-pills {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.15rem 0 0.35rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.region-pills button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(61, 42, 34, 0.16));
+  background: var(--paper, #fffaf2);
+  color: var(--ink, #2a1c18);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.region-pills button[aria-pressed="true"] {
+  background: var(--burgundy, #6b2030);
+  color: #fff;
+  border-color: transparent;
+}
+
+.sheet-handle {
+  width: 2.75rem;
+  height: 0.35rem;
+  border-radius: 999px;
+  background: rgba(61, 42, 34, 0.25);
+  margin: 0.45rem auto 0.25rem;
+}
+
+.elev-live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+  font-size: 0.85rem;
+  color: var(--ink-muted, #5c4638);
+  min-height: 1.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.elev-live strong {
+  color: var(--burgundy, #6b2030);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile bottom sheet snap states */
 @media (max-width: 959px) {
-  .map-layout.sheet-open {
-    grid-template-rows: 42vh 1fr;
+  .map-layout {
+    grid-template-rows: 1fr auto;
+    height: calc(100dvh - var(--header-h) - 3.6rem);
   }
 
-  .map-layout:not(.sheet-open) .stage-panel {
+  .map-layout:not(.sheet-open):not(.sheet-peek) .stage-panel {
     display: none;
+  }
+
+  .map-layout.sheet-peek .stage-panel {
+    display: flex;
+    max-height: 28vh;
+  }
+
+  .map-layout.sheet-open {
+    grid-template-rows: 38vh 1fr;
+  }
+
+  .map-layout.sheet-open .stage-panel {
+    display: flex;
+    max-height: none;
+  }
+
+  .sheet-toggle {
+    bottom: 1.1rem;
   }
 }

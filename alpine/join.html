@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-concept="alpine" data-root="../" data-concept-root="./">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Join · Alpine 3D · Via Francigena 2027</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css" rel="stylesheet" />
+  </head>
+  <body class="concept-alpine">
+    <div id="app-chrome-header"></div>
+    <main id="main" class="wrap" style="padding-bottom:3rem">
+      <header class="alpine-hero">
+        <h1>How to join</h1>
+        <p class="lede">Flexible drop-in pilgrimage — same joining details across every concept.</p>
+      </header>
+      <section class="panel" style="background:#fff;border:1px solid rgba(15,23,32,.12);border-radius:14px;padding:1.25rem;margin-bottom:1rem">
+        <ol>
+          <li>Browse stages on the <a href="./route.html">Alpine 3D map</a> and choose dates.</li>
+          <li>Join WhatsApp and/or email <a href="mailto:OLWViaFrancigena@proton.me">OLWViaFrancigena@proton.me</a>.</li>
+          <li>Arrange your own travel and accommodation.</li>
+        </ol>
+        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:1rem">
+          <a class="btn btn-primary" href="https://chat.whatsapp.com/Gcf1jzwKEqG2m1DYR3qqO0" target="_blank" rel="noopener noreferrer">WhatsApp group</a>
+          <button class="btn btn-secondary" type="button" id="copy-email">Copy email address</button>
+        </div>
+        <p class="muted" id="copy-status" role="status" aria-live="polite"></p>
+        <p id="contact-email" class="sr-only">OLWViaFrancigena@proton.me</p>
+      </section>
+    </main>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/concepts/alpine-join.ts"></script>
+  </body>
+</html>
