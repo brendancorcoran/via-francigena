@@ -1,0 +1,39 @@
+:root {
+  /* Warm parchment editorial palette — AA-safe bronze (not pale gold) */
+  --cream: #f3e8d8;
+  --cream-deep: #e8d7c0;
+  --parchment: #faf4ea;
+  --ink: #2a1c18;
+  --ink-muted: #5c4638;
+  --burgundy: #6b2030;
+  --burgundy-deep: #4a1522;
+  --burgundy-soft: #8a2f3b;
+  --bronze: #7a4e1e;
+  --gold: #c9a227;
+  --gold-soft: #d4bc6a;
+  --navy: #1a2433;
+  --navy-soft: #243044;
+  --paper: #fffaf2;
+  --line: rgba(61, 42, 34, 0.16);
+  --shadow: 0 8px 28px rgba(42, 28, 24, 0.12);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --touch: 44px;
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --font-body: "Source Sans 3", "Source Sans Pro", "Segoe UI", sans-serif;
+  --max: 72rem;
+  --sidebar: 22rem;
+  --header-h: 3.75rem;
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stage details | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="Via Francigena stage details with real walking track, elevation profile, accommodation, and GPX download."
+    />
+    <meta property="og:title" content="Stage details — Via Francigena 2027" />
+    <meta property="og:image" content="./og-image.svg" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#3d1f28" />
+    <link
+      href="https://cdn.jsdelivr.net/fontsource/css/fraunces@5.2.5/index.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/fontsource/css/source-sans-3@5.2.5/index.css"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app-chrome-header"></div>
+    <main id="main" class="wrap">
+      <p id="stage-loading" class="muted" style="padding: 2rem 0">Loading stage…</p>
+      <article id="stage-content" hidden>
+        <header class="stage-hero">
+          <p class="kicker" id="stage-date"></p>
+          <h1 id="stage-title"></h1>
+          <p class="muted" id="stage-subtitle"></p>
+          <div class="stage-facts" id="stage-facts"></div>
+          <div class="stage-actions" id="stage-actions"></div>
+        </header>
+
+        <div class="stage-grid">
+          <div>
+            <div
+              class="stage-map"
+              id="stage-map-wrap"
+              role="region"
+              aria-label="Stage route map"
+            >
+              <div id="stage-map"></div>
+            </div>
+            <section class="panel elev-panel" style="margin-top: 1rem" aria-labelledby="elev-heading">
+              <h2 id="elev-heading">Elevation profile</h2>
+              <div class="chart-wrap">
+                <canvas id="stage-elev-chart" aria-label="Elevation profile chart"></canvas>
+              </div>
+            </section>
+          </div>
+
+          <div>
+            <section class="panel" aria-labelledby="notes-heading">
+              <h2 id="notes-heading">Notes &amp; travel</h2>
+              <div id="stage-notes"></div>
+            </section>
+            <section class="panel" style="margin-top: 1rem" aria-labelledby="stay-heading">
+              <h2 id="stay-heading">Accommodation</h2>
+              <div id="stage-stay"></div>
+            </section>
+          </div>
+        </div>
+
+        <nav class="pager" id="stage-pager" aria-label="Stage navigation"></nav>
+      </article>
+    </main>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/stage-page.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,205 @@
+.home-hero {
+  position: relative;
+  padding: clamp(2.5rem, 8vw, 5rem) 0 clamp(2rem, 5vw, 3.5rem);
+  overflow: hidden;
+}
+
+.home-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(115deg, rgba(26, 36, 51, 0.92) 0%, rgba(74, 21, 34, 0.78) 55%, rgba(122, 78, 30, 0.55) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cpath fill='none' stroke='%23c9a227' stroke-opacity='0.15' d='M0 80h160M80 0v160'/%3E%3C/svg%3E");
+  background-size: cover, 120px 120px;
+  z-index: 0;
+}
+
+.home-hero .wrap {
+  position: relative;
+  z-index: 1;
+  color: var(--parchment);
+}
+
+.home-hero .eyebrow {
+  display: inline-block;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: var(--gold-soft);
+  margin-bottom: 0.85rem;
+  animation: rise 700ms ease both;
+}
+
+.home-hero h1 {
+  color: var(--gold);
+  font-size: clamp(2.4rem, 8vw, 4.4rem);
+  margin: 0 0 0.6rem;
+  max-width: 12ch;
+  animation: rise 800ms ease both;
+  animation-delay: 80ms;
+}
+
+.home-hero .lede {
+  font-size: clamp(1.05rem, 2.4vw, 1.25rem);
+  max-width: 38rem;
+  color: #f3e8d8;
+  animation: rise 850ms ease both;
+  animation-delay: 140ms;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  animation: rise 900ms ease both;
+  animation-delay: 200ms;
+}
+
+.home-hero .btn-primary {
+  background: var(--gold);
+  color: var(--navy);
+}
+
+.home-hero .btn-primary:hover {
+  background: var(--gold-soft);
+  color: var(--navy);
+}
+
+.home-hero .btn-secondary {
+  background: transparent;
+  border-color: var(--gold-soft);
+  color: var(--parchment);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: -1.75rem auto 2.5rem;
+  width: min(100% - 2rem, var(--max));
+  position: relative;
+  z-index: 2;
+}
+
+@media (min-width: 720px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.stat {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  box-shadow: var(--shadow);
+  animation: rise 700ms ease both;
+}
+
+.stat:nth-child(2) { animation-delay: 60ms; }
+.stat:nth-child(3) { animation-delay: 120ms; }
+.stat:nth-child(4) { animation-delay: 180ms; }
+
+.stat strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 3vw, 1.85rem);
+  color: var(--burgundy);
+  line-height: 1.1;
+}
+
+.stat span {
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+.letter {
+  width: min(100% - 2rem, 46rem);
+  margin: 0 auto 3rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  box-shadow: var(--shadow);
+}
+
+.letter h2 {
+  margin-top: 0;
+}
+
+.letter blockquote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 1.05rem;
+}
+
+.letter blockquote p:first-of-type::before {
+  content: "“";
+  font-family: var(--font-display);
+  color: var(--gold);
+  font-size: 2rem;
+  line-height: 0;
+  margin-right: 0.15rem;
+}
+
+.entry-points {
+  width: min(100% - 2rem, var(--max));
+  margin: 0 auto 3rem;
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 800px) {
+  .entry-points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: rgba(255, 250, 242, 0.72);
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  min-height: 100%;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.entry:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.entry h3 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.entry p {
+  margin: 0;
+  flex: 1;
+  color: var(--ink-muted);
+}
+
+.entry span {
+  font-weight: 600;
+  color: var(--burgundy);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

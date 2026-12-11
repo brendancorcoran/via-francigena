@@ -1,0 +1,377 @@
+{
+  "geometry_source": "OpenStreetMap Via Francigena hiking relations (ODbL)",
+  "relations": [
+    124582,
+    2458709,
+    1471008,
+    2452848,
+    1471005,
+    334891,
+    12554842,
+    6201614
+  ],
+  "elevation_source": "OpenTopoData SRTM30m with synthetic fallback",
+  "fallbacks": [],
+  "weak_snaps": [],
+  "stages": {
+    "1": {
+      "points": 117,
+      "track_km": 17.43,
+      "fallback": false,
+      "elev_min": 398.2,
+      "elev_max": 644.9
+    },
+    "2": {
+      "points": 118,
+      "track_km": 17.01,
+      "fallback": false,
+      "elev_min": 416.2,
+      "elev_max": 514.8
+    },
+    "3": {
+      "points": 180,
+      "track_km": 19.6,
+      "fallback": false,
+      "elev_min": 475.2,
+      "elev_max": 972.9
+    },
+    "4": {
+      "points": 110,
+      "track_km": 14.08,
+      "fallback": false,
+      "elev_min": 888.0,
+      "elev_max": 1636.0
+    },
+    "5": {
+      "points": 88,
+      "track_km": 11.3,
+      "fallback": false,
+      "elev_min": 1605.0,
+      "elev_max": 2478.0
+    },
+    "6": {
+      "points": 140,
+      "track_km": 14.93,
+      "fallback": false,
+      "elev_min": 1246.9,
+      "elev_max": 2486.0
+    },
+    "7": {
+      "points": 117,
+      "track_km": 13.56,
+      "fallback": false,
+      "elev_min": 586.0,
+      "elev_max": 1261.7
+    },
+    "8": {
+      "points": 254,
+      "track_km": 27.35,
+      "fallback": false,
+      "elev_min": 474.0,
+      "elev_max": 765.1
+    },
+    "9": {
+      "points": 174,
+      "track_km": 18.12,
+      "fallback": false,
+      "elev_min": 367.4,
+      "elev_max": 642.2
+    },
+    "10": {
+      "points": 112,
+      "track_km": 17.08,
+      "fallback": false,
+      "elev_min": 315.0,
+      "elev_max": 400.0
+    },
+    "11": {
+      "points": 176,
+      "track_km": 20.1,
+      "fallback": false,
+      "elev_min": 246.5,
+      "elev_max": 358.5
+    },
+    "12": {
+      "points": 118,
+      "track_km": 20.08,
+      "fallback": false,
+      "elev_min": 236.9,
+      "elev_max": 337.9
+    },
+    "13": {
+      "points": 105,
+      "track_km": 16.68,
+      "fallback": false,
+      "elev_min": 184.0,
+      "elev_max": 363.9
+    },
+    "14": {
+      "points": 119,
+      "track_km": 29.15,
+      "fallback": false,
+      "elev_min": 131.0,
+      "elev_max": 190.0
+    },
+    "15": {
+      "points": 85,
+      "track_km": 18.53,
+      "fallback": false,
+      "elev_min": 111.0,
+      "elev_max": 140.0
+    },
+    "16": {
+      "points": 82,
+      "track_km": 16.15,
+      "fallback": false,
+      "elev_min": 103.0,
+      "elev_max": 120.0
+    },
+    "17": {
+      "points": 85,
+      "track_km": 18.77,
+      "fallback": false,
+      "elev_min": 91.0,
+      "elev_max": 113.0
+    },
+    "18": {
+      "points": 130,
+      "track_km": 24.0,
+      "fallback": false,
+      "elev_min": 55.4,
+      "elev_max": 96.0
+    },
+    "19": {
+      "points": 131,
+      "track_km": 28.15,
+      "fallback": false,
+      "elev_min": 52.3,
+      "elev_max": 75.6
+    },
+    "20": {
+      "points": 86,
+      "track_km": 16.08,
+      "fallback": false,
+      "elev_min": 47.0,
+      "elev_max": 71.0
+    },
+    "21": {
+      "points": 93,
+      "track_km": 22.86,
+      "fallback": false,
+      "elev_min": 42.0,
+      "elev_max": 61.0
+    },
+    "22": {
+      "points": 137,
+      "track_km": 32.56,
+      "fallback": false,
+      "elev_min": 52.0,
+      "elev_max": 91.0
+    },
+    "23": {
+      "points": 95,
+      "track_km": 22.38,
+      "fallback": false,
+      "elev_min": 48.0,
+      "elev_max": 85.0
+    },
+    "24": {
+      "points": 208,
+      "track_km": 33.38,
+      "fallback": false,
+      "elev_min": 76.5,
+      "elev_max": 292.0
+    },
+    "25": {
+      "points": 174,
+      "track_km": 20.81,
+      "fallback": false,
+      "elev_min": 139.0,
+      "elev_max": 893.0
+    },
+    "26": {
+      "points": 146,
+      "track_km": 16.86,
+      "fallback": false,
+      "elev_min": 712.2,
+      "elev_max": 1110.5
+    },
+    "27": {
+      "points": 221,
+      "track_km": 21.63,
+      "fallback": false,
+      "elev_min": 239.0,
+      "elev_max": 1112.7
+    },
+    "28": {
+      "points": 273,
+      "track_km": 31.59,
+      "fallback": false,
+      "elev_min": 59.0,
+      "elev_max": 257.4
+    },
+    "29": {
+      "points": 172,
+      "track_km": 16.54,
+      "fallback": false,
+      "elev_min": 25.0,
+      "elev_max": 536.7
+    },
+    "30": {
+      "points": 228,
+      "track_km": 28.98,
+      "fallback": false,
+      "elev_min": 2.0,
+      "elev_max": 201.0
+    },
+    "31": {
+      "points": 192,
+      "track_km": 25.9,
+      "fallback": false,
+      "elev_min": 10.8,
+      "elev_max": 225.9
+    },
+    "32": {
+      "points": 201,
+      "track_km": 25.91,
+      "fallback": false,
+      "elev_min": 13.2,
+      "elev_max": 328.4
+    },
+    "33": {
+      "points": 95,
+      "track_km": 17.91,
+      "fallback": false,
+      "elev_min": 12.0,
+      "elev_max": 25.0
+    },
+    "34": {
+      "points": 157,
+      "track_km": 28.35,
+      "fallback": false,
+      "elev_min": 12.0,
+      "elev_max": 144.0
+    },
+    "35": {
+      "points": 163,
+      "track_km": 22.62,
+      "fallback": false,
+      "elev_min": 78.0,
+      "elev_max": 263.0
+    },
+    "36": {
+      "points": 95,
+      "track_km": 14.06,
+      "fallback": false,
+      "elev_min": 112.0,
+      "elev_max": 394.0
+    },
+    "37": {
+      "points": 243,
+      "track_km": 30.59,
+      "fallback": false,
+      "elev_min": 135.0,
+      "elev_max": 323.5
+    },
+    "38": {
+      "points": 148,
+      "track_km": 20.27,
+      "fallback": false,
+      "elev_min": 241.3,
+      "elev_max": 357.3
+    },
+    "39": {
+      "points": 164,
+      "track_km": 25.92,
+      "fallback": false,
+      "elev_min": 146.5,
+      "elev_max": 339.0
+    },
+    "40": {
+      "points": 186,
+      "track_km": 26.03,
+      "fallback": false,
+      "elev_min": 138.0,
+      "elev_max": 416.0
+    },
+    "41": {
+      "points": 236,
+      "track_km": 33.28,
+      "fallback": false,
+      "elev_min": 264.6,
+      "elev_max": 793.0
+    },
+    "42": {
+      "points": 148,
+      "track_km": 23.3,
+      "fallback": false,
+      "elev_min": 246.3,
+      "elev_max": 793.0
+    },
+    "43": {
+      "points": 159,
+      "track_km": 22.9,
+      "fallback": false,
+      "elev_min": 323.0,
+      "elev_max": 498.6
+    },
+    "44": {
+      "points": 112,
+      "track_km": 16.16,
+      "fallback": false,
+      "elev_min": 320.0,
+      "elev_max": 602.0
+    },
+    "45": {
+      "points": 92,
+      "track_km": 18.68,
+      "fallback": false,
+      "elev_min": 307.0,
+      "elev_max": 629.0
+    },
+    "46": {
+      "points": 165,
+      "track_km": 20.6,
+      "fallback": false,
+      "elev_min": 285.0,
+      "elev_max": 612.5
+    },
+    "47": {
+      "points": 149,
+      "track_km": 23.15,
+      "fallback": false,
+      "elev_min": 268.3,
+      "elev_max": 495.8
+    },
+    "48": {
+      "points": 133,
+      "track_km": 24.4,
+      "fallback": false,
+      "elev_min": 167.0,
+      "elev_max": 285.2
+    },
+    "49": {
+      "points": 146,
+      "track_km": 20.78,
+      "fallback": false,
+      "elev_min": 74.4,
+      "elev_max": 383.0
+    },
+    "50": {
+      "points": 141,
+      "track_km": 20.87,
+      "fallback": false,
+      "elev_min": 22.4,
+      "elev_max": 169.3
+    }
+  },
+  "walking_stages": 50,
+  "full_track_km": 1079.9,
+  "stage5_check": {
+    "track_km": 11.3,
+    "elev_min": 1605.0,
+    "elev_max": 2478.0,
+    "follows_pass": true,
+    "fallback": false
+  }
+}

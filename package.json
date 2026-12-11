@@ -1,0 +1,27 @@
+{
+  "name": "via-francigena-2027",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "fetch-route": "python3 scripts/build-route.py",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "chart.js": "^4.5.1",
+    "maplibre-gl": "^5.15.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@types/geojson": "^7946.0.16",
+    "axe-core": "^4.11.0",
+    "playwright": "^1.57.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0",
+    "vite-plugin-pwa": "^1.2.0",
+    "workbox-window": "^7.4.0"
+  }
+}

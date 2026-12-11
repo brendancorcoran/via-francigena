@@ -1,0 +1,12 @@
+node_modules
+dist
+.DS_Store
+*.local
+.dev-server.log
+playwright-report
+test-results
+.vite
+/tmp
+*.log
+.env
+.env.*
