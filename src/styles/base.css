@@ -48,13 +48,17 @@ a:hover {
 .brand,
 .entry,
 .stage-list a,
+.breadcrumbs a,
 .contact-links a,
 .chapter-card,
 .region-card,
 .vf-milestone,
 .vf-marker,
 .site-footer a,
-.footer-lockup {
+.footer-lockup,
+.wayfind a,
+.wayfind__prev,
+.wayfind__next {
   text-decoration: none !important;
 }
 
@@ -118,6 +122,138 @@ p {
   width: min(100% - 2rem, var(--max));
   margin-inline: auto;
   max-width: 100%;
+}
+
+/* —— Breadcrumb + stage wayfinding strip —— */
+.page-wayfind {
+  background: var(--color-surface-alt);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.page-wayfind__inner {
+  width: min(100% - 2rem, var(--max));
+  margin-inline: auto;
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+  padding: 0.55rem 0;
+}
+
+.breadcrumbs {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.breadcrumbs__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font: 700 0.72rem/1.35 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.breadcrumbs__item {
+  min-width: 0;
+}
+
+.breadcrumbs__item a {
+  color: var(--color-accent-dark) !important;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.breadcrumbs__item a:hover {
+  color: var(--color-primary) !important;
+}
+
+.breadcrumbs__item [aria-current="page"] {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.breadcrumbs__sep {
+  color: rgba(6, 32, 56, 0.35);
+  user-select: none;
+}
+
+.wayfind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 1 auto;
+}
+
+.wayfind__prev,
+.wayfind__next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--color-border);
+  background: var(--paper, #fffaf2);
+  color: var(--color-primary) !important;
+  font: 700 0.72rem/1.2 var(--font-body);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.wayfind__prev:hover,
+.wayfind__next:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.wayfind__prev.is-disabled,
+.wayfind__next.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.wayfind__jump {
+  min-height: 44px;
+  max-width: min(52vw, 14rem);
+  border: 1px solid var(--color-border);
+  background: var(--paper, #fffaf2);
+  color: var(--color-primary);
+  font: 650 0.78rem/1.2 var(--font-body);
+  padding: 0 0.55rem;
+}
+
+.map-shell > .page-wayfind,
+.map-page > .page-wayfind {
+  border-bottom: 1px solid var(--color-border);
+}
+
+@media (max-width: 639px) {
+  .page-wayfind__inner {
+    align-items: stretch;
+  }
+
+  .wayfind {
+    width: 100%;
+  }
+
+  .wayfind__jump {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  .wayfind__prev,
+  .wayfind__next {
+    flex: 0 0 auto;
+  }
 }
 
 /* —— Sticky header (Ordinariate-style) —— */

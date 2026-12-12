@@ -3,6 +3,7 @@ import "./styles/planner.css";
 import "./styles/map.css";
 import { Map as MapLibreMap, LngLatBounds } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
+import { breadcrumbHTML } from "./lib/breadcrumbs";
 import { formatShortDate, getStages } from "./lib/stages";
 import { REGIONS } from "./lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob } from "./lib/gpx";
@@ -17,6 +18,10 @@ import type { Stage } from "./lib/types";
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("planner");
+document.querySelector("#planner-breadcrumb")!.innerHTML = breadcrumbHTML([
+  { label: "Home", href: "./index.html" },
+  { label: "Leg Planner" },
+]);
 
 const startSel = document.querySelector<HTMLSelectElement>("#start-stage")!;
 const endSel = document.querySelector<HTMLSelectElement>("#end-stage")!;

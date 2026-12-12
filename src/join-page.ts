@@ -1,9 +1,14 @@
 import "./styles/base.css";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
+import { breadcrumbHTML } from "./lib/breadcrumbs";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("join");
+document.querySelector("#join-breadcrumb")!.innerHTML = breadcrumbHTML([
+  { label: "Home", href: "./index.html" },
+  { label: "How to Join" },
+]);
 
 const copyBtn = document.querySelector<HTMLButtonElement>("#copy-email");
 const emailEl = document.querySelector("#contact-email");

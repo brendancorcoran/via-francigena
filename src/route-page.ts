@@ -3,6 +3,7 @@ import "./styles/map.css";
 import "./styles/accommodations.css";
 import { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
+import { breadcrumbHTML, type Crumb } from "./lib/breadcrumbs";
 import { formatShortDate, getStages } from "./lib/stages";
 import { REGIONS, regionForStage } from "./lib/regions";
 import { resolveMilestones } from "./lib/milestones";
@@ -97,6 +98,28 @@ function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
+function renderRouteBreadcrumb(): void {
+  const host = document.querySelector("#route-breadcrumb");
+  if (!host) return;
+  const items: Crumb[] = [
+    { label: "Home", href: "./index.html" },
+    { label: "Route Map", href: activeRegion ? "./route.html" : undefined },
+  ];
+  if (activeRegion) {
+    const region = REGIONS.find((r) => r.id === activeRegion);
+    if (region) items.push({ label: region.name });
+  }
+  host.innerHTML = breadcrumbHTML(items);
+  // Soft-clear region when clicking "Route Map" while a region is selected
+  host.querySelectorAll("a[href='./route.html']").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      if (!activeRegion) return;
+      e.preventDefault();
+      applyRegion(null, { updateUrl: true, animate: true });
+    });
+  });
+}
+
 /** Instant in-memory region filter — no network, no map teardown. */
 function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; animate?: boolean } = {}): void {
   const { updateUrl = true, animate = true } = opts;
@@ -109,6 +132,7 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
   scrubMarker = null;
 
   if (updateUrl) syncRegionUrl(regionId);
+  renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
 
@@ -161,6 +185,7 @@ function renderList(): void {
     const a = document.createElement("a");
     a.href = `./stage.html?id=${encodeURIComponent(stage.id)}`;
     a.dataset.id = String(stage.id);
+    a.className = "stage-list__card";
     if (activeId === String(stage.id)) a.classList.add("is-active");
     a.innerHTML = `
       <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
@@ -172,12 +197,29 @@ function renderList(): void {
             : ` · ${stage.distance.toFixed(1)} km / ${stage.distanceMiles.toFixed(1)} mi · ${escapeHtml(stage.difficulty)}`
         }</span>
       </span>
-      <span aria-hidden="true">›</span>`;
-    a.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      <span class="stage-list__actions">
+        <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖</button>
+        <span class="stage-list__open">View stage ›</span>
+      </span>`;
+    a.addEventListener("mouseenter", () => {
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      highlightStageLine(map, String(stage.id));
+    });
+    a.addEventListener("mouseleave", () => {
+      if (!window.matchMedia("(hover: hover)").matches) return;
+      if (activeId) highlightStageLine(map, activeId);
+      else if (activeRegion) {
+        const region = REGIONS.find((r) => r.id === activeRegion);
+        if (region) highlightRegionStages(map, region.stageIds);
+        else highlightStageLine(map, null);
+      } else highlightStageLine(map, null);
+    });
+    a.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       void selectStage(stage, true);
     });
+    // Primary click navigates to stage detail (default <a> behaviour)
     li.appendChild(a);
     listEl.appendChild(li);
   }
@@ -218,14 +260,14 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   }
 
   if (openPopup) {
-    new Popup({ offset: 18, maxWidth: "280px" })
+    new Popup({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
       .setLngLat([stage.lon, stage.lat])
       .setHTML(
         `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
          <div style="font-size:0.9rem;margin:0.35rem 0;color:#6c757d">${formatShortDate(stage.date)}${
            stage.rest ? " · Rest" : ` · ${stage.distance.toFixed(1)} km`
          }</div>
-         <a href="./stage.html?id=${encodeURIComponent(stage.id)}">Open stage details</a>`,
+         <a class="vf-popup-cta" href="./stage.html?id=${encodeURIComponent(stage.id)}">Open Stage ${escapeHtml(String(stage.id))} →</a>`,
       )
       .addTo(map);
   }
@@ -440,6 +482,7 @@ async function boot(): Promise<void> {
     progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
     renderList();
     renderRegionPills();
+    renderRouteBreadcrumb();
 
     const params = new URLSearchParams(location.search);
     const region = params.get("region");

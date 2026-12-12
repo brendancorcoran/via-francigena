@@ -72,6 +72,16 @@ export function walkingNeighbors(stages: Stage[], id: string): { prev?: Stage; n
   };
 }
 
+/** Chronological neighbours including rest days (for wayfinding prev/next). */
+export function calendarNeighbors(stages: Stage[], id: string): { prev?: Stage; next?: Stage } {
+  const idx = stages.findIndex((s) => String(s.id) === String(id));
+  if (idx < 0) return {};
+  return {
+    prev: idx > 0 ? stages[idx - 1] : undefined,
+    next: idx < stages.length - 1 ? stages[idx + 1] : undefined,
+  };
+}
+
 export function regionFilterValue(stage: Stage): string {
   const lat = stage.lat;
   if (lat >= 45.87) return "switzerland";

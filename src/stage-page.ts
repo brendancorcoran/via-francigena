@@ -4,9 +4,12 @@ import "./styles/map.css";
 import "./styles/accommodations.css";
 import { Marker, Popup, type GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
+import { breadcrumbHTML, stageCrumbLabel } from "./lib/breadcrumbs";
+import { regionForStage } from "./lib/regions";
 import { dataUrl } from "./lib/paths";
 import {
   appleMapsUrl,
+  calendarNeighbors,
   cleanNotes,
   cleanTravelNote,
   formatLongDate,
@@ -100,6 +103,49 @@ function renderNotes(stage: Stage): void {
   el.innerHTML = bits.join("");
 }
 
+function renderWayfind(stages: Stage[], stage: Stage): void {
+  const region = regionForStage(stage);
+  const crumbHost = document.querySelector("#stage-breadcrumb");
+  const navHost = document.querySelector("#stage-wayfind-nav");
+  const strip = document.querySelector<HTMLElement>("#stage-wayfind");
+  if (crumbHost) {
+    crumbHost.innerHTML = breadcrumbHTML([
+      { label: "Home", href: "./index.html" },
+      { label: "Route Map", href: "./route.html" },
+      { label: region.name, href: `./route.html?region=${encodeURIComponent(region.id)}` },
+      { label: stageCrumbLabel(stage) },
+    ]);
+  }
+  if (navHost) {
+    const { prev, next } = calendarNeighbors(stages, String(stage.id));
+    const options = stages
+      .map((s) => {
+        const selected = String(s.id) === String(stage.id) ? " selected" : "";
+        return `<option value="${escapeHtml(String(s.id))}"${selected}>${escapeHtml(stageCrumbLabel(s))}</option>`;
+      })
+      .join("");
+    navHost.innerHTML = `
+      ${
+        prev
+          ? `<a class="wayfind__prev" href="./stage.html?id=${encodeURIComponent(prev.id)}">‹ ${escapeHtml(stageCrumbLabel(prev))}</a>`
+          : `<span class="wayfind__prev is-disabled" aria-disabled="true">‹ Previous</span>`
+      }
+      <label class="sr-only" for="stage-jump">Jump to stage</label>
+      <select class="wayfind__jump" id="stage-jump">${options}</select>
+      ${
+        next
+          ? `<a class="wayfind__next" href="./stage.html?id=${encodeURIComponent(next.id)}">${escapeHtml(stageCrumbLabel(next))} ›</a>`
+          : `<span class="wayfind__next is-disabled" aria-disabled="true">Next ›</span>`
+      }
+    `;
+    navHost.querySelector<HTMLSelectElement>("#stage-jump")?.addEventListener("change", (e) => {
+      const id = (e.target as HTMLSelectElement).value;
+      if (id) location.href = `./stage.html?id=${encodeURIComponent(id)}`;
+    });
+  }
+  if (strip) strip.hidden = false;
+}
+
 function renderPager(stages: Stage[], stage: Stage): void {
   const { prev, next } = walkingNeighbors(stages, stage.id);
   const el = document.querySelector("#stage-pager")!;
@@ -109,7 +155,7 @@ function renderPager(stages: Stage[], stage: Stage): void {
         ? `<a class="btn btn-secondary" href="./stage.html?id=${encodeURIComponent(prev.id)}">← ${escapeHtml(prev.title)}</a>`
         : `<span></span>`
     }
-    <a class="btn btn-ghost" href="./route.html?id=${encodeURIComponent(stage.id)}">View on map</a>
+    <a class="btn btn-ghost" href="./route.html?region=${encodeURIComponent(regionForStage(stage).id)}&id=${encodeURIComponent(stage.id)}">View on map</a>
     ${
       next
         ? `<a class="btn btn-secondary" href="./stage.html?id=${encodeURIComponent(next.id)}">${escapeHtml(next.title)} →</a>`
@@ -265,6 +311,7 @@ async function boot(): Promise<void> {
   renderFacts(stage);
   renderActions(stage);
   renderNotes(stage);
+  renderWayfind(stages, stage);
   renderPager(stages, stage);
   renderStagePhoto(stage);
 
