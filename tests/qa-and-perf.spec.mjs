@@ -69,6 +69,9 @@ function assertServiceWorkerBuildStamp() {
     /* ignore */
   }
   check("editorial style has Gray Reference labels", styleHit);
+
+  const newmanPath = join(root, "dist/images/newman-portrait.jpg");
+  check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
 }
 
 /** v3.7 accommodations merge + Booking.com date prefill invariants. */
@@ -560,6 +563,33 @@ async function runSuite() {
               JSON.stringify(letterTop),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
+
+            const newman = await page.evaluate(() => {
+              const letter = document.querySelector("#fr-nicholas");
+              const img = letter?.querySelector(".letter__portrait img");
+              if (!letter || !img) return null;
+              const lr = letter.getBoundingClientRect();
+              const ir = img.getBoundingClientRect();
+              const src = img.getAttribute("src") || "";
+              return {
+                src,
+                alt: img.getAttribute("alt") || "",
+                insideCard: ir.left >= lr.left - 1 && ir.right <= lr.right + 1 && ir.bottom <= lr.bottom + 2,
+                width: Math.round(ir.width),
+              };
+            });
+            check(
+              `${label} Newman portrait in letter card`,
+              Boolean(
+                newman &&
+                  /newman-portrait\.jpg/i.test(newman.src) &&
+                  /Newman/i.test(newman.alt) &&
+                  newman.insideCard &&
+                  newman.width >= 64 &&
+                  newman.width <= 120,
+              ),
+              JSON.stringify(newman),
+            );
 
             // Home overview map: wait briefly for lazy map, then assert only Aigle + Rome.
             await page.waitForTimeout(CI ? 600 : 1200);

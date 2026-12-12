@@ -292,8 +292,21 @@
   font-size: 1.02rem;
 }
 
+.letter__closing {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem 1.1rem;
+  margin-top: 1rem;
+}
+
+.letter__closing-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .letter__sign {
-  margin: 1rem 0 0.75rem;
+  margin: 0 0 0.55rem;
   font-family: var(--font-display);
   font-size: 1.05rem;
   color: var(--color-primary);
@@ -304,6 +317,26 @@
   color: var(--color-text-muted);
   font-size: 0.95rem;
   line-height: 1.5;
+}
+
+.letter__portrait {
+  flex: 0 0 auto;
+  margin: 0;
+  width: clamp(5.5rem, 14vw, 6.5rem);
+  padding: 0.28rem;
+  background: #fffdf8;
+  border: 1px solid rgba(160, 118, 62, 0.45);
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(6, 32, 56, 0.1);
+}
+
+.letter__portrait img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 418;
+  object-fit: cover;
+  border-radius: 1px;
 }
 
 @media (max-width: 639px) {
@@ -327,6 +360,20 @@
   .letter blockquote p {
     font-size: 0.98rem;
     line-height: 1.62;
+  }
+
+  .letter__closing {
+    gap: 0.7rem;
+    margin-top: 0.85rem;
+  }
+
+  .letter__portrait {
+    width: clamp(4.75rem, 22vw, 5.35rem);
+    padding: 0.22rem;
+  }
+
+  .letter__invite {
+    font-size: 0.9rem;
   }
 }
 
