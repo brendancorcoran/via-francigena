@@ -30,7 +30,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.9.1 History Copy** | `v3.9.1-history-copy` | `d8bc7cd` | Home `#history` prose updated to Brendan’s exact Sigeric / Great St Bernard / 1994-to-today wording. |
 | **v3.10 Route Sidebar · Stage Header** | `v3.10-route-sidebar-and-stage-header` | `f3b4862` | Compact Route RHS Filters ▾ + denser stage cards; card body focuses map (only `View stage ›` navigates); unclipped elevation dock with ×; tighter Stage splash/hero so map sits near the fold. |
 | **v3.11 EAVF PDF Stays** | `v3.11-eavf-pdf-stays` | `ee102a4` | Import 30 verified EAVF PDF + Santa Cristina stays (`vf-559`–`vf-588`, 528 total); compact Route elevation dock omits clipped axis titles; Stage 19 lists parish hostel + San Michele. |
-| **v3.11.1 Mobile Route Footer Fix** | `v3.11.1-mobile-route-footer-fix` | _(pending)_ | Scope Route map docking height to desktop only; mobile stage list flows naturally above `<footer>` (no mid-list footer); Playwright mobile footer-overlap regression. |
+| **v3.11.1 Mobile Route Footer Fix** | `v3.11.1-mobile-route-footer-fix` | `61b37db` | Scope Route map docking height to desktop only; mobile stage list flows naturally above `<footer>` (no mid-list footer); Playwright mobile footer-overlap regression. |
 
 ## Check out a version
 
