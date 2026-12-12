@@ -20,8 +20,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
     <!-- Critical layout reserves before module CSS (must match map.css mobile rules). -->
     <style>
-      .page-splash--compact { min-height: 10.75rem; }
-      #route-breadcrumb { min-height: 2.6rem; }
+      .page-splash--compact { min-height: 0; }
+      #route-breadcrumb { min-height: 0; }
       .map-canvas-wrap { height: clamp(280px, 42vh, 400px); }
       #stage-list { min-height: 14rem; }
       @media (max-width: 639px) {
@@ -41,7 +41,7 @@
         <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" />
       </div>
       <div class="page-splash__inner">
-        <div id="route-breadcrumb" style="min-height: 2.6rem"></div>
+        <div id="route-breadcrumb"></div>
         <p class="eyebrow">Aigle to Rome · 2027</p>
         <h1 id="route-splash-title">The Route — Aigle to Rome</h1>
         <p class="splash-sub" id="route-splash-sub">Fifty walking stages and ten rest days across eight chapters of the road.</p>
@@ -98,31 +98,50 @@
 
         <aside class="stage-panel" id="stage-panel" aria-label="Stage list and filters">
           <div class="stage-panel__header">
-            <h2>Stages</h2>
+            <div class="stage-panel__title-row">
+              <h2>Stages</h2>
+              <button
+                type="button"
+                class="filters-toggle"
+                id="filters-toggle"
+                aria-expanded="false"
+                aria-controls="filters-extra"
+              >
+                Filters <span class="filters-toggle__chevron" aria-hidden="true">▾</span>
+                <span class="filters-toggle__badge" id="filters-badge" hidden>0</span>
+              </button>
+            </div>
             <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
             <form class="filters" id="filters" role="search">
               <label class="sr-only" for="filter-q">Search stages</label>
-              <input id="filter-q" type="search" placeholder="Search places or stages…" autocomplete="off" />
-              <label class="sr-only" for="filter-type">Stage type</label>
-              <select id="filter-type">
-                <option value="all">All days</option>
-                <option value="walking">Walking stages</option>
-                <option value="rest">Rest days</option>
-              </select>
-              <label class="sr-only" for="filter-difficulty">Difficulty</label>
-              <select id="filter-difficulty">
-                <option value="all">Any difficulty</option>
-                <option value="Easy">Easy</option>
-                <option value="Average">Average</option>
-                <option value="Demanding">Demanding</option>
-                <option value="Very Demanding">Very Demanding</option>
-                <option value="Rest">Rest</option>
-              </select>
+              <input id="filter-q" type="search" placeholder="Search stages…" autocomplete="off" />
+              <div class="filters-extra" id="filters-extra" hidden>
+                <label class="sr-only" for="filter-type">Stage type</label>
+                <select id="filter-type">
+                  <option value="all">All days</option>
+                  <option value="walking">Walking stages</option>
+                  <option value="rest">Rest days</option>
+                </select>
+                <label class="sr-only" for="filter-difficulty">Difficulty</label>
+                <select id="filter-difficulty">
+                  <option value="all">Any difficulty</option>
+                  <option value="Easy">Easy</option>
+                  <option value="Average">Average</option>
+                  <option value="Demanding">Demanding</option>
+                  <option value="Very Demanding">Very Demanding</option>
+                  <option value="Rest">Rest</option>
+                </select>
+              </div>
             </form>
           </div>
           <ul class="stage-list" id="stage-list"></ul>
           <div class="elevation-dock" id="elevation-dock" hidden>
-            <h3 id="elev-title">Elevation</h3>
+            <div class="elevation-dock__head">
+              <h3 id="elev-title">Elevation</h3>
+              <button type="button" class="elevation-dock__close" id="elev-close" aria-label="Close elevation profile">
+                ×
+              </button>
+            </div>
             <div class="elev-live" id="elev-live" aria-live="polite"></div>
             <div class="chart-wrap"><canvas id="elev-chart" aria-label="Stage elevation profile"></canvas></div>
           </div>

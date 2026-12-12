@@ -37,6 +37,20 @@ const typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
 const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
 const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
 
+/** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash. */
+function fitMapLayoutToViewport(): void {
+  if (!window.matchMedia("(min-width: 960px)").matches) {
+    layoutEl.style.height = "";
+    layoutEl.style.maxHeight = "";
+    return;
+  }
+  const top = layoutEl.getBoundingClientRect().top;
+  const available = Math.floor(window.innerHeight - top - 4);
+  const h = Math.max(420, available);
+  layoutEl.style.height = `${h}px`;
+  layoutEl.style.maxHeight = `${h}px`;
+}
+
 let stages: Stage[] = [];
 let map: MapLibreMap | null = null;
 let progressive: { setForceDetail: (v: boolean) => void; destroy: () => void } | null = null;
@@ -174,41 +188,58 @@ function renderRegionPills(): void {
   });
 }
 
+function updateFiltersBadge(): void {
+  const badge = document.querySelector<HTMLElement>("#filters-badge");
+  if (!badge) return;
+  let active = 0;
+  if (typeSelect.value !== "all") active += 1;
+  if (diffSelect.value !== "all") active += 1;
+  badge.hidden = active === 0;
+  badge.textContent = String(active);
+  badge.setAttribute("aria-label", `${active} filter${active === 1 ? "" : "s"} active`);
+}
+
 function renderList(): void {
   const visible = stages.filter(matchesFilters);
   listEl.innerHTML = "";
   listEl.dataset.ready = "1";
+  updateFiltersBadge();
   if (!visible.length) {
     listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match these filters.</li>`;
     return;
   }
   for (const stage of visible) {
     const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = `./stage.html?id=${encodeURIComponent(stage.id)}`;
-    a.dataset.id = String(stage.id);
-    a.className = "stage-list__card";
-    if (activeId === String(stage.id)) a.classList.add("is-active");
-    a.innerHTML = `
+    const card = document.createElement("article");
+    card.dataset.id = String(stage.id);
+    card.className = "stage-list__card";
+    // Clickable card body focuses the map; interactive children are the map button + View stage link
+    // (avoid role=button here — nested controls trip axe nested-interactive).
+    if (activeId === String(stage.id)) card.classList.add("is-active");
+    card.innerHTML = `
       <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
       <span class="meta">
         <strong>${escapeHtml(stage.title)}</strong>
-        <span>${formatShortDate(stage.date)}${
+        <span class="meta-row">${formatShortDate(stage.date)}${
           stage.rest
             ? " · Rest day"
-            : ` · ${stage.distance.toFixed(1)} km / ${stage.distanceMiles.toFixed(1)} mi · ${escapeHtml(stage.difficulty)}`
-        }</span>
+            : ` · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`
+        }
+        <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a></span>
       </span>
-      <span class="stage-list__actions">
-        <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖</button>
-        <span class="stage-list__open">View stage ›</span>
-      </span>`;
-    a.addEventListener("mouseenter", () => {
+      <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖</button>`;
+    const focusStage = (): void => {
+      void (async () => {
+        if (!mapReady) await initMap();
+        await selectStage(stage, true);
+      })();
+    };
+    card.addEventListener("mouseenter", () => {
       if (!map || !mapApp) return;
       if (!window.matchMedia("(hover: hover)").matches) return;
       mapApp.highlightStageLine(map, String(stage.id));
     });
-    a.addEventListener("mouseleave", () => {
+    card.addEventListener("mouseleave", () => {
       if (!map || !mapApp) return;
       if (!window.matchMedia("(hover: hover)").matches) return;
       if (activeId) mapApp.highlightStageLine(map, activeId);
@@ -218,12 +249,21 @@ function renderList(): void {
         else mapApp.highlightStageLine(map, null);
       } else mapApp.highlightStageLine(map, null);
     });
-    a.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
+    card.addEventListener("click", (e) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.("a.stage-list__open, [data-map-focus]")) return;
+      e.preventDefault();
+      focusStage();
+    });
+    card.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      void selectStage(stage, true);
+      focusStage();
     });
-    li.appendChild(a);
+    card.querySelector("a.stage-list__open")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+    li.appendChild(card);
     listEl.appendChild(li);
   }
 }
@@ -267,7 +307,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     await showElevation(stage, feature);
   } else {
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
-    elevDock.hidden = true;
+    clearElevationDock();
   }
 
   if (openPopup) {
@@ -284,6 +324,15 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   }
 }
 
+function clearElevationDock(): void {
+  elevDock.hidden = true;
+  elevChart?.destroy();
+  elevChart = null;
+  if (elevLive) elevLive.innerHTML = "";
+  scrubMarker?.remove();
+  scrubMarker = null;
+}
+
 async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
   if (!map || !mapApp || !MarkerCtor) return;
   const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
@@ -293,11 +342,12 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
     (props.elevations as number[]) || [],
   );
   if (!points.length) {
-    elevDock.hidden = true;
+    clearElevationDock();
     return;
   }
   elevDock.hidden = false;
   elevTitle.textContent = `Elevation · ${stage.title}`;
+  fitMapLayoutToViewport();
   elevChart?.destroy();
   elevChart = renderElevationChart(
     elevCanvas,
@@ -701,6 +751,22 @@ async function boot(): Promise<void> {
     el.addEventListener("change", renderList);
   }
 
+  const filtersToggle = document.querySelector<HTMLButtonElement>("#filters-toggle");
+  const filtersExtra = document.querySelector<HTMLElement>("#filters-extra");
+  filtersToggle?.addEventListener("click", () => {
+    if (!filtersExtra || !filtersToggle) return;
+    const open = filtersExtra.hasAttribute("hidden");
+    filtersExtra.toggleAttribute("hidden", !open);
+    filtersToggle.setAttribute("aria-expanded", String(open));
+    const chev = filtersToggle.querySelector(".filters-toggle__chevron");
+    if (chev) chev.textContent = open ? "▴" : "▾";
+  });
+
+  document.querySelector("#elev-close")?.addEventListener("click", () => {
+    clearElevationDock();
+    fitMapLayoutToViewport();
+  });
+
   staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
   staysToggleBtn.addEventListener("click", () => {
     void (async () => {
@@ -708,6 +774,12 @@ async function boot(): Promise<void> {
       await setAccommodationsVisible(!staysVisible);
     })();
   });
+
+  fitMapLayoutToViewport();
+  window.addEventListener("resize", fitMapLayoutToViewport);
+  // Fonts / chrome can shift splash height after first paint.
+  requestAnimationFrame(() => fitMapLayoutToViewport());
+  setTimeout(fitMapLayoutToViewport, 120);
 
   await initMap();
 }

@@ -1308,6 +1308,257 @@ async function runSuite() {
       }
     }
 
+    // v3.10: Route sidebar compact filters + card focus (not navigate) + elevation dock
+    {
+      logStep("v3.10 Route sidebar card focus + elevation dock");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const visibleBefore = await page.evaluate(() => {
+          const list = document.querySelector("#stage-list");
+          const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
+          if (!list) return 0;
+          const lr = list.getBoundingClientRect();
+          return cards.filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.top >= lr.top - 2 && r.bottom <= lr.bottom + 2 && r.height > 0;
+          }).length;
+        });
+        check(
+          "v3.10 route ≥4 stage cards visible in RHS (1280×800)",
+          visibleBefore >= 4,
+          `visible=${visibleBefore}`,
+        );
+
+        const filtersCollapsed = await page.evaluate(() => {
+          const extra = document.querySelector("#filters-extra");
+          const toggle = document.querySelector("#filters-toggle");
+          return {
+            hidden: extra?.hasAttribute("hidden"),
+            aria: toggle?.getAttribute("aria-expanded"),
+          };
+        });
+        check(
+          "v3.10 route Filters ▾ start collapsed",
+          Boolean(filtersCollapsed.hidden && filtersCollapsed.aria === "false"),
+          JSON.stringify(filtersCollapsed),
+        );
+
+        // Prefer Stage 16 if present; otherwise first walking card.
+        const cardSel = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
+          const s16 = cards.find((c) => c.getAttribute("data-id") === "16");
+          return s16 ? '[data-id="16"]' : ".stage-list__card";
+        });
+        await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
+        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#elev-chart", { timeout: SELECTOR_MS });
+        await page.waitForFunction(() => {
+          const canvas = document.querySelector("#elev-chart");
+          const dock = document.querySelector("#elevation-dock");
+          if (!canvas || !dock || dock.hasAttribute("hidden")) return false;
+          const cr = canvas.getBoundingClientRect();
+          return cr.height > 40 && cr.width > 40;
+        }, { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+        // Ensure layout has been fitted after elevation opens.
+        await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+        await page.waitForTimeout(80);
+
+        const afterFocus = await page.evaluate(() => {
+          const url = location.pathname + location.search;
+          const dock = document.querySelector("#elevation-dock");
+          const canvas = document.querySelector("#elev-chart");
+          const head = document.querySelector("#elev-title");
+          const close = document.querySelector("#elev-close");
+          const active = document.querySelector("#stage-list .stage-list__card.is-active");
+          const list = document.querySelector("#stage-list");
+          // Playwright scrollIntoView on the focused card can leave the list mid-scroll;
+          // density is measured from the top of the list with the elevation dock still open.
+          if (list) list.scrollTop = 0;
+          const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
+          const lr = list?.getBoundingClientRect();
+          const visibleCards = lr
+            ? cards.filter((c) => {
+                const r = c.getBoundingClientRect();
+                return r.top >= lr.top - 2 && r.bottom <= lr.bottom + 2 && r.height > 0;
+              }).length
+            : 0;
+          const dockRect = dock?.getBoundingClientRect();
+          const canvasRect = canvas?.getBoundingClientRect();
+          const vh = window.innerHeight;
+          const dockFullyVisible = Boolean(
+            dock &&
+              !dock.hasAttribute("hidden") &&
+              dockRect &&
+              dockRect.top >= 0 &&
+              dockRect.bottom <= vh + 1,
+          );
+          const chartFullyVisible = Boolean(
+            canvasRect && canvasRect.top >= 0 && canvasRect.bottom <= vh + 1,
+          );
+          return {
+            url,
+            hasActive: Boolean(active),
+            activeId: active?.getAttribute("data-id") || "",
+            elevTitle: head?.textContent?.trim() || "",
+            hasClose: Boolean(close),
+            dockFullyVisible,
+            chartFullyVisible,
+            canvasBottom: canvasRect?.bottom || 0,
+            dockBottom: dockRect?.bottom || 0,
+            vh,
+            visibleCards,
+          };
+        });
+        check(
+          "v3.10 card body click stays on route.html",
+          /\/route\.html/.test(afterFocus.url) && !/stage\.html/.test(afterFocus.url),
+          afterFocus.url,
+        );
+        check("v3.10 card body click marks card active", afterFocus.hasActive, afterFocus.activeId);
+        check(
+          "v3.10 elevation dock opens with title",
+          /Elevation/i.test(afterFocus.elevTitle),
+          afterFocus.elevTitle,
+        );
+        check("v3.10 elevation dock has close control", afterFocus.hasClose);
+        check(
+          "v3.10 elevation dock fully in viewport",
+          afterFocus.dockFullyVisible,
+          JSON.stringify({
+            dockBottom: afterFocus.dockBottom,
+            vh: afterFocus.vh,
+          }),
+        );
+        check(
+          "v3.10 elevation chart (axis) fully in viewport",
+          afterFocus.chartFullyVisible,
+          JSON.stringify({
+            canvasBottom: afterFocus.canvasBottom,
+            vh: afterFocus.vh,
+          }),
+        );
+        check(
+          "v3.10 ≥4 stage cards still visible with elevation open",
+          afterFocus.visibleCards >= 4,
+          `visible=${afterFocus.visibleCards}`,
+        );
+
+        await page.click("#elev-close");
+        await page.waitForTimeout(120);
+        const closed = await page.evaluate(
+          () => document.querySelector("#elevation-dock")?.hasAttribute("hidden") === true,
+        );
+        check("v3.10 elevation close × dismisses dock", closed);
+
+        // Re-open then follow View stage ›
+        await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
+        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS });
+        const stageHref = await page
+          .locator(`#stage-list ${cardSel} a.stage-list__open`)
+          .first()
+          .getAttribute("href");
+        check(
+          "v3.10 View stage › href points at stage.html",
+          Boolean(stageHref && /stage\.html\?id=/.test(stageHref)),
+          String(stageHref),
+        );
+        await Promise.all([
+          page.waitForURL(/stage\.html\?id=/, { timeout: GOTO_MS }),
+          page.locator(`#stage-list ${cardSel} a.stage-list__open`).first().click(),
+        ]);
+        check(
+          "v3.10 View stage › navigates to stage.html",
+          /stage\.html\?id=/.test(page.url()),
+          page.url(),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.10: Stage 19 compact header — map near / above the fold
+    {
+      logStep("v3.10 Stage 19 compact header");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=19`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
+        await page.waitForTimeout(SETTLE_MS);
+
+        const layout = await page.evaluate(() => {
+          const splash = document.querySelector(".page-splash--stage")?.getBoundingClientRect();
+          const photo = document.querySelector("#stage-photo")?.getBoundingClientRect();
+          const map = document.querySelector("#stage-map-wrap")?.getBoundingClientRect();
+          const jump = document.querySelector("#stage-jump");
+          const jumpText = jump instanceof HTMLSelectElement ? jump.selectedOptions[0]?.text || "" : "";
+          const jumpRect = jump?.getBoundingClientRect();
+          const date = document.querySelector("#stage-date");
+          const vh = window.innerHeight;
+          return {
+            splashH: splash?.height || 0,
+            photoH: photo?.height || 0,
+            mapTop: map?.top || 0,
+            mapVisible: Boolean(map && map.top < vh - 24),
+            jumpText,
+            jumpW: jumpRect?.width || 0,
+            dateInline: date?.classList.contains("stage-date-inline") === true,
+            dateInMeta: Boolean(date?.closest(".stage-splash-meta")),
+          };
+        });
+        check(
+          "v3.10 stage19 date is inline with breadcrumb",
+          layout.dateInline && layout.dateInMeta,
+          JSON.stringify({ dateInline: layout.dateInline, dateInMeta: layout.dateInMeta }),
+        );
+        check(
+          "v3.10 stage19 hero ≤320px tall",
+          layout.photoH > 0 && layout.photoH <= 320,
+          `photoH=${layout.photoH}`,
+        );
+        check(
+          "v3.10 stage19 splash+hero leave map near fold",
+          layout.mapVisible && layout.mapTop < 780,
+          JSON.stringify({ mapTop: layout.mapTop, splashH: layout.splashH, photoH: layout.photoH }),
+        );
+        check(
+          "v3.10 stage19 jump shows long stage name",
+          /Santa Cristina/i.test(layout.jumpText),
+          layout.jumpText,
+        );
+        check(
+          "v3.10 stage19 jump wide enough for long name",
+          layout.jumpW >= 220,
+          `jumpW=${layout.jumpW}`,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     for (const vp of VIEWPORTS) {
       for (const pageDef of PAGES) {
         const label = `${vp.name} ${pageDef.id}`;

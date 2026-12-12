@@ -12,16 +12,36 @@
 }
 
 .page-splash--compact {
-  min-height: 10.75rem;
-  padding-bottom: clamp(0.9rem, 2.2vw, 1.25rem);
+  min-height: 0;
+  padding: 0.65rem 0 0.75rem;
 }
 
 #route-breadcrumb {
-  min-height: 2.6rem;
+  min-height: 0;
 }
 
 .page-splash--compact .splash-sub {
-  min-height: 2.9em;
+  min-height: 0;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.page-splash--compact h1 {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.page-splash--compact .eyebrow {
+  margin-bottom: 0.25rem;
+}
+
+/* Desktop: keep route splash tight so map+RHS fit the viewport. */
+@media (min-width: 960px) {
+  .page-splash--compact {
+    padding: 0.55rem 0 0.65rem;
+  }
 }
 
 .page-splash .hero-watermark {
@@ -102,7 +122,11 @@
 
 /* Stage splash extras */
 .page-splash .stage-facts {
-  margin-top: 0.75rem;
+  margin-top: 0.45rem;
+}
+
+.page-splash--stage .breadcrumbs {
+  margin-bottom: 0;
 }
 
 .page-splash .fact {
@@ -116,7 +140,7 @@
 }
 
 .page-splash .wayfind {
-  margin-top: 0.75rem;
+  margin-top: 0.55rem;
 }
 
 .page-splash .wayfind__prev,
@@ -154,12 +178,17 @@
     min-height: 6.5rem;
   }
 
+  /* Mobile CLS reserves (content paints into reserved space). */
   .page-splash--compact {
     min-height: 11.5rem;
   }
 
   #route-breadcrumb {
     min-height: 3.1rem;
+  }
+
+  .page-splash--compact .splash-sub {
+    min-height: 2.9em;
   }
 
   .page-splash .hero-watermark {
