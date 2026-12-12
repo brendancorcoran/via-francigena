@@ -29,18 +29,27 @@ for (const size of [
     return {
       texts,
       hasGpx: !!document.querySelector("#dl-full-gpx") || texts.some((t) => /^GPX$/i.test(t || "")),
-      hasEditorial: !!document.querySelector("#basemap-editorial"),
-      hasAlpine: !!document.querySelector("#basemap-alpine"),
+      has2d: !!document.querySelector("#basemap-editorial"),
+      has3d: !!document.querySelector("#basemap-alpine"),
       hasTopo: !!document.querySelector("#basemap-topo"),
       hasStays: !!document.querySelector("#toggle-stays"),
+      staysLabel: (document.querySelector("#toggle-stays")?.textContent || "").trim(),
+      modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
+      hasEditorialLabel: texts.some((t) => /\bEditorial\b/i.test(t || "")),
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     };
   });
 
   check(`${size.name} route: no GPX toolbar button`, !toolbar.hasGpx, JSON.stringify(toolbar.texts));
   check(
-    `${size.name} route: basemap + accommodations present`,
-    toolbar.hasEditorial && toolbar.hasAlpine && toolbar.hasTopo && toolbar.hasStays,
+    `${size.name} route: Stays + 2D/3D terrain present`,
+    toolbar.has2d && toolbar.has3d && !toolbar.hasTopo && toolbar.hasStays && toolbar.staysLabel === "Stays",
+    JSON.stringify(toolbar),
+  );
+  check(
+    `${size.name} route: no Editorial user label`,
+    !toolbar.hasEditorialLabel && toolbar.modeLabel === "2D",
+    JSON.stringify(toolbar),
   );
   check(`${size.name} route: no console/page errors`, errors.length === 0, errors.join(" | "));
   check(`${size.name} route: no horizontal overflow`, !toolbar.overflow);

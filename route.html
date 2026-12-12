@@ -6,7 +6,7 @@
     <title>Route map | Via Francigena 2027</title>
     <meta
       name="description"
-      content="Interactive Via Francigena map with Editorial, Alpine 3D and Topo basemaps, stage filters, and GPX downloads."
+      content="Interactive Via Francigena map with 2D and 3D Terrain views, stay pins, stage filters, and GPX downloads."
     />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -58,25 +58,34 @@
             <button type="button" id="locate-me" aria-label="Show my location">⌖</button>
           </div>
 
-          <div class="map-glass map-glass--tr is-collapsed" id="route-map-tools">
-            <button
-              type="button"
-              class="map-tools-toggle"
-              id="route-map-tools-toggle"
-              aria-expanded="false"
-              aria-controls="route-map-tools-body"
-              aria-label="Map view and slope legend"
-            >
-              <span class="map-tools-toggle__mode" id="route-map-tools-mode">Editorial</span>
-              <span class="map-tools-toggle__chevron" aria-hidden="true">▾</span>
-            </button>
+          <div class="map-glass map-glass--tr route-map-toolbar is-collapsed" id="route-map-tools">
+            <div class="route-map-toolbar__bar">
+              <button
+                type="button"
+                id="toggle-stays"
+                class="route-stays-toggle"
+                aria-pressed="false"
+                title="Show verified stays on the map"
+              >
+                Stays
+              </button>
+              <button
+                type="button"
+                class="map-tools-toggle"
+                id="route-map-tools-toggle"
+                aria-expanded="false"
+                aria-controls="route-map-tools-body"
+                aria-label="Map view and slope legend"
+              >
+                <span class="map-tools-toggle__mode" id="route-map-tools-mode">2D</span>
+                <span class="map-tools-toggle__chevron" aria-hidden="true">▾</span>
+              </button>
+            </div>
             <div class="map-tools-body" id="route-map-tools-body" hidden>
-              <div class="segmented" role="group" aria-label="Basemap style">
-                <button type="button" id="basemap-editorial" aria-pressed="true">Editorial</button>
-                <button type="button" id="basemap-alpine" aria-pressed="false">Alpine 3D</button>
-                <button type="button" id="basemap-topo" aria-pressed="false">Topo</button>
+              <div class="segmented" role="group" aria-label="Terrain mode">
+                <button type="button" id="basemap-editorial" aria-pressed="true">2D</button>
+                <button type="button" id="basemap-alpine" aria-pressed="false">3D Terrain</button>
               </div>
-              <button type="button" id="toggle-stays" aria-pressed="false" title="Show verified stays on the map">Accommodations</button>
               <div class="slope-legend" id="slope-legend" hidden aria-label="Slope colour legend">
                 <span><i style="background:#1b4332"></i>gentle</span>
                 <span><i style="background:#f4a261"></i>moderate</span>

@@ -630,12 +630,13 @@ async function doInitMap(): Promise<void> {
 
   const setMode = async (id: BasemapId) => {
     if (!map || !mapApp) return;
-    alpineMode = id === "alpine";
-    document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", id === "editorial" ? "true" : "false");
-    document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", id === "alpine" ? "true" : "false");
-    document.querySelector("#basemap-topo")!.setAttribute("aria-pressed", id === "topo" ? "true" : "false");
-    routeMapTools?.setModeLabel(id === "alpine" ? "Alpine 3D" : id === "topo" ? "Topo" : "Editorial");
-    mapApp.setBasemap(map, id === "alpine" ? "alpine" : id);
+    // Route map exposes 2D | 3D Terrain only (same labels as Stage maps).
+    const next: BasemapId = id === "alpine" ? "alpine" : "editorial";
+    alpineMode = next === "alpine";
+    document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", next === "editorial" ? "true" : "false");
+    document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", next === "alpine" ? "true" : "false");
+    routeMapTools?.setModeLabel(next === "alpine" ? "3D" : "2D");
+    mapApp.setBasemap(map, next);
     map.once("style.load", async () => {
       await reapplyLayers();
       progressive?.destroy();
@@ -664,7 +665,6 @@ async function doInitMap(): Promise<void> {
 
   document.querySelector("#basemap-editorial")!.addEventListener("click", () => void setMode("editorial"));
   document.querySelector("#basemap-alpine")!.addEventListener("click", () => void setMode("alpine"));
-  document.querySelector("#basemap-topo")!.addEventListener("click", () => void setMode("topo"));
 }
 
 async function boot(): Promise<void> {

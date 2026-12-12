@@ -23,6 +23,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.7.2 Steep Slope Colours** | `v3.7.2-steep-slope-colours` | `afe227f` | Recalibrated hiking grade stops (steep from 9%/13%); slope colouring on by default in Editorial 2D + Alpine 3D; shared gentle/moderate/steep legend. |
 | **v3.7.3 Map Expand · Compact Attribution** | `v3.7.3-map-expand-and-compact-attribution` | `a0de115` | Full-screen Expand/Close on Stage/Route/Planner; attribution `(i)` collapsed by default; pin popup → stay card; collapsible 2D/3D+legend pill. |
 | **v3.8 Verified Booking Links** | `v3.8-verified-booking-links` | `0ffac4f` | Card-level Booking.com only for 87 verified property URLs (+2027 dates); 3 duplicate stays merged (554 total); strip raw `OSM tourism=` notes; Stage 8 QA. |
+| **v3.8.1 Route Map Stays Toggle** | `v3.8.1-route-map-stays-toggle` | _(this tag)_ | Route map: one-tap **Stays** pill + compact **2D ▾** (terrain + slope legend); remove user-facing `Editorial` label; mobile no-overlap QA. |
 
 ## Check out a version
 
@@ -50,6 +51,7 @@ git switch --detach v3.7.1-newman-letter-portrait
 git switch --detach v3.7.2-steep-slope-colours
 git switch --detach v3.7.3-map-expand-and-compact-attribution
 git switch --detach v3.8-verified-booking-links
+git switch --detach v3.8.1-route-map-stays-toggle
 
 # Return to main
 git switch main

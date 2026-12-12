@@ -747,6 +747,204 @@ async function runSuite() {
       }
     }
 
+    // v3.8.1: Route map Stays toggle + compact 2D▾ (no Editorial label)
+    {
+      logStep("Route map Stays toggle + 2D tools");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html?region=aosta`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const initial = await page.evaluate(() => {
+          const tools = document.querySelector("#route-map-tools");
+          const modeToggle = document.querySelector("#route-map-tools-toggle");
+          const stays = document.querySelector("#toggle-stays");
+          const body = document.querySelector("#route-map-tools-body");
+          const controlText = [
+            stays?.textContent || "",
+            modeToggle?.textContent || "",
+            body?.textContent || "",
+          ].join(" ");
+          return {
+            staysLabel: (stays?.textContent || "").trim(),
+            staysPressed: stays?.getAttribute("aria-pressed"),
+            modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
+            modeExpanded: modeToggle?.getAttribute("aria-expanded"),
+            toolsCollapsed: tools?.classList.contains("is-collapsed"),
+            bodyHidden: body?.hasAttribute("hidden"),
+            hasEditorial: /\bEditorial\b/i.test(controlText),
+            markers: document.querySelectorAll(".vf-stay-marker").length,
+          };
+        });
+        check("Route Stays pill label is Stays", initial.staysLabel === "Stays", initial.staysLabel);
+        check("Route Stays starts unpressed", initial.staysPressed === "false");
+        check("Route mode pill is 2D (not Editorial)", initial.modeLabel === "2D", initial.modeLabel);
+        check("Route 2D tools start collapsed", initial.toolsCollapsed && initial.modeExpanded === "false");
+        check("Route tools body starts hidden", initial.bodyHidden === true);
+        check("Route map controls have no Editorial label", !initial.hasEditorial);
+        check("Route stays markers hidden by default", initial.markers === 0);
+
+        await page.click("#toggle-stays");
+        await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
+        const staysOn = await page.evaluate(() => ({
+          pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
+          markers: document.querySelectorAll(".vf-stay-marker").length,
+        }));
+        check("Route Stays one-tap enables aria-pressed", staysOn.pressed === "true");
+        check("Route Stays one-tap shows markers", staysOn.markers > 0, String(staysOn.markers));
+
+        await page.click("#toggle-stays");
+        await page.waitForTimeout(200);
+        const staysOff = await page.evaluate(() => ({
+          pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
+          markers: document.querySelectorAll(".vf-stay-marker").length,
+        }));
+        check("Route Stays second tap clears aria-pressed", staysOff.pressed === "false");
+        check("Route Stays second tap hides markers", staysOff.markers === 0);
+
+        await page.click("#route-map-tools-toggle");
+        const expanded = await page.evaluate(() => {
+          const tools = document.querySelector("#route-map-tools");
+          const modeToggle = document.querySelector("#route-map-tools-toggle");
+          const body = document.querySelector("#route-map-tools-body");
+          const text = body?.textContent || "";
+          return {
+            open: tools?.classList.contains("is-open"),
+            collapsed: tools?.classList.contains("is-collapsed"),
+            aria: modeToggle?.getAttribute("aria-expanded"),
+            bodyHidden: body?.hasAttribute("hidden"),
+            has2d: /\b2D\b/.test(text),
+            has3d: /3D Terrain/i.test(text),
+            hasGentle: /gentle/i.test(text),
+            hasEditorial: /\bEditorial\b/i.test(text),
+          };
+        });
+        check(
+          "Route 2D▾ expands terrain + slope controls",
+          Boolean(
+            expanded.open &&
+              !expanded.collapsed &&
+              expanded.aria === "true" &&
+              !expanded.bodyHidden &&
+              expanded.has2d &&
+              expanded.has3d &&
+              expanded.hasGentle &&
+              !expanded.hasEditorial,
+          ),
+          JSON.stringify(expanded),
+        );
+
+        await page.click("#route-map-tools-toggle");
+        const collapsedAgain = await page.evaluate(() => ({
+          collapsed: document.querySelector("#route-map-tools")?.classList.contains("is-collapsed"),
+          aria: document.querySelector("#route-map-tools-toggle")?.getAttribute("aria-expanded"),
+          bodyHidden: document.querySelector("#route-map-tools-body")?.hasAttribute("hidden"),
+        }));
+        check(
+          "Route 2D▾ collapses again",
+          Boolean(collapsedAgain.collapsed && collapsedAgain.aria === "false" && collapsedAgain.bodyHidden),
+          JSON.stringify(collapsedAgain),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.8.1 mobile: Route Stays + 2D▾ no overlap at 390px
+    {
+      logStep("Route map mobile Stays/2D controls");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html?region=aosta`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const mobileCollapsed = await page.evaluate(() => {
+          const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
+          const tr = document.querySelector("#route-map-tools")?.getBoundingClientRect();
+          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
+          const mode = document.querySelector("#route-map-tools-toggle")?.getBoundingClientRect();
+          const overlap =
+            tl && tr
+              ? !(tl.right <= tr.left || tr.right <= tl.left || tl.bottom <= tr.top || tr.bottom <= tl.top)
+              : true;
+          return {
+            overlap,
+            staysW: stays?.width || 0,
+            modeW: mode?.width || 0,
+            trRight: tr?.right || 0,
+            vw: window.innerWidth,
+            modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
+            editorial: /\bEditorial\b/i.test(
+              `${document.querySelector("#toggle-stays")?.textContent || ""} ${
+                document.querySelector("#route-map-tools-toggle")?.textContent || ""
+              }`,
+            ),
+          };
+        });
+        check(
+          "mobile Route Stays/2D do not overlap zoom stack",
+          !mobileCollapsed.overlap,
+          JSON.stringify(mobileCollapsed),
+        );
+        check("mobile Route mode pill is 2D", mobileCollapsed.modeLabel === "2D");
+        check("mobile Route controls omit Editorial", !mobileCollapsed.editorial);
+        check(
+          "mobile Route tools stay within viewport",
+          mobileCollapsed.trRight <= mobileCollapsed.vw + 1,
+          JSON.stringify(mobileCollapsed),
+        );
+
+        await page.click("#route-map-tools-toggle");
+        await page.waitForTimeout(120);
+        const mobileOpen = await page.evaluate(() => {
+          const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
+          const tr = document.querySelector("#route-map-tools")?.getBoundingClientRect();
+          const overlap =
+            tl && tr
+              ? !(tl.right <= tr.left || tr.right <= tl.left || tl.bottom <= tr.top || tr.bottom <= tl.top)
+              : true;
+          return {
+            overlap,
+            aria: document.querySelector("#route-map-tools-toggle")?.getAttribute("aria-expanded"),
+            open: document.querySelector("#route-map-tools")?.classList.contains("is-open"),
+            trRight: tr?.right || 0,
+            vw: window.innerWidth,
+          };
+        });
+        check(
+          "mobile Route 2D▾ expands without overlapping zoom",
+          Boolean(mobileOpen.open && mobileOpen.aria === "true" && !mobileOpen.overlap),
+          JSON.stringify(mobileOpen),
+        );
+        check(
+          "mobile Route expanded tools within viewport",
+          mobileOpen.trRight <= mobileOpen.vw + 1,
+          JSON.stringify(mobileOpen),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     // Mobile Stage 5: controls don't overlap; expand works
     {
       logStep("Stage 5 mobile map controls");
