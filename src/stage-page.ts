@@ -207,9 +207,9 @@ function actionButtons(
   const pilgrim = isPilgrimStyle(stay.category);
   const bits: string[] = [];
   const bookingHref =
-    stay.booking_search_url && bookingDates
-      ? bookingUrlWithDates(stay.booking_search_url, bookingDates.checkin, bookingDates.checkout)
-      : stay.booking_search_url;
+    stay.booking_url && bookingDates
+      ? bookingUrlWithDates(stay.booking_url, bookingDates.checkin, bookingDates.checkout)
+      : stay.booking_url || "";
 
   if (pilgrim) {
     if (call) bits.push(`<a class="btn btn-primary" href="${call}">Call →</a>`);
@@ -232,7 +232,7 @@ function actionButtons(
     }
     if (bookingHref) {
       bits.push(
-        `<a class="btn btn-ghost" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+        `<a class="btn btn-ghost stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com →</a>`,
       );
     }
   } else {
@@ -243,7 +243,7 @@ function actionButtons(
     }
     if (bookingHref) {
       bits.push(
-        `<a class="btn btn-secondary" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+        `<a class="btn btn-secondary stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com →</a>`,
       );
     }
     if (call) bits.push(`<a class="btn btn-ghost" href="${call}">Call →</a>`);

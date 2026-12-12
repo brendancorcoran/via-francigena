@@ -33,7 +33,9 @@ export interface Stay {
   notes: string;
   opening_hours: string;
   photo_url?: string;
-  booking_search_url: string;
+  booking_search_url?: string;
+  /** Verified Booking.com property page — only render card Booking buttons when set. */
+  booking_url?: string;
   osm_url?: string;
   last_checked: string;
 }

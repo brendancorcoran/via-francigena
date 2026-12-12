@@ -75,14 +75,34 @@ function assertServiceWorkerBuildStamp() {
 }
 
 /** v3.7 accommodations merge + Booking.com date prefill invariants. */
-function assertV37AccommodationsData() {
+function assertV38AccommodationsData() {
   const accPath = join(root, "dist/data/accommodations.json");
   check("dist/data/accommodations.json present", existsSync(accPath));
   if (!existsSync(accPath)) return;
   const raw = readFileSync(accPath, "utf8");
   const data = JSON.parse(raw);
   const stays = data.accommodations || [];
-  check("v3.7 stay count ≥ 550", stays.length >= 550, String(stays.length));
+  check("v3.8 stay count is 554", stays.length === 554, String(stays.length));
+  const withBooking = stays.filter((s) => s.booking_url);
+  const uniqueBooking = new Set(withBooking.map((s) => s.booking_url));
+  check("v3.8 verified booking_url count is 87", withBooking.length === 87, String(withBooking.length));
+  check(
+    "v3.8 unique booking property URLs is 87",
+    uniqueBooking.size === 87,
+    String(uniqueBooking.size),
+  );
+  check(
+    "all booking_url values are /hotel/ property pages",
+    withBooking.every((s) => /booking\.com\/hotel\//i.test(s.booking_url || "")),
+  );
+  check(
+    "duplicate stays removed (vf-480/438/546)",
+    !stays.some((s) => ["vf-480", "vf-438", "vf-546"].includes(s.id)),
+  );
+  check(
+    "notes have no raw OSM tourism=/tag dumps",
+    !stays.some((s) => /\bOSM\s+[\w:]+=/i.test(s.notes || "")),
+  );
   check(
     "Stage 5 includes Great St Bernard Hospice",
     stays.some(
@@ -99,6 +119,12 @@ function assertV37AccommodationsData() {
     "vf-294 renamed Istituto Suore",
     /Istituto Suore SS\.?\s*Sacramento/i.test(stays.find((s) => s.id === "vf-294")?.name || ""),
   );
+  check(
+    "vf-510 has au-coin-du-chateau booking_url",
+    /au-coin-du-chateau\.html/i.test(stays.find((s) => s.id === "vf-510")?.booking_url || ""),
+  );
+  check("vf-060 has no booking_url", !stays.find((s) => s.id === "vf-060")?.booking_url);
+  check("vf-064 has no booking_url", !stays.find((s) => s.id === "vf-064")?.booking_url);
 }
 
 function check(name, ok, detail = "") {
@@ -402,7 +428,7 @@ async function runSuite() {
   logStep(`Start (CI=${CI})`);
   await ensureBuild();
   assertServiceWorkerBuildStamp();
-  assertV37AccommodationsData();
+  assertV38AccommodationsData();
   const server = await startStaticServer();
 
   const browser = await chromium.launch({
@@ -454,6 +480,15 @@ async function runSuite() {
           "Stage 5 Booking.com links include checkout=2027-",
           bookingHrefs.every((h) => /[?&]checkout=2027-/.test(h)),
           bookingHrefs.slice(0, 2).join(" | "),
+        );
+        const cardBookingHrefs = await page.$$eval("#stage-stay .stay-card a[href*='booking.com']", (els) =>
+          els.map((a) => a.href),
+        );
+        check(
+          "Stage 5 card Booking.com links are property pages (not searchresults)",
+          cardBookingHrefs.length > 0 &&
+            cardBookingHrefs.every((h) => /booking\.com\/hotel\//i.test(h) && !/searchresults\.html/i.test(h)),
+          cardBookingHrefs.slice(0, 2).join(" | "),
         );
 
         const badgeText = await page.$$eval("#stage-stay .stay-badge", (els) =>
@@ -622,6 +657,90 @@ async function runSuite() {
           "Stage 5 View details closes expand and flashes card",
           Boolean(afterJump.card && afterJump.flash && !afterJump.expanded && !afterJump.bodyLock),
           JSON.stringify({ jumpId, ...afterJump }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.8: Châtillon (Stage 8) verified booking links + OSM note cleanup
+    {
+      logStep("Stage 8 verified Booking.com links + OSM notes");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=8`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const chatillon = await page.evaluate(() => {
+          const cardLinks = (id) => {
+            const card = document.getElementById(`stay-${id}`);
+            if (!card) return { missing: true, booking: [] };
+            return {
+              missing: false,
+              text: card.innerText || "",
+              booking: [...card.querySelectorAll('a[href*="booking.com"]')].map((a) => a.href),
+            };
+          };
+          const browse = document.querySelector('#stay-booking-browse a[href*="booking.com"]');
+          return {
+            vf060: cardLinks("vf-060"),
+            vf064: cardLinks("vf-064"),
+            vf510: cardLinks("vf-510"),
+            browseHref: browse?.href || "",
+            browseText: browse?.textContent || "",
+            osmTourism: [...document.querySelectorAll("#stage-stay .stay-card")].some((c) =>
+              /OSM\s+tourism=/i.test(c.innerText || ""),
+            ),
+            anyCardSearchresults: [...document.querySelectorAll("#stage-stay .stay-card a[href*='booking.com']")].some(
+              (a) => /searchresults\.html/i.test(a.href),
+            ),
+          };
+        });
+
+        check("Stage 8 lists Hotel Le Verger (vf-060)", !chatillon.vf060.missing);
+        check(
+          "vf-060 has no card-level Booking.com link",
+          !chatillon.vf060.missing && chatillon.vf060.booking.length === 0,
+          chatillon.vf060.booking.join(" | "),
+        );
+        check("Stage 8 lists Convento Cappuccini (vf-064)", !chatillon.vf064.missing);
+        check(
+          "vf-064 has no card-level Booking.com link",
+          !chatillon.vf064.missing && chatillon.vf064.booking.length === 0,
+          chatillon.vf064.booking.join(" | "),
+        );
+        check("Stage 8 lists B&B Au Coin du Château (vf-510)", !chatillon.vf510.missing);
+        check(
+          "vf-510 has direct au-coin-du-chateau Booking.com property link",
+          chatillon.vf510.booking.some(
+            (h) =>
+              /booking\.com\/hotel\/it\/au-coin-du-chateau\.html/i.test(h) &&
+              /[?&]checkin=2027-/.test(h) &&
+              /[?&]checkout=2027-/.test(h),
+          ),
+          chatillon.vf510.booking.join(" | "),
+        );
+        check(
+          "Stage 8 town Browse Booking.com button present with 2027 dates",
+          /Browse all stays in Châtillon on Booking\.com/i.test(chatillon.browseText) &&
+            /searchresults\.html/i.test(chatillon.browseHref) &&
+            /[?&]checkin=2027-/.test(chatillon.browseHref) &&
+            /[?&]checkout=2027-/.test(chatillon.browseHref),
+          `${chatillon.browseText} | ${chatillon.browseHref}`,
+        );
+        check("Stage 8 cards have no OSM tourism= text", !chatillon.osmTourism);
+        check(
+          "Stage 8 card Booking.com links never use searchresults.html",
+          !chatillon.anyCardSearchresults,
         );
       } finally {
         await context.close();

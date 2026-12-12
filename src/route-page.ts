@@ -330,6 +330,7 @@ function stayPopupHtml(
   stay: Stay,
   categoryLabel: (c: Stay["category"]) => string,
   distanceLabel: (m: number | null | undefined) => string,
+  bookingHref: string,
 ): string {
   const stageId = stay.primary_stage || stay.stage_ids[0] || "";
   const cardHref = `./stage.html?id=${encodeURIComponent(stageId)}#stay-${encodeURIComponent(stay.id)}`;
@@ -339,19 +340,27 @@ function stayPopupHtml(
              <a class="stay-jump-card" href="${cardHref}">View details →</a>
              <a href="./stage.html?id=${encodeURIComponent(stageId)}">Open stage</a>
              ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
-             ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
+             ${bookingHref ? `<a class="stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
            </div>`;
 }
 
 async function openStayPopup(stay: Stay, opts: { fly?: boolean } = {}): Promise<void> {
   const { fly = true } = opts;
   if (!map || !PopupCtor || stay.lat == null || stay.lon == null) return;
-  const { categoryLabel, distanceLabel } = await import("./lib/accommodations");
+  const { categoryLabel, distanceLabel, bookingUrlWithDates, stageBookingDates } = await import(
+    "./lib/accommodations"
+  );
+  const stageId = stay.primary_stage || stay.stage_ids[0] || "";
+  const dates = stageId ? stageBookingDates(stages, String(stageId)) : null;
+  const bookingHref =
+    stay.booking_url && dates
+      ? bookingUrlWithDates(stay.booking_url, dates.checkin, dates.checkout)
+      : stay.booking_url || "";
   activeStayId = stay.id;
   stayPopup?.remove();
   stayPopup = new PopupCtor({ offset: 16, maxWidth: "280px" })
     .setLngLat([stay.lon, stay.lat])
-    .setHTML(stayPopupHtml(stay, categoryLabel, distanceLabel))
+    .setHTML(stayPopupHtml(stay, categoryLabel, distanceLabel, bookingHref))
     .addTo(map);
   if (fly) {
     map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
