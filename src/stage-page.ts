@@ -363,10 +363,12 @@ async function boot(): Promise<void> {
     zoom: stage.rest ? 12 : 10.5,
   };
 
-  // Parallel data — render photo/stays before downloading MapLibre so LCP wins bandwidth.
-  const [imageBundle, staysAll, featureEarly] = await Promise.all([imagesP, staysP, geoP]);
+  // Paint stage photo as soon as the slim image bundle arrives — do not wait on the
+  // ~850KB accommodations.json (or map tiles) for LCP.
+  const imageBundle = await imagesP;
   renderStagePhotoFromBundle(stage, imageBundle);
 
+  const [staysAll, featureEarly] = await Promise.all([staysP, geoP]);
   const allStays = staysForStage(staysAll, String(stage.id));
   const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));

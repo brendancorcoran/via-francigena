@@ -47,6 +47,10 @@ function assertServiceWorkerBuildStamp() {
       /vf-map-tiles/i.test(sw) &&
       /CacheFirst/i.test(sw),
   );
+  check(
+    "SW CacheFirst for Google Fonts",
+    /vf-google-fonts/i.test(sw) && /fonts\.googleapis\.com/i.test(sw),
+  );
   check("SW skipWaiting / clientsClaim", /skipWaiting/i.test(sw) && /clientsClaim/i.test(sw));
   if (existsSync(buildIdPath)) {
     const buildId = readFileSync(buildIdPath, "utf8").trim();
@@ -110,6 +114,29 @@ function assertServiceWorkerBuildStamp() {
 
   const newmanPath = join(root, "dist/images/newman-portrait.jpg");
   check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
+
+  // v3.13.1: Google Fonts must not render-block; stage must not preload 850KB accommodations.json.
+  for (const page of ["index.html", "stage.html", "route.html"]) {
+    const htmlPath = join(root, "dist", page);
+    if (!existsSync(htmlPath)) continue;
+    const html = readFileSync(htmlPath, "utf8");
+    check(
+      `${page} fonts load non-blocking (media=print onload)`,
+      /fonts\.googleapis\.com\/css2\?[^"']+["'][^>]*media=["']print["']/i.test(html) ||
+        /media=["']print["'][^>]*fonts\.googleapis\.com\/css2/i.test(html),
+    );
+    check(
+      `${page} does not use two render-blocking Google Font stylesheets`,
+      !(html.match(/fonts\.googleapis\.com\/css2[^>]+rel=["']stylesheet["']/gi) || []).length ||
+        /media=["']print["']/i.test(html),
+    );
+  }
+  const stageHtml = readFileSync(join(root, "dist/stage.html"), "utf8");
+  check(
+    "stage.html does not preload accommodations.json",
+    !/rel=["']preload["'][^>]+accommodations\.json/i.test(stageHtml) &&
+      !/accommodations\.json[^>]+rel=["']preload["']/i.test(stageHtml),
+  );
 }
 
 /** v3.7 accommodations merge + Booking.com date prefill invariants. */

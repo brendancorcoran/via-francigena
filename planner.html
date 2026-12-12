@@ -15,8 +15,18 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      />
+    </noscript>
     <!-- Critical layout reserves (before module CSS) to keep mobile CLS ≤ 0.20 -->
     <style>
       .page-splash { min-height: 12.25rem; }

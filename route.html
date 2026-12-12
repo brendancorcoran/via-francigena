@@ -16,8 +16,18 @@
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/geojson/stages-overview.geojson" as="fetch" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      />
+    </noscript>
     <!-- Critical layout reserves before module CSS (must match map.css mobile rules). -->
     <style>
       .page-splash--compact { min-height: 0; }

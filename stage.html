@@ -16,9 +16,19 @@
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/stage-images-bundle.json" as="fetch" crossorigin />
-    <link rel="preload" href="./data/accommodations.json" as="fetch" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
+    <!-- accommodations.json (~850KB) is fetched in JS after splash paint — do not preload. -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="app-chrome-header"></div>

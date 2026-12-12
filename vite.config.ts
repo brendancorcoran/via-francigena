@@ -169,6 +169,17 @@ export default defineConfig({
             },
           },
           {
+            // Cache Google Fonts CSS + woff2 so refresh never waits on fonts.googleapis.com.
+            urlPattern: ({ url }) =>
+              url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com",
+            handler: "CacheFirst",
+            options: {
+              cacheName: "vf-google-fonts",
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             urlPattern: ({ url }) =>
               /arcgisonline\.com|tile\.opentopomap\.org|openfreemap\.org|openstreetmap\.org|amazonaws\.com\/elevation-tiles-prod/.test(
                 url.hostname + url.pathname,

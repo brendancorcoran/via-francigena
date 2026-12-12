@@ -33,11 +33,11 @@ async function initGallery(): Promise<void> {
   const heroes = await getHeroStrip();
   track.innerHTML = heroes
     .map((img, i) => {
-      const eager = i < 2;
+      const eager = i === 0;
       const src = imageUrl(img.local_url || img.thumb_url, 640);
       return `
       <a class="photo-scroller__card" href="./stage.html?id=${img.stage_number}">
-        <img src="${escapeHtml(src)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width || 640}" height="${img.height || 360}" loading="${eager ? "eager" : "lazy"}" decoding="async"${eager && i === 0 ? ' fetchpriority="high"' : ""} />
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width || 640}" height="${img.height || 360}" loading="${eager ? "eager" : "lazy"}" decoding="async"${eager ? ' fetchpriority="high"' : ""} />
         <span class="cap">Stage ${img.stage_number} · ${escapeHtml(img.landmark_name)}${img.town ? `, ${escapeHtml(img.town)}` : ""}</span>
       </a>`;
     })
