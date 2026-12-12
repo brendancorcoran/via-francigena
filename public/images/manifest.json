@@ -1,0 +1,831 @@
+{
+  "generated": "2026-12-12",
+  "source": "Wikimedia Commons 1280px thumbnails fetched from the live hero-strip-v2.json / stage-images-bundle.json thumb_url values; re-encoded locally as progressive JPEG quality 82",
+  "deploy_target": "public/images/",
+  "hero": {
+    "1": {
+      "path": "images/hero/stage-01.jpg",
+      "width": 640,
+      "height": 360,
+      "bytes": 67644,
+      "kb": 66.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%27Aigle_et_vignes,_Vaud.jpg",
+      "landmark_name": "Château d'Aigle and Rhône Valley vineyards",
+      "town": "Aigle"
+    },
+    "4": {
+      "path": "images/hero/stage-04.jpg",
+      "width": 640,
+      "height": 480,
+      "bytes": 80093,
+      "kb": 78.2,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pointe_de_Dr%C3%B4ne_Bergsicht.jpg",
+      "landmark_name": "Pointe de Drône, Val d'Entremont",
+      "town": "Bourg-Saint-Pierre"
+    },
+    "5": {
+      "path": "images/hero/stage-05.jpg",
+      "width": 640,
+      "height": 426,
+      "bytes": 58284,
+      "kb": 56.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:2017_07_29_-_hospiz.jpg",
+      "landmark_name": "Great St Bernard Hospice and mountain lake",
+      "town": "Col du Grand-Saint-Bernard"
+    },
+    "6": {
+      "path": "images/hero/stage-06.jpg",
+      "width": 640,
+      "height": 480,
+      "bytes": 76927,
+      "kb": 75.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Valle_d%27Aosta_Grand-St.-Bernard_01.JPG",
+      "landmark_name": "Aosta Valley Alpine descent",
+      "town": "Etroubles"
+    },
+    "10": {
+      "path": "images/hero/stage-10.jpg",
+      "width": 640,
+      "height": 360,
+      "bytes": 40011,
+      "kb": 39.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Linux_Day_Ivrea_2021_-_lunch_break_07.jpg",
+      "landmark_name": "Dora Baltea river, Ivrea",
+      "town": "Ivrea"
+    },
+    "18": {
+      "path": "images/hero/stage-18.jpg",
+      "width": 640,
+      "height": 352,
+      "bytes": 38384,
+      "kb": 37.5,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg",
+      "landmark_name": "Certosa di Pavia monastery",
+      "town": "Pavia"
+    },
+    "26": {
+      "path": "images/hero/stage-26.jpg",
+      "width": 640,
+      "height": 480,
+      "bytes": 60362,
+      "kb": 58.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg",
+      "landmark_name": "Passo della Cisa, Apennines",
+      "town": "Cisa Pass"
+    },
+    "29": {
+      "path": "images/hero/stage-29.jpg",
+      "width": 640,
+      "height": 480,
+      "bytes": 72637,
+      "kb": 70.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Vetta_del_Monte_Matanna.jpg",
+      "landmark_name": "Apuan Alps from Monte Matanna",
+      "town": "Massa"
+    },
+    "36": {
+      "path": "images/hero/stage-36.jpg",
+      "width": 640,
+      "height": 426,
+      "bytes": 70161,
+      "kb": 68.5,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_San_Gimignano.jpg",
+      "landmark_name": "Towers of San Gimignano above the Tuscan hills",
+      "town": "San Gimignano"
+    },
+    "38": {
+      "path": "images/hero/stage-38.jpg",
+      "width": 640,
+      "height": 426,
+      "bytes": 70738,
+      "kb": 69.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_Siena_-_55498967390.jpg",
+      "landmark_name": "Siena Cathedral (Duomo di Siena)",
+      "town": "Siena"
+    },
+    "40": {
+      "path": "images/hero/stage-40.jpg",
+      "width": 640,
+      "height": 480,
+      "bytes": 69299,
+      "kb": 67.7,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Val_D_Orcia_In_Autumn_(179351679).jpeg",
+      "landmark_name": "Val d'Orcia cypress trail",
+      "town": "San Quirico d'Orcia"
+    },
+    "50": {
+      "path": "images/hero/stage-50.jpg",
+      "width": 640,
+      "height": 182,
+      "bytes": 25989,
+      "kb": 25.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pano-P7264747-P7264763_(3189867).jpg",
+      "landmark_name": "St Peter's Square and Basilica, Vatican City",
+      "town": "Rome"
+    }
+  },
+  "stages": {
+    "1": {
+      "path": "images/stages/stage-01.jpg",
+      "width": 960,
+      "height": 540,
+      "bytes": 160379,
+      "kb": 156.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%27Aigle_et_vignes,_Vaud.jpg",
+      "landmark_name": "Château d'Aigle and Rhône Valley vineyards",
+      "town": "Aigle"
+    },
+    "2": {
+      "path": "images/stages/stage-02.jpg",
+      "width": 960,
+      "height": 576,
+      "bytes": 152643,
+      "kb": 149.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:View_of_Martigny_(1).jpg",
+      "landmark_name": "Martigny",
+      "town": "Martigny"
+    },
+    "3": {
+      "path": "images/stages/stage-03.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 159572,
+      "kb": 155.8,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Orsieres,_Switzerland.jpg",
+      "landmark_name": "Orsières",
+      "town": "Orsières"
+    },
+    "4": {
+      "path": "images/stages/stage-04.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 191048,
+      "kb": 186.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pointe_de_Dr%C3%B4ne_Bergsicht.jpg",
+      "landmark_name": "Pointe de Drône, Val d'Entremont",
+      "town": "Bourg-Saint-Pierre"
+    },
+    "5": {
+      "path": "images/stages/stage-05.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 133411,
+      "kb": 130.3,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:2017_07_29_-_hospiz.jpg",
+      "landmark_name": "Great St Bernard Hospice and mountain lake",
+      "town": "Col du Grand-Saint-Bernard"
+    },
+    "6": {
+      "path": "images/stages/stage-06.jpg",
+      "width": 960,
+      "height": 721,
+      "bytes": 182933,
+      "kb": 178.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Valle_d%27Aosta_Grand-St.-Bernard_01.JPG",
+      "landmark_name": "Aosta Valley Alpine descent",
+      "town": "Etroubles"
+    },
+    "7": {
+      "path": "images/stages/stage-07.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 163781,
+      "kb": 159.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Aosta_-_Cattedrale_di_Aosta_(17_August_2025).jpeg",
+      "landmark_name": "Aosta Cathedral",
+      "town": "Aosta"
+    },
+    "8": {
+      "path": "images/stages/stage-08.jpg",
+      "width": 960,
+      "height": 718,
+      "bytes": 189399,
+      "kb": 185.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_Saint-Vincent_e_Ch%C3%A2tillon.JPG",
+      "landmark_name": "Châtillon",
+      "town": "Châtillon"
+    },
+    "9": {
+      "path": "images/stages/stage-09.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 199728,
+      "kb": 195.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:CastelloDiVerresJuly292023_05.jpg",
+      "landmark_name": "Verrès and its castle",
+      "town": "Verrès"
+    },
+    "10": {
+      "path": "images/stages/stage-10.jpg",
+      "width": 960,
+      "height": 539,
+      "bytes": 95621,
+      "kb": 93.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Linux_Day_Ivrea_2021_-_lunch_break_07.jpg",
+      "landmark_name": "Dora Baltea river, Ivrea",
+      "town": "Ivrea"
+    },
+    "11": {
+      "path": "images/stages/stage-11.jpg",
+      "width": 960,
+      "height": 714,
+      "bytes": 116311,
+      "kb": 113.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_Ivrea-1.jpg",
+      "landmark_name": "Ivrea Cathedral",
+      "town": "Ivrea"
+    },
+    "12": {
+      "path": "images/stages/stage-12.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 207764,
+      "kb": 202.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Lago_di_Viverone-panorama13.jpg",
+      "landmark_name": "Viverone",
+      "town": "Viverone"
+    },
+    "13": {
+      "path": "images/stages/stage-13.jpg",
+      "width": 960,
+      "height": 516,
+      "bytes": 148035,
+      "kb": 144.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Santhi%C3%A0,_chiesa_antica_di_San_Grato.jpg",
+      "landmark_name": "Church of San Grato, Santhià",
+      "town": "Santhià"
+    },
+    "14": {
+      "path": "images/stages/stage-14.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 103019,
+      "kb": 100.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Sant%27Andrea_(Vercelli)_46.jpg",
+      "landmark_name": "Basilica of Sant'Andrea, Vercelli",
+      "town": "Vercelli"
+    },
+    "15": {
+      "path": "images/stages/stage-15.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 152488,
+      "kb": 148.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Robbio_(PV)_-_chiesa_di_Santo_Stefano_-_facciata_-_01.jpg",
+      "landmark_name": "Church of Santo Stefano, Robbio",
+      "town": "Robbio"
+    },
+    "16": {
+      "path": "images/stages/stage-16.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 181659,
+      "kb": 177.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Mortara_Municipio.jpg",
+      "landmark_name": "Mortara town hall",
+      "town": "Mortara"
+    },
+    "17": {
+      "path": "images/stages/stage-17.jpg",
+      "width": 960,
+      "height": 934,
+      "bytes": 157379,
+      "kb": 153.7,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Garlasco_-_chiesa_di_Santa_Maria_Assunta.jpg",
+      "landmark_name": "Garlasco church",
+      "town": "Garlasco"
+    },
+    "18": {
+      "path": "images/stages/stage-18.jpg",
+      "width": 960,
+      "height": 529,
+      "bytes": 83395,
+      "kb": 81.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg",
+      "landmark_name": "Certosa di Pavia monastery",
+      "town": "Pavia"
+    },
+    "19": {
+      "path": "images/stages/stage-19.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 233496,
+      "kb": 228.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Belgioioso5_castello.jpg",
+      "landmark_name": "Belgioioso Castle",
+      "town": "Santa Cristina e Bissone"
+    },
+    "20": {
+      "path": "images/stages/stage-20.jpg",
+      "width": 960,
+      "height": 681,
+      "bytes": 123590,
+      "kb": 120.7,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Orio_Litta_-_Villa_Litta_Carini_-_2025-09-30_16-40-43_001.jpg",
+      "landmark_name": "Villa Litta, Orio Litta",
+      "town": "Orio Litta"
+    },
+    "21": {
+      "path": "images/stages/stage-21.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 139484,
+      "kb": 136.2,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_(Piacenza),_facciata_03.jpg",
+      "landmark_name": "Piacenza Cathedral",
+      "town": "Piacenza"
+    },
+    "22": {
+      "path": "images/stages/stage-22.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 129064,
+      "kb": 126.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Collegiata_Fiorenzuola_d%27_Arda.jpg",
+      "landmark_name": "Collegiate church of San Fiorenzo",
+      "town": "Fiorenzuola d'Arda"
+    },
+    "23": {
+      "path": "images/stages/stage-23.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 148836,
+      "kb": 145.3,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_(Fidenza)_-_facciata_2_2022-07-18.jpg",
+      "landmark_name": "Fidenza Cathedral",
+      "town": "Fidenza"
+    },
+    "24": {
+      "path": "images/stages/stage-24.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 169552,
+      "kb": 165.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pieve_di_Santa_Maria_Assunta_(Fornovo_di_Taro)_-_facciata_1_2022-05-17.jpg",
+      "landmark_name": "Fornovo Pieve di Santa Maria Assunta",
+      "town": "Fornovo di Taro"
+    },
+    "25": {
+      "path": "images/stages/stage-25.jpg",
+      "width": 960,
+      "height": 713,
+      "bytes": 187926,
+      "kb": 183.5,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_dell%27Assunzione_di_Maria_Vergine_(Cassio,_Terenzo)_-_lato_nord_2022-05-20.jpg",
+      "landmark_name": "Church of the Assumption, Cassio",
+      "town": "Cassio"
+    },
+    "26": {
+      "path": "images/stages/stage-26.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 140318,
+      "kb": 137.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg",
+      "landmark_name": "Passo della Cisa, Apennines",
+      "town": "Cisa Pass"
+    },
+    "27": {
+      "path": "images/stages/stage-27.jpg",
+      "width": 960,
+      "height": 752,
+      "bytes": 145333,
+      "kb": 141.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pontremoli,_concattedrale_di_Santa_Maria_del_Popolo_02.jpg",
+      "landmark_name": "Pontremoli Cathedral",
+      "town": "Pontremoli"
+    },
+    "28": {
+      "path": "images/stages/stage-28.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 93227,
+      "kb": 91.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Aulla-abbazia_di_san_caprasio-complesso1.jpg",
+      "landmark_name": "Aulla church",
+      "town": "Aulla"
+    },
+    "29": {
+      "path": "images/stages/stage-29.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 166475,
+      "kb": 162.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Vetta_del_Monte_Matanna.jpg",
+      "landmark_name": "Apuan Alps from Monte Matanna",
+      "town": "Massa"
+    },
+    "30": {
+      "path": "images/stages/stage-30.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 200291,
+      "kb": 195.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Massa_-_Duomo_di_Massa_-_2023-09-24_14-17-15_005.jpg",
+      "landmark_name": "Massa Cathedral",
+      "town": "Massa"
+    },
+    "31": {
+      "path": "images/stages/stage-31.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 164275,
+      "kb": 160.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Camaiore-badia_san_pietro-complesso_esterno1.jpg",
+      "landmark_name": "Badia di San Pietro, Camaiore",
+      "town": "Camaiore"
+    },
+    "32": {
+      "path": "images/stages/stage-32.jpg",
+      "width": 960,
+      "height": 749,
+      "bytes": 162830,
+      "kb": 159.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Lucca_-_Cattedrale_di_San_Martino_-_Backside.jpg",
+      "landmark_name": "Lucca Cathedral",
+      "town": "Lucca"
+    },
+    "33": {
+      "path": "images/stages/stage-33.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 119898,
+      "kb": 117.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Altopascio-chiesa_san_jacopo_maggiore1.jpg",
+      "landmark_name": "Altopascio church",
+      "town": "Altopascio"
+    },
+    "34": {
+      "path": "images/stages/stage-34.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 135651,
+      "kb": 132.5,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_san_miniato,_ext._01.JPG",
+      "landmark_name": "San Miniato Cathedral",
+      "town": "San Miniato"
+    },
+    "35": {
+      "path": "images/stages/stage-35.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 160320,
+      "kb": 156.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Gambassi_Terme,_Chiesa_di_Cristo_Re_01.JPG",
+      "landmark_name": "Gambassi Terme church",
+      "town": "Gambassi Terme"
+    },
+    "36": {
+      "path": "images/stages/stage-36.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 156780,
+      "kb": 153.1,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_San_Gimignano.jpg",
+      "landmark_name": "Towers of San Gimignano above the Tuscan hills",
+      "town": "San Gimignano"
+    },
+    "37": {
+      "path": "images/stages/stage-37.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 144555,
+      "kb": 141.2,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Santa_Maria,_Monteriggioni.jpg",
+      "landmark_name": "Santa Maria Assunta, Monteriggioni",
+      "town": "Monteriggioni"
+    },
+    "38": {
+      "path": "images/stages/stage-38.jpg",
+      "width": 960,
+      "height": 639,
+      "bytes": 158746,
+      "kb": 155.0,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_Siena_-_55498967390.jpg",
+      "landmark_name": "Siena Cathedral (Duomo di Siena)",
+      "town": "Siena"
+    },
+    "39": {
+      "path": "images/stages/stage-39.jpg",
+      "width": 960,
+      "height": 640,
+      "bytes": 105161,
+      "kb": 102.7,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:MonteroniDArbiaPontedArbiaPanorama1.jpg",
+      "landmark_name": "Ponte d'Arbia and the Sienese countryside",
+      "town": "Ponte d'Arbia"
+    },
+    "40": {
+      "path": "images/stages/stage-40.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 159059,
+      "kb": 155.3,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Val_D_Orcia_In_Autumn_(179351679).jpeg",
+      "landmark_name": "Val d'Orcia cypress trail",
+      "town": "San Quirico d'Orcia"
+    },
+    "41": {
+      "path": "images/stages/stage-41.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 261894,
+      "kb": 255.8,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_San_Pietro_%E2%80%93_Radicofani.jpg",
+      "landmark_name": "Radicofani church",
+      "town": "Radicofani"
+    },
+    "42": {
+      "path": "images/stages/stage-42.jpg",
+      "width": 960,
+      "height": 718,
+      "bytes": 188282,
+      "kb": 183.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Acquapendente_-_Comune_di_Acquapendente_-_2023-09-28_23-20-31_001.jpg",
+      "landmark_name": "Acquapendente",
+      "town": "Acquapendente"
+    },
+    "43": {
+      "path": "images/stages/stage-43.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 155199,
+      "kb": 151.6,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Bolsena-chiesa_santa_cristina3.jpg",
+      "landmark_name": "Basilica of Santa Cristina, Bolsena",
+      "town": "Bolsena"
+    },
+    "44": {
+      "path": "images/stages/stage-44.jpg",
+      "width": 960,
+      "height": 677,
+      "bytes": 168357,
+      "kb": 164.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Est_est_est_Montefiascone.jpg",
+      "landmark_name": "Cathedral of Santa Margherita, Montefiascone",
+      "town": "Montefiascone"
+    },
+    "45": {
+      "path": "images/stages/stage-45.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 142564,
+      "kb": 139.2,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:061_Cattedrale_di_San_Lorenzo,_Piazza_San_Lorenzo_(Viterbo).jpg",
+      "landmark_name": "Viterbo Cathedral",
+      "town": "Viterbo"
+    },
+    "46": {
+      "path": "images/stages/stage-46.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 91582,
+      "kb": 89.4,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Vetralla_-_S._Francesco_facciata.JPG",
+      "landmark_name": "Church of San Francesco, Vetralla",
+      "town": "Vetralla"
+    },
+    "47": {
+      "path": "images/stages/stage-47.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 150989,
+      "kb": 147.5,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Sutri_with_Cathedral_Santa_Maria_Assunta.jpg",
+      "landmark_name": "Sutri Cathedral",
+      "town": "Sutri"
+    },
+    "48": {
+      "path": "images/stages/stage-48.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 137149,
+      "kb": 133.9,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Campagnano_ed_il_Campanile_del_Duomo_di_San_Giovanni_Battista.jpg",
+      "landmark_name": "Duomo di San Giovanni Battista, Campagnano di Roma",
+      "town": "Campagnano di Roma"
+    },
+    "49": {
+      "path": "images/stages/stage-49.jpg",
+      "width": 960,
+      "height": 720,
+      "bytes": 96546,
+      "kb": 94.3,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:La_Storta_(Roma)_-_Sacri_Cuori_di_Ges%C3%B9_e_Maria_1.JPG",
+      "landmark_name": "Sacri Cuori di Gesù e Maria, La Storta",
+      "town": "La Storta"
+    },
+    "50": {
+      "path": "images/stages/stage-50.jpg",
+      "width": 1280,
+      "height": 363,
+      "bytes": 111408,
+      "kb": 108.8,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Pano-P7264747-P7264763_(3189867).jpg",
+      "landmark_name": "St Peter's Square and Basilica, Vatican City",
+      "town": "Rome"
+    }
+  },
+  "by_stage": {
+    "1": {
+      "hero": "images/hero/stage-01.jpg",
+      "stage": "images/stages/stage-01.jpg"
+    },
+    "2": {
+      "hero": null,
+      "stage": "images/stages/stage-02.jpg"
+    },
+    "3": {
+      "hero": null,
+      "stage": "images/stages/stage-03.jpg"
+    },
+    "4": {
+      "hero": "images/hero/stage-04.jpg",
+      "stage": "images/stages/stage-04.jpg"
+    },
+    "5": {
+      "hero": "images/hero/stage-05.jpg",
+      "stage": "images/stages/stage-05.jpg"
+    },
+    "6": {
+      "hero": "images/hero/stage-06.jpg",
+      "stage": "images/stages/stage-06.jpg"
+    },
+    "7": {
+      "hero": null,
+      "stage": "images/stages/stage-07.jpg"
+    },
+    "8": {
+      "hero": null,
+      "stage": "images/stages/stage-08.jpg"
+    },
+    "9": {
+      "hero": null,
+      "stage": "images/stages/stage-09.jpg"
+    },
+    "10": {
+      "hero": "images/hero/stage-10.jpg",
+      "stage": "images/stages/stage-10.jpg"
+    },
+    "11": {
+      "hero": null,
+      "stage": "images/stages/stage-11.jpg"
+    },
+    "12": {
+      "hero": null,
+      "stage": "images/stages/stage-12.jpg"
+    },
+    "13": {
+      "hero": null,
+      "stage": "images/stages/stage-13.jpg"
+    },
+    "14": {
+      "hero": null,
+      "stage": "images/stages/stage-14.jpg"
+    },
+    "15": {
+      "hero": null,
+      "stage": "images/stages/stage-15.jpg"
+    },
+    "16": {
+      "hero": null,
+      "stage": "images/stages/stage-16.jpg"
+    },
+    "17": {
+      "hero": null,
+      "stage": "images/stages/stage-17.jpg"
+    },
+    "18": {
+      "hero": "images/hero/stage-18.jpg",
+      "stage": "images/stages/stage-18.jpg"
+    },
+    "19": {
+      "hero": null,
+      "stage": "images/stages/stage-19.jpg"
+    },
+    "20": {
+      "hero": null,
+      "stage": "images/stages/stage-20.jpg"
+    },
+    "21": {
+      "hero": null,
+      "stage": "images/stages/stage-21.jpg"
+    },
+    "22": {
+      "hero": null,
+      "stage": "images/stages/stage-22.jpg"
+    },
+    "23": {
+      "hero": null,
+      "stage": "images/stages/stage-23.jpg"
+    },
+    "24": {
+      "hero": null,
+      "stage": "images/stages/stage-24.jpg"
+    },
+    "25": {
+      "hero": null,
+      "stage": "images/stages/stage-25.jpg"
+    },
+    "26": {
+      "hero": "images/hero/stage-26.jpg",
+      "stage": "images/stages/stage-26.jpg"
+    },
+    "27": {
+      "hero": null,
+      "stage": "images/stages/stage-27.jpg"
+    },
+    "28": {
+      "hero": null,
+      "stage": "images/stages/stage-28.jpg"
+    },
+    "29": {
+      "hero": "images/hero/stage-29.jpg",
+      "stage": "images/stages/stage-29.jpg"
+    },
+    "30": {
+      "hero": null,
+      "stage": "images/stages/stage-30.jpg"
+    },
+    "31": {
+      "hero": null,
+      "stage": "images/stages/stage-31.jpg"
+    },
+    "32": {
+      "hero": null,
+      "stage": "images/stages/stage-32.jpg"
+    },
+    "33": {
+      "hero": null,
+      "stage": "images/stages/stage-33.jpg"
+    },
+    "34": {
+      "hero": null,
+      "stage": "images/stages/stage-34.jpg"
+    },
+    "35": {
+      "hero": null,
+      "stage": "images/stages/stage-35.jpg"
+    },
+    "36": {
+      "hero": "images/hero/stage-36.jpg",
+      "stage": "images/stages/stage-36.jpg"
+    },
+    "37": {
+      "hero": null,
+      "stage": "images/stages/stage-37.jpg"
+    },
+    "38": {
+      "hero": "images/hero/stage-38.jpg",
+      "stage": "images/stages/stage-38.jpg"
+    },
+    "39": {
+      "hero": null,
+      "stage": "images/stages/stage-39.jpg"
+    },
+    "40": {
+      "hero": "images/hero/stage-40.jpg",
+      "stage": "images/stages/stage-40.jpg"
+    },
+    "41": {
+      "hero": null,
+      "stage": "images/stages/stage-41.jpg"
+    },
+    "42": {
+      "hero": null,
+      "stage": "images/stages/stage-42.jpg"
+    },
+    "43": {
+      "hero": null,
+      "stage": "images/stages/stage-43.jpg"
+    },
+    "44": {
+      "hero": null,
+      "stage": "images/stages/stage-44.jpg"
+    },
+    "45": {
+      "hero": null,
+      "stage": "images/stages/stage-45.jpg"
+    },
+    "46": {
+      "hero": null,
+      "stage": "images/stages/stage-46.jpg"
+    },
+    "47": {
+      "hero": null,
+      "stage": "images/stages/stage-47.jpg"
+    },
+    "48": {
+      "hero": null,
+      "stage": "images/stages/stage-48.jpg"
+    },
+    "49": {
+      "hero": null,
+      "stage": "images/stages/stage-49.jpg"
+    },
+    "50": {
+      "hero": "images/hero/stage-50.jpg",
+      "stage": "images/stages/stage-50.jpg"
+    }
+  }
+}

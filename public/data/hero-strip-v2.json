@@ -5,11 +5,11 @@
     "landmark_name": "Château d'Aigle and Rhône Valley vineyards",
     "category": "landscape",
     "caption": "Aigle — golden Chablais vineyards beneath the snow-dusted Dents du Midi, where the pilgrimage begins",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg/1280px-Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-01.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%27Aigle_et_vignes,_Vaud.jpg",
-    "width": 1280,
-    "height": 720,
+    "width": 640,
+    "height": 360,
     "original_width": 7662,
     "original_height": 4310,
     "author": "Christian David",
@@ -20,7 +20,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-01.jpg"
   },
   {
     "stage_number": 4,
@@ -28,11 +29,11 @@
     "landmark_name": "Pointe de Drône, Val d'Entremont",
     "category": "mountains_trail",
     "caption": "Val d'Entremont — the high Alpine ridges above Bourg-Saint-Pierre on the climb to the Great St Bernard",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Pointe_de_Dr%C3%B4ne_Bergsicht.jpg/1280px-Pointe_de_Dr%C3%B4ne_Bergsicht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-04.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Pointe_de_Dr%C3%B4ne_Bergsicht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Pointe_de_Dr%C3%B4ne_Bergsicht.jpg",
-    "width": 1280,
-    "height": 960,
+    "width": 640,
+    "height": 480,
     "original_width": 4032,
     "original_height": 3024,
     "author": "Konstantin von Gunten",
@@ -43,7 +44,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-04.jpg"
   },
   {
     "stage_number": 5,
@@ -51,11 +53,11 @@
     "landmark_name": "Great St Bernard Hospice and mountain lake",
     "category": "catholic_landmark",
     "caption": "Col du Grand-Saint-Bernard (2,469 m) — the historic Hospice beside its mirror-still lake",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/2017_07_29_-_hospiz.jpg/1280px-2017_07_29_-_hospiz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-05.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/e/ea/2017_07_29_-_hospiz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:2017_07_29_-_hospiz.jpg",
-    "width": 1280,
-    "height": 853,
+    "width": 640,
+    "height": 426,
     "original_width": 6000,
     "original_height": 4000,
     "author": "R.P. Braun",
@@ -66,7 +68,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-05.jpg"
   },
   {
     "stage_number": 6,
@@ -74,11 +77,11 @@
     "landmark_name": "Aosta Valley Alpine descent",
     "category": "mountains_trail",
     "caption": "Aosta Valley — green Alpine meadows and high peaks on the long descent into Italy",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Valle_d%27Aosta_Grand-St.-Bernard_01.JPG/1280px-Valle_d%27Aosta_Grand-St.-Bernard_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-06.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Valle_d%27Aosta_Grand-St.-Bernard_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Valle_d%27Aosta_Grand-St.-Bernard_01.JPG",
-    "width": 1280,
-    "height": 961,
+    "width": 640,
+    "height": 480,
     "original_width": 3444,
     "original_height": 2586,
     "author": "Zairon",
@@ -89,7 +92,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-06.jpg"
   },
   {
     "stage_number": 10,
@@ -97,11 +101,11 @@
     "landmark_name": "Dora Baltea river, Ivrea",
     "category": "landscape",
     "caption": "Ivrea — the Dora Baltea flowing towards the Piedmont plain with the Alps behind",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Linux_Day_Ivrea_2021_-_lunch_break_07.jpg/1280px-Linux_Day_Ivrea_2021_-_lunch_break_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-10.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Linux_Day_Ivrea_2021_-_lunch_break_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Linux_Day_Ivrea_2021_-_lunch_break_07.jpg",
-    "width": 1280,
-    "height": 719,
+    "width": 640,
+    "height": 360,
     "original_width": 4000,
     "original_height": 2248,
     "author": "Oneirosnauta",
@@ -112,7 +116,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-10.jpg"
   },
   {
     "stage_number": 18,
@@ -120,11 +125,11 @@
     "landmark_name": "Certosa di Pavia monastery",
     "category": "catholic_landmark",
     "caption": "Certosa di Pavia — the Carthusian monastery rising above the Lombard plain",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg/1280px-Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-18.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg",
-    "width": 1280,
-    "height": 705,
+    "width": 640,
+    "height": 352,
     "original_width": 4559,
     "original_height": 2511,
     "author": "Zairon",
@@ -135,7 +140,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-18.jpg"
   },
   {
     "stage_number": 26,
@@ -143,11 +149,11 @@
     "landmark_name": "Passo della Cisa, Apennines",
     "category": "mountains_trail",
     "caption": "Passo della Cisa (1,041 m) — the Apennine crossing from Lombardy-Emilia into Tuscany",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg/1280px-20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-26.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg",
-    "width": 1280,
-    "height": 960,
+    "width": 640,
+    "height": 480,
     "original_width": 3264,
     "original_height": 2448,
     "author": "Melancholia~itwiki",
@@ -158,7 +164,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-26.jpg"
   },
   {
     "stage_number": 29,
@@ -166,11 +173,11 @@
     "landmark_name": "Apuan Alps from Monte Matanna",
     "category": "mountains_trail",
     "caption": "Apuan Alps — jagged marble peaks above the Tuscan-Ligurian coast",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Vetta_del_Monte_Matanna.jpg/1280px-Vetta_del_Monte_Matanna.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-29.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Vetta_del_Monte_Matanna.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Vetta_del_Monte_Matanna.jpg",
-    "width": 1280,
-    "height": 960,
+    "width": 640,
+    "height": 480,
     "original_width": 4624,
     "original_height": 3468,
     "author": "Filodrago",
@@ -181,7 +188,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-29.jpg"
   },
   {
     "stage_number": 36,
@@ -189,11 +197,11 @@
     "landmark_name": "Towers of San Gimignano above the Tuscan hills",
     "category": "landscape",
     "caption": "San Gimignano — the medieval \"town of fine towers\" crowning its Tuscan hill",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Panorama_San_Gimignano.jpg/1280px-Panorama_San_Gimignano.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-36.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/8/80/Panorama_San_Gimignano.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_San_Gimignano.jpg",
-    "width": 1280,
-    "height": 853,
+    "width": 640,
+    "height": 426,
     "original_width": 9504,
     "original_height": 6336,
     "author": "WikiRomaWiki",
@@ -204,7 +212,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-36.jpg"
   },
   {
     "stage_number": 38,
@@ -212,11 +221,11 @@
     "landmark_name": "Siena Cathedral (Duomo di Siena)",
     "category": "catholic_landmark",
     "caption": "Siena — the striped marble Duomo and campanile above the red-tiled rooftops",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Duomo_di_Siena_-_55498967390.jpg/1280px-Duomo_di_Siena_-_55498967390.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-38.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Duomo_di_Siena_-_55498967390.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_Siena_-_55498967390.jpg",
-    "width": 1280,
-    "height": 852,
+    "width": 640,
+    "height": 426,
     "original_width": 3000,
     "original_height": 1996,
     "author": "xiquinhosilva",
@@ -227,7 +236,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-38.jpg"
   },
   {
     "stage_number": 40,
@@ -235,11 +245,11 @@
     "landmark_name": "Val d'Orcia cypress trail",
     "category": "landscape",
     "caption": "Val d'Orcia — golden rolling hills, cypresses and the white-road pilgrim trail",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Val_D_Orcia_In_Autumn_%28179351679%29.jpeg/1280px-Val_D_Orcia_In_Autumn_%28179351679%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-40.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Val_D_Orcia_In_Autumn_%28179351679%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Val_D_Orcia_In_Autumn_(179351679).jpeg",
-    "width": 1280,
-    "height": 960,
+    "width": 640,
+    "height": 480,
     "original_width": 2048,
     "original_height": 1536,
     "author": "Fabrizio Lunardi",
@@ -250,7 +260,8 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-40.jpg"
   },
   {
     "stage_number": 50,
@@ -258,11 +269,11 @@
     "landmark_name": "St Peter's Square and Basilica, Vatican City",
     "category": "catholic_landmark",
     "caption": "Rome — Bernini's colonnades, the obelisk and St Peter's Basilica: the pilgrimage's end",
-    "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Pano-P7264747-P7264763_%283189867%29.jpg/1280px-Pano-P7264747-P7264763_%283189867%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "thumb_url": "images/hero/stage-50.jpg",
     "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Pano-P7264747-P7264763_%283189867%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
     "commons_url": "https://commons.wikimedia.org/wiki/File:Pano-P7264747-P7264763_(3189867).jpg",
-    "width": 1280,
-    "height": 363,
+    "width": 640,
+    "height": 182,
     "original_width": 8022,
     "original_height": 2277,
     "author": "Wolfgang Manousek from Dormagen, Germany",
@@ -273,6 +284,7 @@
       "thumb_content_type": "image/jpeg",
       "full_http_status": 200,
       "full_content_type": "image/jpeg"
-    }
+    },
+    "local_url": "images/hero/stage-50.jpg"
   }
 ]

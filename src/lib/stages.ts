@@ -91,12 +91,14 @@ export function regionFilterValue(stage: Stage): string {
   return "lazio";
 }
 
+/** Drop a pin on the destination (no walking-directions from the user’s home). */
 export function googleMapsUrl(lat: number, lon: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}&travelmode=walking`;
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
 }
 
+/** Drop a pin on the destination in Apple Maps. */
 export function appleMapsUrl(lat: number, lon: number, label: string): string {
-  return `https://maps.apple.com/?daddr=${lat},${lon}&q=${encodeURIComponent(label)}&dirflg=w`;
+  return `https://maps.apple.com/?ll=${lat},${lon}&q=${encodeURIComponent(label)}`;
 }
 
 /** Parse accommodation contact strings into clickable parts. */

@@ -31,7 +31,7 @@ import {
   type Stay,
   type StayFilter,
 } from "./lib/accommodations";
-import { getStageImages, imageForStage, wikiSrcset, wikiThumbUrl } from "./lib/stage-images";
+import { getStageImages, imageForStage, imageUrl } from "./lib/stage-images";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
@@ -180,10 +180,9 @@ function renderStagePhotoFromBundle(stage: Stage, bundle: Awaited<ReturnType<typ
       ? img.caption
       : "";
   wrap.classList.toggle("is-pano", img.width / Math.max(img.height, 1) >= 2.2);
-  const src = wikiThumbUrl(img.thumb_url, 500);
-  const srcset = wikiSrcset(img.thumb_url, [500, 800, 1280]);
+  const src = imageUrl(img.local_url || img.thumb_url, 960);
   wrap.innerHTML = `
-    <img src="${escapeHtml(src)}" srcset="${escapeHtml(srcset)}" sizes="(max-width: 640px) 70vw, 960px" alt="${escapeHtml(img.landmark_name)}" width="960" height="540" loading="eager" decoding="async" fetchpriority="high" />
+    <img src="${escapeHtml(src)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width || 960}" height="${img.height || 540}" loading="eager" decoding="async" fetchpriority="high" />
     <div class="stage-photo__meta">
       <strong>${escapeHtml(img.landmark_name)}</strong>
       ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}

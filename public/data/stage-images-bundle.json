@@ -25,11 +25,11 @@
    "landmark_name": "Château d'Aigle and Rhône Valley vineyards",
    "category": "landscape",
    "caption": "Aigle — golden Chablais vineyards beneath the snow-dusted Dents du Midi, where the pilgrimage begins",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg/1280px-Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-01.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Ch%C3%A2teau_d%27Aigle_et_vignes%2C_Vaud.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_d%27Aigle_et_vignes,_Vaud.jpg",
-   "width": 1280,
-   "height": 720,
+   "width": 960,
+   "height": 540,
    "original_width": 7662,
    "original_height": 4310,
    "author": "Christian David",
@@ -40,7 +40,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-01.jpg"
   },
   {
    "stage_number": 2,
@@ -48,11 +49,11 @@
    "landmark_name": "Martigny",
    "category": "town_scenery",
    "caption": "Martigny — near the end of Stage 2",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/View_of_Martigny_%281%29.jpg/1280px-View_of_Martigny_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-02.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/4/43/View_of_Martigny_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:View_of_Martigny_(1).jpg",
-   "width": 1280,
-   "height": 768,
+   "width": 960,
+   "height": 576,
    "original_width": 5707,
    "original_height": 3422,
    "author": "Tourna ol7",
@@ -63,7 +64,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-02.jpg"
   },
   {
    "stage_number": 3,
@@ -71,11 +73,11 @@
    "landmark_name": "Orsières",
    "category": "town_scenery",
    "caption": "Orsières — near the end of Stage 3",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Orsieres%2C_Switzerland.jpg/1280px-Orsieres%2C_Switzerland.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-03.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/9/97/Orsieres%2C_Switzerland.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Orsieres,_Switzerland.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 1984,
    "original_height": 1488,
    "author": "Marek Ślu arczyk (Tupungato) Photo gallery",
@@ -86,7 +88,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-03.jpg"
   },
   {
    "stage_number": 4,
@@ -94,11 +97,11 @@
    "landmark_name": "Pointe de Drône, Val d'Entremont",
    "category": "mountains_trail",
    "caption": "Val d'Entremont — the high Alpine ridges above Bourg-Saint-Pierre on the climb to the Great St Bernard",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Pointe_de_Dr%C3%B4ne_Bergsicht.jpg/1280px-Pointe_de_Dr%C3%B4ne_Bergsicht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-04.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/b/b0/Pointe_de_Dr%C3%B4ne_Bergsicht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Pointe_de_Dr%C3%B4ne_Bergsicht.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4032,
    "original_height": 3024,
    "author": "Konstantin von Gunten",
@@ -109,7 +112,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-04.jpg"
   },
   {
    "stage_number": 5,
@@ -117,11 +121,11 @@
    "landmark_name": "Great St Bernard Hospice and mountain lake",
    "category": "catholic_landmark",
    "caption": "Col du Grand-Saint-Bernard (2,469 m) — the historic Hospice beside its mirror-still lake",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/2017_07_29_-_hospiz.jpg/1280px-2017_07_29_-_hospiz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-05.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/e/ea/2017_07_29_-_hospiz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:2017_07_29_-_hospiz.jpg",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 6000,
    "original_height": 4000,
    "author": "R.P. Braun",
@@ -132,7 +136,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-05.jpg"
   },
   {
    "stage_number": 6,
@@ -140,11 +145,11 @@
    "landmark_name": "Aosta Valley Alpine descent",
    "category": "mountains_trail",
    "caption": "Aosta Valley — green Alpine meadows and high peaks on the long descent into Italy",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Valle_d%27Aosta_Grand-St.-Bernard_01.JPG/1280px-Valle_d%27Aosta_Grand-St.-Bernard_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-06.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Valle_d%27Aosta_Grand-St.-Bernard_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Valle_d%27Aosta_Grand-St.-Bernard_01.JPG",
-   "width": 1280,
-   "height": 961,
+   "width": 960,
+   "height": 721,
    "original_width": 3444,
    "original_height": 2586,
    "author": "Zairon",
@@ -155,7 +160,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-06.jpg"
   },
   {
    "stage_number": 7,
@@ -163,11 +169,11 @@
    "landmark_name": "Aosta Cathedral",
    "category": "catholic_landmark",
    "caption": "Aosta Cathedral (Santa Maria Assunta) — the Roman-Alpine gateway to Italy",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Aosta_-_Cattedrale_di_Aosta_%2817_August_2025%29.jpeg/1280px-Aosta_-_Cattedrale_di_Aosta_%2817_August_2025%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-07.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/3/35/Aosta_-_Cattedrale_di_Aosta_%2817_August_2025%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Aosta_-_Cattedrale_di_Aosta_(17_August_2025).jpeg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3732,
    "original_height": 2799,
    "author": "Olgierd Rudak",
@@ -178,7 +184,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-07.jpg"
   },
   {
    "stage_number": 8,
@@ -186,11 +193,11 @@
    "landmark_name": "Châtillon",
    "category": "town_scenery",
    "caption": "Châtillon — near the end of Stage 8",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/Panorama_Saint-Vincent_e_Ch%C3%A2tillon.JPG/1280px-Panorama_Saint-Vincent_e_Ch%C3%A2tillon.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-08.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Panorama_Saint-Vincent_e_Ch%C3%A2tillon.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_Saint-Vincent_e_Ch%C3%A2tillon.JPG",
-   "width": 1280,
-   "height": 958,
+   "width": 960,
+   "height": 718,
    "original_width": 2288,
    "original_height": 1712,
    "author": "Patafi ik",
@@ -201,7 +208,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-08.jpg"
   },
   {
    "stage_number": 9,
@@ -209,11 +217,11 @@
    "landmark_name": "Verrès and its castle",
    "category": "town_scenery",
    "caption": "Verrès and its castle — near the end of Stage 9",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/CastelloDiVerresJuly292023_05.jpg/1280px-CastelloDiVerresJuly292023_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-09.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/53/CastelloDiVerresJuly292023_05.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:CastelloDiVerresJuly292023_05.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4000,
    "original_height": 3000,
    "author": "Hagai Agmon-Snir حچاي اچمون-سنير חגי אגמון-שניר",
@@ -224,7 +232,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-09.jpg"
   },
   {
    "stage_number": 10,
@@ -232,11 +241,11 @@
    "landmark_name": "Dora Baltea river, Ivrea",
    "category": "landscape",
    "caption": "Ivrea — the Dora Baltea flowing towards the Piedmont plain with the Alps behind",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Linux_Day_Ivrea_2021_-_lunch_break_07.jpg/1280px-Linux_Day_Ivrea_2021_-_lunch_break_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-10.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/cd/Linux_Day_Ivrea_2021_-_lunch_break_07.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Linux_Day_Ivrea_2021_-_lunch_break_07.jpg",
-   "width": 1280,
-   "height": 719,
+   "width": 960,
+   "height": 539,
    "original_width": 4000,
    "original_height": 2248,
    "author": "Oneirosnauta",
@@ -247,7 +256,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-10.jpg"
   },
   {
    "stage_number": 11,
@@ -255,11 +265,11 @@
    "landmark_name": "Ivrea Cathedral",
    "category": "catholic_landmark",
    "caption": "Ivrea Cathedral, Ivrea",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Duomo_Ivrea-1.jpg/1280px-Duomo_Ivrea-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-11.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Duomo_Ivrea-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_Ivrea-1.jpg",
-   "width": 1280,
-   "height": 952,
+   "width": 960,
+   "height": 714,
    "original_width": 4780,
    "original_height": 3555,
    "author": "Rufu 46",
@@ -270,7 +280,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-11.jpg"
   },
   {
    "stage_number": 12,
@@ -278,11 +289,11 @@
    "landmark_name": "Viverone",
    "category": "town_scenery",
    "caption": "Viverone — near the end of Stage 12",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Lago_di_Viverone-panorama13.jpg/1280px-Lago_di_Viverone-panorama13.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-12.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Lago_di_Viverone-panorama13.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Lago_di_Viverone-panorama13.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3264,
    "original_height": 2448,
    "author": "Davide Papalini",
@@ -293,7 +304,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-12.jpg"
   },
   {
    "stage_number": 13,
@@ -301,11 +313,11 @@
    "landmark_name": "Church of San Grato, Santhià",
    "category": "catholic_landmark",
    "caption": "Church of San Grato, Santhià, Santhià",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Santhi%C3%A0%2C_chiesa_antica_di_San_Grato.jpg/1280px-Santhi%C3%A0%2C_chiesa_antica_di_San_Grato.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-13.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Santhi%C3%A0%2C_chiesa_antica_di_San_Grato.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Santhi%C3%A0,_chiesa_antica_di_San_Grato.jpg",
-   "width": 1280,
-   "height": 688,
+   "width": 960,
+   "height": 516,
    "original_width": 3328,
    "original_height": 1790,
    "author": "Al*from*Lig",
@@ -316,7 +328,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-13.jpg"
   },
   {
    "stage_number": 14,
@@ -324,11 +337,11 @@
    "landmark_name": "Basilica of Sant'Andrea, Vercelli",
    "category": "catholic_landmark",
    "caption": "Basilica of Sant'Andrea, Vercelli — a great pilgrim church on the Via Francigena",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Basilica_di_Sant%27Andrea_%28Vercelli%29_46.jpg/1280px-Basilica_di_Sant%27Andrea_%28Vercelli%29_46.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-14.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Basilica_di_Sant%27Andrea_%28Vercelli%29_46.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Basilica_di_Sant%27Andrea_(Vercelli)_46.jpg",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 6000,
    "original_height": 4000,
    "author": "Mongolo1984",
@@ -339,7 +352,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-14.jpg"
   },
   {
    "stage_number": 15,
@@ -347,11 +361,11 @@
    "landmark_name": "Church of Santo Stefano, Robbio",
    "category": "catholic_landmark",
    "caption": "Church of Santo Stefano, Robbio, Robbio",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Robbio_%28PV%29_-_chiesa_di_Santo_Stefano_-_facciata_-_01.jpg/1280px-Robbio_%28PV%29_-_chiesa_di_Santo_Stefano_-_facciata_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-15.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/a/aa/Robbio_%28PV%29_-_chiesa_di_Santo_Stefano_-_facciata_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Robbio_(PV)_-_chiesa_di_Santo_Stefano_-_facciata_-_01.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4000,
    "original_height": 3000,
    "author": "Pmk58",
@@ -362,7 +376,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-15.jpg"
   },
   {
    "stage_number": 16,
@@ -370,11 +385,11 @@
    "landmark_name": "Mortara town hall",
    "category": "town_scenery",
    "caption": "Mortara town hall — near the end of Stage 16",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Mortara_Municipio.jpg/1280px-Mortara_Municipio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-16.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Mortara_Municipio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Mortara_Municipio.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3890,
    "original_height": 2917,
    "author": "Francoerbi",
@@ -385,7 +400,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-16.jpg"
   },
   {
    "stage_number": 17,
@@ -393,11 +409,11 @@
    "landmark_name": "Garlasco church",
    "category": "catholic_landmark",
    "caption": "Garlasco church, Garlasco",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Garlasco_-_chiesa_di_Santa_Maria_Assunta.jpg/1280px-Garlasco_-_chiesa_di_Santa_Maria_Assunta.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-17.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/3/36/Garlasco_-_chiesa_di_Santa_Maria_Assunta.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Garlasco_-_chiesa_di_Santa_Maria_Assunta.jpg",
-   "width": 1280,
-   "height": 1246,
+   "width": 960,
+   "height": 934,
    "original_width": 2134,
    "original_height": 2077,
    "author": "Paulu burg",
@@ -408,7 +424,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-17.jpg"
   },
   {
    "stage_number": 18,
@@ -416,11 +433,11 @@
    "landmark_name": "Certosa di Pavia monastery",
    "category": "catholic_landmark",
    "caption": "Certosa di Pavia — the Carthusian monastery rising above the Lombard plain",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg/1280px-Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-18.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/68/Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Certosa_di_Pavia_Certosa_di_Pavia_Esterno_1.jpg",
-   "width": 1280,
-   "height": 705,
+   "width": 960,
+   "height": 529,
    "original_width": 4559,
    "original_height": 2511,
    "author": "Zairon",
@@ -431,7 +448,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-18.jpg"
   },
   {
    "stage_number": 19,
@@ -439,11 +457,11 @@
    "landmark_name": "Belgioioso Castle",
    "category": "town_scenery",
    "caption": "Belgioioso Castle — near the end of Stage 19",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Belgioioso5_castello.jpg/1280px-Belgioioso5_castello.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-19.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Belgioioso5_castello.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Belgioioso5_castello.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4032,
    "original_height": 3024,
    "author": "FabioRomanoni",
@@ -454,7 +472,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-19.jpg"
   },
   {
    "stage_number": 20,
@@ -462,11 +481,11 @@
    "landmark_name": "Villa Litta, Orio Litta",
    "category": "town_scenery",
    "caption": "Villa Litta, Orio Litta — near the end of Stage 20",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Orio_Litta_-_Villa_Litta_Carini_-_2025-09-30_16-40-43_001.jpg/1280px-Orio_Litta_-_Villa_Litta_Carini_-_2025-09-30_16-40-43_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-20.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Orio_Litta_-_Villa_Litta_Carini_-_2025-09-30_16-40-43_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Orio_Litta_-_Villa_Litta_Carini_-_2025-09-30_16-40-43_001.jpg",
-   "width": 1280,
-   "height": 908,
+   "width": 960,
+   "height": 681,
    "original_width": 5264,
    "original_height": 3735,
    "author": "Maurizio Moro5153",
@@ -477,7 +496,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-20.jpg"
   },
   {
    "stage_number": 21,
@@ -485,11 +505,11 @@
    "landmark_name": "Piacenza Cathedral",
    "category": "catholic_landmark",
    "caption": "Piacenza Cathedral, Piacenza",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Duomo_%28Piacenza%29%2C_facciata_03.jpg/1280px-Duomo_%28Piacenza%29%2C_facciata_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-21.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/03/Duomo_%28Piacenza%29%2C_facciata_03.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_(Piacenza),_facciata_03.jpg",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 6000,
    "original_height": 4000,
    "author": "Mongolo1984",
@@ -500,7 +520,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-21.jpg"
   },
   {
    "stage_number": 22,
@@ -508,11 +529,11 @@
    "landmark_name": "Collegiate church of San Fiorenzo",
    "category": "catholic_landmark",
    "caption": "Collegiate church of San Fiorenzo, Fiorenzuola d'Arda",
-   "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/4/43/Collegiata_Fiorenzuola_d%27_Arda.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "thumb_url": "images/stages/stage-22.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/4/43/Collegiata_Fiorenzuola_d%27_Arda.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Collegiata_Fiorenzuola_d%27_Arda.jpg",
-   "width": 1024,
-   "height": 768,
+   "width": 960,
+   "height": 720,
    "original_width": 1024,
    "original_height": 768,
    "author": "Jonny1969",
@@ -523,7 +544,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-22.jpg"
   },
   {
    "stage_number": 23,
@@ -531,11 +553,11 @@
    "landmark_name": "Fidenza Cathedral",
    "category": "catholic_landmark",
    "caption": "Fidenza Cathedral (San Donnino) — Romanesque cathedral and pilgrim landmark",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Duomo_%28Fidenza%29_-_facciata_2_2022-07-18.jpg/1280px-Duomo_%28Fidenza%29_-_facciata_2_2022-07-18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-23.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/07/Duomo_%28Fidenza%29_-_facciata_2_2022-07-18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_(Fidenza)_-_facciata_2_2022-07-18.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 5184,
    "original_height": 3888,
    "author": "Parma1983",
@@ -546,7 +568,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-23.jpg"
   },
   {
    "stage_number": 24,
@@ -554,11 +577,11 @@
    "landmark_name": "Fornovo Pieve di Santa Maria Assunta",
    "category": "catholic_landmark",
    "caption": "Fornovo Pieve di Santa Maria Assunta, Fornovo di Taro",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Pieve_di_Santa_Maria_Assunta_%28Fornovo_di_Taro%29_-_facciata_1_2022-05-17.jpg/1280px-Pieve_di_Santa_Maria_Assunta_%28Fornovo_di_Taro%29_-_facciata_1_2022-05-17.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-24.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/4/47/Pieve_di_Santa_Maria_Assunta_%28Fornovo_di_Taro%29_-_facciata_1_2022-05-17.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Pieve_di_Santa_Maria_Assunta_(Fornovo_di_Taro)_-_facciata_1_2022-05-17.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 5184,
    "original_height": 3888,
    "author": "Parma1983",
@@ -569,7 +592,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-24.jpg"
   },
   {
    "stage_number": 25,
@@ -577,11 +601,11 @@
    "landmark_name": "Church of the Assumption, Cassio",
    "category": "catholic_landmark",
    "caption": "Church of the Assumption, Cassio, Cassio",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Chiesa_dell%27Assunzione_di_Maria_Vergine_%28Cassio%2C_Terenzo%29_-_lato_nord_2022-05-20.jpg/1280px-Chiesa_dell%27Assunzione_di_Maria_Vergine_%28Cassio%2C_Terenzo%29_-_lato_nord_2022-05-20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-25.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Chiesa_dell%27Assunzione_di_Maria_Vergine_%28Cassio%2C_Terenzo%29_-_lato_nord_2022-05-20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_dell%27Assunzione_di_Maria_Vergine_(Cassio,_Terenzo)_-_lato_nord_2022-05-20.jpg",
-   "width": 1280,
-   "height": 951,
+   "width": 960,
+   "height": 713,
    "original_width": 5079,
    "original_height": 3774,
    "author": "Parma1983",
@@ -592,7 +616,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-25.jpg"
   },
   {
    "stage_number": 26,
@@ -600,11 +625,11 @@
    "landmark_name": "Passo della Cisa, Apennines",
    "category": "mountains_trail",
    "caption": "Passo della Cisa (1,041 m) — the Apennine crossing from Lombardy-Emilia into Tuscany",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg/1280px-20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-26.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:20170801_Panorama_dalla_chiesa_del_passo_Cisa.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3264,
    "original_height": 2448,
    "author": "Melancholia~itwiki",
@@ -615,7 +640,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-26.jpg"
   },
   {
    "stage_number": 27,
@@ -623,11 +649,11 @@
    "landmark_name": "Pontremoli Cathedral",
    "category": "catholic_landmark",
    "caption": "Pontremoli Cathedral (Santa Maria del Popolo) — the Baroque cathedral below the Apennines",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Pontremoli%2C_concattedrale_di_Santa_Maria_del_Popolo_02.jpg/1280px-Pontremoli%2C_concattedrale_di_Santa_Maria_del_Popolo_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-27.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Pontremoli%2C_concattedrale_di_Santa_Maria_del_Popolo_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Pontremoli,_concattedrale_di_Santa_Maria_del_Popolo_02.jpg",
-   "width": 1280,
-   "height": 1002,
+   "width": 960,
+   "height": 752,
    "original_width": 4968,
    "original_height": 3888,
    "author": "Syrio",
@@ -638,7 +664,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-27.jpg"
   },
   {
    "stage_number": 28,
@@ -646,11 +673,11 @@
    "landmark_name": "Aulla church",
    "category": "catholic_landmark",
    "caption": "Aulla church, Aulla",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Aulla-abbazia_di_san_caprasio-complesso1.jpg/1280px-Aulla-abbazia_di_san_caprasio-complesso1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-28.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Aulla-abbazia_di_san_caprasio-complesso1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Aulla-abbazia_di_san_caprasio-complesso1.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3264,
    "original_height": 2448,
    "author": "Davide Papalini",
@@ -661,7 +688,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-28.jpg"
   },
   {
    "stage_number": 29,
@@ -669,11 +697,11 @@
    "landmark_name": "Apuan Alps from Monte Matanna",
    "category": "mountains_trail",
    "caption": "Apuan Alps — jagged marble peaks above the Tuscan-Ligurian coast",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Vetta_del_Monte_Matanna.jpg/1280px-Vetta_del_Monte_Matanna.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-29.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Vetta_del_Monte_Matanna.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Vetta_del_Monte_Matanna.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4624,
    "original_height": 3468,
    "author": "Filodrago",
@@ -684,7 +712,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-29.jpg"
   },
   {
    "stage_number": 30,
@@ -692,11 +721,11 @@
    "landmark_name": "Massa Cathedral",
    "category": "catholic_landmark",
    "caption": "Massa Cathedral, Massa",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Massa_-_Duomo_di_Massa_-_2023-09-24_14-17-15_005.jpg/1280px-Massa_-_Duomo_di_Massa_-_2023-09-24_14-17-15_005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-30.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/1/10/Massa_-_Duomo_di_Massa_-_2023-09-24_14-17-15_005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Massa_-_Duomo_di_Massa_-_2023-09-24_14-17-15_005.jpg",
-   "width": 1280,
-   "height": 854,
+   "width": 960,
+   "height": 640,
    "original_width": 7297,
    "original_height": 4870,
    "author": "Sgado walter",
@@ -707,7 +736,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-30.jpg"
   },
   {
    "stage_number": 31,
@@ -715,11 +745,11 @@
    "landmark_name": "Badia di San Pietro, Camaiore",
    "category": "catholic_landmark",
    "caption": "Badia di San Pietro, Camaiore, Camaiore",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Camaiore-badia_san_pietro-complesso_esterno1.jpg/1280px-Camaiore-badia_san_pietro-complesso_esterno1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-31.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/66/Camaiore-badia_san_pietro-complesso_esterno1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Camaiore-badia_san_pietro-complesso_esterno1.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3264,
    "original_height": 2448,
    "author": "Davide Papalini",
@@ -730,7 +760,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-31.jpg"
   },
   {
    "stage_number": 32,
@@ -738,11 +769,11 @@
    "landmark_name": "Lucca Cathedral",
    "category": "catholic_landmark",
    "caption": "Lucca Cathedral (San Martino) — home of the Volto Santo",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Lucca_-_Cattedrale_di_San_Martino_-_Backside.jpg/1280px-Lucca_-_Cattedrale_di_San_Martino_-_Backside.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-32.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Lucca_-_Cattedrale_di_San_Martino_-_Backside.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Lucca_-_Cattedrale_di_San_Martino_-_Backside.jpg",
-   "width": 1280,
-   "height": 999,
+   "width": 960,
+   "height": 749,
    "original_width": 5601,
    "original_height": 4372,
    "author": "Ingo Mehling",
@@ -753,7 +784,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-32.jpg"
   },
   {
    "stage_number": 33,
@@ -761,11 +793,11 @@
    "landmark_name": "Altopascio church",
    "category": "catholic_landmark",
    "caption": "Altopascio church, Altopascio",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Altopascio-chiesa_san_jacopo_maggiore1.jpg/1280px-Altopascio-chiesa_san_jacopo_maggiore1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-33.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/1/15/Altopascio-chiesa_san_jacopo_maggiore1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Altopascio-chiesa_san_jacopo_maggiore1.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3264,
    "original_height": 2448,
    "author": "Davide Papalini",
@@ -776,7 +808,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-33.jpg"
   },
   {
    "stage_number": 34,
@@ -784,11 +817,11 @@
    "landmark_name": "San Miniato Cathedral",
    "category": "catholic_landmark",
    "caption": "San Miniato Cathedral, San Miniato",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Duomo_di_san_miniato%2C_ext._01.JPG/1280px-Duomo_di_san_miniato%2C_ext._01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-34.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/09/Duomo_di_san_miniato%2C_ext._01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_san_miniato,_ext._01.JPG",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3648,
    "original_height": 2736,
    "author": "ailko",
@@ -799,7 +832,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-34.jpg"
   },
   {
    "stage_number": 35,
@@ -807,11 +841,11 @@
    "landmark_name": "Gambassi Terme church",
    "category": "catholic_landmark",
    "caption": "Gambassi Terme church, Gambassi Terme",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Gambassi_Terme%2C_Chiesa_di_Cristo_Re_01.JPG/1280px-Gambassi_Terme%2C_Chiesa_di_Cristo_Re_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-35.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Gambassi_Terme%2C_Chiesa_di_Cristo_Re_01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Gambassi_Terme,_Chiesa_di_Cristo_Re_01.JPG",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 5616,
    "original_height": 3744,
    "author": "Mongolo1984",
@@ -822,7 +856,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-35.jpg"
   },
   {
    "stage_number": 36,
@@ -830,11 +865,11 @@
    "landmark_name": "Towers of San Gimignano above the Tuscan hills",
    "category": "landscape",
    "caption": "San Gimignano — the medieval \"town of fine towers\" crowning its Tuscan hill",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Panorama_San_Gimignano.jpg/1280px-Panorama_San_Gimignano.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-36.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/8/80/Panorama_San_Gimignano.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Panorama_San_Gimignano.jpg",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 9504,
    "original_height": 6336,
    "author": "WikiRomaWiki",
@@ -845,7 +880,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-36.jpg"
   },
   {
    "stage_number": 37,
@@ -853,11 +889,11 @@
    "landmark_name": "Santa Maria Assunta, Monteriggioni",
    "category": "catholic_landmark",
    "caption": "Santa Maria Assunta, Monteriggioni, Monteriggioni",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Chiesa_di_Santa_Maria%2C_Monteriggioni.jpg/1280px-Chiesa_di_Santa_Maria%2C_Monteriggioni.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-37.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/60/Chiesa_di_Santa_Maria%2C_Monteriggioni.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_Santa_Maria,_Monteriggioni.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3648,
    "original_height": 2736,
    "author": "Ale andro Antonelli",
@@ -868,7 +904,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-37.jpg"
   },
   {
    "stage_number": 38,
@@ -876,11 +913,11 @@
    "landmark_name": "Siena Cathedral (Duomo di Siena)",
    "category": "catholic_landmark",
    "caption": "Siena — the striped marble Duomo and campanile above the red-tiled rooftops",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Duomo_di_Siena_-_55498967390.jpg/1280px-Duomo_di_Siena_-_55498967390.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-38.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Duomo_di_Siena_-_55498967390.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Duomo_di_Siena_-_55498967390.jpg",
-   "width": 1280,
-   "height": 852,
+   "width": 960,
+   "height": 639,
    "original_width": 3000,
    "original_height": 1996,
    "author": "xiquinhosilva",
@@ -891,7 +928,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-38.jpg"
   },
   {
    "stage_number": 39,
@@ -899,11 +937,11 @@
    "landmark_name": "Ponte d'Arbia and the Sienese countryside",
    "category": "town_scenery",
    "caption": "Ponte d'Arbia and the Sienese countryside — near the end of Stage 39",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/MonteroniDArbiaPontedArbiaPanorama1.jpg/1280px-MonteroniDArbiaPontedArbiaPanorama1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-39.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/3/38/MonteroniDArbiaPontedArbiaPanorama1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:MonteroniDArbiaPontedArbiaPanorama1.jpg",
-   "width": 1280,
-   "height": 853,
+   "width": 960,
+   "height": 640,
    "original_width": 5184,
    "original_height": 3456,
    "author": "LigaDue",
@@ -914,7 +952,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-39.jpg"
   },
   {
    "stage_number": 40,
@@ -922,11 +961,11 @@
    "landmark_name": "Val d'Orcia cypress trail",
    "category": "landscape",
    "caption": "Val d'Orcia — golden rolling hills, cypresses and the white-road pilgrim trail",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Val_D_Orcia_In_Autumn_%28179351679%29.jpeg/1280px-Val_D_Orcia_In_Autumn_%28179351679%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-40.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Val_D_Orcia_In_Autumn_%28179351679%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Val_D_Orcia_In_Autumn_(179351679).jpeg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2048,
    "original_height": 1536,
    "author": "Fabrizio Lunardi",
@@ -937,7 +976,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-40.jpg"
   },
   {
    "stage_number": 41,
@@ -945,11 +985,11 @@
    "landmark_name": "Radicofani church",
    "category": "catholic_landmark",
    "caption": "Radicofani church, Radicofani",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Chiesa_di_San_Pietro_%E2%80%93_Radicofani.jpg/1280px-Chiesa_di_San_Pietro_%E2%80%93_Radicofani.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-41.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/Chiesa_di_San_Pietro_%E2%80%93_Radicofani.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Chiesa_di_San_Pietro_%E2%80%93_Radicofani.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2048,
    "original_height": 1536,
    "author": "Travel_De igner",
@@ -960,7 +1000,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-41.jpg"
   },
   {
    "stage_number": 42,
@@ -968,11 +1009,11 @@
    "landmark_name": "Acquapendente",
    "category": "town_scenery",
    "caption": "Acquapendente — near the end of Stage 42",
-   "thumb_url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Acquapendente_-_Comune_di_Acquapendente_-_2023-09-28_23-20-31_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "thumb_url": "images/stages/stage-42.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Acquapendente_-_Comune_di_Acquapendente_-_2023-09-28_23-20-31_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Acquapendente_-_Comune_di_Acquapendente_-_2023-09-28_23-20-31_001.jpg",
-   "width": 1080,
-   "height": 808,
+   "width": 960,
+   "height": 718,
    "original_width": 1080,
    "original_height": 808,
    "author": "Luca. alvetti",
@@ -983,7 +1024,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-42.jpg"
   },
   {
    "stage_number": 43,
@@ -991,11 +1033,11 @@
    "landmark_name": "Basilica of Santa Cristina, Bolsena",
    "category": "catholic_landmark",
    "caption": "Basilica of Santa Cristina, Bolsena — site of the 1263 Eucharistic miracle",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Bolsena-chiesa_santa_cristina3.jpg/1280px-Bolsena-chiesa_santa_cristina3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-43.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/6d/Bolsena-chiesa_santa_cristina3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Bolsena-chiesa_santa_cristina3.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2560,
    "original_height": 1920,
    "author": "Davide Papalini",
@@ -1006,7 +1048,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-43.jpg"
   },
   {
    "stage_number": 44,
@@ -1014,11 +1057,11 @@
    "landmark_name": "Cathedral of Santa Margherita, Montefiascone",
    "category": "catholic_landmark",
    "caption": "Cathedral of Santa Margherita, Montefiascone, Montefiascone",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Est_est_est_Montefiascone.jpg/1280px-Est_est_est_Montefiascone.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-44.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Est_est_est_Montefiascone.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Est_est_est_Montefiascone.jpg",
-   "width": 1280,
-   "height": 903,
+   "width": 960,
+   "height": 677,
    "original_width": 3036,
    "original_height": 2141,
    "author": "Albarube cen",
@@ -1029,7 +1072,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-44.jpg"
   },
   {
    "stage_number": 45,
@@ -1037,11 +1081,11 @@
    "landmark_name": "Viterbo Cathedral",
    "category": "catholic_landmark",
    "caption": "Viterbo Cathedral (San Lorenzo) — beside the Palazzo dei Papi, the city of the popes",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/061_Cattedrale_di_San_Lorenzo%2C_Piazza_San_Lorenzo_%28Viterbo%29.jpg/1280px-061_Cattedrale_di_San_Lorenzo%2C_Piazza_San_Lorenzo_%28Viterbo%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-45.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/1/19/061_Cattedrale_di_San_Lorenzo%2C_Piazza_San_Lorenzo_%28Viterbo%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:061_Cattedrale_di_San_Lorenzo,_Piazza_San_Lorenzo_(Viterbo).jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2048,
    "original_height": 1536,
    "author": "Enric",
@@ -1052,7 +1096,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-45.jpg"
   },
   {
    "stage_number": 46,
@@ -1060,11 +1105,11 @@
    "landmark_name": "Church of San Francesco, Vetralla",
    "category": "catholic_landmark",
    "caption": "Church of San Francesco, Vetralla, Vetralla",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Vetralla_-_S._Francesco_facciata.JPG/1280px-Vetralla_-_S._Francesco_facciata.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-46.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/6/67/Vetralla_-_S._Francesco_facciata.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Vetralla_-_S._Francesco_facciata.JPG",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2272,
    "original_height": 1704,
    "author": "Croberto68",
@@ -1075,7 +1120,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-46.jpg"
   },
   {
    "stage_number": 47,
@@ -1083,11 +1129,11 @@
    "landmark_name": "Sutri Cathedral",
    "category": "catholic_landmark",
    "caption": "Sutri Cathedral, Sutri",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Sutri_with_Cathedral_Santa_Maria_Assunta.jpg/1280px-Sutri_with_Cathedral_Santa_Maria_Assunta.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-47.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/52/Sutri_with_Cathedral_Santa_Maria_Assunta.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Sutri_with_Cathedral_Santa_Maria_Assunta.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 3072,
    "original_height": 2304,
    "author": "G.Hagedorn",
@@ -1098,7 +1144,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-47.jpg"
   },
   {
    "stage_number": 48,
@@ -1106,11 +1153,11 @@
    "landmark_name": "Duomo di San Giovanni Battista, Campagnano di Roma",
    "category": "catholic_landmark",
    "caption": "Duomo di San Giovanni Battista, Campagnano di Roma, Campagnano di Roma",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Campagnano_ed_il_Campanile_del_Duomo_di_San_Giovanni_Battista.jpg/1280px-Campagnano_ed_il_Campanile_del_Duomo_di_San_Giovanni_Battista.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-48.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Campagnano_ed_il_Campanile_del_Duomo_di_San_Giovanni_Battista.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Campagnano_ed_il_Campanile_del_Duomo_di_San_Giovanni_Battista.jpg",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 4608,
    "original_height": 3456,
    "author": "Albarube cen",
@@ -1121,7 +1168,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-48.jpg"
   },
   {
    "stage_number": 49,
@@ -1129,11 +1177,11 @@
    "landmark_name": "Sacri Cuori di Gesù e Maria, La Storta",
    "category": "catholic_landmark",
    "caption": "Sacri Cuori di Gesù e Maria, La Storta, La Storta",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/La_Storta_%28Roma%29_-_Sacri_Cuori_di_Ges%C3%B9_e_Maria_1.JPG/1280px-La_Storta_%28Roma%29_-_Sacri_Cuori_di_Ges%C3%B9_e_Maria_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-49.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/9/9a/La_Storta_%28Roma%29_-_Sacri_Cuori_di_Ges%C3%B9_e_Maria_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:La_Storta_(Roma)_-_Sacri_Cuori_di_Ges%C3%B9_e_Maria_1.JPG",
-   "width": 1280,
-   "height": 960,
+   "width": 960,
+   "height": 720,
    "original_width": 2272,
    "original_height": 1704,
    "author": "Croberto68",
@@ -1144,7 +1192,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-49.jpg"
   },
   {
    "stage_number": 50,
@@ -1152,7 +1201,7 @@
    "landmark_name": "St Peter's Square and Basilica, Vatican City",
    "category": "catholic_landmark",
    "caption": "Rome — Bernini's colonnades, the obelisk and St Peter's Basilica: the pilgrimage's end",
-   "thumb_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Pano-P7264747-P7264763_%283189867%29.jpg/1280px-Pano-P7264747-P7264763_%283189867%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "thumb_url": "images/stages/stage-50.jpg",
    "full_url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Pano-P7264747-P7264763_%283189867%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
    "commons_url": "https://commons.wikimedia.org/wiki/File:Pano-P7264747-P7264763_(3189867).jpg",
    "width": 1280,
@@ -1167,7 +1216,8 @@
     "thumb_content_type": "image/jpeg",
     "full_http_status": 200,
     "full_content_type": "image/jpeg"
-   }
+   },
+   "local_url": "images/stages/stage-50.jpg"
   }
  ]
 }

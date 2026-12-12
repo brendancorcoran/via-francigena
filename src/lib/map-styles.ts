@@ -20,6 +20,16 @@ export function editorialStyle(): StyleSpecification {
         attribution: "Tiles © Esri — Esri, TomTom, Garmin, FAO, NOAA, USGS",
         maxzoom: 16,
       },
+      // Country / sea / region / town labels over the quiet grey base.
+      esriGrayRef: {
+        type: "raster",
+        tiles: [
+          "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        ],
+        tileSize: 256,
+        attribution: "Labels © Esri",
+        maxzoom: 16,
+      },
     },
     layers: [
       {
@@ -32,6 +42,14 @@ export function editorialStyle(): StyleSpecification {
           "raster-brightness-min": 0.28,
           "raster-brightness-max": 1,
           "raster-opacity": 1,
+        },
+      },
+      {
+        id: "esri-gray-ref",
+        type: "raster",
+        source: "esriGrayRef",
+        paint: {
+          "raster-opacity": 0.92,
         },
       },
     ],

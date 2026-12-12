@@ -126,7 +126,15 @@ async function showLeg(): Promise<void> {
     }
   });
   if (!bounds.isEmpty()) {
-    map.fitBounds(bounds, { padding: 56, duration: 0, maxZoom: 11 });
+    // Pull back so surrounding country / sea / region labels stay readable.
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
+    map.fitBounds(bounds, {
+      padding: isMobile
+        ? { top: 48, bottom: 48, left: 36, right: 36 }
+        : { top: 72, bottom: 72, left: 80, right: 80 },
+      duration: 0,
+      maxZoom: isMobile ? 7 : 7.5,
+    });
   }
   requestAnimationFrame(() => map.resize());
 }

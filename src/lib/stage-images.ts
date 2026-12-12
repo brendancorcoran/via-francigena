@@ -14,6 +14,7 @@ export interface StageImage {
   author: string;
   license: string;
   license_url: string;
+  local_url?: string;
 }
 
 export interface StageImagesBundle {
@@ -69,14 +70,39 @@ export function dedupePhotoCredits(images: StageImage[]): StageImage[] {
   return out.sort((a, b) => a.stage_number - b.stage_number || a.landmark_name.localeCompare(b.landmark_name));
 }
 
+function isLocalImagePath(url: string): boolean {
+  return /^(\.\/)?images\//i.test(url) || /^\/via-francigena\/images\//i.test(url);
+}
+
+/** Resolve a display URL — local repo paths preferred; Wikimedia thumbs only as fallback. */
+export function imageUrl(url: string, width = 960): string {
+  if (!url) return url;
+  if (isLocalImagePath(url)) {
+    return dataUrl(url.replace(/^\.\//, ""));
+  }
+  return wikiThumbUrl(url, width);
+}
+
 /** Resize a Wikimedia Commons thumb URL to a target display width. */
 export function wikiThumbUrl(url: string, width: number): string {
   if (!url) return url;
+  if (isLocalImagePath(url)) return imageUrl(url, width);
   const cleaned = url.replace(/[?&]utm_[^&]+/g, "");
   if (/\/\d+px-/.test(cleaned)) return cleaned.replace(/\/\d+px-/, `/${width}px-`);
   return cleaned;
 }
 
 export function wikiSrcset(url: string, widths: number[] = [500, 800, 1280]): string {
+  if (!url || isLocalImagePath(url)) return "";
   return widths.map((w) => `${wikiThumbUrl(url, w)} ${w}w`).join(", ");
+}
+
+/** Preferred local path for a Home strip slide (hero/ folder). */
+export function heroLocalPath(stageNumber: number): string {
+  return `images/hero/stage-${String(stageNumber).padStart(2, "0")}.jpg`;
+}
+
+/** Preferred local path for a Stage detail hero. */
+export function stageLocalPath(stageNumber: number): string {
+  return `images/stages/stage-${String(stageNumber).padStart(2, "0")}.jpg`;
 }

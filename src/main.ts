@@ -6,7 +6,7 @@ import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { computeStats, getStages } from "./lib/stages";
 import { REGIONS } from "./lib/regions";
 import { dataUrl } from "./lib/paths";
-import { getStageImages, heroImages, wikiSrcset, wikiThumbUrl } from "./lib/stage-images";
+import { getHeroStrip, imageUrl } from "./lib/stage-images";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
@@ -30,16 +30,14 @@ function escapeHtml(s: string): string {
 async function initGallery(): Promise<void> {
   const track = document.querySelector<HTMLElement>("#hero-gallery");
   if (!track) return;
-  const bundle = await getStageImages();
-  const heroes = heroImages(bundle);
+  const heroes = await getHeroStrip();
   track.innerHTML = heroes
     .map((img, i) => {
       const eager = i < 2;
-      const src = wikiThumbUrl(img.thumb_url, 500);
-      const srcset = wikiSrcset(img.thumb_url, [500, 800]);
+      const src = imageUrl(img.local_url || img.thumb_url, 640);
       return `
       <a class="photo-scroller__card" href="./stage.html?id=${img.stage_number}">
-        <img src="${escapeHtml(src)}" srcset="${escapeHtml(srcset)}" sizes="(max-width: 640px) 70vw, 280px" alt="${escapeHtml(img.landmark_name)}" width="280" height="168" loading="${eager ? "eager" : "lazy"}" decoding="async"${eager && i === 0 ? ' fetchpriority="high"' : ""} />
+        <img src="${escapeHtml(src)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width || 640}" height="${img.height || 360}" loading="${eager ? "eager" : "lazy"}" decoding="async"${eager && i === 0 ? ' fetchpriority="high"' : ""} />
         <span class="cap">Stage ${img.stage_number} · ${escapeHtml(img.landmark_name)}${img.town ? `, ${escapeHtml(img.town)}` : ""}</span>
       </a>`;
     })

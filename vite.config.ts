@@ -100,6 +100,10 @@ export default defineConfig({
           "sitemap.xml",
           "build-id.txt",
           "assets/branding/*.{svg,png,webp}",
+          // Self-hosted landmark photos (hero strip + stage heroes)
+          "images/hero/*.jpg",
+          "images/stages/*.jpg",
+          "images/manifest.json",
         ],
         globIgnores: [
           "**/*.map",
@@ -157,6 +161,15 @@ export default defineConfig({
             options: {
               cacheName: "vf-route-files",
               expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 90 },
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.includes("/images/") && /\.(jpg|jpeg|png|webp)(\?|$)/i.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "vf-local-images",
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
           {

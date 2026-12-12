@@ -106,8 +106,9 @@
 
 .planner-map {
   position: relative;
-  height: min(70vh, 560px);
-  min-height: 280px;
+  /* Mobile-first fixed height — avoids 70vh CLS when module CSS arrives late. */
+  height: 320px;
+  min-height: 320px;
   overflow: hidden;
   border: 1px solid var(--color-border);
   background: #d9dde2;
@@ -115,11 +116,10 @@
   max-width: 100%;
 }
 
-@media (max-width: 639px) {
+@media (min-width: 640px) {
   .planner-map {
-    /* Fixed px height avoids 70vh + late CSS CLS spikes on mobile. */
-    height: 320px;
-    min-height: 320px;
+    height: min(70vh, 560px);
+    min-height: 280px;
   }
 }
 
