@@ -184,7 +184,7 @@ function lazyLoadPlannerMap(): void {
         void ensureMap();
       }
     },
-    { rootMargin: "250px 0px" },
+    { rootMargin: "200px 0px" },
   );
   io.observe(host);
 }

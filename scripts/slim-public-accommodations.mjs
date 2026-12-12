@@ -6,6 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
 import {
   buildPublicAccommodationsDoc,
   loadAccommodationsDoc,
@@ -18,6 +19,14 @@ const pubPath = join(root, "public/data/accommodations.json");
 const before = Buffer.byteLength(JSON.stringify(doc));
 const after = Buffer.byteLength(JSON.stringify(publicDoc));
 writeFileSync(pubPath, `${JSON.stringify(publicDoc)}\n`);
+const split = spawnSync("node", ["scripts/split-accommodations.mjs"], {
+  cwd: root,
+  encoding: "utf8",
+});
+if (split.status !== 0) {
+  console.error(split.stderr || split.stdout || "split-accommodations failed");
+  process.exit(split.status || 1);
+}
 console.log(
   JSON.stringify(
     {
@@ -27,6 +36,7 @@ console.log(
       after_bytes: after,
       saved_bytes: before - after,
       public: "public/data/accommodations.json",
+      split: "public/data/accommodations/stage-*.json",
     },
     null,
     2,

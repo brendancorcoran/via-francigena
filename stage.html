@@ -16,7 +16,27 @@
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
     <link rel="preload" href="./data/stage-images-bundle.json" as="fetch" crossorigin />
-    <!-- accommodations.json (~850KB) is fetched in JS after splash paint — do not preload. -->
+    <!-- Per-stage stays (~2–5 KB) — early discovery; full accommodations.json is NOT preloaded. -->
+    <script>
+      (function () {
+        try {
+          var id = new URLSearchParams(location.search).get("id") || "1";
+          if (!/^[A-Za-z0-9_-]+$/.test(id)) id = "1";
+          var img = document.createElement("link");
+          img.rel = "preload";
+          img.as = "image";
+          img.href = "./images/stages/stage-" + id + ".jpg";
+          img.fetchPriority = "high";
+          document.head.appendChild(img);
+          var stays = document.createElement("link");
+          stays.rel = "preload";
+          stays.as = "fetch";
+          stays.href = "./data/accommodations/stage-" + id + ".json";
+          stays.crossOrigin = "anonymous";
+          document.head.appendChild(stays);
+        } catch (e) {}
+      })();
+    </script>
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"

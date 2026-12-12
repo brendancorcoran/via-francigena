@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/generate-credits-html.mjs",
+    "prebuild": "node scripts/generate-credits-html.mjs && node scripts/slim-public-accommodations.mjs",
     "build": "tsc && vite build",
+    "split:accommodations": "node scripts/split-accommodations.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "fetch-route": "python3 scripts/build-route.py",
     "verify": "node scripts/verify.mjs",

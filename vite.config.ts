@@ -25,6 +25,7 @@ function injectCreditsFragment(): Plugin {
     name: "inject-credits-fragment",
     buildStart() {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
+      spawnSync("node", ["scripts/split-accommodations.mjs"], { cwd: root, stdio: "inherit" });
       // Content change alone stamps the Workbox revision — do NOT also list this
       // file in additionalManifestEntries (conflicting revisions crash SW install).
       writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
@@ -65,8 +66,7 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       // Do NOT list files also covered by workbox.globPatterns — duplicate
-      // precache entries (esp. build-id.txt with differing revisions) crash SW
-      // install with add-to-cache-list-conflicting-entries.
+      // precache entries crash SW install with conflicting-entries.
       includeAssets: [],
       manifest: {
         name: "Via Francigena 2027 — Aigle to Rome",
@@ -89,17 +89,17 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // No additionalManifestEntries — build-id.txt is already in includeAssets /
-        // globPatterns; a second entry with a different revision crashes install with
-        // add-to-cache-list-conflicting-entries (empty Cache Storage on live site).
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // Do NOT precache HTML or mutable JSON — HTML uses NetworkFirst (fresh shell
-        // + hashed assets stay consistent). Images/data stay runtime-cached.
-        // Omit favicon.svg + manifest.webmanifest here — vite-plugin-pwa already
-        // injects them from the Web App Manifest (duplicate same-URL entries).
+        // Ignore ALL search params so stage.html?id=N hits the precached shell.
+        ignoreURLParametersMatching: [/.*/],
+        // Precache HTML shells + hashed JS/CSS atomically — navigations are
+        // served instantly from precacheAndRoute (no NetworkFirst 2s stall).
+        // Omit favicon/manifest — vite-plugin-pwa injects them from the Web Manifest.
+        // Omit map-app / large page chunks from install (loaded on demand).
         globPatterns: [
+          "*.html",
           "assets/*.{js,css}",
           "og-image.svg",
           "robots.txt",
@@ -127,29 +127,7 @@ export default defineConfig({
         ],
         navigateFallback: null,
         runtimeCaching: [
-          {
-            // Fresh HTML for online users (avoids stale HTML → deleted hashed JS/CSS).
-            // Offline / flaky: fall back to cache within 2s. ignoreSearch so all
-            // stage.html?id=N share one cached shell.
-            urlPattern: ({ request }) => request.mode === "navigate",
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "vf-html",
-              networkTimeoutSeconds: 2,
-              matchOptions: { ignoreSearch: true },
-              expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
-            },
-          },
-          {
-            urlPattern: ({ url }) => /\.html(\?|$)/i.test(url.pathname),
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "vf-html",
-              networkTimeoutSeconds: 2,
-              matchOptions: { ignoreSearch: true },
-              expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
-            },
-          },
+          // No NetworkFirst HTML — precacheAndRoute serves navigations instantly.
           {
             // Mutable JSON / GeoJSON — serve cached instantly, refresh in background.
             urlPattern: ({ url }) =>
@@ -157,7 +135,7 @@ export default defineConfig({
             handler: "StaleWhileRevalidate",
             options: {
               cacheName: "vf-route-data",
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },
           {
@@ -179,7 +157,6 @@ export default defineConfig({
             },
           },
           {
-            // Cache Google Fonts CSS + woff2 so refresh never waits on fonts.googleapis.com.
             urlPattern: ({ url }) =>
               url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com",
             handler: "CacheFirst",

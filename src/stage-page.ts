@@ -27,13 +27,12 @@ import {
   filterStays,
   formatBookingDateLabel,
   websiteHref,
-  getAccommodations,
+  getAccommodationsForStage,
   isPilgrimStyle,
   seasonalOpensAfterStage,
   sortStays,
   stageBookingDates,
   stageDestinationCoords,
-  staysForStage,
   telHref,
   townBookingBrowseUrl,
   waHref,
@@ -320,7 +319,7 @@ async function boot(): Promise<void> {
 
   const stagesP = getStages();
   const imagesP = getStageImages();
-  const staysP = getAccommodations();
+  const staysP = getAccommodationsForStage(id);
   const geoP = fetch(dataUrl(`data/geojson/stage-${id}.geojson`))
     .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
     .catch(() => null);
@@ -369,8 +368,8 @@ async function boot(): Promise<void> {
   const imageBundle = await imagesP;
   renderStagePhotoFromBundle(stage, imageBundle);
 
-  const [staysAll, featureEarly] = await Promise.all([staysP, geoP]);
-  const allStays = staysForStage(staysAll, String(stage.id));
+  const [stageStays, featureEarly] = await Promise.all([staysP, geoP]);
+  const allStays = stageStays;
   const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));
   const stageDate = stage.date;
@@ -763,7 +762,7 @@ async function boot(): Promise<void> {
           void ensureStageMap();
         }
       },
-      { rootMargin: "250px 0px" },
+      { rootMargin: "200px 0px" },
     );
     io.observe(mapHost);
   }

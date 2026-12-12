@@ -36,12 +36,12 @@ function assertServiceWorkerBuildStamp() {
   if (!existsSync(swPath)) return;
   const sw = readFileSync(swPath, "utf8");
   check(
-    "SW NetworkFirst for HTML navigations (fresh shell)",
-    /NetworkFirst/i.test(sw) && /vf-html/i.test(sw) && /networkTimeoutSeconds/i.test(sw),
+    "SW precaches HTML shells (no NetworkFirst HTML stall)",
+    /\.html["']/i.test(sw) && /precacheAndRoute/i.test(sw) && !/NetworkFirst/i.test(sw),
   );
   check(
-    "SW HTML ignoreSearch so stage.html?id=* share one shell",
-    /ignoreSearch\s*:\s*!0|ignoreSearch\s*:\s*true/i.test(sw),
+    "SW ignoreURLParametersMatching so stage.html?id=* hits precache",
+    /ignoreURLParametersMatching/i.test(sw),
   );
   check(
     "SW StaleWhileRevalidate for route data JSON",
@@ -273,10 +273,10 @@ function assertSitewidePerfStaticBudgets() {
   if (existsSync(swPath)) {
     const sw = readFileSync(swPath, "utf8");
     check("SW does not precache map-app chunk", !/map-app-/i.test(sw));
-    check(
-      "SW NetworkFirst HTML uses short networkTimeoutSeconds (≤3)",
-      /networkTimeoutSeconds\s*:\s*[123]\b/i.test(sw),
-    );
+    check("SW has no networkTimeoutSeconds HTML stall", !/networkTimeoutSeconds/i.test(sw));
+    for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
+      check(`SW precaches ${page}`, new RegExp(`url:\\s*["']${page}["']`).test(sw));
+    }
   }
 
   // Client must NEVER auto-reload on controllerchange (deploy double-load).
@@ -286,6 +286,48 @@ function assertSitewidePerfStaticBudgets() {
     check(
       "chrome.ts does not location.reload on controllerchange",
       !/controllerchange[\s\S]{0,400}location\.reload\s*\(/i.test(chrome),
+    );
+    // Returning-visitor path: no unconditional reload anywhere in the SW register flow.
+    const registerBlock = chrome.match(/function registerServiceWorker[\s\S]*?^function /m)?.[0] || chrome;
+    check(
+      "registerSW has no unconditional location.reload on controllerchange",
+      !/controllerchange[\s\S]{0,300}location\.reload\s*\(\s*\)/i.test(registerBlock),
+    );
+  }
+
+  // Per-stage accommodations must exist and stay tiny.
+  const stageAccDir = join(root, "dist/data/accommodations");
+  check("dist/data/accommodations/ present", existsSync(stageAccDir));
+  if (existsSync(stageAccDir)) {
+    const files = readdirSync(stageAccDir).filter((f) => /^stage-.+\.json$/i.test(f));
+    check("per-stage accommodations files ≥ 50", files.length >= 50, String(files.length));
+    const oversized = files.filter((f) => statSync(join(stageAccDir, f)).size > 32 * 1024);
+    check(
+      "per-stage accommodations each ≤ 32KB",
+      oversized.length === 0,
+      oversized.slice(0, 5).join(" | "),
+    );
+  }
+
+  // Stage heroes ≤ 100KB for Slow 4G LCP.
+  const stageImgDir = join(root, "dist/images/stages");
+  if (existsSync(stageImgDir)) {
+    const fat = readdirSync(stageImgDir)
+      .filter((f) => f.endsWith(".jpg"))
+      .filter((f) => statSync(join(stageImgDir, f)).size > 100 * 1024)
+      .map((f) => `${f}:${Math.round(statSync(join(stageImgDir, f)).size / 1024)}KB`);
+    check("stage hero JPEGs ≤ 100KB each", fat.length === 0, fat.slice(0, 5).join(" | "));
+  }
+
+  // Home must not idle/timer-defer MapLibre — scroll IO only.
+  const mainSrc = join(root, "src/main.ts");
+  if (existsSync(mainSrc)) {
+    const main = readFileSync(mainSrc, "utf8");
+    check(
+      "home map uses IntersectionObserver (no idle/timer arm)",
+      /IntersectionObserver/.test(main) &&
+        !/requestIdleCallback/.test(main) &&
+        !/setTimeout\(\s*\(\)\s*=>\s*\{[^}]*start/i.test(main),
     );
   }
 }
@@ -2961,7 +3003,7 @@ async function runSuite() {
 
         const stageCacheProbe = await page.evaluate(async () => {
           const keys = await caches.keys();
-          const htmlCaches = keys.filter((k) => /vf-html/i.test(k));
+          const htmlCaches = keys.filter((k) => /precache|vf-html/i.test(k));
           let stored = 0;
           let ignoreSearchHit = false;
           for (const k of htmlCaches) {
@@ -2969,28 +3011,20 @@ async function runSuite() {
             for (const req of await c.keys()) {
               if (/stage\.html/i.test(req.url)) stored += 1;
             }
-            const probe = await c.match("stage.html?id=19", { ignoreSearch: true });
+            const probe = await c.match(`${location.origin}/stage.html?id=19`, {
+              ignoreSearch: true,
+            });
             if (probe) ignoreSearchHit = true;
-          }
-          // Also probe absolute URL form used by the page.
-          if (!ignoreSearchHit) {
-            for (const k of htmlCaches) {
-              const c = await caches.open(k);
-              const abs = await c.match(new Request(`${location.origin}${location.pathname}?id=99`), {
-                ignoreSearch: true,
-              });
-              if (abs) ignoreSearchHit = true;
-            }
           }
           return { stored, ignoreSearchHit, htmlCaches };
         });
         check(
-          "v3.15 stage.html cached in vf-html after visits",
+          "v3.15 stage.html in precache/html cache after visits",
           stageCacheProbe.stored >= 1,
           JSON.stringify(stageCacheProbe),
         );
         check(
-          "v3.15 stage.html?id=* resolves via ignoreSearch",
+          "v3.15 stage.html?id=* resolves via ignoreSearch/precache",
           stageCacheProbe.ignoreSearchHit,
           JSON.stringify(stageCacheProbe),
         );
@@ -2999,9 +3033,115 @@ async function runSuite() {
       }
     }
 
-    // Mobile perf: ALWAYS Slow 4G + 4× CPU (including CI). Third-party hosts stubbed.
-    logStep("Mobile Slow 4G + 4× CPU perf pass");
+    // v3.16: 6s HTML network stall with REAL SW — precache must answer instantly.
     {
+      logStep("v3.16 6s HTML stall — precache TTFB/FCP");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            const url = route.request().url();
+            if (/fonts\.googleapis\.com/i.test(url)) {
+              await route.fulfill({ status: 200, contentType: "text/css", body: "/*x*/" });
+              return;
+            }
+            if (/fonts\.gstatic\.com/i.test(url)) {
+              await route.fulfill({ status: 200, contentType: "font/woff2", body: Buffer.alloc(0) });
+              return;
+            }
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+
+        // Prime SW + precache.
+        await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+        await page.waitForFunction(
+          async () => navigator.serviceWorker?.controller && (await caches.keys()).length > 0,
+          { timeout: 15000 },
+        );
+        await page.waitForTimeout(800);
+
+        // Delay ONLY document HTML network responses by 6s — precache must win.
+        await page.route(
+          (url) => {
+            const href = typeof url === "string" ? url : url.href;
+            return (
+              href.startsWith(BASE) &&
+              /\.html(\?|$)/i.test(href) &&
+              !/sw\.js/i.test(href)
+            );
+          },
+          async (route) => {
+            await new Promise((r) => setTimeout(r, 6000));
+            await route.continue();
+          },
+        );
+
+        for (const pageDef of [
+          { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
+          { id: "route", path: "/route.html", ready: "#stage-list[data-ready='1'] .stage-list__card" },
+          { id: "stage19", path: "/stage.html?id=19", ready: "#stage-content:not(.is-loading)" },
+        ]) {
+          await page.addInitScript(() => {
+            window.__vfStallFcp = null;
+            try {
+              new PerformanceObserver((list) => {
+                for (const e of list.getEntries()) {
+                  if (e.name === "first-contentful-paint") window.__vfStallFcp = e.startTime;
+                }
+              }).observe({ type: "paint", buffered: true });
+            } catch {
+              /* ignore */
+            }
+          });
+          const t0 = Date.now();
+          await page.goto(`${BASE}${pageDef.path}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
+          const wall = Date.now() - t0;
+          const nav = await page.evaluate(() => {
+            const n = performance.getEntriesByType("navigation")[0];
+            return n
+              ? {
+                  ttfb: n.responseStart,
+                  workerStart: n.workerStart || 0,
+                  fcp: window.__vfStallFcp,
+                }
+              : { ttfb: null, workerStart: 0, fcp: window.__vfStallFcp };
+          });
+          let fcp = nav.fcp;
+          const deadline = Date.now() + 1200;
+          while (fcp == null && Date.now() < deadline) {
+            await page.waitForTimeout(40);
+            fcp = await page.evaluate(() => window.__vfStallFcp);
+          }
+          check(
+            `v3.16 ${pageDef.id} 6s-stall TTFB < 300ms`,
+            nav.ttfb != null && nav.ttfb < 300,
+            `ttfb=${nav.ttfb == null ? "null" : Math.round(nav.ttfb)} wall=${wall}`,
+          );
+          check(
+            `v3.16 ${pageDef.id} 6s-stall FCP < 1000ms`,
+            fcp != null && fcp < 1000,
+            `fcp=${fcp == null ? "null" : Math.round(fcp)} workerStart=${nav.workerStart}`,
+          );
+        }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.16: 5s no-scroll on home — zero map-app / ArcGIS; then scroll loads map.
+    {
+      logStep("v3.16 home 5s no-scroll MapLibre gate");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3009,9 +3149,64 @@ async function runSuite() {
       try {
         const page = await context.newPage();
         await installRouteGuards(page);
+        const requested = [];
+        page.on("request", (req) => requested.push(req.url()));
+        await page.goto(`${BASE}/index.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(5000);
+        const beforeScroll = requested.filter((u) =>
+          /map-app-|maplibre-gl-csp-worker|arcgisonline|opentopomap|openfreemap/i.test(u),
+        );
+        check(
+          "v3.16 home 5s no-scroll → 0 map-app/tiles",
+          beforeScroll.length === 0,
+          beforeScroll.slice(0, 4).join(" | "),
+        );
+
+        await page.locator("#home-map").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(2500);
+        const afterScroll = requested.filter((u) => /map-app-/i.test(u));
+        check(
+          "v3.16 home scroll → map-app loads",
+          afterScroll.length > 0,
+          `mapReqs=${afterScroll.length}`,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Mobile perf: ALWAYS Slow 4G + 4× CPU WITH real SW (including CI).
+    logStep("Mobile Slow 4G + 4× CPU + real SW perf pass");
+    {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        // Stub third-party only — do NOT 404 sw.js.
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            const url = route.request().url();
+            if (/fonts\.googleapis\.com/i.test(url)) {
+              await route.fulfill({ status: 200, contentType: "text/css", body: "/*x*/" });
+              return;
+            }
+            if (/fonts\.gstatic\.com/i.test(url)) {
+              await route.fulfill({ status: 200, contentType: "font/woff2", body: Buffer.alloc(0) });
+              return;
+            }
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
         const client = await context.newCDPSession(page);
         await client.send("Network.enable");
-        // Real Slow 4G: 1.6 Mbps down, 750 Kbps up, 150 ms RTT.
         await client.send("Network.emulateNetworkConditions", {
           offline: false,
           downloadThroughput: (1.6 * 1024 * 1024) / 8,
@@ -3019,20 +3214,18 @@ async function runSuite() {
           latency: 150,
         });
         await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-        await client.send("Network.setCacheDisabled", { cacheDisabled: true });
 
         for (const pageDef of [
           { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
           { id: "route", path: "/route.html?region=aosta", ready: "#stage-list[data-ready='1']" },
-          {
-            id: "stage13",
-            path: "/stage.html?id=13",
-            ready: "#stage-content:not(.is-loading)",
-          },
+          { id: "stage1", path: "/stage.html?id=1", ready: "#stage-content:not(.is-loading)" },
+          { id: "stage19", path: "/stage.html?id=19", ready: "#stage-content:not(.is-loading)" },
+          { id: "stage50", path: "/stage.html?id=50", ready: "#stage-content:not(.is-loading)" },
           { id: "planner", path: "/planner.html", ready: "h1" },
           { id: "join", path: "/join.html", ready: "h1" },
+          { id: "credits", path: "/credits.html", ready: "h1" },
         ]) {
-          logStep(`Slow4G ${pageDef.id}`);
+          logStep(`Slow4G+SW ${pageDef.id}`);
           await page.addInitScript(() => {
             window.__vfPerf = { fcp: null, lcp: null, longTasks: 0, tbtProxy: 0 };
             try {
@@ -3047,9 +3240,7 @@ async function runSuite() {
               new PerformanceObserver((list) => {
                 for (const e of list.getEntries()) {
                   window.__vfPerf.longTasks += 1;
-                  // TBT proxy: time over 50ms on long tasks after FCP.
-                  const over = Math.max(0, e.duration - 50);
-                  window.__vfPerf.tbtProxy += over;
+                  window.__vfPerf.tbtProxy += Math.max(0, e.duration - 50);
                 }
               }).observe({ type: "longtask", buffered: true });
             } catch {
@@ -3062,6 +3253,7 @@ async function runSuite() {
           page.on("request", onReq);
 
           let cardsAt = null;
+          let staysAt = null;
           const t0 = Date.now();
           await page.goto(`${BASE}${pageDef.path}`, {
             waitUntil: "domcontentloaded",
@@ -3071,8 +3263,12 @@ async function runSuite() {
           if (pageDef.id === "route") cardsAt = Date.now() - t0;
           if (pageDef.id.startsWith("stage")) {
             await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
+            const stayT0 = Date.now();
+            await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+              timeout: SELECTOR_MS,
+            });
+            staysAt = Date.now() - stayT0;
           }
-          // Critical-path window only — home map is idle-deferred (~1.8–4s).
           await page.waitForTimeout(CI ? 500 : 700);
           const criticalRequests = [...requested];
 
@@ -3080,30 +3276,46 @@ async function runSuite() {
           const fcp = Number(metrics.fcp || 0);
           const lcp = Number(metrics.lcp || 0);
           const tbt = Number(metrics.tbtProxy || 0);
-          // Slow 4G budgets (stricter than "untimed CI", looser than local Fast 4G).
-          const fcpBudget = Number(process.env.VF_FCP_BUDGET_MS || 2500);
-          const lcpBudget = Number(process.env.VF_LCP_BUDGET_MS || 4000);
-          const tbtBudget = Number(process.env.VF_TBT_BUDGET_MS || 1800);
+          const fcpBudget = Number(process.env.VF_FCP_BUDGET_MS || 2000);
+          const lcpBudget = Number(
+            process.env.VF_LCP_BUDGET_MS || (pageDef.id.startsWith("stage") ? 2500 : 2500),
+          );
+          const tbtBudget = Number(process.env.VF_TBT_BUDGET_MS || 500);
           check(
-            `Slow4G ${pageDef.id} FCP ≤ ${fcpBudget}ms`,
+            `Slow4G+SW ${pageDef.id} FCP ≤ ${fcpBudget}ms`,
             fcp > 0 && fcp <= fcpBudget,
             `fcp=${Math.round(fcp)}`,
           );
           check(
-            `Slow4G ${pageDef.id} LCP ≤ ${lcpBudget}ms`,
+            `Slow4G+SW ${pageDef.id} LCP ≤ ${lcpBudget}ms`,
             lcp > 0 && lcp <= lcpBudget,
             `lcp=${Math.round(lcp)}`,
           );
           check(
-            `Slow4G ${pageDef.id} TBT proxy ≤ ${tbtBudget}ms`,
+            `Slow4G+SW ${pageDef.id} TBT proxy ≤ ${tbtBudget}ms`,
             tbt <= tbtBudget,
             `tbt≈${Math.round(tbt)} longTasks=${metrics.longTasks || 0}`,
           );
           if (pageDef.id === "route") {
             check(
-              `Slow4G route cards before map settle`,
-              cardsAt != null && cardsAt < 3000,
+              `Slow4G+SW route cards before map settle`,
+              cardsAt != null && cardsAt < 2000,
               `cardsAt=${cardsAt}ms`,
+            );
+          }
+          if (pageDef.id.startsWith("stage")) {
+            check(
+              `Slow4G+SW ${pageDef.id} stay cards < 1500ms`,
+              staysAt != null && staysAt < 1500,
+              `staysAt=${staysAt}ms`,
+            );
+            const fetchedFullAcc = criticalRequests.some((u) =>
+              /\/data\/accommodations\.json(\?|$)/i.test(u),
+            );
+            check(
+              `Slow4G+SW ${pageDef.id} uses per-stage stays (not full JSON)`,
+              !fetchedFullAcc,
+              criticalRequests.filter((u) => /accommodations/i.test(u)).slice(0, 3).join(" | "),
             );
           }
           if (pageDef.id === "home") {
@@ -3111,7 +3323,7 @@ async function runSuite() {
               /map-app-|maplibre-gl-csp-worker/i.test(u),
             );
             check(
-              "Slow4G home cold AOTF does NOT fetch map-app/worker",
+              "Slow4G+SW home cold AOTF does NOT fetch map-app/worker",
               !fetchedMapApp,
               criticalRequests.filter((u) => /map-app|maplibre/i.test(u)).slice(0, 3).join(" | "),
             );

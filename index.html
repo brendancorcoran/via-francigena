@@ -49,9 +49,6 @@
               <a class="btn btn-on-dark-outline" href="./join.html">How to join →</a>
             </div>
           </div>
-          <div class="hero-map" role="region" aria-label="Route overview map">
-            <div id="home-map"></div>
-          </div>
         </div>
       </section>
 
@@ -105,6 +102,17 @@
         <div class="stat"><strong id="stat-miles">—</strong><span>miles · 50 stages</span></div>
         <div class="stat"><strong id="stat-rest">10</strong><span>rest days</span></div>
         <div class="stat"><strong id="stat-span">60</strong><span>days on the road</span></div>
+      </section>
+
+      <!-- Below the fold: MapLibre loads only when this section approaches the viewport. -->
+      <section class="home-map-section" id="overview-map" aria-labelledby="overview-map-title">
+        <div class="wrap">
+          <h2 id="overview-map-title">Route overview</h2>
+          <p class="home-map-section__lede">Aigle to Rome at a glance — pan and zoom once the map loads.</p>
+          <div class="hero-map" role="region" aria-label="Route overview map">
+            <div id="home-map"></div>
+          </div>
+        </div>
       </section>
 
       <section class="photo-scroller" aria-label="Landmark photographs along the Via Francigena">

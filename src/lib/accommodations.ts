@@ -73,6 +73,7 @@ function isPilgrimOrReligious(category: StayCategory): boolean {
 }
 
 let cache: Stay[] | null = null;
+const stageCache = new Map<string, Stay[]>();
 
 export async function getAccommodations(): Promise<Stay[]> {
   if (cache) return cache;
@@ -81,6 +82,26 @@ export async function getAccommodations(): Promise<Stay[]> {
   const data = (await res.json()) as { accommodations: Stay[] };
   cache = data.accommodations || [];
   return cache;
+}
+
+/**
+ * Load stays for one stage from the slim per-stage JSON (~2–5 KB).
+ * Falls back to the full accommodations.json if the stage file is missing.
+ */
+export async function getAccommodationsForStage(stageId: string): Promise<Stay[]> {
+  const id = String(stageId);
+  if (stageCache.has(id)) return stageCache.get(id)!;
+  const res = await fetch(dataUrl(`data/accommodations/stage-${id}.json`));
+  if (res.ok) {
+    const data = (await res.json()) as { accommodations: Stay[] };
+    const list = data.accommodations || [];
+    stageCache.set(id, list);
+    return list;
+  }
+  const all = await getAccommodations();
+  const list = staysForStage(all, id);
+  stageCache.set(id, list);
+  return list;
 }
 
 /** Destination town coordinates: stage end for walking days, rest town otherwise. */

@@ -16,6 +16,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -132,6 +133,14 @@ function writeJsonCsvMirrors(doc, accommodations) {
   const publicDoc = buildPublicAccommodationsDoc(out);
   writeFileSync(pubJson, `${JSON.stringify(publicDoc)}\n`);
   copyFileSync(srcCsv, pubCsv);
+  // Keep per-stage JSON shells in lockstep with the slim public file.
+  const split = spawnSync("node", ["scripts/split-accommodations.mjs"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (split.status !== 0) {
+    throw new Error(split.stderr || split.stdout || "split-accommodations failed");
+  }
   return { out, publicDoc, srcJson, pubJson };
 }
 
