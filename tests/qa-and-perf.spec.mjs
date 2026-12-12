@@ -35,7 +35,18 @@ function assertServiceWorkerBuildStamp() {
   check("dist/build-id.txt present", existsSync(buildIdPath));
   if (!existsSync(swPath)) return;
   const sw = readFileSync(swPath, "utf8");
-  check("SW NetworkFirst for navigations/data", /NetworkFirst/i.test(sw));
+  check(
+    "SW StaleWhileRevalidate for navigations/data",
+    /StaleWhileRevalidate/i.test(sw) && /vf-html/i.test(sw) && /vf-route-data/i.test(sw),
+  );
+  check("SW does not use NetworkFirst", !/NetworkFirst/i.test(sw));
+  check(
+    "SW still CacheFirst for route-files/images/tiles",
+    /vf-route-files/i.test(sw) &&
+      /vf-local-images/i.test(sw) &&
+      /vf-map-tiles/i.test(sw) &&
+      /CacheFirst/i.test(sw),
+  );
   check("SW skipWaiting / clientsClaim", /skipWaiting/i.test(sw) && /clientsClaim/i.test(sw));
   if (existsSync(buildIdPath)) {
     const buildId = readFileSync(buildIdPath, "utf8").trim();
@@ -1929,6 +1940,166 @@ async function runSuite() {
           "v3.12 filtered list still A–Z",
           afterFilter.names.every((n, i, arr) => i === 0 || arr[i - 1].localeCompare(n, undefined, { sensitivity: "base" }) <= 0),
           afterFilter.names.slice(0, 5).join(" | "),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.12.2: Route map keeps a single stage popup when switching stages
+    {
+      logStep("v3.12.2 Route single stage popup");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        await page.locator('#stage-list .stage-list__card[data-id="3"]').click({
+          position: { x: 40, y: 14 },
+        });
+        await page.waitForSelector(".maplibregl-popup", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(400);
+        const after3 = await page.evaluate(() => {
+          const pops = [...document.querySelectorAll(".maplibregl-popup")];
+          return {
+            count: pops.length,
+            text: pops.map((p) => p.textContent?.replace(/\s+/g, " ").trim() || "").join(" || "),
+          };
+        });
+        check("v3.12.2 Stage 3 opens one popup", after3.count === 1, JSON.stringify(after3));
+        check(
+          "v3.12.2 Stage 3 popup names Stage 3",
+          /3\.\s*Martigny|Stage 3|Martigny\s*[–-]/i.test(after3.text),
+          after3.text,
+        );
+
+        await page.locator('#stage-list .stage-list__card[data-id="4"]').click({
+          position: { x: 40, y: 14 },
+        });
+        await page.waitForFunction(
+          () => {
+            const pops = [...document.querySelectorAll(".maplibregl-popup")];
+            const text = pops.map((p) => p.textContent || "").join(" ");
+            return pops.length === 1 && /Orsi[eè]res|4\./i.test(text);
+          },
+          { timeout: SELECTOR_MS },
+        );
+        await page.waitForTimeout(200);
+        const after4 = await page.evaluate(() => {
+          const pops = [...document.querySelectorAll(".maplibregl-popup")];
+          return {
+            count: pops.length,
+            text: pops.map((p) => p.textContent?.replace(/\s+/g, " ").trim() || "").join(" || "),
+          };
+        });
+        check(
+          "v3.12.2 Stage 4 leaves exactly one popup",
+          after4.count === 1,
+          JSON.stringify(after4),
+        );
+        check(
+          "v3.12.2 remaining popup is Stage 4 (not Stage 3)",
+          /4\.\s*|Orsi[eè]res/i.test(after4.text) && !/3\.\s*Martigny/i.test(after4.text),
+          after4.text,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.12.2/3: Route stage card actions separated on mobile
+    {
+      logStep("v3.12.2 Route card On map / View stage separation (mobile)");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const layout = await page.evaluate(() => {
+          const card = document.querySelector("#stage-list .stage-list__card");
+          const mapBtn = card?.querySelector(".stage-list__map-btn");
+          const open = card?.querySelector("a.stage-list__open");
+          if (!card || !mapBtn || !open) {
+            return { ok: false, reason: "missing controls" };
+          }
+          const a = mapBtn.getBoundingClientRect();
+          const b = open.getBoundingClientRect();
+          const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          const overlaps = overlapX > 0 && overlapY > 0;
+          const gapX = b.left - a.right;
+          const gapY = b.top - a.bottom;
+          const separation = Math.max(gapX, gapY);
+          return {
+            ok: true,
+            mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
+            openText: (open.textContent || "").replace(/\s+/g, " ").trim(),
+            mapH: a.height,
+            openH: b.height,
+            gapX,
+            gapY,
+            separation,
+            overlaps,
+            map: { left: a.left, right: a.right, top: a.top, bottom: a.bottom },
+            open: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
+          };
+        });
+
+        check(
+          "v3.12.2 mobile card has On map + View stage controls",
+          Boolean(layout.ok) &&
+            /On map/i.test(String(layout.mapText || "")) &&
+            /View stage/i.test(String(layout.openText || "")),
+          JSON.stringify(layout),
+        );
+        check(
+          "v3.12.2 mobile On map / View stage do not overlap",
+          Boolean(layout.ok) && layout.overlaps === false,
+          JSON.stringify(layout),
+        );
+        check(
+          "v3.12.2 mobile On map / View stage ≥10px separation",
+          Boolean(layout.ok) && Number(layout.separation) >= 10,
+          JSON.stringify(layout),
+        );
+        check(
+          "v3.12.2 mobile action buttons ≥36px tall",
+          Boolean(layout.ok) && Number(layout.mapH) >= 36 && Number(layout.openH) >= 36,
+          JSON.stringify(layout),
+        );
+
+        await page.locator("#stage-list .stage-list__card").first().scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: "/opt/cursor/artifacts/v3123-route-cards-mobile.png",
+          fullPage: false,
+        });
+        check(
+          "v3.12.2 mobile route card screenshot saved",
+          true,
+          "/opt/cursor/artifacts/v3123-route-cards-mobile.png",
         );
       } finally {
         await context.close();

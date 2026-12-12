@@ -33,6 +33,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.11.1 Mobile Route Footer Fix** | `v3.11.1-mobile-route-footer-fix` | `61b37db` | Scope Route map docking height to desktop only; mobile stage list flows naturally above `<footer>` (no mid-list footer); Playwright mobile footer-overlap regression. |
 | **v3.12 Accommodation Sorting** | `v3.12-accommodation-sorting` | `37293e5` | Stage stays Sort control (default nearest to destination town); trail / type / name modes; destination distance badge; mobile-safe filter+sort layout. |
 | **v3.12.1 Recommended Stay Sort** | `v3.12.1-recommended-stay-sort` | `528e3a7` | Default sort **Pilgrim nearby, then distance** (pilgrim/religious ≤2 km first); filter tab renamed to **Pilgrim** (still includes religious); keep destination / trail / type / name options. |
+| **v3.12.2 Popup · Fast SW · Card Actions** | `v3.12.2-single-map-popup` | _(pending)_ | One MapLibre popup at a time; SW `vf-html`/`vf-route-data` **StaleWhileRevalidate**; Route stage cards get spaced **On map** + **View stage ›** action pills (thumb-friendly on mobile, slim on desktop). |
 
 ## Check out a version
 
@@ -70,6 +71,7 @@ git switch --detach v3.11-eavf-pdf-stays
 git switch --detach v3.11.1-mobile-route-footer-fix
 git switch --detach v3.12-accommodation-sorting
 git switch --detach v3.12.1-recommended-stay-sort
+git switch --detach v3.12.2-single-map-popup
 
 # Return to main
 git switch main

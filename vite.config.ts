@@ -89,8 +89,8 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // Do NOT precache HTML or mutable JSON — those use NetworkFirst at runtime
-        // so a browser refresh always picks up the latest deploy when online.
+        // Do NOT precache HTML or mutable JSON — those use StaleWhileRevalidate at
+        // runtime so mobile paints instantly from cache while refreshing in background.
         // Do NOT precache images/** (or large data blobs): bulk JPEG downloads on SW
         // install starve CSS/JS on mobile. Photos use CacheFirst runtime caching instead.
         globPatterns: [
@@ -124,35 +124,29 @@ export default defineConfig({
         navigateFallback: null,
         runtimeCaching: [
           {
-            // Fresh HTML on every navigation when online; cache only as offline fallback.
+            // Instant HTML from cache; revalidate quietly in the background.
             urlPattern: ({ request }) => request.mode === "navigate",
-            handler: "NetworkFirst",
+            handler: "StaleWhileRevalidate",
             options: {
               cacheName: "vf-html",
-              networkTimeoutSeconds: 4,
-              fetchOptions: { cache: "no-cache" },
               expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
             },
           },
           {
             urlPattern: ({ url }) => /\.html(\?|$)/i.test(url.pathname),
-            handler: "NetworkFirst",
+            handler: "StaleWhileRevalidate",
             options: {
               cacheName: "vf-html",
-              networkTimeoutSeconds: 4,
-              fetchOptions: { cache: "no-cache" },
               expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
             },
           },
           {
-            // Mutable JSON / GeoJSON data — network-first with offline fallback.
+            // Mutable JSON / GeoJSON — serve cached instantly, refresh in background.
             urlPattern: ({ url }) =>
               url.pathname.includes("/data/") && /\.(json|geojson)(\?|$)/i.test(url.pathname),
-            handler: "NetworkFirst",
+            handler: "StaleWhileRevalidate",
             options: {
               cacheName: "vf-route-data",
-              networkTimeoutSeconds: 5,
-              fetchOptions: { cache: "no-cache" },
               expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
             },
           },

@@ -67,6 +67,7 @@ let staysLoaded = false;
 let stayMarkers: Marker[] = [];
 let staysVisible = false;
 let stayPopup: Popup | null = null;
+let stagePopup: Popup | null = null;
 let staysLoading: Promise<void> | null = null;
 let activeStayId: string | null = null;
 let staysToggleBtn: HTMLButtonElement | null = null;
@@ -74,6 +75,14 @@ let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
+
+/** At most one MapLibre popup on the Route map (stage or stay). */
+function closeAllMapPopups(): void {
+  stagePopup?.remove();
+  stagePopup = null;
+  stayPopup?.remove();
+  stayPopup = null;
+}
 
 type MapApp = typeof import("./lib/map-app");
 let mapApp: MapApp | null = null;
@@ -218,17 +227,21 @@ function renderList(): void {
     // (avoid role=button here — nested controls trip axe nested-interactive).
     if (activeId === String(stage.id)) card.classList.add("is-active");
     card.innerHTML = `
-      <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
-      <span class="meta">
-        <strong>${escapeHtml(stage.title)}</strong>
-        <span class="meta-row">${formatShortDate(stage.date)}${
-          stage.rest
-            ? " · Rest day"
-            : ` · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`
-        }
-        <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a></span>
-      </span>
-      <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖</button>`;
+      <div class="stage-list__body">
+        <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
+        <span class="meta">
+          <strong>${escapeHtml(stage.title)}</strong>
+          <span class="meta-row">${formatShortDate(stage.date)}${
+            stage.rest
+              ? " · Rest day"
+              : ` · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`
+          }</span>
+        </span>
+      </div>
+      <div class="stage-list__actions">
+        <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖ On map</button>
+        <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
+      </div>`;
     const focusStage = (): void => {
       void (async () => {
         if (!mapReady) await initMap();
@@ -292,6 +305,8 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   progressive?.setForceDetail(true);
   mapApp.highlightStageLine(map, activeId);
   renderList();
+  // Always dismiss any open stage/stay popup before focusing a new stage.
+  closeAllMapPopups();
 
   const feature = await loadStageFeature(stage);
 
@@ -312,7 +327,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   }
 
   if (openPopup) {
-    new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
+    stagePopup = new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
       .setLngLat([stage.lon, stage.lat])
       .setHTML(
         `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
@@ -382,6 +397,7 @@ function clearStayMarkers(): void {
   stayMarkers = [];
   stayPopup?.remove();
   stayPopup = null;
+  // Leave stagePopup alone — toggling stays should not dismiss the focused stage popup.
 }
 
 function stayPopupHtml(
@@ -420,7 +436,7 @@ async function openStayPopup(stay: Stay, opts: { fly?: boolean } = {}): Promise<
       ? bookingUrlWithDates(stay.booking_url, dates.checkin, dates.checkout)
       : stay.booking_url || "";
   activeStayId = stay.id;
-  stayPopup?.remove();
+  closeAllMapPopups();
   stayPopup = new PopupCtor({ offset: 16, maxWidth: "280px" })
     .setLngLat([stay.lon, stay.lat])
     .setHTML(stayPopupHtml(stay, categoryLabel, distanceLabel, bookingHref))

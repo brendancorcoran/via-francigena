@@ -603,6 +603,9 @@ async function boot(): Promise<void> {
     map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 13), speed: 0.9 });
     void drawConnector(stay);
     popup?.remove();
+    popup = null;
+    // Defensive: never leave more than one MapLibre popup on the stage map.
+    map.getContainer().querySelectorAll(".maplibregl-popup").forEach((el) => el.remove());
     popup = new mapApp.Popup({ offset: 18, maxWidth: "280px" })
       .setLngLat([stay.lon, stay.lat])
       .setHTML(
