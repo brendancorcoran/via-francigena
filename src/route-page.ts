@@ -40,7 +40,6 @@ initChrome("route");
 
 const listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
 const layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
-const sheetToggle = document.querySelector<HTMLButtonElement>("#sheet-toggle")!;
 const elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
 const elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
 const elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
@@ -70,13 +69,6 @@ let staysLoading: Promise<void> | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-function setSheet(mode: "closed" | "peek" | "open"): void {
-  layoutEl.classList.remove("sheet-open", "sheet-peek");
-  if (mode === "open") layoutEl.classList.add("sheet-open");
-  if (mode === "peek") layoutEl.classList.add("sheet-peek");
-  sheetToggle.setAttribute("aria-expanded", mode !== "closed" ? "true" : "false");
 }
 
 function matchesFilters(stage: Stage): boolean {
@@ -224,8 +216,6 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     elevDock.hidden = true;
   }
-
-  if (window.matchMedia("(max-width: 959px)").matches) setSheet("open");
 
   if (openPopup) {
     new Popup({ offset: 18, maxWidth: "280px" })
@@ -434,13 +424,6 @@ async function boot(): Promise<void> {
       }
     })();
   });
-
-  sheetToggle.addEventListener("click", () => {
-    if (layoutEl.classList.contains("sheet-open")) setSheet("peek");
-    else if (layoutEl.classList.contains("sheet-peek")) setSheet("closed");
-    else setSheet("open");
-  });
-  if (window.matchMedia("(max-width: 959px)").matches) setSheet("peek");
 
   map.on("load", async () => {
     await reapplyLayers();

@@ -139,18 +139,39 @@ export function formatChecked(iso: string): string {
   })}`;
 }
 
+/** Split a phone cell that may contain several numbers into candidates. */
+export function splitPhoneNumbers(raw: string): string[] {
+  return raw
+    .split(/[;|/]|[–—-]{1}|\s{2,}|\s+and\s+/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Build a `tel:` href from the first valid phone number only.
+ * Never concatenates multiple numbers into one link.
+ */
 export function telHref(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return null;
-  const cleaned = t.replace(/[^\d+]/g, "");
-  if (cleaned.replace(/\D/g, "").length < 7) return null;
-  return `tel:${cleaned}`;
+  for (const part of splitPhoneNumbers(raw)) {
+    let cleaned = part.replace(/[^\d+]/g, "");
+    // Keep a single leading +, strip any later pluses
+    cleaned = cleaned.replace(/(?!^)\+/g, "");
+    if (!cleaned) continue;
+    const digits = cleaned.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) continue;
+    if (!/^\+?\d{8,15}$/.test(cleaned)) continue;
+    return `tel:${cleaned}`;
+  }
+  return null;
 }
 
 export function waHref(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length < 8) return null;
-  return `https://wa.me/${digits}`;
+  for (const part of splitPhoneNumbers(raw)) {
+    const digits = part.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) continue;
+    return `https://wa.me/${digits}`;
+  }
+  return null;
 }
 
 export function geocodedStays(stays: Stay[]): Stay[] {

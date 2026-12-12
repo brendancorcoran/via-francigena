@@ -128,11 +128,17 @@ function renderStagePhoto(stage: Stage): void {
       return;
     }
     wrap.hidden = false;
+    const caption =
+      img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
+        ? img.caption
+        : "";
+    const panoClass = img.width / Math.max(img.height, 1) >= 2.2 ? " is-pano" : "";
+    wrap.classList.toggle("is-pano", Boolean(panoClass));
     wrap.innerHTML = `
       <img src="${escapeHtml(img.thumb_url)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width}" height="${img.height}" loading="eager" />
       <div class="stage-photo__meta">
         <strong>${escapeHtml(img.landmark_name)}</strong>
-        <span>${escapeHtml(img.caption)}</span>
+        ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}
         <div>
           Photo:
           <a href="${escapeHtml(img.commons_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.author)}</a>

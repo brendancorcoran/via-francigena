@@ -121,14 +121,13 @@
 
 .region-pills {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
-  overflow-x: auto;
+  overflow: visible;
   max-width: 100%;
   min-width: 0;
   width: 100%;
   padding: 0.1rem;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
 }
 
 .region-pills button {
@@ -451,29 +450,42 @@
   max-width: min(88vw, 280px);
 }
 
-/* Mobile: map-first (~75%), sheet peeks/opens */
+/* Mobile: natural page flow — map → filters → all stage cards → footer */
 @media (max-width: 959px) {
-  .map-layout.sheet-peek {
-    grid-template-rows: 1fr auto;
+  .map-shell {
+    padding-bottom: 0;
   }
 
-  .map-layout.sheet-peek .stage-panel {
-    display: flex;
-    max-height: 22vh;
-  }
-
+  .map-layout,
+  .map-layout.sheet-peek,
   .map-layout.sheet-open {
-    grid-template-rows: 42vh 1fr;
+    display: block;
+    height: auto;
+    overflow: visible;
+    border-bottom: 0;
   }
 
+  .map-canvas-wrap {
+    height: clamp(280px, 42vh, 400px);
+  }
+
+  .stage-panel,
+  .map-layout.sheet-peek .stage-panel,
   .map-layout.sheet-open .stage-panel {
     display: flex;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .stage-list {
+    flex: none;
+    overflow: visible;
     max-height: none;
   }
 
-  .map-layout.sheet-open .sheet-toggle,
-  .map-layout.sheet-peek .sheet-toggle {
-    display: none;
+  .sheet-toggle {
+    display: none !important;
   }
 }
 

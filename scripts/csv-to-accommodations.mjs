@@ -65,6 +65,22 @@ function splitIds(v) {
     .filter(Boolean);
 }
 
+/** Keep only the first valid phone number from a multi-value cell. */
+function firstPhone(v) {
+  const parts = String(v ?? "")
+    .split(/[;|/]|[–—-]{1}|\s{2,}|\s+and\s+/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (const part of parts) {
+    let cleaned = part.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+    const digits = cleaned.replace(/\D/g, "");
+    if (digits.length >= 8 && digits.length <= 15 && /^\+?\d{8,15}$/.test(cleaned)) {
+      return part.trim();
+    }
+  }
+  return String(v ?? "").trim();
+}
+
 if (!existsSync(csvPath)) {
   console.error(`Missing ${csvPath}`);
   process.exit(1);
@@ -90,9 +106,9 @@ const accommodations = table.slice(1).map((cols) => {
     distance_from_trail_m: toNumber(raw.distance_from_trail_m),
     distance_ref: String(raw.distance_ref || "").trim(),
     address: String(raw.address || "").trim(),
-    phone: String(raw.phone || "").trim(),
-    mobile_phone: String(raw.mobile_phone || "").trim(),
-    whatsapp: String(raw.whatsapp || "").trim(),
+    phone: firstPhone(raw.phone),
+    mobile_phone: firstPhone(raw.mobile_phone),
+    whatsapp: firstPhone(raw.whatsapp),
     whatsapp_note: String(raw.whatsapp_note || "").trim(),
     email: String(raw.email || "").trim(),
     website: String(raw.website || "").trim(),

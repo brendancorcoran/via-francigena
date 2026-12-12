@@ -121,12 +121,16 @@ export function parseContactLinks(contact: string): { href: string; label: strin
   const phoneRe = /(?:Phone:\s*)?(\+?\d[\d\s().-]{6,}\d)/gi;
   for (const m of contact.matchAll(phoneRe)) {
     const raw = m[1].trim();
-    const tel = raw.replace(/[^\d+]/g, "");
-    if (tel.replace(/\D/g, "").length < 7) continue;
+    // First valid number only within each match — never concatenate multi-number cells
+    const first = raw.split(/[;|/]|\s{2,}/)[0]?.trim() || raw;
+    let tel = first.replace(/[^\d+]/g, "").replace(/(?!^)\+/g, "");
+    const digits = tel.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15) continue;
+    if (!/^\+?\d{8,15}$/.test(tel)) continue;
     const href = `tel:${tel}`;
     if (seen.has(href)) continue;
     seen.add(href);
-    links.push({ href, label: raw, kind: "phone" });
+    links.push({ href, label: first, kind: "phone" });
   }
 
   return links;

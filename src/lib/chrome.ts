@@ -74,6 +74,13 @@ export function initChrome(current: PageId): void {
     if (a.getAttribute("data-page") === current) a.setAttribute("aria-current", "page");
   });
 
+  // Desktop footer: keep Regions / Pilgrimage Info expanded
+  if (window.matchMedia("(min-width: 768px)").matches) {
+    document.querySelectorAll<HTMLDetailsElement>(".footer-col--regions, .footer-col--info").forEach((el) => {
+      el.open = true;
+    });
+  }
+
   if ("serviceWorker" in navigator) {
     const resolved = new URL("./sw.js", location.href).href;
     navigator.serviceWorker.register(resolved).catch(() => {
@@ -92,8 +99,8 @@ export function headerHTML(): string {
       <img src="${watermark}" alt="" width="120" height="116" />
     </div>
     <div class="site-header__inner">
-      <a class="brand" href="./index.html" aria-label="Via Francigena 2027 home">
-        <img class="brand__crest" src="${crest}" width="44" height="64" alt="Personal Ordinariate of Our Lady of Walsingham" />
+      <a class="brand" href="./index.html" aria-label="Pilgrimage to Rome 2027 Via Francigena — home">
+        <img class="brand__crest" src="${crest}" width="44" height="64" alt="" />
         <span class="brand__text">
           <small>Pilgrimage to Rome 2027</small>
           <strong>Via Francigena</strong>
@@ -161,10 +168,10 @@ export function footerHTML(): string {
             <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
-          <p class="footer-muted">Walking pilgrimage in thanksgiving and witness with the Friends of the Ordinariate.</p>
+          <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
         </div>
-        <div class="footer-col">
-          <h2>The Route</h2>
+        <details class="footer-col" open>
+          <summary><h2>The Route</h2></summary>
           <ul>
             <li><a href="./index.html">Home</a></li>
             <li><a href="./route.html">Interactive Route Map</a></li>
@@ -172,9 +179,9 @@ export function footerHTML(): string {
             <li><a href="./data/gpx/full-route.gpx" download>GPX Downloads</a></li>
             <li><a class="footer-more" href="./route.html">— MORE IN THE ROUTE</a></li>
           </ul>
-        </div>
-        <div class="footer-col">
-          <h2>Regions</h2>
+        </details>
+        <details class="footer-col footer-col--regions">
+          <summary><h2>Regions</h2></summary>
           <ul>
             <li><a href="./route.html?region=switzerland">Switzerland</a></li>
             <li><a href="./route.html?region=aosta">Aosta Valley</a></li>
@@ -186,9 +193,9 @@ export function footerHTML(): string {
             <li><a href="./route.html?region=lazio">Lazio</a></li>
             <li><a class="footer-more" href="./route.html">— MORE IN REGIONS</a></li>
           </ul>
-        </div>
-        <div class="footer-col">
-          <h2>Pilgrimage Info</h2>
+        </details>
+        <details class="footer-col footer-col--info">
+          <summary><h2>Pilgrimage Info</h2></summary>
           <ul>
             <li><a href="./index.html#letter-title">Fr Nicholas’s Letter</a></li>
             <li><a href="./route.html">Rest Days</a></li>
@@ -200,7 +207,7 @@ export function footerHTML(): string {
             </li>
           </ul>
           <a class="btn btn-accent" href="./join.html">Join the pilgrimage →</a>
-        </div>
+        </details>
       </div>
     </div>
     <div class="site-footer__credits">

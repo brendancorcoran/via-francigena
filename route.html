@@ -17,6 +17,7 @@
   <body class="map-page">
     <div id="app-chrome-header"></div>
     <main id="main" class="map-shell">
+      <h1 class="sr-only">Route map — Via Francigena 2027</h1>
       <div class="map-layout" id="map-layout">
         <div class="map-canvas-wrap">
           <div id="map" role="region" aria-label="Interactive Via Francigena pilgrimage map"></div>
@@ -36,15 +37,10 @@
             <button type="button" id="toggle-stays" aria-pressed="false" title="Show verified stays on the map">Accommodations</button>
             <a class="btn btn-ghost" style="min-height:40px;padding:0 0.75rem;font-size:0.8rem" id="dl-full-gpx" href="./data/gpx/full-route.gpx" download>GPX</a>
           </div>
-
-          <button type="button" class="sheet-toggle" id="sheet-toggle" aria-expanded="false">
-            50 stages · 1,104.8 km — browse &amp; filter
-          </button>
         </div>
 
         <aside class="stage-panel" id="stage-panel" aria-label="Stage list and filters">
           <div class="stage-panel__header">
-            <div class="sheet-handle" aria-hidden="true"></div>
             <h2>Stages</h2>
             <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
             <div class="slope-legend" id="slope-legend" hidden aria-label="Slope colour legend">
