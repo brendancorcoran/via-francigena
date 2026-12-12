@@ -748,21 +748,39 @@ async function boot(): Promise<void> {
     return mapBootPromise;
   }
 
-  // Defer MapLibre until the map is near the viewport (or a stay is focused).
+  // Never let MapLibre compete with the stage hero (LCP) on Slow 4G:
+  // wait until the hero <img> finishes, then start only when the map is near.
+  async function afterHeroPaint(): Promise<void> {
+    const img = document.querySelector<HTMLImageElement>("#stage-photo img");
+    if (img && !(img.complete && img.naturalWidth > 0)) {
+      await new Promise<void>((resolve) => {
+        img.addEventListener("load", () => resolve(), { once: true });
+        img.addEventListener("error", () => resolve(), { once: true });
+      });
+    }
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }
+
+  function armStageMap(): void {
+    void afterHeroPaint().then(() => void ensureStageMap());
+  }
+
   const mapHost =
     document.querySelector<HTMLElement>("#stage-map-wrap") ||
     document.querySelector<HTMLElement>("#stage-map");
   if (!mapHost || !("IntersectionObserver" in window)) {
-    void ensureStageMap();
+    armStageMap();
   } else {
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io.disconnect();
-          void ensureStageMap();
+          armStageMap();
         }
       },
-      { rootMargin: "200px 0px" },
+      { rootMargin: "150px 0px" },
     );
     io.observe(mapHost);
   }

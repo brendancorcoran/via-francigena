@@ -39,6 +39,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.14 Sitewide Perf Audit + Tests** | `v3.14-sitewide-perf-audit-and-tests` | `f9ddc40` | Kill SW first-claim double-reload (~5s on mobile route); defer MapLibre; slim public accommodations (~696→445KB / ~89KB gz); lazy footer branding; permanent Playwright stall/payload/SW regression suite. |
 | **v3.15 Fix SW + Real Perf Tests** | `v3.15-fix-sw-and-real-perf-tests` | `87a1c2e` | Fix SW `build-id.txt` conflicting-entries crash (empty Cache Storage since v3.5); NetworkFirst HTML + ignoreSearch; no auto-reload on deploy; IO-lazy MapLibre on home/stage/planner; deploy waits on QA; real SW Playwright suite + Slow 4G/4×CPU in CI. |
 | **v3.16 Instant SW + Fast Stages** | `v3.16-instant-sw-and-fast-stages` | `6c66bab` | Precache HTML shells (kill NetworkFirst 2s stall); scroll-only MapLibre on home; per-stage stays JSON (~2–5 KB); ≤100 KB stage heroes; 6s stall + 5s no-scroll + real-SW Slow 4G QA locks. |
+| **v3.16.1 Offline Precache + Stage LCP** | `v3.16.1-offline-precache-and-stage-lcp` | _(pending)_ | Precache all page JS/CSS (still exclude map-app/worker/images); stage MapLibre waits for hero load; fix stage-01.jpg preload mismatch; offline + LCP regression tests. |
 
 ## Check out a version
 

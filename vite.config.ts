@@ -94,10 +94,10 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // Ignore ALL search params so stage.html?id=N hits the precached shell.
         ignoreURLParametersMatching: [/.*/],
-        // Precache HTML shells + hashed JS/CSS atomically — navigations are
-        // served instantly from precacheAndRoute (no NetworkFirst 2s stall).
+        // Precache HTML shells + ALL page JS/CSS atomically so offline navigations
+        // still run route/stage/planner (not a bare HTML shell). Still omit the
+        // MapLibre bundle/worker and all images — those stay on-demand.
         // Omit favicon/manifest — vite-plugin-pwa injects them from the Web Manifest.
-        // Omit map-app / large page chunks from install (loaded on demand).
         globPatterns: [
           "*.html",
           "assets/*.{js,css}",
@@ -114,16 +114,8 @@ export default defineConfig({
           "data/**",
           "data/**/*.{json,geojson,gpx,csv}",
           "assets/map-app-*",
+          "assets/map-app-*.css",
           "assets/maplibre-gl-csp-worker-*",
-          "assets/elevation-*",
-          "assets/stage-*",
-          "assets/route-*",
-          "assets/planner-*",
-          "assets/accommodations-*",
-          "assets/terrain-*",
-          "assets/geo-*",
-          "assets/milestones-*",
-          "assets/map-*.css",
         ],
         navigateFallback: null,
         runtimeCaching: [

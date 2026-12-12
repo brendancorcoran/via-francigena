@@ -108,8 +108,8 @@ function assertServiceWorkerBuildStamp() {
     heavyPrecache.slice(0, 8).join(" | "),
   );
   check(
-    "SW precache entry count is slim (≤40)",
-    precacheUrls.length > 0 && precacheUrls.length <= 40,
+    "SW precache entry count is slim (≤60)",
+    precacheUrls.length > 0 && precacheUrls.length <= 60,
     String(precacheUrls.length),
   );
 
@@ -273,9 +273,17 @@ function assertSitewidePerfStaticBudgets() {
   if (existsSync(swPath)) {
     const sw = readFileSync(swPath, "utf8");
     check("SW does not precache map-app chunk", !/map-app-/i.test(sw));
+    check("SW does not precache maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
     check("SW has no networkTimeoutSeconds HTML stall", !/networkTimeoutSeconds/i.test(sw));
     for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
       check(`SW precaches ${page}`, new RegExp(`url:\\s*["']${page}["']`).test(sw));
+    }
+    // Page chunks must be offline-available (was the bare-shell bug).
+    for (const chunk of ["route-", "stage-", "planner-", "accommodations-", "chrome-"]) {
+      check(
+        `SW precaches ${chunk}* page chunk`,
+        new RegExp(`url:\\s*["']assets/${chunk}[^"']+\\.(?:js|css)["']`).test(sw),
+      );
     }
   }
 
@@ -3329,6 +3337,177 @@ async function runSuite() {
             );
           }
           page.off("request", onReq);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.16.1: true offline with HTTP cache disabled — page JS/CSS from SW precache.
+    {
+      logStep("v3.16.1 offline precache (HTTP cache disabled)");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            const url = route.request().url();
+            if (/fonts\.googleapis\.com/i.test(url)) {
+              await route.fulfill({ status: 200, contentType: "text/css", body: "/*x*/" });
+              return;
+            }
+            if (/fonts\.gstatic\.com/i.test(url)) {
+              await route.fulfill({
+                status: 200,
+                contentType: "font/woff2",
+                body: Buffer.alloc(0),
+              });
+              return;
+            }
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+        const client = await context.newCDPSession(page);
+        await client.send("Network.enable");
+
+        // Install SW + populate precache from home.
+        await page.goto(`${BASE}/index.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForFunction(
+          async () => navigator.serviceWorker?.controller && (await caches.keys()).length > 0,
+          { timeout: 15000 },
+        );
+        // Visit each shell once online so runtime data can warm if needed, then
+        // rely on precached HTML+JS/CSS for offline navigations.
+        for (const warm of ["/route.html", "/planner.html", "/stage.html?id=1"]) {
+          await page.goto(`${BASE}${warm}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForTimeout(400);
+        }
+
+        await client.send("Network.setCacheDisabled", { cacheDisabled: true });
+        await context.setOffline(true);
+
+        const offlineCases = [
+          {
+            id: "route",
+            path: "/route.html",
+            ready: "#stage-list[data-ready='1'] .stage-list__card",
+          },
+          { id: "planner", path: "/planner.html", ready: "#planner-form, h1" },
+          {
+            id: "stage44",
+            path: "/stage.html?id=44",
+            ready: "#stage-content:not(.is-loading) h1, #stage-title",
+          },
+        ];
+        for (const pageDef of offlineCases) {
+          const failedAssets = [];
+          const onFailed = (req) => {
+            const url = req.url();
+            // map-app is intentionally not precached — ignore optional map failures offline.
+            if (
+              /\.(js|css)(\?|$)/i.test(url) &&
+              url.startsWith(BASE) &&
+              !/map-app-|maplibre-gl-csp-worker/i.test(url)
+            ) {
+              failedAssets.push(url);
+            }
+          };
+          page.on("requestfailed", onFailed);
+          await page.goto(`${BASE}${pageDef.path}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
+          // JS-driven content must exist (not a bare HTML shell).
+          const alive = await page.evaluate(() => {
+            const cards = document.querySelectorAll("#stage-list .stage-list__card").length;
+            const stageTitle = document.querySelector("#stage-title")?.textContent?.trim() || "";
+            const planner = Boolean(document.querySelector("#planner-form"));
+            return { cards, stageTitle, planner, hasMain: Boolean(document.querySelector("main")) };
+          });
+          check(
+            `v3.16.1 offline ${pageDef.id} renders JS content`,
+            pageDef.id === "route"
+              ? alive.cards >= 10
+              : pageDef.id === "planner"
+                ? alive.planner
+                : /./.test(alive.stageTitle) && !/^Stage$/i.test(alive.stageTitle),
+            JSON.stringify(alive),
+          );
+          check(
+            `v3.16.1 offline ${pageDef.id} zero failed JS/CSS`,
+            failedAssets.length === 0,
+            failedAssets.slice(0, 4).join(" | "),
+          );
+          page.off("requestfailed", onFailed);
+        }
+        await context.setOffline(false);
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.16.1: map-app must not start before stage hero finishes (LCP bandwidth).
+    {
+      logStep("v3.16.1 stage hero LCP before map-app");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=13`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS });
+        // Give hero + deferred map time to settle, then compare resource timing.
+        await page.waitForTimeout(2500);
+        const timing = await page.evaluate(() => {
+          const resources = performance.getEntriesByType("resource");
+          const hero = resources.find((e) => /\/images\/stages\/stage-/i.test(e.name));
+          const map = resources.find((e) => /map-app-[^/]+\.js/i.test(e.name));
+          const img = document.querySelector("#stage-photo img");
+          return {
+            heroStart: hero ? hero.startTime : null,
+            heroEnd: hero ? hero.responseEnd : null,
+            mapStart: map ? map.startTime : null,
+            imgComplete: Boolean(img && img.complete && img.naturalWidth > 0),
+          };
+        });
+        check(
+          "v3.16.1 stage hero image present/complete",
+          timing.imgComplete || timing.heroStart != null,
+          JSON.stringify(timing),
+        );
+        if (timing.mapStart == null) {
+          check("v3.16.1 stage map-app not started yet (deferred)", true, "map not requested");
+        } else if (timing.heroEnd != null) {
+          check(
+            "v3.16.1 stage map-app starts after hero responseEnd",
+            timing.mapStart + 5 >= timing.heroEnd - 20,
+            `mapStart=${Math.round(timing.mapStart)} heroEnd=${Math.round(timing.heroEnd)}`,
+          );
+        } else {
+          // Hero from memory/cache with no resource entry — map must still be after FCP-ish.
+          check(
+            "v3.16.1 stage map-app deferred (hero cached)",
+            timing.mapStart > 50,
+            `mapStart=${Math.round(timing.mapStart)}`,
+          );
         }
       } finally {
         await context.close();
