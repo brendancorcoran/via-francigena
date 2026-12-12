@@ -12,7 +12,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.2.1 Footer Accordion Cues** | `v3.2.1-footer-accordion-cues` | `dc7bae9` | Mobile footer accordion chevron pills, 44px tap rows, dividers; desktop keeps columns open with cues hidden. |
 | **v3.2.2 Clean Map Toolbar** | `v3.2.2-clean-map-toolbar` | `7cbed6d` | Remove Route Map overlay GPX button; keep stage + planner GPX downloads. |
 | **v3.3 Navigation Breadcrumbs** | `v3.3-navigation-breadcrumbs` | `638d858` | Site-wide breadcrumbs; stage prev/next/jump strip; Route Map cards open stage detail with separate map-focus control. |
-| **v3.4 Performance & QA Suite** | `v3.4-performance-and-qa-suite` | *(see tag)* | Decouple MapLibre from content, parallel fetches, region/stage-first map fit, lazy gallery/home map/stays, trimmed SW precache, hide empty notes, mobile stage switcher fix, Playwright QA + perf budgets in CI. |
+| **v3.4 Performance & QA Suite** | `v3.4-performance-and-qa-suite` | `085bb1e` | Decouple MapLibre from content, parallel fetches, region/stage-first map fit, lazy gallery/home map/stays, trimmed SW precache, hide empty notes, mobile stage switcher fix, Playwright QA + perf budgets in CI. |
 
 ## Check out a version
 
