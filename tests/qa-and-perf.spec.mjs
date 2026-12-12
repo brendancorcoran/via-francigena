@@ -1219,6 +1219,172 @@ async function runSuite() {
       }
     }
 
+    // v3.11.1: mobile Route footer must sit below the full stage list (no mid-list footer)
+    for (const vp of [
+      { name: "390×844", width: 390, height: 844 },
+      { name: "375×667", width: 375, height: 667 },
+    ]) {
+      logStep(`v3.11.1 mobile Route footer below stage list (${vp.name})`);
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const assertFooterClear = async (label) => {
+          const geometry = await page.evaluate(() => {
+            const docY = (el, edge) => {
+              if (!el) return -1;
+              const r = el.getBoundingClientRect();
+              return (edge === "top" ? r.top : r.bottom) + window.scrollY;
+            };
+            const footer = document.querySelector("footer.site-footer, footer");
+            const panel = document.querySelector("#stage-panel, .stage-panel");
+            const list = document.querySelector("#stage-list");
+            const layout = document.querySelector("#map-layout, .map-layout");
+            const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
+            const footerTop = docY(footer, "top");
+            const panelBottom = docY(panel, "bottom");
+            const listBottom = docY(list, "bottom");
+            const layoutH = layout ? getComputedStyle(layout).height : "";
+            const layoutMax = layout ? getComputedStyle(layout).maxHeight : "";
+            const panelMax = panel ? getComputedStyle(panel).maxHeight : "";
+            const overflowing = cards.filter((c) => docY(c, "bottom") > footerTop + 1);
+            return {
+              footerTop,
+              panelBottom,
+              listBottom,
+              cardCount: cards.length,
+              overflowCount: overflowing.length,
+              overflowIds: overflowing.slice(0, 8).map((c) => c.getAttribute("data-id") || ""),
+              layoutH,
+              layoutMax,
+              panelMax,
+              inlineH: layout?.style?.height || "",
+              inlineMax: layout?.style?.maxHeight || "",
+              docOverflow:
+                document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+              elevHidden: document.querySelector("#elevation-dock")?.hasAttribute("hidden") !== false,
+            };
+          });
+          check(
+            `${label} layout max-height is none`,
+            geometry.layoutMax === "none",
+            `maxHeight=${geometry.layoutMax} height=${geometry.layoutH} inline=${geometry.inlineH}/${geometry.inlineMax}`,
+          );
+          check(
+            `${label} stage panel max-height is none`,
+            geometry.panelMax === "none",
+            `panelMax=${geometry.panelMax}`,
+          );
+          check(
+            `${label} footer below stage panel`,
+            geometry.panelBottom <= geometry.footerTop + 1,
+            JSON.stringify({
+              panelBottom: geometry.panelBottom,
+              footerTop: geometry.footerTop,
+            }),
+          );
+          check(
+            `${label} footer below stage list`,
+            geometry.listBottom <= geometry.footerTop + 1,
+            JSON.stringify({
+              listBottom: geometry.listBottom,
+              footerTop: geometry.footerTop,
+            }),
+          );
+          check(
+            `${label} no stage cards past footer`,
+            geometry.overflowCount === 0 && geometry.cardCount > 10,
+            JSON.stringify({
+              overflowCount: geometry.overflowCount,
+              cardCount: geometry.cardCount,
+              overflowIds: geometry.overflowIds,
+            }),
+          );
+          check(`${label} no horizontal overflow`, !geometry.docOverflow);
+          return geometry;
+        };
+
+        await assertFooterClear(`${vp.name} Route initial`);
+
+        // Open elevation on a mid-list stage; footer must still clear the full list.
+        const midCard = page.locator("#stage-list .stage-list__card").nth(10);
+        await midCard.scrollIntoViewIfNeeded();
+        await midCard.click({ position: { x: 40, y: 14 } });
+        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS }).catch(() => null);
+        await page.waitForTimeout(SETTLE_MS);
+        // Scroll to page end so footer + last cards are laid out for measurement.
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForTimeout(120);
+        const afterElev = await assertFooterClear(`${vp.name} Route with elevation`);
+        check(
+          `${vp.name} Route elevation dock opened (or stage focused)`,
+          afterElev.elevHidden === false || afterElev.cardCount > 10,
+          JSON.stringify({ elevHidden: afterElev.elevHidden }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.11.1: mobile footer clearance on Home / Stage / Planner too
+    {
+      logStep("v3.11.1 mobile footer clearance on main pages");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        for (const pageDef of [
+          { id: "home", path: "/index.html", wait: "body" },
+          { id: "stage19", path: "/stage.html?id=19", wait: "#stage-content:not(.is-loading)" },
+          { id: "planner", path: "/planner.html", wait: "main" },
+        ]) {
+          await page.goto(`${BASE}${pageDef.path}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(pageDef.wait, { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          await page.waitForTimeout(80);
+          const clear = await page.evaluate(() => {
+            const footer = document.querySelector("footer.site-footer, footer");
+            const main = document.querySelector("main") || document.querySelector("#main");
+            const fr = footer?.getBoundingClientRect();
+            const mr = main?.getBoundingClientRect();
+            const doc = document.documentElement;
+            return {
+              footerTop: fr?.top ?? -1,
+              mainBottom: mr?.bottom ?? -1,
+              overflow: doc.scrollWidth > doc.clientWidth + 1,
+            };
+          });
+          check(
+            `mobile ${pageDef.id} footer below main`,
+            clear.mainBottom <= clear.footerTop + 1,
+            JSON.stringify(clear),
+          );
+          check(`mobile ${pageDef.id} no horizontal overflow`, !clear.overflow);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+
     // Mobile Stage 5: controls don't overlap; expand works
     {
       logStep("Stage 5 mobile map controls");

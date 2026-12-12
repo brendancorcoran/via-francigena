@@ -30,7 +30,13 @@
         .page-splash--compact .splash-sub { min-height: 2.9em; }
       }
       @media (max-width: 959px) {
-        .map-layout { height: auto; }
+        .map-layout,
+        .stage-panel,
+        #stage-list {
+          height: auto !important;
+          max-height: none !important;
+          overflow: visible;
+        }
       }
     </style>
   </head>

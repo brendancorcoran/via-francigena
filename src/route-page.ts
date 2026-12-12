@@ -37,11 +37,12 @@ const typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
 const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
 const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
 
-/** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash. */
+/** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash.
+ *  Never apply fixed heights on narrow/mobile — the stage list must flow above <footer>. */
 function fitMapLayoutToViewport(): void {
   if (!window.matchMedia("(min-width: 960px)").matches) {
-    layoutEl.style.height = "";
-    layoutEl.style.maxHeight = "";
+    layoutEl.style.removeProperty("height");
+    layoutEl.style.removeProperty("max-height");
     return;
   }
   const top = layoutEl.getBoundingClientRect().top;
