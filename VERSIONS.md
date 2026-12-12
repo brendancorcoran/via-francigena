@@ -37,7 +37,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.13 Google Sheet Accommodations Sync** | `v3.13-google-sheet-accommodations-sync` | `fe367f0` | Export/sync stays via `data/accommodations-sheet.csv` (`publish` Yes/No, `source` Original website/EAVF/OSM/Manual, audit columns); nightly/manual Actions sync with `workflow_call` Pages deploy; optional `audit:accommodations` re-check. |
 | **v3.13.1 Mobile Load Speed** | `v3.13.1-mobile-load-speed` | `7baf51a` | Non-blocking Google Fonts + SW `vf-google-fonts` CacheFirst; drop stage `accommodations.json` preload; paint stage photo before waiting on stays — fixes intermittent 5–10s mobile refresh stalls. |
 | **v3.14 Sitewide Perf Audit + Tests** | `v3.14-sitewide-perf-audit-and-tests` | `f9ddc40` | Kill SW first-claim double-reload (~5s on mobile route); defer MapLibre; slim public accommodations (~696→445KB / ~89KB gz); lazy footer branding; permanent Playwright stall/payload/SW regression suite. |
-| **v3.15 Fix SW + Real Perf Tests** | `v3.15-fix-sw-and-real-perf-tests` | _(pending)_ | Fix SW `build-id.txt` conflicting-entries crash (empty Cache Storage since v3.5); NetworkFirst HTML + ignoreSearch; no auto-reload on deploy; IO-lazy MapLibre on home/stage/planner; deploy waits on QA; real SW Playwright suite + Slow 4G/4×CPU in CI. |
+| **v3.15 Fix SW + Real Perf Tests** | `v3.15-fix-sw-and-real-perf-tests` | `87a1c2e` | Fix SW `build-id.txt` conflicting-entries crash (empty Cache Storage since v3.5); NetworkFirst HTML + ignoreSearch; no auto-reload on deploy; IO-lazy MapLibre on home/stage/planner; deploy waits on QA; real SW Playwright suite + Slow 4G/4×CPU in CI. |
 
 ## Check out a version
 
