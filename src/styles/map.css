@@ -3,15 +3,17 @@
   max-width: 100vw;
 }
 
+/* Scrollable route page: map workspace has a fixed comfortable height;
+   the document (header → map → footer) scrolls normally. */
 .map-shell {
-  display: grid;
-  grid-template-rows: 1fr;
-  height: calc(100dvh - var(--header-h));
+  display: block;
+  height: auto;
   min-height: 0;
   min-width: 0;
   width: 100%;
   max-width: 100vw;
-  overflow: hidden;
+  overflow: visible;
+  padding: 0 0 1.25rem;
 }
 
 .map-layout {
@@ -21,9 +23,10 @@
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  height: 100%;
+  height: clamp(480px, 70dvh, 760px);
   position: relative;
   overflow: hidden;
+  border-bottom: 1px solid var(--line);
 }
 
 .map-canvas-wrap {
@@ -477,6 +480,7 @@
 @media (min-width: 960px) {
   .map-layout {
     grid-template-columns: minmax(0, 1fr) min(26rem, 34vw);
+    height: clamp(560px, 78vh, 860px);
   }
 
   .stage-panel {

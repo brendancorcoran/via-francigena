@@ -2,7 +2,7 @@ import "./styles/base.css";
 import "./styles/map.css";
 import "./styles/accommodations.css";
 import { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import { headerHTML, initChrome } from "./lib/chrome";
+import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { formatShortDate, getStages } from "./lib/stages";
 import { REGIONS, regionForStage } from "./lib/regions";
 import { resolveMilestones } from "./lib/milestones";
@@ -13,6 +13,7 @@ import {
   enableLocate,
   fitToCollection,
   fitToFeature,
+  highlightRegionStages,
   highlightStageLine,
   pointAlongTrack,
   ProgressiveMarkers,
@@ -34,6 +35,7 @@ import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
+document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("route");
 
 const listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
@@ -57,11 +59,14 @@ let activeRegion: string | null = null;
 let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
+let overviewFc: GeoJSON.FeatureCollection | null = null;
 let alpineMode = false;
 let stays: Stay[] = [];
+let staysLoaded = false;
 let stayMarkers: Marker[] = [];
 let staysVisible = false;
 let stayPopup: Popup | null = null;
+let staysLoading: Promise<void> | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -86,6 +91,59 @@ function matchesFilters(stage: Stage): boolean {
   return true;
 }
 
+function syncRegionUrl(regionId: string | null): void {
+  const url = new URL(location.href);
+  if (regionId) url.searchParams.set("region", regionId);
+  else url.searchParams.delete("region");
+  history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
+  const region = REGIONS.find((r) => r.id === regionId);
+  const ids = new Set(region?.stageIds ?? []);
+  const features = (overviewFc?.features ?? []).filter((f) => ids.has(String(f.properties?.id ?? "")));
+  return { type: "FeatureCollection", features };
+}
+
+/** Instant in-memory region filter — no network, no map teardown. */
+function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; animate?: boolean } = {}): void {
+  const { updateUrl = true, animate = true } = opts;
+  activeRegion = regionId;
+  activeId = null;
+  elevDock.hidden = true;
+  elevChart?.destroy();
+  elevChart = null;
+  scrubMarker?.remove();
+  scrubMarker = null;
+
+  if (updateUrl) syncRegionUrl(regionId);
+  renderRegionPills();
+  renderList();
+
+  if (!map) return;
+
+  if (regionId) {
+    const region = REGIONS.find((r) => r.id === regionId)!;
+    progressive?.setForceDetail(true);
+    highlightRegionStages(map, region.stageIds);
+    const fc = regionFeatureCollection(regionId);
+    if (fc.features.length) {
+      fitToCollection(map, fc, 56, animate);
+    } else {
+      map.flyTo({
+        center: region.center,
+        zoom: Math.max(region.zoom, 8.6),
+        speed: animate ? 0.9 : 2.5,
+        duration: animate ? undefined : 0,
+      });
+    }
+  } else {
+    progressive?.setForceDetail(false);
+    highlightStageLine(map, null);
+    if (overviewFc) fitToCollection(map, overviewFc, 48, animate);
+  }
+}
+
 function renderRegionPills(): void {
   regionPills.innerHTML = REGIONS.map(
     (r) =>
@@ -94,18 +152,7 @@ function renderRegionPills(): void {
   regionPills.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-region")!;
-      activeRegion = activeRegion === id ? null : id;
-      renderRegionPills();
-      renderList();
-      if (activeRegion) {
-        const region = REGIONS.find((r) => r.id === activeRegion)!;
-        progressive?.setForceDetail(true);
-        map.flyTo({ center: region.center, zoom: Math.max(region.zoom, 8.6), speed: 0.8 });
-        const first = stages.find((s) => region.stageIds.includes(String(s.id)) && !s.rest);
-        if (first) void selectStage(first, false);
-      } else {
-        progressive?.setForceDetail(false);
-      }
+      applyRegion(activeRegion === id ? null : id, { updateUrl: true, animate: true });
     });
   });
 }
@@ -144,20 +191,32 @@ function renderList(): void {
   }
 }
 
+function featureHasElevation(feature: GeoJSON.Feature | null | undefined): boolean {
+  const elevs = feature?.properties?.elevations;
+  return Array.isArray(elevs) && elevs.length > 0;
+}
+
+async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
+  const id = String(stage.id);
+  const cached = stageFeatures.get(id);
+  if (featureHasElevation(cached)) return cached!;
+
+  const feature = await fetch(dataUrl(`data/geojson/stage-${stage.id}.geojson`))
+    .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
+    .catch(() => null);
+  if (feature) stageFeatures.set(id, feature);
+  return feature;
+}
+
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   activeId = String(stage.id);
   progressive?.setForceDetail(true);
   highlightStageLine(map, activeId);
   renderList();
 
-  const feature =
-    stageFeatures.get(activeId) ||
-    (await fetch(dataUrl(`data/geojson/stage-${stage.id}.geojson`))
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null));
+  const feature = await loadStageFeature(stage);
 
   if (feature) {
-    stageFeatures.set(activeId, feature);
     fitToFeature(map, feature, 64, true);
     if (alpineMode) await addSlopeRoute(map, feature);
     showElevation(stage, feature);
@@ -188,6 +247,10 @@ function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
     (props.distances_m as number[]) || [],
     (props.elevations as number[]) || [],
   );
+  if (!points.length) {
+    elevDock.hidden = true;
+    return;
+  }
   elevDock.hidden = false;
   elevTitle.textContent = `Elevation · ${stage.title}`;
   elevChart?.destroy();
@@ -229,7 +292,7 @@ function clearStayMarkers(): void {
 
 function renderStayMarkers(): void {
   clearStayMarkers();
-  if (!staysVisible) return;
+  if (!staysVisible || !staysLoaded) return;
   for (const stay of geocodedStays(stays)) {
     if (stay.lat == null || stay.lon == null) continue;
     const el = document.createElement("button");
@@ -258,15 +321,32 @@ function renderStayMarkers(): void {
   }
 }
 
+async function ensureStaysLoaded(): Promise<void> {
+  if (staysLoaded) return;
+  if (!staysLoading) {
+    staysLoading = getAccommodations()
+      .then((data) => {
+        stays = data;
+        staysLoaded = true;
+      })
+      .finally(() => {
+        staysLoading = null;
+      });
+  }
+  await staysLoading;
+}
+
 async function reapplyLayers(): Promise<void> {
   const fc = await addRouteLayers(
     map,
     dataUrl("data/geojson/stages-overview.geojson"),
     alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
   );
+  overviewFc = fc;
   for (const f of fc.features) {
     const id = String(f.properties?.id ?? "");
-    if (id) stageFeatures.set(id, f);
+    // Keep fuller stage tracks (with elev) if already fetched; overview is line-only.
+    if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
   if (alpineMode) {
     const full = await fetch(dataUrl("data/geojson/full-route.geojson")).then((r) =>
@@ -279,22 +359,80 @@ async function reapplyLayers(): Promise<void> {
     slopeLegend!.hidden = true;
   }
   if (activeId) highlightStageLine(map, activeId);
-  renderStayMarkers();
+  else if (activeRegion) {
+    const region = REGIONS.find((r) => r.id === activeRegion);
+    if (region) highlightRegionStages(map, region.stageIds);
+  }
+  if (staysVisible) renderStayMarkers();
+}
+
+/** Client-side region switches from header/footer links while already on route.html. */
+function wireRegionLinks(): void {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const target = e.target as Element | null;
+      const anchor = target?.closest?.("a") as HTMLAnchorElement | null;
+      if (!anchor || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== location.origin) return;
+      if (!/\/route\.html$/i.test(url.pathname)) return;
+
+      const region = url.searchParams.get("region");
+      // Same-page route.html navigation → soft switch (or clear).
+      e.preventDefault();
+      document.body.classList.remove("nav-open");
+      document.querySelector("#site-nav")?.classList.remove("is-open");
+      document.querySelector("#nav-toggle")?.setAttribute("aria-expanded", "false");
+      const panel = document.querySelector<HTMLElement>("#nav-regions");
+      panel?.setAttribute("hidden", "");
+      panel?.classList.remove("is-open");
+      document.querySelector("#nav-regions-toggle")?.setAttribute("aria-expanded", "false");
+
+      if (region && REGIONS.some((r) => r.id === region)) {
+        applyRegion(region, { updateUrl: true, animate: true });
+      } else {
+        applyRegion(null, { updateUrl: true, animate: true });
+      }
+      layoutEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    true,
+  );
 }
 
 async function boot(): Promise<void> {
   stages = await getStages();
-  stays = await getAccommodations();
+  // Accommodations are lazy — only fetched when the layer toggle is turned ON.
   map = createMap(document.querySelector("#map")!);
   document.querySelector("#zoom-in")!.addEventListener("click", () => map.zoomIn());
   document.querySelector("#zoom-out")!.addEventListener("click", () => map.zoomOut());
   enableLocate(map, document.querySelector("#locate-me")!);
+  wireRegionLinks();
 
   const staysToggle = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
   staysToggle.addEventListener("click", () => {
-    staysVisible = !staysVisible;
-    staysToggle.setAttribute("aria-pressed", staysVisible ? "true" : "false");
-    renderStayMarkers();
+    void (async () => {
+      staysVisible = !staysVisible;
+      staysToggle.setAttribute("aria-pressed", staysVisible ? "true" : "false");
+      if (!staysVisible) {
+        clearStayMarkers();
+        return;
+      }
+      staysToggle.disabled = true;
+      try {
+        await ensureStaysLoaded();
+        renderStayMarkers();
+      } finally {
+        staysToggle.disabled = false;
+      }
+    })();
   });
 
   sheetToggle.addEventListener("click", () => {
@@ -306,7 +444,6 @@ async function boot(): Promise<void> {
 
   map.on("load", async () => {
     await reapplyLayers();
-    fitToCollection(map, await fetch(dataUrl("data/geojson/stages-overview.geojson")).then((r) => r.json()), 48, true);
 
     const milestones = resolveMilestones(stages).map((m) => ({
       label: m.label,
@@ -325,12 +462,9 @@ async function boot(): Promise<void> {
     const region = params.get("region");
     const focus = params.get("id");
     if (region && REGIONS.some((r) => r.id === region)) {
-      activeRegion = region;
-      renderRegionPills();
-      const r = REGIONS.find((x) => x.id === region)!;
-      progressive.setForceDetail(true);
-      map.flyTo({ center: r.center, zoom: Math.max(r.zoom, 8.6), speed: 0.8 });
-      renderList();
+      applyRegion(region, { updateUrl: false, animate: true });
+    } else if (overviewFc) {
+      fitToCollection(map, overviewFc, 48, true);
     }
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
@@ -364,10 +498,12 @@ async function boot(): Promise<void> {
       progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
       if (alpineMode) await setTerrainMode(map, true);
       else await setTerrainMode(map, false);
-      renderStayMarkers();
+      if (staysVisible) renderStayMarkers();
       if (activeId) {
         const stage = stages.find((s) => String(s.id) === activeId);
         if (stage) void selectStage(stage, false);
+      } else if (activeRegion) {
+        applyRegion(activeRegion, { updateUrl: false, animate: false });
       }
     });
   };

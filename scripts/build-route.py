@@ -707,7 +707,24 @@ def main() -> None:
         full_feat["properties"]["elevations"],
     )
 
-    overview_fc = feature_collection(features_overview)
+    # Route Map / home overview: drop elevation arrays and mild coord decimation
+    # so the shared overview stays ~100KB. Full-resolution stage-*.geojson keep elevs.
+    def overview_feature(feat: dict, stride: int = 2) -> dict:
+        props = {
+            k: v
+            for k, v in (feat.get("properties") or {}).items()
+            if k not in ("elevations", "distances_m", "distance_m")
+        }
+        coords = list((feat.get("geometry") or {}).get("coordinates") or [])
+        if len(coords) > 4 and stride > 1:
+            coords = [coords[0], *coords[stride:-1:stride], coords[-1]]
+        return {
+            "type": "Feature",
+            "properties": props,
+            "geometry": {"type": "LineString", "coordinates": coords},
+        }
+
+    overview_fc = feature_collection([overview_feature(f) for f in features_overview])
     (OUT_GEO / "stages-overview.geojson").write_text(json.dumps(overview_fc), encoding="utf-8")
     markers_fc = feature_collection(features_markers)
     (OUT_GEO / "stage-markers.geojson").write_text(json.dumps(markers_fc), encoding="utf-8")
