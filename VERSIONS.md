@@ -27,7 +27,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.8.2 Verified Websites · Map Polish** | `v3.8.2-verified-websites-and-map-button-polish` | `6db57a9` | Audit websites (196 kept, 25 cleared, 6 fixed); defensive http(s) hrefs; remove card `Checked` line; separate Route **Stays** / **2D ▾** pills. |
 | **v3.8.3 Fast SW · No Image Precache** | `v3.8.3-fast-sw-no-image-precache` | `6df3ba0` | Stop Workbox from precaching 62 landmark JPEGs on SW install; keep on-demand `vf-local-images` CacheFirst; slim precache QA. |
 | **v3.9 Clean Stays · Pilgrimage History** | `v3.9-clean-stays-and-pilgrimage-history` | `7aadd2d` | Remove 56 bare stays (498 actionable); Home `#history` editorial section with 4 local landmark photos; data/UI QA. |
-| **v3.9.1 History Copy** | `v3.9.1-history-copy` | _(this tag)_ | Home `#history` prose updated to Brendan’s exact Sigeric / Great St Bernard / 1994-to-today wording. |
+| **v3.9.1 History Copy** | `v3.9.1-history-copy` | `d8bc7cd` | Home `#history` prose updated to Brendan’s exact Sigeric / Great St Bernard / 1994-to-today wording. |
 
 ## Check out a version
 
