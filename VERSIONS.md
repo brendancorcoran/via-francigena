@@ -8,7 +8,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v2 Southwark + Ordinariate** | `v2-southwark-ordinariate` | `6c2ab17` | Archdiocese of Southwark palette & Lora/Nunito, Ordinariate crest + footer lockup, horizontal-bars menu, Marian-blue footer, single `src/styles/theme.css`. |
 | **v3 Accommodations & Gallery** | `v3-accommodations-and-gallery` | `2321f4c` | 351 verified stays + CSV sync workflow, Camino Ninja stage stay cards with map connectors, Route Map accommodations layer, Wikimedia landmark photo scroller & stage heroes. |
 | **v3.1 Route UX Performance** | `v3.1-route-ux-performance` | `80211a4` | Scrollable Route Map page (footer reachable), lightweight ~101 KB overview GeoJSON, lazy accommodations layer, instant in-memory region switching (`replaceState` + `fitBounds`, no reload). |
-| **v3.2 QA · Mobile · Hero · Tagline** | `v3.2-qa-mobile-hero-tagline` | _(this release)_ | Mobile route scroll trap fixed (natural flow + wrapped region pills), site-wide tagline, curated mountain/trail hero strip + wide St Peter’s Square panorama, broken `tel:` links, compact mobile footer, axe polish. |
+| **v3.2 QA · Mobile · Hero · Tagline** | `v3.2-qa-mobile-hero-tagline` | `c03f4e4` | Mobile route scroll trap fixed (natural flow + wrapped region pills), site-wide tagline, curated mountain/trail hero strip + wide St Peter’s Square panorama, broken `tel:` links, compact mobile footer, axe polish. |
 
 ## Check out a version
 
