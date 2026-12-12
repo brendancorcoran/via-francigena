@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
@@ -25,10 +26,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      # Relative build for local preview QA, then rebuild with Pages base for the artifact.
-      - name: QA & performance budgets
-        run: npm run test:qa
+      # Full Playwright QA runs in qa.yml on the same push — keep deploy focused on the artifact.
       # Project Pages live at /via-francigena/ — absolute base avoids broken assets when the
       # trailing slash is missing. Local/dev keeps relative ./ via default VF_BASE.
       - run: VF_BASE=/via-francigena/ npm run build
@@ -39,6 +37,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
