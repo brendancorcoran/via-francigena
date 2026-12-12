@@ -5,7 +5,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | Version | Git tag | Commit | Summary |
 | --- | --- | --- | --- |
 | **v1 Editorial Flagship** | `v1-editorial` | `549d554` | Run #3 unified site: Home / Route / Planner / Join, progressive markers, Alpine 3D, live leg planner, Fraunces/Source Sans editorial palette. |
-| **v2 Southwark + Ordinariate** | `v2-southwark-ordinariate` | *(this branch HEAD)* | Archdiocese of Southwark palette & Lora/Nunito, Ordinariate crest + footer lockup, horizontal-bars menu, Marian-blue footer, single `src/styles/theme.css`. |
+| **v2 Southwark + Ordinariate** | `v2-southwark-ordinariate` | `f3afafe6bbd86a27dbc231c117a79d4f47e44189` | Archdiocese of Southwark palette & Lora/Nunito, Ordinariate crest + footer lockup, horizontal-bars menu, Marian-blue footer, single `src/styles/theme.css`. |
 | **v3 Accommodations** *(planned)* | `v3-accommodations` | — | Future: richer lodging UX and booking guidance. |
 
 ## Check out a version
