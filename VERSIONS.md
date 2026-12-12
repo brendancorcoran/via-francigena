@@ -40,6 +40,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.15 Fix SW + Real Perf Tests** | `v3.15-fix-sw-and-real-perf-tests` | `87a1c2e` | Fix SW `build-id.txt` conflicting-entries crash (empty Cache Storage since v3.5); NetworkFirst HTML + ignoreSearch; no auto-reload on deploy; IO-lazy MapLibre on home/stage/planner; deploy waits on QA; real SW Playwright suite + Slow 4G/4×CPU in CI. |
 | **v3.16 Instant SW + Fast Stages** | `v3.16-instant-sw-and-fast-stages` | `6c66bab` | Precache HTML shells (kill NetworkFirst 2s stall); scroll-only MapLibre on home; per-stage stays JSON (~2–5 KB); ≤100 KB stage heroes; 6s stall + 5s no-scroll + real-SW Slow 4G QA locks. |
 | **v3.16.1 Offline Precache + Stage LCP** | `v3.16.1-offline-precache-and-stage-lcp` | `a71b2a5` | Precache all page JS/CSS (still exclude map-app/worker/images); stage MapLibre waits for hero load; fix stage-01.jpg preload mismatch; offline + LCP regression tests. |
+| **v3.17 Home Section Order** | `v3.17-home-section-order` | _(pending)_ | Home: hero → image row → map → how-to-join/history/regions → Fr Nicholas letter; map still deferred past first paint; Playwright order + near-top map tests. |
 
 ## Check out a version
 
@@ -78,6 +79,13 @@ git switch --detach v3.11.1-mobile-route-footer-fix
 git switch --detach v3.12-accommodation-sorting
 git switch --detach v3.12.1-recommended-stay-sort
 git switch --detach v3.12.2-single-map-popup
+git switch --detach v3.13-google-sheet-accommodations-sync
+git switch --detach v3.13.1-mobile-load-speed
+git switch --detach v3.14-sitewide-perf-audit-and-tests
+git switch --detach v3.15-fix-sw-and-real-perf-tests
+git switch --detach v3.16-instant-sw-and-fast-stages
+git switch --detach v3.16.1-offline-precache-and-stage-lcp
+git switch --detach v3.17-home-section-order
 
 # Return to main
 git switch main

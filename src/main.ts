@@ -105,20 +105,52 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
     else map.once("style.load", () => void onReady());
   };
 
-  // Strict scroll trigger only — never idle/timer. If the user never scrolls
-  // near the map, map-app + worker + tiles must never download.
+  // Map sits just under the image row (near the top). Still protect LCP:
+  // wait for first paint + first gallery image (+ a short post-paint buffer
+  // when the image is already cached), then start when intersecting.
+  async function afterHeroPaint(): Promise<void> {
+    const startedAt = performance.now();
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    const img = document.querySelector<HTMLImageElement>("#hero-gallery img");
+    if (img && !(img.complete && img.naturalWidth > 0)) {
+      await Promise.race([
+        new Promise<void>((resolve) => {
+          img.addEventListener("load", () => resolve(), { once: true });
+          img.addEventListener("error", () => resolve(), { once: true });
+        }),
+        new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 1400);
+        }),
+      ]);
+    }
+    // Cached gallery images finish instantly — keep map-app off the LCP window.
+    const minDeferMs = 520;
+    const elapsed = performance.now() - startedAt;
+    if (elapsed < minDeferMs) {
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, minDeferMs - elapsed);
+      });
+    }
+  }
+
+  const arm = () => {
+    void afterHeroPaint().then(() => void start());
+  };
+
   if (!("IntersectionObserver" in window)) {
-    void start();
+    arm();
     return;
   }
   const io = new IntersectionObserver(
     (entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         io.disconnect();
-        void start();
+        arm();
       }
     },
-    { rootMargin: "200px 0px" },
+    { rootMargin: "150px 0px" },
   );
   io.observe(host);
 }
