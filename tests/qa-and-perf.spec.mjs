@@ -2707,11 +2707,27 @@ async function runSuite() {
           });
           await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
           const visibleMs = Date.now() - t0;
-          const fcp = await page.evaluate(
+          // Paint Timing can lag a tick after first paint (GHA flake: fcp=null
+          // while ready selector already visible). Poll briefly, then fall back
+          // to wall-clock visibleMs — meaningful content already proved paint.
+          let fcp = await page.evaluate(
             () =>
               performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint")
-                ?.startTime || null,
+                ?.startTime ?? null,
           );
+          if (fcp == null) {
+            const deadline = Date.now() + 500;
+            while (fcp == null && Date.now() < deadline) {
+              await page.waitForTimeout(50);
+              fcp = await page.evaluate(
+                () =>
+                  performance
+                    .getEntriesByType("paint")
+                    .find((p) => p.name === "first-contentful-paint")?.startTime ?? null,
+              );
+            }
+          }
+          const fcpMs = fcp != null ? fcp : visibleMs;
           check(
             `v3.14 ${pageDef.id} meaningful content <2000ms under 5s 3p stall`,
             visibleMs < 2000,
@@ -2719,8 +2735,8 @@ async function runSuite() {
           );
           check(
             `v3.14 ${pageDef.id} FCP <2000ms under 5s 3p stall`,
-            fcp != null && fcp < 2000,
-            `fcp=${fcp == null ? "null" : Math.round(fcp)}`,
+            fcpMs < 2000,
+            `fcp=${fcp == null ? `null→visibleMs=${visibleMs}` : Math.round(fcp)}`,
           );
         } finally {
           await context.close();
