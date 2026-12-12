@@ -26,7 +26,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.8.1 Route Map Stays Toggle** | `v3.8.1-route-map-stays-toggle` | `9b1c390` | Route map: one-tap **Stays** pill + compact **2D ▾** (terrain + slope legend); remove user-facing `Editorial` label; mobile no-overlap QA. |
 | **v3.8.2 Verified Websites · Map Polish** | `v3.8.2-verified-websites-and-map-button-polish` | `6db57a9` | Audit websites (196 kept, 25 cleared, 6 fixed); defensive http(s) hrefs; remove card `Checked` line; separate Route **Stays** / **2D ▾** pills. |
 | **v3.8.3 Fast SW · No Image Precache** | `v3.8.3-fast-sw-no-image-precache` | `6df3ba0` | Stop Workbox from precaching 62 landmark JPEGs on SW install; keep on-demand `vf-local-images` CacheFirst; slim precache QA. |
-| **v3.9 Clean Stays · Pilgrimage History** | `v3.9-clean-stays-and-pilgrimage-history` | _(this tag)_ | Remove 56 bare stays (498 actionable); Home `#history` editorial section with 4 local landmark photos; data/UI QA. |
+| **v3.9 Clean Stays · Pilgrimage History** | `v3.9-clean-stays-and-pilgrimage-history` | `7aadd2d` | Remove 56 bare stays (498 actionable); Home `#history` editorial section with 4 local landmark photos; data/UI QA. |
 
 ## Check out a version
 
