@@ -1,18 +1,11 @@
 import "./styles/base.css";
 import "./styles/planner.css";
 import "./styles/map.css";
-import { Map as MapLibreMap, LngLatBounds } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { breadcrumbHTML } from "./lib/breadcrumbs";
 import { formatShortDate, getStages } from "./lib/stages";
 import { REGIONS } from "./lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob } from "./lib/gpx";
-import {
-  addRouteLayers,
-  createMap,
-  enableMapExpand,
-  highlightRegionStages,
-} from "./lib/map-app";
 import { dataUrl } from "./lib/paths";
 import type { Stage } from "./lib/types";
 
@@ -32,11 +25,16 @@ const dlBtn = document.querySelector<HTMLButtonElement>("#download-leg-gpx")!;
 const gpxStatus = document.querySelector("#gpx-status")!;
 const chapterGrid = document.querySelector<HTMLElement>("#chapter-grid")!;
 
+type MapApp = typeof import("./lib/map-app");
+type MapLibreMap = import("maplibre-gl").Map;
+
 let stages: Stage[] = [];
-let map: MapLibreMap;
+let mapApp: MapApp | null = null;
+let map: MapLibreMap | null = null;
 let activeRegion: string | null = null;
 let mapReady = false;
-let geoCache = new Map<string, GeoJSON.Feature>();
+let mapBootPromise: Promise<void> | null = null;
+const geoCache = new Map<string, GeoJSON.Feature>();
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -111,12 +109,12 @@ async function showLeg(): Promise<void> {
   document.querySelector("#stat-descent")!.textContent = String(leg.totalDescent);
   summary.textContent = `${leg.start.title} → ${leg.end.title} · ${leg.walking.length} walking stages`;
 
-  if (!mapReady) return;
+  if (!mapReady || !map || !mapApp) return;
 
   const legIds = leg.stages.map((s) => String(s.id));
-  highlightRegionStages(map, legIds);
+  mapApp.highlightRegionStages(map, legIds);
 
-  const bounds = new LngLatBounds();
+  const bounds = new mapApp.LngLatBounds();
   const features = await Promise.all(leg.walking.map((s) => loadFeature(String(s.id))));
   features.forEach((f, i) => {
     const s = leg.walking[i];
@@ -137,7 +135,58 @@ async function showLeg(): Promise<void> {
       maxZoom: isMobile ? 7 : 7.5,
     });
   }
-  requestAnimationFrame(() => map.resize());
+  requestAnimationFrame(() => map?.resize());
+}
+
+async function bootMap(): Promise<void> {
+  if (map) return;
+  mapApp = await import("./lib/map-app");
+  map = mapApp.createMap(document.querySelector("#planner-map")!, "editorial", {
+    center: [10.2, 44.2],
+    zoom: 5.4,
+  });
+  const plannerShell = document.querySelector<HTMLElement>("#planner-map-wrap");
+  if (plannerShell) mapApp.enableMapExpand(map, plannerShell);
+
+  const onStyleReady = async () => {
+    map?.resize();
+    await mapApp!.addRouteLayers(map!, dataUrl("data/geojson/stages-overview.geojson"));
+    mapReady = true;
+    await showLeg();
+    requestAnimationFrame(() => map?.resize());
+  };
+  if (map.isStyleLoaded()) void onStyleReady();
+  else map.once("style.load", () => void onStyleReady());
+
+  window.addEventListener("resize", () => map?.resize());
+  setTimeout(() => map?.resize(), 400);
+}
+
+function ensureMap(): Promise<void> {
+  if (!mapBootPromise) mapBootPromise = bootMap();
+  return mapBootPromise;
+}
+
+function lazyLoadPlannerMap(): void {
+  const host = document.querySelector<HTMLElement>("#planner-map-wrap") || document.querySelector("#planner-map");
+  if (!host) {
+    void ensureMap();
+    return;
+  }
+  if (!("IntersectionObserver" in window)) {
+    void ensureMap();
+    return;
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        void ensureMap();
+      }
+    },
+    { rootMargin: "250px 0px" },
+  );
+  io.observe(host);
 }
 
 async function boot(): Promise<void> {
@@ -145,27 +194,7 @@ async function boot(): Promise<void> {
   fillSelects();
   renderChapters();
 
-  map = createMap(document.querySelector("#planner-map")!, "editorial", {
-    center: [10.2, 44.2],
-    zoom: 5.4,
-  });
-  const plannerShell = document.querySelector<HTMLElement>("#planner-map-wrap");
-  if (plannerShell) enableMapExpand(map, plannerShell);
-
-  const onStyleReady = async () => {
-    map.resize();
-    await addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
-    mapReady = true;
-    await showLeg();
-    requestAnimationFrame(() => map.resize());
-  };
-  if (map.isStyleLoaded()) void onStyleReady();
-  else map.once("style.load", () => void onStyleReady());
-
-  // Ensure tiles paint after layout settles
-  window.addEventListener("resize", () => map?.resize());
-  setTimeout(() => map?.resize(), 400);
-
+  // Form + chapter UI must work before MapLibre (~408KB) downloads.
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     void showLeg();
@@ -200,6 +229,10 @@ async function boot(): Promise<void> {
       }, 4000);
     }
   });
+
+  // Paint summary from stage data immediately; defer MapLibre until near map.
+  void showLeg();
+  lazyLoadPlannerMap();
 }
 
 boot().catch(console.error);

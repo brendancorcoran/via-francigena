@@ -986,3 +986,45 @@ p {
   height: auto;
   display: block;
 }
+
+/* Non-blocking SW update prompt — never auto-reloads the page. */
+#vf-sw-update {
+  position: fixed;
+  z-index: 10000;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.65rem 0.85rem;
+  background: var(--color-primary, #062038);
+  color: #f5f0e6;
+  font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+}
+
+#vf-sw-update .vf-sw-update__btn {
+  appearance: none;
+  border: 1px solid color-mix(in srgb, #c7ad73 70%, #fff);
+  background: #c7ad73;
+  color: #062038;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
+#vf-sw-update .vf-sw-update__dismiss {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  cursor: pointer;
+  opacity: 0.85;
+}

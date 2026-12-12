@@ -87,30 +87,26 @@ export function initChrome(current: PageId): void {
 /**
  * Register the PWA service worker.
  *
- * Critical: do NOT reload on the first `controllerchange`. skipWaiting +
- * clientsClaim fires that event on every cold mobile visit and a blind
- * location.reload() doubles the load (~5s on Slow 4G). Only reload when an
- * already-controlling worker is replaced by a newly deployed one.
+ * Never auto-reload on controllerchange — that doubled every deploy visit
+ * (~5s on Slow 4G). The new worker activates; HTML uses NetworkFirst so the
+ * next navigation gets a fresh shell. Optionally offer a non-blocking banner.
  */
 function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
 
   const resolved = new URL("./sw.js", location.href).href;
   const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
-  let refreshing = false;
 
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // First claim: silent. Deploy update: offer refresh — never force reload.
     if (!hadControllerAtStart) return;
-    if (refreshing) return;
-    refreshing = true;
-    location.reload();
+    showUpdateBanner();
   });
 
   void navigator.serviceWorker
     .register(resolved, { updateViaCache: "none" })
     .then((reg) => {
       void reg.update();
-      // Periodic check while the tab stays open.
       window.setInterval(() => void reg.update(), 60 * 60 * 1000);
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") void reg.update();
@@ -119,6 +115,20 @@ function registerServiceWorker(): void {
     .catch(() => {
       /* preview / offline */
     });
+}
+
+function showUpdateBanner(): void {
+  if (document.getElementById("vf-sw-update")) return;
+  const bar = document.createElement("div");
+  bar.id = "vf-sw-update";
+  bar.setAttribute("role", "status");
+  bar.innerHTML =
+    `<span>Update available</span>` +
+    `<button type="button" class="vf-sw-update__btn">Refresh</button>` +
+    `<button type="button" class="vf-sw-update__dismiss" aria-label="Dismiss">×</button>`;
+  bar.querySelector(".vf-sw-update__btn")?.addEventListener("click", () => location.reload());
+  bar.querySelector(".vf-sw-update__dismiss")?.addEventListener("click", () => bar.remove());
+  document.body.appendChild(bar);
 }
 
 export function headerHTML(): string {

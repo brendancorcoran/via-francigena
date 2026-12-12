@@ -25,6 +25,8 @@ function injectCreditsFragment(): Plugin {
     name: "inject-credits-fragment",
     buildStart() {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
+      // Content change alone stamps the Workbox revision — do NOT also list this
+      // file in additionalManifestEntries (conflicting revisions crash SW install).
       writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
     },
     transformIndexHtml: {
@@ -60,9 +62,12 @@ export default defineConfig({
   plugins: [
     injectCreditsFragment(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["favicon.svg", "robots.txt", "sitemap.xml", "og-image.svg", "build-id.txt"],
+      // Do NOT list files also covered by workbox.globPatterns — duplicate
+      // precache entries (esp. build-id.txt with differing revisions) crash SW
+      // install with add-to-cache-list-conflicting-entries.
+      includeAssets: [],
       manifest: {
         name: "Via Francigena 2027 — Aigle to Rome",
         short_name: "Via Francigena",
@@ -84,19 +89,18 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Force a new SW file every deploy.
-        additionalManifestEntries: [{ url: "build-id.txt", revision: BUILD_ID }],
+        // No additionalManifestEntries — build-id.txt is already in includeAssets /
+        // globPatterns; a second entry with a different revision crashes install with
+        // add-to-cache-list-conflicting-entries (empty Cache Storage on live site).
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // Do NOT precache HTML or mutable JSON — those use StaleWhileRevalidate at
-        // runtime so mobile paints instantly from cache while refreshing in background.
-        // Do NOT precache images/** (or large data blobs): bulk JPEG downloads on SW
-        // install starve CSS/JS on mobile. Photos use CacheFirst runtime caching instead.
+        // Do NOT precache HTML or mutable JSON — HTML uses NetworkFirst (fresh shell
+        // + hashed assets stay consistent). Images/data stay runtime-cached.
+        // Omit favicon.svg + manifest.webmanifest here — vite-plugin-pwa already
+        // injects them from the Web App Manifest (duplicate same-URL entries).
         globPatterns: [
           "assets/*.{js,css}",
-          "favicon.svg",
-          "manifest.webmanifest",
           "og-image.svg",
           "robots.txt",
           "sitemap.xml",
@@ -124,19 +128,25 @@ export default defineConfig({
         navigateFallback: null,
         runtimeCaching: [
           {
-            // Instant HTML from cache; revalidate quietly in the background.
+            // Fresh HTML for online users (avoids stale HTML → deleted hashed JS/CSS).
+            // Offline / flaky: fall back to cache within 2s. ignoreSearch so all
+            // stage.html?id=N share one cached shell.
             urlPattern: ({ request }) => request.mode === "navigate",
-            handler: "StaleWhileRevalidate",
+            handler: "NetworkFirst",
             options: {
               cacheName: "vf-html",
+              networkTimeoutSeconds: 2,
+              matchOptions: { ignoreSearch: true },
               expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
             },
           },
           {
             urlPattern: ({ url }) => /\.html(\?|$)/i.test(url.pathname),
-            handler: "StaleWhileRevalidate",
+            handler: "NetworkFirst",
             options: {
               cacheName: "vf-html",
+              networkTimeoutSeconds: 2,
+              matchOptions: { ignoreSearch: true },
               expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
             },
           },

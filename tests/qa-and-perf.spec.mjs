@@ -36,16 +36,38 @@ function assertServiceWorkerBuildStamp() {
   if (!existsSync(swPath)) return;
   const sw = readFileSync(swPath, "utf8");
   check(
-    "SW StaleWhileRevalidate for navigations/data",
-    /StaleWhileRevalidate/i.test(sw) && /vf-html/i.test(sw) && /vf-route-data/i.test(sw),
+    "SW NetworkFirst for HTML navigations (fresh shell)",
+    /NetworkFirst/i.test(sw) && /vf-html/i.test(sw) && /networkTimeoutSeconds/i.test(sw),
   );
-  check("SW does not use NetworkFirst", !/NetworkFirst/i.test(sw));
+  check(
+    "SW HTML ignoreSearch so stage.html?id=* share one shell",
+    /ignoreSearch\s*:\s*!0|ignoreSearch\s*:\s*true/i.test(sw),
+  );
+  check(
+    "SW StaleWhileRevalidate for route data JSON",
+    /StaleWhileRevalidate/i.test(sw) && /vf-route-data/i.test(sw),
+  );
   check(
     "SW still CacheFirst for route-files/images/tiles",
     /vf-route-files/i.test(sw) &&
       /vf-local-images/i.test(sw) &&
       /vf-map-tiles/i.test(sw) &&
       /CacheFirst/i.test(sw),
+  );
+  // Conflicting/duplicate precache URLs crash install → empty Cache Storage.
+  const precacheUrlList = [...sw.matchAll(/url:\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const precacheCounts = {};
+  for (const u of precacheUrlList) precacheCounts[u] = (precacheCounts[u] || 0) + 1;
+  const dupPrecache = Object.entries(precacheCounts).filter(([, n]) => n > 1);
+  check(
+    "SW precache has zero duplicate URLs (no conflicting-entries)",
+    dupPrecache.length === 0,
+    dupPrecache.map(([u, n]) => `${u}×${n}`).join(" | "),
+  );
+  check(
+    "SW lists build-id.txt exactly once",
+    (precacheCounts["build-id.txt"] || 0) === 1,
+    `count=${precacheCounts["build-id.txt"] || 0}`,
   );
   check(
     "SW CacheFirst for Google Fonts",
@@ -54,7 +76,14 @@ function assertServiceWorkerBuildStamp() {
   check("SW skipWaiting / clientsClaim", /skipWaiting/i.test(sw) && /clientsClaim/i.test(sw));
   if (existsSync(buildIdPath)) {
     const buildId = readFileSync(buildIdPath, "utf8").trim();
-    check("SW stamped with build-id", Boolean(buildId) && sw.includes(buildId), buildId.slice(0, 24));
+    // Revision is a content hash (not the raw BUILD_ID string) — assert the
+    // file is in the precache list with a non-empty revision.
+    const buildIdEntry = sw.match(/url:\s*["']build-id\.txt["']\s*,\s*revision:\s*["']([^"']+)["']/i);
+    check(
+      "SW stamped with build-id.txt precache revision",
+      Boolean(buildId) && Boolean(buildIdEntry?.[1]),
+      buildIdEntry?.[1]?.slice(0, 24) || "missing",
+    );
   }
 
   // v3.8.3: never bulk-precache landmark JPEGs (starves CSS/JS on mobile SW updates).
@@ -244,7 +273,20 @@ function assertSitewidePerfStaticBudgets() {
   if (existsSync(swPath)) {
     const sw = readFileSync(swPath, "utf8");
     check("SW does not precache map-app chunk", !/map-app-/i.test(sw));
-    check("SW has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
+    check(
+      "SW NetworkFirst HTML uses short networkTimeoutSeconds (≤3)",
+      /networkTimeoutSeconds\s*:\s*[123]\b/i.test(sw),
+    );
+  }
+
+  // Client must NEVER auto-reload on controllerchange (deploy double-load).
+  const chromeSrc = join(root, "src/lib/chrome.ts");
+  if (existsSync(chromeSrc)) {
+    const chrome = readFileSync(chromeSrc, "utf8");
+    check(
+      "chrome.ts does not location.reload on controllerchange",
+      !/controllerchange[\s\S]{0,400}location\.reload\s*\(/i.test(chrome),
+    );
   }
 }
 
@@ -2700,6 +2742,19 @@ async function runSuite() {
               await route.abort();
             },
           );
+          // Strict FCP via buffered PerformanceObserver — no visibleMs fallback.
+          await page.addInitScript(() => {
+            window.__vfStallFcp = null;
+            try {
+              new PerformanceObserver((list) => {
+                for (const e of list.getEntries()) {
+                  if (e.name === "first-contentful-paint") window.__vfStallFcp = e.startTime;
+                }
+              }).observe({ type: "paint", buffered: true });
+            } catch {
+              /* ignore */
+            }
+          });
           const t0 = Date.now();
           await page.goto(`${BASE}${pageDef.path}`, {
             waitUntil: "domcontentloaded",
@@ -2707,27 +2762,19 @@ async function runSuite() {
           });
           await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
           const visibleMs = Date.now() - t0;
-          // Paint Timing can lag a tick after first paint (GHA flake: fcp=null
-          // while ready selector already visible). Poll briefly, then fall back
-          // to wall-clock visibleMs — meaningful content already proved paint.
-          let fcp = await page.evaluate(
-            () =>
-              performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint")
-                ?.startTime ?? null,
-          );
-          if (fcp == null) {
-            const deadline = Date.now() + 500;
-            while (fcp == null && Date.now() < deadline) {
-              await page.waitForTimeout(50);
-              fcp = await page.evaluate(
-                () =>
-                  performance
-                    .getEntriesByType("paint")
-                    .find((p) => p.name === "first-contentful-paint")?.startTime ?? null,
+          let fcp = null;
+          const deadline = Date.now() + 1500;
+          while (fcp == null && Date.now() < deadline) {
+            fcp = await page.evaluate(() => {
+              if (typeof window.__vfStallFcp === "number") return window.__vfStallFcp;
+              return (
+                performance
+                  .getEntriesByType("paint")
+                  .find((p) => p.name === "first-contentful-paint")?.startTime ?? null
               );
-            }
+            });
+            if (fcp == null) await page.waitForTimeout(50);
           }
-          const fcpMs = fcp != null ? fcp : visibleMs;
           check(
             `v3.14 ${pageDef.id} meaningful content <2000ms under 5s 3p stall`,
             visibleMs < 2000,
@@ -2735,8 +2782,8 @@ async function runSuite() {
           );
           check(
             `v3.14 ${pageDef.id} FCP <2000ms under 5s 3p stall`,
-            fcpMs < 2000,
-            `fcp=${fcp == null ? `null→visibleMs=${visibleMs}` : Math.round(fcp)}`,
+            fcp != null && fcp < 2000,
+            `fcp=${fcp == null ? "null" : Math.round(fcp)}`,
           );
         } finally {
           await context.close();
@@ -2744,22 +2791,73 @@ async function runSuite() {
       }
     }
 
-    // v3.14: SW first-claim must NOT reload (was the ~5s mobile route.html stall)
+    // v3.15: REAL Service Worker suite — never stub sw.js here.
     {
-      logStep("v3.14 SW first install does not double-load");
+      logStep("v3.15 real Service Worker install + warm reload");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
+        serviceWorkers: "allow",
       });
       try {
         const page = await context.newPage();
-        await installRouteGuards(page);
-        // Allow real SW for this one test — override the 404 from installRouteGuards
-        await page.unroute(/\/sw\.js(\?|$)/i);
+        // Stub third-party hosts only — SW must be real.
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            const url = route.request().url();
+            if (/fonts\.googleapis\.com/i.test(url)) {
+              await route.fulfill({
+                status: 200,
+                contentType: "text/css",
+                body: "/* fonts stubbed */",
+              });
+              return;
+            }
+            if (/fonts\.gstatic\.com/i.test(url)) {
+              await route.fulfill({
+                status: 200,
+                contentType: "font/woff2",
+                body: Buffer.alloc(0),
+              });
+              return;
+            }
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+
+        const swErrors = [];
+        const client = await context.newCDPSession(page);
+        await client.send("Network.enable");
+        await client.send("Runtime.enable");
+        client.on("Runtime.exceptionThrown", (evt) => {
+          const desc = evt.exceptionDetails?.exception?.description ||
+            evt.exceptionDetails?.text ||
+            "";
+          if (/sw\.js|ServiceWorker|workbox|add-to-cache-list|conflicting-entries/i.test(desc)) {
+            swErrors.push(desc.slice(0, 240));
+          }
+        });
+        page.on("console", (m) => {
+          if (m.type() === "error") {
+            const t = m.text();
+            if (/sw\.js|workbox|add-to-cache-list|conflicting-entries/i.test(t)) {
+              swErrors.push(t.slice(0, 240));
+            }
+          }
+        });
+        page.on("pageerror", (e) => {
+          const t = String(e);
+          if (/sw\.js|workbox|add-to-cache-list|conflicting-entries/i.test(t)) {
+            swErrors.push(t.slice(0, 240));
+          }
+        });
+
         let navigations = 0;
         page.on("framenavigated", (frame) => {
           if (frame === page.mainFrame()) navigations += 1;
         });
+
         await page.goto(`${BASE}/route.html`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
@@ -2767,22 +2865,142 @@ async function runSuite() {
         await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
           timeout: SELECTOR_MS,
         });
-        // Give SW time to install + claim; old bug reloaded within ~1–2s.
-        await page.waitForTimeout(2500);
-        const cards = await page.locator("#stage-list .stage-list__card").count();
+
+        // Wait for SW to install + claim and populate caches.
+        const swReady = await page
+          .waitForFunction(
+            async () => {
+              if (!navigator.serviceWorker?.controller) return false;
+              const keys = await caches.keys();
+              return keys.length > 0;
+            },
+            { timeout: 15000 },
+          )
+          .then(() => true)
+          .catch(() => false);
+
+        check("v3.15 SW controller active after install", swReady);
         check(
-          "v3.14 SW first claim does not reload route.html",
+          "v3.15 SW install/activate threw ZERO errors",
+          swErrors.length === 0,
+          swErrors.slice(0, 2).join(" | "),
+        );
+
+        const cacheInfo = await page.evaluate(async () => {
+          const keys = await caches.keys();
+          const counts = {};
+          for (const k of keys) {
+            const c = await caches.open(k);
+            counts[k] = (await c.keys()).length;
+          }
+          return { keys, counts };
+        });
+        const totalCached = Object.values(cacheInfo.counts).reduce((a, b) => a + b, 0);
+        check(
+          "v3.15 Cache Storage non-empty after visit",
+          cacheInfo.keys.length > 0 && totalCached > 0,
+          `keys=${cacheInfo.keys.join(",")} total=${totalCached}`,
+        );
+        check(
+          "v3.15 precache cache has entries",
+          Object.entries(cacheInfo.counts).some(
+            ([k, n]) => /workbox-precache|precache/i.test(k) && n > 0,
+          ),
+          JSON.stringify(cacheInfo.counts),
+        );
+
+        // First claim must NOT double-reload.
+        await page.waitForTimeout(2000);
+        check(
+          "v3.15 SW first claim does not reload (exactly 1 navigation)",
           navigations === 1,
           `navigations=${navigations}`,
         );
-        check("v3.14 route stage cards still present after SW settle", cards >= 50, `cards=${cards}`);
+
+        // Warm reload must be served by SW (workerStart > 0) with no double-nav.
+        navigations = 0;
+        await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForTimeout(1500);
+        const warmNav = await page.evaluate(() => {
+          const n = performance.getEntriesByType("navigation")[0];
+          return n
+            ? {
+                workerStart: n.workerStart || 0,
+                type: n.type,
+              }
+            : null;
+        });
+        check(
+          "v3.15 warm reload served by Service Worker (workerStart > 0)",
+          warmNav != null && warmNav.workerStart > 0,
+          JSON.stringify(warmNav),
+        );
+        check(
+          "v3.15 warm reload is exactly 1 navigation (no auto-reload)",
+          navigations === 1,
+          `navigations=${navigations}`,
+        );
+
+        // stage.html?id=* must hit the same cached shell via ignoreSearch.
+        await page.goto(`${BASE}/stage.html?id=1`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(800);
+
+        await page.goto(`${BASE}/stage.html?id=19`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(800);
+
+        const stageCacheProbe = await page.evaluate(async () => {
+          const keys = await caches.keys();
+          const htmlCaches = keys.filter((k) => /vf-html/i.test(k));
+          let stored = 0;
+          let ignoreSearchHit = false;
+          for (const k of htmlCaches) {
+            const c = await caches.open(k);
+            for (const req of await c.keys()) {
+              if (/stage\.html/i.test(req.url)) stored += 1;
+            }
+            const probe = await c.match("stage.html?id=19", { ignoreSearch: true });
+            if (probe) ignoreSearchHit = true;
+          }
+          // Also probe absolute URL form used by the page.
+          if (!ignoreSearchHit) {
+            for (const k of htmlCaches) {
+              const c = await caches.open(k);
+              const abs = await c.match(new Request(`${location.origin}${location.pathname}?id=99`), {
+                ignoreSearch: true,
+              });
+              if (abs) ignoreSearchHit = true;
+            }
+          }
+          return { stored, ignoreSearchHit, htmlCaches };
+        });
+        check(
+          "v3.15 stage.html cached in vf-html after visits",
+          stageCacheProbe.stored >= 1,
+          JSON.stringify(stageCacheProbe),
+        );
+        check(
+          "v3.15 stage.html?id=* resolves via ignoreSearch",
+          stageCacheProbe.ignoreSearchHit,
+          JSON.stringify(stageCacheProbe),
+        );
       } finally {
         await context.close();
       }
     }
 
-    // Mobile perf pass (local budgets; external hosts stubbed so GHA cannot stall).
-    logStep("Mobile perf pass");
+    // Mobile perf: ALWAYS Slow 4G + 4× CPU (including CI). Third-party hosts stubbed.
+    logStep("Mobile Slow 4G + 4× CPU perf pass");
     {
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -2793,27 +3011,30 @@ async function runSuite() {
         await installRouteGuards(page);
         const client = await context.newCDPSession(page);
         await client.send("Network.enable");
-        // Mild throttle only — full 4G + external hosts hangs on GHA.
-        if (!CI) {
-          await client.send("Network.emulateNetworkConditions", {
-            offline: false,
-            downloadThroughput: ((4 * 1024 * 1024) / 8) * 0.9,
-            uploadThroughput: ((3 * 1024 * 1024) / 8) * 0.9,
-            latency: 150,
-          });
-        }
+        // Real Slow 4G: 1.6 Mbps down, 750 Kbps up, 150 ms RTT.
+        await client.send("Network.emulateNetworkConditions", {
+          offline: false,
+          downloadThroughput: (1.6 * 1024 * 1024) / 8,
+          uploadThroughput: (750 * 1024) / 8,
+          latency: 150,
+        });
+        await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
         await client.send("Network.setCacheDisabled", { cacheDisabled: true });
 
         for (const pageDef of [
-          { id: "home", path: "/index.html" },
-          { id: "route", path: "/route.html?region=aosta" },
-          { id: "stage13", path: "/stage.html?id=13" },
-          { id: "planner", path: "/planner.html" },
-          { id: "join", path: "/join.html" },
+          { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
+          { id: "route", path: "/route.html?region=aosta", ready: "#stage-list[data-ready='1']" },
+          {
+            id: "stage13",
+            path: "/stage.html?id=13",
+            ready: "#stage-content:not(.is-loading)",
+          },
+          { id: "planner", path: "/planner.html", ready: "h1" },
+          { id: "join", path: "/join.html", ready: "h1" },
         ]) {
-          logStep(`Perf ${pageDef.id}`);
+          logStep(`Slow4G ${pageDef.id}`);
           await page.addInitScript(() => {
-            window.__vfPerf = { fcp: null, lcp: null, cls: 0 };
+            window.__vfPerf = { fcp: null, lcp: null, longTasks: 0, tbtProxy: 0 };
             try {
               new PerformanceObserver((list) => {
                 for (const e of list.getEntries()) {
@@ -2823,48 +3044,79 @@ async function runSuite() {
               new PerformanceObserver((list) => {
                 for (const e of list.getEntries()) window.__vfPerf.lcp = e.startTime;
               }).observe({ type: "largest-contentful-paint", buffered: true });
+              new PerformanceObserver((list) => {
+                for (const e of list.getEntries()) {
+                  window.__vfPerf.longTasks += 1;
+                  // TBT proxy: time over 50ms on long tasks after FCP.
+                  const over = Math.max(0, e.duration - 50);
+                  window.__vfPerf.tbtProxy += over;
+                }
+              }).observe({ type: "longtask", buffered: true });
             } catch {
               /* ignore */
             }
           });
 
-          let cardsBeforeTiles = true;
+          const requested = [];
+          const onReq = (req) => requested.push(req.url());
+          page.on("request", onReq);
+
           let cardsAt = null;
-          if (pageDef.id === "route") {
-            await page.goto(`${BASE}${pageDef.path}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-            const t0 = Date.now();
-            await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
-            cardsAt = Date.now() - t0;
-            cardsBeforeTiles = (await page.locator("#stage-list li").count()) > 0;
-            await page.waitForTimeout(SETTLE_MS);
-          } else {
-            await page.goto(`${BASE}${pageDef.path}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-            if (pageDef.id.startsWith("stage")) {
-              await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
-              await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
-            }
-            await page.waitForTimeout(SETTLE_MS);
+          const t0 = Date.now();
+          await page.goto(`${BASE}${pageDef.path}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
+          if (pageDef.id === "route") cardsAt = Date.now() - t0;
+          if (pageDef.id.startsWith("stage")) {
+            await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
           }
+          // Critical-path window only — home map is idle-deferred (~1.8–4s).
+          await page.waitForTimeout(CI ? 500 : 700);
+          const criticalRequests = [...requested];
 
           const metrics = await page.evaluate(() => window.__vfPerf || {});
           const fcp = Number(metrics.fcp || 0);
           const lcp = Number(metrics.lcp || 0);
-          const fcpBudget = Number(process.env.VF_FCP_BUDGET_MS || 1200);
-          const lcpBudget = Number(process.env.VF_LCP_BUDGET_MS || 2500);
-          const tag = CI ? "perf" : "4G";
+          const tbt = Number(metrics.tbtProxy || 0);
+          // Slow 4G budgets (stricter than "untimed CI", looser than local Fast 4G).
+          const fcpBudget = Number(process.env.VF_FCP_BUDGET_MS || 2500);
+          const lcpBudget = Number(process.env.VF_LCP_BUDGET_MS || 4000);
+          const tbtBudget = Number(process.env.VF_TBT_BUDGET_MS || 1800);
           check(
-            `${tag} ${pageDef.id} FCP ≤ ${fcpBudget}ms`,
+            `Slow4G ${pageDef.id} FCP ≤ ${fcpBudget}ms`,
             fcp > 0 && fcp <= fcpBudget,
             `fcp=${Math.round(fcp)}`,
           );
           check(
-            `${tag} ${pageDef.id} LCP ≤ ${lcpBudget}ms`,
+            `Slow4G ${pageDef.id} LCP ≤ ${lcpBudget}ms`,
             lcp > 0 && lcp <= lcpBudget,
             `lcp=${Math.round(lcp)}`,
           );
+          check(
+            `Slow4G ${pageDef.id} TBT proxy ≤ ${tbtBudget}ms`,
+            tbt <= tbtBudget,
+            `tbt≈${Math.round(tbt)} longTasks=${metrics.longTasks || 0}`,
+          );
           if (pageDef.id === "route") {
-            check(`${tag} route cards before map settle`, cardsBeforeTiles, `cardsAt=${cardsAt}ms`);
+            check(
+              `Slow4G route cards before map settle`,
+              cardsAt != null && cardsAt < 3000,
+              `cardsAt=${cardsAt}ms`,
+            );
           }
+          if (pageDef.id === "home") {
+            const fetchedMapApp = criticalRequests.some((u) =>
+              /map-app-|maplibre-gl-csp-worker/i.test(u),
+            );
+            check(
+              "Slow4G home cold AOTF does NOT fetch map-app/worker",
+              !fetchedMapApp,
+              criticalRequests.filter((u) => /map-app|maplibre/i.test(u)).slice(0, 3).join(" | "),
+            );
+          }
+          page.off("request", onReq);
         }
       } finally {
         await context.close();

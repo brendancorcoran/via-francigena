@@ -18,7 +18,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Deploy must never race ahead of a failing QA suite.
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Build + QA / performance suite
+        run: CI=true npm run test:qa
+        env:
+          CI: "true"
+
   build:
+    needs: qa
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,7 +47,6 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      # Full Playwright QA runs in qa.yml on the same push — keep deploy focused on the artifact.
       # Project Pages live at /via-francigena/ — absolute base avoids broken assets when the
       # trailing slash is missing. Local/dev keeps relative ./ via default VF_BASE.
       - run: VF_BASE=/via-francigena/ npm run build

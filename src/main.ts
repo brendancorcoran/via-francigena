@@ -105,18 +105,32 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
     else map.once("style.load", () => void onReady());
   };
 
+  // Hero map sits in the first viewport on mobile — IntersectionObserver would
+  // fire immediately and pull ~408KB MapLibre onto the critical path. Gate on
+  // a short delay + idle so cold AOTF (hero + CTAs) never pays for map-app.
+  const arm = () => {
+    window.setTimeout(() => {
+      const ric = (
+        window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        }
+      ).requestIdleCallback;
+      if (typeof ric === "function") ric(() => void start(), { timeout: 2000 });
+      else void start();
+    }, 2200);
+  };
   if (!("IntersectionObserver" in window)) {
-    void start();
+    arm();
     return;
   }
   const io = new IntersectionObserver(
     (entries) => {
       if (entries.some((e) => e.isIntersecting)) {
         io.disconnect();
-        void start();
+        arm();
       }
     },
-    { rootMargin: "200px 0px" },
+    { rootMargin: "250px 0px" },
   );
   io.observe(host);
 }

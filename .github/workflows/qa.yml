@@ -1,8 +1,8 @@
 name: QA & Performance Budgets
 
 on:
-  push:
-    branches: [main]
+  # PRs only — main push QA runs inside deploy-pages.yml (needs: qa) so Pages
+  # never deploys before the suite passes.
   pull_request:
   workflow_dispatch:
 
