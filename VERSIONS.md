@@ -6,7 +6,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | --- | --- | --- | --- |
 | **v1 Editorial Flagship** | `v1-editorial` | `549d554` | Run #3 unified site: Home / Route / Planner / Join, progressive markers, Alpine 3D, live leg planner, Fraunces/Source Sans editorial palette. |
 | **v2 Southwark + Ordinariate** | `v2-southwark-ordinariate` | `6c2ab17` | Archdiocese of Southwark palette & Lora/Nunito, Ordinariate crest + footer lockup, horizontal-bars menu, Marian-blue footer, single `src/styles/theme.css`. |
-| **v3 Accommodations & Gallery** | `v3-accommodations-and-gallery` | *(tagged HEAD)* | 351 verified stays + CSV sync workflow, Camino Ninja stage stay cards with map connectors, Route Map accommodations layer, Wikimedia landmark photo scroller & stage heroes. |
+| **v3 Accommodations & Gallery** | `v3-accommodations-and-gallery` | `2321f4c` | 351 verified stays + CSV sync workflow, Camino Ninja stage stay cards with map connectors, Route Map accommodations layer, Wikimedia landmark photo scroller & stage heroes. |
 
 ## Check out a version
 
