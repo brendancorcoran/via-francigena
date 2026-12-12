@@ -10,7 +10,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.1 Route UX Performance** | `v3.1-route-ux-performance` | `80211a4` | Scrollable Route Map page (footer reachable), lightweight ~101 KB overview GeoJSON, lazy accommodations layer, instant in-memory region switching (`replaceState` + `fitBounds`, no reload). |
 | **v3.2 QA · Mobile · Hero · Tagline** | `v3.2-qa-mobile-hero-tagline` | `c03f4e4` | Mobile route scroll trap fixed (natural flow + wrapped region pills), site-wide tagline, curated mountain/trail hero strip + wide St Peter’s Square panorama, broken `tel:` links, compact mobile footer, axe polish. |
 | **v3.2.1 Footer Accordion Cues** | `v3.2.1-footer-accordion-cues` | `dc7bae9` | Mobile footer accordion chevron pills, 44px tap rows, dividers; desktop keeps columns open with cues hidden. |
-| **v3.2.2 Clean Map Toolbar** | `v3.2.2-clean-map-toolbar` | _(this release)_ | Remove Route Map overlay GPX button; keep stage + planner GPX downloads. |
+| **v3.2.2 Clean Map Toolbar** | `v3.2.2-clean-map-toolbar` | `7cbed6d` | Remove Route Map overlay GPX button; keep stage + planner GPX downloads. |
 
 ## Check out a version
 
