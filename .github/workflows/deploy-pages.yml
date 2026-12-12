@@ -25,6 +25,10 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Relative build for local preview QA, then rebuild with Pages base for the artifact.
+      - name: QA & performance budgets
+        run: npm run test:qa
       # Project Pages live at /via-francigena/ — absolute base avoids broken assets when the
       # trailing slash is missing. Local/dev keeps relative ./ via default VF_BASE.
       - run: VF_BASE=/via-francigena/ npm run build

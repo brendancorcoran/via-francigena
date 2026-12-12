@@ -47,3 +47,15 @@ export function heroImages(bundle: StageImagesBundle): StageImage[] {
     .map((n) => bundle.stages.find((s) => s.stage_number === n))
     .filter((s): s is StageImage => Boolean(s));
 }
+
+/** Resize a Wikimedia Commons thumb URL to a target display width. */
+export function wikiThumbUrl(url: string, width: number): string {
+  if (!url) return url;
+  const cleaned = url.replace(/[?&]utm_[^&]+/g, "");
+  if (/\/\d+px-/.test(cleaned)) return cleaned.replace(/\/\d+px-/, `/${width}px-`);
+  return cleaned;
+}
+
+export function wikiSrcset(url: string, widths: number[] = [500, 800, 1280]): string {
+  return widths.map((w) => `${wikiThumbUrl(url, w)} ${w}w`).join(", ");
+}

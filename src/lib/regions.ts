@@ -102,3 +102,36 @@ export function stagesInRegion(stages: Stage[], regionId: string): Stage[] {
 export function regionQuickJumpOptions(): { id: string; label: string }[] {
   return REGIONS.map((r) => ({ id: r.id, label: r.short }));
 }
+
+/** Approximate map view for a region from stage endpoints (no GeoJSON needed). */
+export function regionView(
+  stages: Stage[],
+  regionId: string,
+): { center: [number, number]; zoom: number } {
+  const region = REGIONS.find((r) => r.id === regionId);
+  if (!region) return { center: [10.2, 44.2], zoom: 5.5 };
+  const set = new Set(region.stageIds);
+  const pts: [number, number][] = [];
+  for (const s of stages) {
+    if (!set.has(String(s.id))) continue;
+    pts.push([s.lon, s.lat]);
+    if (!s.rest && Number.isFinite(s.endLon) && Number.isFinite(s.endLat)) {
+      pts.push([s.endLon, s.endLat]);
+    }
+  }
+  if (!pts.length) return { center: region.center, zoom: region.zoom };
+  let minX = pts[0][0],
+    maxX = pts[0][0],
+    minY = pts[0][1],
+    maxY = pts[0][1];
+  for (const [x, y] of pts) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  return {
+    center: [(minX + maxX) / 2, (minY + maxY) / 2],
+    zoom: Math.max(region.zoom, 8.4),
+  };
+}

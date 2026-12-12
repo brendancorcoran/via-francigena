@@ -28,7 +28,16 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: false,
-      includeAssets: ["favicon.svg", "robots.txt", "sitemap.xml", "og-image.svg", "data/**/*"],
+      includeAssets: [
+        "favicon.svg",
+        "robots.txt",
+        "sitemap.xml",
+        "og-image.svg",
+        "data/stages.json",
+        "data/stage-images-bundle.json",
+        "data/accommodations.json",
+        "data/geojson/stages-overview.geojson",
+      ],
       manifest: {
         name: "Via Francigena 2027 — Aigle to Rome",
         short_name: "Via Francigena",
@@ -50,7 +59,35 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,geojson,gpx,csv,webmanifest}"],
+        // App shell + core data only — MapLibre/elevation/stage GeoJSON/GPX cache at runtime.
+        globPatterns: [
+          "*.html",
+          "assets/*.{js,css}",
+          "favicon.svg",
+          "manifest.webmanifest",
+          "og-image.svg",
+          "robots.txt",
+          "sitemap.xml",
+          "data/stages.json",
+          "data/stage-images-bundle.json",
+          "data/accommodations.json",
+          "data/geojson/stages-overview.geojson",
+          "assets/branding/*.{svg,png,webp}",
+        ],
+        globIgnores: [
+          "**/*.map",
+          "assets/map-app-*",
+          "assets/maplibre-gl-csp-worker-*",
+          "assets/elevation-*",
+          "assets/stage-*",
+          "assets/route-*",
+          "assets/planner-*",
+          "assets/accommodations-*",
+          "assets/terrain-*",
+          "assets/geo-*",
+          "assets/milestones-*",
+          "assets/map-*.css",
+        ],
         navigateFallback: null,
         runtimeCaching: [
           {

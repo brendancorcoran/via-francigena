@@ -11,7 +11,8 @@
     "verify": "node scripts/verify.mjs",
     "verify:v2": "node scripts/verify-v2.mjs",
     "verify:v3": "node scripts/verify-v3.mjs",
-    "sync:accommodations": "node scripts/csv-to-accommodations.mjs"
+    "sync:accommodations": "node scripts/csv-to-accommodations.mjs",
+    "test:qa": "node tests/qa-and-perf.spec.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",

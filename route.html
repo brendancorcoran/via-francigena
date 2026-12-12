@@ -11,12 +11,17 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/geojson/stages-overview.geojson" as="fetch" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
   </head>
   <body class="map-page">
     <div id="app-chrome-header"></div>
-    <div class="page-wayfind">
+    <div class="page-wayfind page-wayfind--reserve">
       <div class="page-wayfind__inner">
         <div id="route-breadcrumb"></div>
       </div>

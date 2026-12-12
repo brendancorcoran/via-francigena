@@ -20,15 +20,6 @@ export function editorialStyle(): StyleSpecification {
         attribution: "Tiles © Esri — Esri, TomTom, Garmin, FAO, NOAA, USGS",
         maxzoom: 16,
       },
-      esriRef: {
-        type: "raster",
-        tiles: [
-          "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-        ],
-        tileSize: 256,
-        attribution: "",
-        maxzoom: 16,
-      },
     },
     layers: [
       {
@@ -41,15 +32,6 @@ export function editorialStyle(): StyleSpecification {
           "raster-brightness-min": 0.28,
           "raster-brightness-max": 1,
           "raster-opacity": 1,
-        },
-      },
-      {
-        id: "esri-ref",
-        type: "raster",
-        source: "esriRef",
-        paint: {
-          "raster-saturation": -0.55,
-          "raster-opacity": 0.55,
         },
       },
     ],

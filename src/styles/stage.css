@@ -1,5 +1,18 @@
+.stage-loading {
+  min-height: 0;
+  margin: 0;
+  padding: 0.35rem 0 0 !important;
+}
+
+#stage-content.is-loading .stage-grid,
+#stage-content.is-loading .stay-section,
+#stage-content.is-loading .pager {
+  visibility: hidden;
+}
+
 .stage-hero {
   padding: 1.25rem 0 0.75rem;
+  min-height: 8.5rem;
 }
 
 .stage-hero .kicker {

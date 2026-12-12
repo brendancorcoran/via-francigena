@@ -116,16 +116,17 @@ async function showLeg(): Promise<void> {
   highlightRegionStages(map, legIds);
 
   const bounds = new LngLatBounds();
-  for (const s of leg.walking) {
-    const f = await loadFeature(String(s.id));
+  const features = await Promise.all(leg.walking.map((s) => loadFeature(String(s.id))));
+  features.forEach((f, i) => {
+    const s = leg.walking[i];
     if (f?.geometry.type === "LineString") {
       for (const c of f.geometry.coordinates) bounds.extend(c as [number, number]);
     } else {
       bounds.extend([s.lon, s.lat]);
     }
-  }
+  });
   if (!bounds.isEmpty()) {
-    map.fitBounds(bounds, { padding: 56, duration: 900, maxZoom: 11 });
+    map.fitBounds(bounds, { padding: 56, duration: 0, maxZoom: 11 });
   }
   requestAnimationFrame(() => map.resize());
 }
@@ -140,13 +141,15 @@ async function boot(): Promise<void> {
     zoom: 5.4,
   });
 
-  map.on("load", async () => {
+  const onStyleReady = async () => {
     map.resize();
     await addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
     mapReady = true;
     await showLeg();
     requestAnimationFrame(() => map.resize());
-  });
+  };
+  if (map.isStyleLoaded()) void onStyleReady();
+  else map.once("style.load", () => void onStyleReady());
 
   // Ensure tiles paint after layout settles
   window.addEventListener("resize", () => map?.resize());

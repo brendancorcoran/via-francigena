@@ -4,6 +4,7 @@
   background: var(--color-primary-dark);
   border-bottom: 2px solid var(--color-accent);
   position: relative;
+  min-height: 13.5rem;
 }
 
 .photo-scroller__inner {
@@ -12,6 +13,7 @@
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   padding: 0.65rem 3.25rem 0.85rem;
+  min-height: 11.5rem;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -93,6 +95,15 @@
   border: 1px solid var(--color-border);
   background: var(--color-primary-dark);
   max-height: min(42vh, 360px);
+}
+
+.stage-photo--reserve {
+  height: min(42vh, 360px);
+  min-height: 12rem;
+}
+
+.stage-photo[hidden] {
+  display: none !important;
 }
 
 .stage-photo img {

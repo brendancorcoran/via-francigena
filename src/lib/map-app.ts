@@ -15,6 +15,8 @@ import { dataUrl } from "./paths";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
 
+export { Marker, Popup, LngLatBounds, MapLibreMap };
+
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.url).href);
 
 export type BasemapId = "editorial" | "topo" | "alpine";
@@ -112,15 +114,11 @@ export async function addSlopeRoute(
   }
 }
 
-export async function addSingleStageTrack(
+export function addStageFeature(
   map: MapLibreMap,
-  stageId: string,
+  feature: GeoJSON.Feature,
   colors: { line?: string; halo?: string } = {},
-): Promise<GeoJSON.Feature | null> {
-  const url = dataUrl(`data/geojson/stage-${stageId}.geojson`);
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const feature = (await res.json()) as GeoJSON.Feature;
+): void {
   const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [feature] };
   const line = colors.line ?? ROUTE_COLOR;
   const halo = colors.halo ?? ROUTE_HALO;
@@ -144,6 +142,18 @@ export async function addSingleStageTrack(
       layout: { "line-join": "round", "line-cap": "round" },
     });
   }
+}
+
+export async function addSingleStageTrack(
+  map: MapLibreMap,
+  stageId: string,
+  colors: { line?: string; halo?: string } = {},
+): Promise<GeoJSON.Feature | null> {
+  const url = dataUrl(`data/geojson/stage-${stageId}.geojson`);
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const feature = (await res.json()) as GeoJSON.Feature;
+  addStageFeature(map, feature, colors);
   return feature;
 }
 
@@ -164,7 +174,7 @@ export function fitToFeature(
     map.fitBounds(bounds as LngLatBoundsLike, {
       padding: pad,
       maxZoom: 13,
-      duration: fly ? 1100 : 600,
+      duration: fly ? 1100 : 0,
     });
   }
 }
@@ -186,7 +196,11 @@ export function fitToCollection(
     }
   }
   if (!bounds.isEmpty()) {
-    map.fitBounds(bounds as LngLatBoundsLike, { padding: pad, duration: fly ? 1200 : 700 });
+    map.fitBounds(bounds as LngLatBoundsLike, {
+      padding: pad,
+      duration: fly ? 700 : 0,
+      maxZoom: 12,
+    });
   }
 }
 

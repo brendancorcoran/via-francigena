@@ -11,25 +11,31 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/stage-images-bundle.json" as="fetch" crossorigin />
+    <link rel="preload" href="./data/accommodations.json" as="fetch" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="app-chrome-header"></div>
-    <div class="page-wayfind" id="stage-wayfind" hidden>
+    <div class="page-wayfind page-wayfind--reserve" id="stage-wayfind">
       <div class="page-wayfind__inner">
         <div id="stage-breadcrumb"></div>
         <div class="wayfind" id="stage-wayfind-nav" aria-label="Stage previous, jump and next"></div>
       </div>
     </div>
     <main id="main" class="wrap">
-      <p id="stage-loading" class="muted" style="padding: 2rem 0">Loading stage…</p>
-      <article id="stage-content" hidden>
-        <div id="stage-photo" class="stage-photo" hidden></div>
+      <p id="stage-loading" class="muted stage-loading">Loading stage…</p>
+      <article id="stage-content" class="is-loading">
+        <div id="stage-photo" class="stage-photo stage-photo--reserve" aria-hidden="true"></div>
         <header class="stage-hero">
-          <p class="kicker" id="stage-date"></p>
-          <h1 id="stage-title"></h1>
-          <p class="muted" id="stage-subtitle"></p>
+          <p class="kicker" id="stage-date">&nbsp;</p>
+          <h1 id="stage-title">Stage</h1>
+          <p class="muted" id="stage-subtitle">&nbsp;</p>
           <div class="stage-facts" id="stage-facts"></div>
         </header>
 
@@ -59,7 +65,7 @@
           </div>
 
           <div>
-            <section class="panel" aria-labelledby="notes-heading">
+            <section class="panel" id="notes-section" aria-labelledby="notes-heading">
               <h2 id="notes-heading">Notes &amp; travel</h2>
               <div id="stage-notes"></div>
             </section>

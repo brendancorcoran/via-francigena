@@ -2,7 +2,7 @@ import "./styles/base.css";
 import "./styles/stage.css";
 import "./styles/map.css";
 import "./styles/accommodations.css";
-import { Marker, Popup, type GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { breadcrumbHTML, stageCrumbLabel } from "./lib/breadcrumbs";
 import { regionForStage } from "./lib/regions";
@@ -19,16 +19,6 @@ import {
   walkingNeighbors,
 } from "./lib/stages";
 import {
-  addSingleStageTrack,
-  addSlopeRoute,
-  createMap,
-  enableLocate,
-  fitToFeature,
-  pointAlongTrack,
-} from "./lib/map-app";
-import { setTerrainMode } from "./lib/terrain";
-import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
-import {
   categoryLabel,
   distanceLabel,
   filterStays,
@@ -41,8 +31,7 @@ import {
   type Stay,
   type StayFilter,
 } from "./lib/accommodations";
-import { getStageImages, imageForStage } from "./lib/stage-images";
-import { lineCoordsFromFeature, nearestPointOnLine } from "./lib/geo";
+import { getStageImages, imageForStage, wikiSrcset, wikiThumbUrl } from "./lib/stage-images";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
@@ -56,6 +45,11 @@ function escapeHtml(s: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function compactNavLabel(stage: Stage, side: "prev" | "next"): string {
+  if (stage.rest) return side === "prev" ? "‹ Prev rest" : "Next rest ›";
+  return side === "prev" ? `‹ Stage ${stage.id}` : `Stage ${stage.id} ›`;
 }
 
 function renderFacts(stage: Stage): void {
@@ -90,13 +84,20 @@ function renderActions(stage: Stage): void {
 }
 
 function renderNotes(stage: Stage): void {
-  const el = document.querySelector("#stage-notes")!;
-  const bits: string[] = [];
+  const section = document.querySelector<HTMLElement>("#notes-section");
+  const el = document.querySelector("#stage-notes");
+  if (!el) return;
   const travel = cleanTravelNote(stage.transport);
   const notes = cleanNotes(stage.notes);
+  if (!travel && !notes) {
+    if (section) section.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  if (section) section.hidden = false;
+  const bits: string[] = [];
   if (travel) bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
   if (notes) bits.push(`<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>`);
-  if (!bits.length) bits.push(`<p class="muted">No additional travel notes for this day.</p>`);
   bits.push(
     `<p class="muted">From <strong>${escapeHtml(stage.start)}</strong> to <strong>${escapeHtml(stage.end)}</strong>.</p>`,
   );
@@ -127,15 +128,15 @@ function renderWayfind(stages: Stage[], stage: Stage): void {
     navHost.innerHTML = `
       ${
         prev
-          ? `<a class="wayfind__prev" href="./stage.html?id=${encodeURIComponent(prev.id)}">‹ ${escapeHtml(stageCrumbLabel(prev))}</a>`
-          : `<span class="wayfind__prev is-disabled" aria-disabled="true">‹ Previous</span>`
+          ? `<a class="wayfind__prev" href="./stage.html?id=${encodeURIComponent(prev.id)}"><span class="wayfind__full">‹ ${escapeHtml(stageCrumbLabel(prev))}</span><span class="wayfind__compact">${escapeHtml(compactNavLabel(prev, "prev"))}</span></a>`
+          : `<span class="wayfind__prev is-disabled" aria-disabled="true"><span class="wayfind__full">‹ Previous</span><span class="wayfind__compact">‹ Prev</span></span>`
       }
       <label class="sr-only" for="stage-jump">Jump to stage</label>
       <select class="wayfind__jump" id="stage-jump">${options}</select>
       ${
         next
-          ? `<a class="wayfind__next" href="./stage.html?id=${encodeURIComponent(next.id)}">${escapeHtml(stageCrumbLabel(next))} ›</a>`
-          : `<span class="wayfind__next is-disabled" aria-disabled="true">Next ›</span>`
+          ? `<a class="wayfind__next" href="./stage.html?id=${encodeURIComponent(next.id)}"><span class="wayfind__full">${escapeHtml(stageCrumbLabel(next))} ›</span><span class="wayfind__compact">${escapeHtml(compactNavLabel(next, "next"))}</span></a>`
+          : `<span class="wayfind__next is-disabled" aria-disabled="true"><span class="wayfind__full">Next ›</span><span class="wayfind__compact">Next ›</span></span>`
       }
     `;
     navHost.querySelector<HTMLSelectElement>("#stage-jump")?.addEventListener("change", (e) => {
@@ -164,36 +165,36 @@ function renderPager(stages: Stage[], stage: Stage): void {
   `;
 }
 
-function renderStagePhoto(stage: Stage): void {
+function renderStagePhotoFromBundle(stage: Stage, bundle: Awaited<ReturnType<typeof getStageImages>>): void {
   const wrap = document.querySelector<HTMLElement>("#stage-photo");
   if (!wrap) return;
-  void getStageImages().then((bundle) => {
-    const img = imageForStage(bundle, stage.id);
-    if (!img) {
-      wrap.hidden = true;
-      return;
-    }
-    wrap.hidden = false;
-    const caption =
-      img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
-        ? img.caption
-        : "";
-    const panoClass = img.width / Math.max(img.height, 1) >= 2.2 ? " is-pano" : "";
-    wrap.classList.toggle("is-pano", Boolean(panoClass));
-    wrap.innerHTML = `
-      <img src="${escapeHtml(img.thumb_url)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width}" height="${img.height}" loading="eager" />
-      <div class="stage-photo__meta">
-        <strong>${escapeHtml(img.landmark_name)}</strong>
-        ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}
-        <div>
-          Photo:
-          <a href="${escapeHtml(img.commons_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.author)}</a>
-          ·
-          <a href="${escapeHtml(img.license_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.license)}</a>
-        </div>
+  const img = imageForStage(bundle, stage.id);
+  if (!img) {
+    wrap.hidden = true;
+    return;
+  }
+  wrap.hidden = false;
+  wrap.removeAttribute("aria-hidden");
+  const caption =
+    img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
+      ? img.caption
+      : "";
+  wrap.classList.toggle("is-pano", img.width / Math.max(img.height, 1) >= 2.2);
+  const src = wikiThumbUrl(img.thumb_url, 500);
+  const srcset = wikiSrcset(img.thumb_url, [500, 800, 1280]);
+  wrap.innerHTML = `
+    <img src="${escapeHtml(src)}" srcset="${escapeHtml(srcset)}" sizes="(max-width: 640px) 70vw, 960px" alt="${escapeHtml(img.landmark_name)}" width="960" height="540" loading="eager" decoding="async" fetchpriority="high" />
+    <div class="stage-photo__meta">
+      <strong>${escapeHtml(img.landmark_name)}</strong>
+      ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}
+      <div>
+        Photo:
+        <a href="${escapeHtml(img.commons_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.author)}</a>
+        ·
+        <a href="${escapeHtml(img.license_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.license)}</a>
       </div>
-    `;
-  });
+    </div>
+  `;
 }
 
 function actionButtons(stay: Stay): string {
@@ -201,9 +202,7 @@ function actionButtons(stay: Stay): string {
   const waConfirmed = stay.whatsapp ? waHref(stay.whatsapp) : null;
   const waTry = !waConfirmed && stay.mobile_phone ? waHref(stay.mobile_phone) : null;
   const directions =
-    stay.lat != null && stay.lon != null
-      ? googleMapsUrl(stay.lat, stay.lon)
-      : "";
+    stay.lat != null && stay.lon != null ? googleMapsUrl(stay.lat, stay.lon) : "";
   const pilgrim = isPilgrimStyle(stay.category);
   const bits: string[] = [];
 
@@ -253,7 +252,9 @@ function actionButtons(stay: Stay): string {
     }
   }
 
-  bits.push(`<button type="button" class="btn btn-ghost stay-show-map" data-stay="${escapeHtml(stay.id)}">Show on map →</button>`);
+  bits.push(
+    `<a class="btn btn-ghost stay-show-map" href="./route.html?stay=${encodeURIComponent(stay.id)}">Show on map →</a>`,
+  );
   return bits.join("");
 }
 
@@ -283,10 +284,18 @@ function stayCardHtml(stay: Stay, activeId: string | null): string {
 async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const id = params.get("id") || "1";
-  const stages = await getStages();
-  const stage = stageById(stages, id);
   const loading = document.querySelector("#stage-loading")!;
   const content = document.querySelector<HTMLElement>("#stage-content")!;
+
+  const stagesP = getStages();
+  const imagesP = getStageImages();
+  const staysP = getAccommodations();
+  const geoP = fetch(dataUrl(`data/geojson/stage-${id}.geojson`))
+    .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
+    .catch(() => null);
+
+  const stages = await stagesP;
+  const stage = stageById(stages, id);
 
   if (!stage) {
     loading.textContent = "Stage not found.";
@@ -313,118 +322,28 @@ async function boot(): Promise<void> {
   renderNotes(stage);
   renderWayfind(stages, stage);
   renderPager(stages, stage);
-  renderStagePhoto(stage);
 
   loading.setAttribute("hidden", "");
+  content.classList.remove("is-loading");
   content.hidden = false;
 
-  const map = createMap(document.querySelector("#stage-map")!, "editorial");
-  const locateBtn = document.createElement("button");
-  locateBtn.type = "button";
-  locateBtn.className = "btn btn-ghost";
-  locateBtn.style.cssText =
-    "position:absolute;top:0.5rem;left:0.5rem;z-index:2;min-width:44px;min-height:44px";
-  locateBtn.setAttribute("aria-label", "Show my location");
-  locateBtn.textContent = "⌖";
-  document.querySelector("#stage-map-wrap")!.appendChild(locateBtn);
-  enableLocate(map, locateBtn);
+  const mapOpts = {
+    center: [stage.lon, stage.lat] as [number, number],
+    zoom: stage.rest ? 12 : 10.5,
+  };
 
-  let feature: GeoJSON.Feature | null = null;
+  // Parallel data — render photo/stays before downloading MapLibre so LCP wins bandwidth.
+  const [imageBundle, staysAll, featureEarly] = await Promise.all([imagesP, staysP, geoP]);
+  renderStagePhotoFromBundle(stage, imageBundle);
+
+  const allStays = staysForStage(staysAll, String(stage.id));
+  let filter: StayFilter = "all";
+  let activeStayId: string | null = null;
+  let feature: GeoJSON.Feature | null = featureEarly;
   let scrub: Marker | null = null;
   let elevChart: Chart | null = null;
-  let activeStayId: string | null = null;
   let stayMarkers = new Map<string, Marker>();
   let popup: Popup | null = null;
-
-  const allStays = staysForStage(await getAccommodations(), String(stage.id));
-  let filter: StayFilter = "all";
-
-  const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
-  const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
-
-  async function applyTerrain(enabled: boolean): Promise<void> {
-    btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
-    btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
-    await setTerrainMode(map, enabled);
-    if (feature) {
-      if (enabled) await addSlopeRoute(map, feature);
-      else if (map.getLayer("vf-slope")) {
-        map.removeLayer("vf-slope");
-        if (map.getSource("vf-slope")) map.removeSource("vf-slope");
-      }
-      fitToFeature(map, feature, 56, true);
-    }
-  }
-
-  btn2d?.addEventListener("click", () => void applyTerrain(false));
-  btn3d?.addEventListener("click", () => void applyTerrain(true));
-
-  function clearConnector(): void {
-    if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
-    if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
-    document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
-  }
-
-  function drawConnector(stay: Stay): void {
-    clearConnector();
-    if (stay.lat == null || stay.lon == null || !feature) return;
-    const coords = lineCoordsFromFeature(feature);
-    const nearest = nearestPointOnLine(coords, [stay.lon, stay.lat]);
-    if (!nearest) return;
-    const metres = stay.distance_from_trail_m ?? Math.round(nearest.distanceM);
-    const fc: GeoJSON.FeatureCollection = {
-      type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          properties: { distance_m: metres },
-          geometry: {
-            type: "LineString",
-            coordinates: [
-              [stay.lon, stay.lat],
-              nearest.point,
-            ],
-          },
-        },
-      ],
-    };
-    map.addSource("vf-stay-connector", { type: "geojson", data: fc });
-    map.addLayer({
-      id: "vf-stay-connector",
-      type: "line",
-      source: "vf-stay-connector",
-      paint: {
-        "line-color": "#c7ad73",
-        "line-width": 3,
-        "line-dasharray": [1.2, 1.6],
-        "line-opacity": 0.95,
-      },
-    });
-    document
-      .querySelector("#stage-map-wrap")
-      ?.setAttribute("data-connector", `${stay.id}:${metres}`);
-  }
-
-  function focusStay(stay: Stay): void {
-    activeStayId = stay.id;
-    renderStayList();
-    stayMarkers.forEach((m, sid) => {
-      const el = m.getElement();
-      el.classList.toggle("is-active", sid === stay.id);
-    });
-    if (stay.lat == null || stay.lon == null) return;
-    map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 13), speed: 0.9 });
-    drawConnector(stay);
-    popup?.remove();
-    popup = new Popup({ offset: 18, maxWidth: "260px" })
-      .setLngLat([stay.lon, stay.lat])
-      .setHTML(
-        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
-         <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>`,
-      )
-      .addTo(map);
-    document.querySelector("#stage-map-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
 
   function renderFilters(): void {
     const el = document.querySelector("#stay-filters")!;
@@ -479,11 +398,112 @@ async function boot(): Promise<void> {
       card.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") activate(e);
       });
-      card.querySelector(".stay-show-map")?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        focusStay(stay);
-      });
     });
+  }
+
+  // Stays + photo render without waiting for map tiles.
+  renderFilters();
+  renderStayList();
+
+  const mapApp = await import("./lib/map-app");
+  const map = mapApp.createMap(document.querySelector("#stage-map")!, "editorial", mapOpts);
+  const locateBtn = document.createElement("button");
+  locateBtn.type = "button";
+  locateBtn.className = "btn btn-ghost";
+  locateBtn.style.cssText =
+    "position:absolute;top:0.5rem;left:0.5rem;z-index:2;min-width:44px;min-height:44px";
+  locateBtn.setAttribute("aria-label", "Show my location");
+  locateBtn.textContent = "⌖";
+  document.querySelector("#stage-map-wrap")!.appendChild(locateBtn);
+  mapApp.enableLocate(map, locateBtn);
+
+  const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
+  const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
+
+  async function applyTerrain(enabled: boolean): Promise<void> {
+    btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
+    btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
+    const { setTerrainMode } = await import("./lib/terrain");
+    await setTerrainMode(map, enabled);
+    if (feature) {
+      if (enabled) await mapApp.addSlopeRoute(map, feature);
+      else if (map.getLayer("vf-slope")) {
+        map.removeLayer("vf-slope");
+        if (map.getSource("vf-slope")) map.removeSource("vf-slope");
+      }
+      mapApp.fitToFeature(map, feature, 56, false);
+    }
+  }
+
+  btn2d?.addEventListener("click", () => void applyTerrain(false));
+  btn3d?.addEventListener("click", () => void applyTerrain(true));
+
+  function clearConnector(): void {
+    if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
+    if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+    document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
+  }
+
+  async function drawConnector(stay: Stay): Promise<void> {
+    clearConnector();
+    if (stay.lat == null || stay.lon == null || !feature) return;
+    const { lineCoordsFromFeature, nearestPointOnLine } = await import("./lib/geo");
+    const coords = lineCoordsFromFeature(feature);
+    const nearest = nearestPointOnLine(coords, [stay.lon, stay.lat]);
+    if (!nearest) return;
+    const metres = stay.distance_from_trail_m ?? Math.round(nearest.distanceM);
+    const fc: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { distance_m: metres },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [stay.lon, stay.lat],
+              nearest.point,
+            ],
+          },
+        },
+      ],
+    };
+    map.addSource("vf-stay-connector", { type: "geojson", data: fc });
+    map.addLayer({
+      id: "vf-stay-connector",
+      type: "line",
+      source: "vf-stay-connector",
+      paint: {
+        "line-color": "#c7ad73",
+        "line-width": 3,
+        "line-dasharray": [1.2, 1.6],
+        "line-opacity": 0.95,
+      },
+    });
+    document
+      .querySelector("#stage-map-wrap")
+      ?.setAttribute("data-connector", `${stay.id}:${metres}`);
+  }
+
+  function focusStay(stay: Stay): void {
+    activeStayId = stay.id;
+    renderStayList();
+    stayMarkers.forEach((m, sid) => {
+      const el = m.getElement();
+      el.classList.toggle("is-active", sid === stay.id);
+    });
+    if (stay.lat == null || stay.lon == null) return;
+    map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 13), speed: 0.9 });
+    void drawConnector(stay);
+    popup?.remove();
+    popup = new mapApp.Popup({ offset: 18, maxWidth: "260px" })
+      .setLngLat([stay.lon, stay.lat])
+      .setHTML(
+        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
+         <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>`,
+      )
+      .addTo(map);
+    document.querySelector("#stage-map-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function addStayMarkers(mapInst: MapLibreMap): void {
@@ -500,21 +520,26 @@ async function boot(): Promise<void> {
         e.stopPropagation();
         focusStay(stay);
       });
-      const marker = new Marker({ element: el, anchor: "center" })
+      const marker = new mapApp.Marker({ element: el, anchor: "center" })
         .setLngLat([stay.lon, stay.lat])
         .addTo(mapInst);
       stayMarkers.set(stay.id, marker);
     }
   }
 
-  map.on("load", async () => {
+  const onStyleReady = async () => {
     map.resize();
-    new Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
+    new mapApp.Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
     if (!stage.rest) {
-      new Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
-      feature = await addSingleStageTrack(map, String(stage.id));
+      new mapApp.Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
+      if (!feature) {
+        feature = await mapApp.addSingleStageTrack(map, String(stage.id));
+      } else {
+        mapApp.addStageFeature(map, feature);
+      }
       if (feature) {
-        fitToFeature(map, feature, 56);
+        mapApp.fitToFeature(map, feature, 56, false);
+        const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
         const points = buildElevationPoints(
           (feature.properties?.distances_m as number[]) || [],
           (feature.properties?.elevations as number[]) || [],
@@ -536,28 +561,29 @@ async function boot(): Promise<void> {
               scrub = null;
               return;
             }
-            const ll = pointAlongTrack(feature!, detail.distanceKm);
+            const ll = mapApp.pointAlongTrack(feature!, detail.distanceKm);
             if (!ll) return;
             if (!scrub) {
               const el = document.createElement("div");
               el.className = "scrub-dot";
-              scrub = new Marker({ element: el }).setLngLat(ll).addTo(map);
+              scrub = new mapApp.Marker({ element: el }).setLngLat(ll).addTo(map);
             } else scrub.setLngLat(ll);
           },
         );
         if (String(stage.id) === "5") void applyTerrain(true);
       } else {
-        map.flyTo({ center: [stage.lon, stage.lat], zoom: 11 });
+        map.jumpTo({ center: [stage.lon, stage.lat], zoom: 11 });
       }
     } else {
-      map.flyTo({ center: [stage.lon, stage.lat], zoom: 12 });
+      map.jumpTo({ center: [stage.lon, stage.lat], zoom: 12 });
       document.querySelector(".elev-panel")?.setAttribute("hidden", "");
       document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
     }
     addStayMarkers(map);
-    renderFilters();
-    renderStayList();
-  });
+  };
+
+  if (map.isStyleLoaded()) void onStyleReady();
+  else map.once("style.load", () => void onStyleReady());
 
   void elevChart;
   void (0 as unknown as GeoJSONSource);

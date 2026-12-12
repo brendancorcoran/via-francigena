@@ -1,39 +1,16 @@
 import "./styles/base.css";
 import "./styles/map.css";
 import "./styles/accommodations.css";
-import { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { breadcrumbHTML, type Crumb } from "./lib/breadcrumbs";
 import { formatShortDate, getStages } from "./lib/stages";
-import { REGIONS, regionForStage } from "./lib/regions";
-import { resolveMilestones } from "./lib/milestones";
-import {
-  addRouteLayers,
-  addSlopeRoute,
-  createMap,
-  enableLocate,
-  fitToCollection,
-  fitToFeature,
-  highlightRegionStages,
-  highlightStageLine,
-  pointAlongTrack,
-  ProgressiveMarkers,
-  setBasemap,
-  type BasemapId,
-} from "./lib/map-app";
-import { setTerrainMode, enableTerrain } from "./lib/terrain";
-import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
+import { REGIONS, regionForStage, regionView } from "./lib/regions";
 import { dataUrl } from "./lib/paths";
-import {
-  categoryLabel,
-  distanceLabel,
-  geocodedStays,
-  getAccommodations,
-  isPilgrimStyle,
-  type Stay,
-} from "./lib/accommodations";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
+import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
+import type { BasemapId } from "./lib/map-app";
+import type { Stay } from "./lib/accommodations";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
@@ -52,8 +29,8 @@ const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty
 const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
 
 let stages: Stage[] = [];
-let map: MapLibreMap;
-let progressive: ProgressiveMarkers | null = null;
+let map: MapLibreMap | null = null;
+let progressive: { setForceDetail: (v: boolean) => void; destroy: () => void } | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
 let elevChart: Chart | null = null;
@@ -67,6 +44,15 @@ let stayMarkers: Marker[] = [];
 let staysVisible = false;
 let stayPopup: Popup | null = null;
 let staysLoading: Promise<void> | null = null;
+let activeStayId: string | null = null;
+let staysToggleBtn: HTMLButtonElement | null = null;
+let mapReady = false;
+let mapInitPromise: Promise<void> | null = null;
+let MarkerCtor: typeof Marker | null = null;
+let PopupCtor: typeof Popup | null = null;
+
+type MapApp = typeof import("./lib/map-app");
+let mapApp: MapApp | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -110,7 +96,6 @@ function renderRouteBreadcrumb(): void {
     if (region) items.push({ label: region.name });
   }
   host.innerHTML = breadcrumbHTML(items);
-  // Soft-clear region when clicking "Route Map" while a region is selected
   host.querySelectorAll("a[href='./route.html']").forEach((a) => {
     a.addEventListener("click", (e) => {
       if (!activeRegion) return;
@@ -136,27 +121,28 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
   renderRegionPills();
   renderList();
 
-  if (!map) return;
+  if (!map || !mapApp) return;
 
   if (regionId) {
     const region = REGIONS.find((r) => r.id === regionId)!;
     progressive?.setForceDetail(true);
-    highlightRegionStages(map, region.stageIds);
+    mapApp.highlightRegionStages(map, region.stageIds);
     const fc = regionFeatureCollection(regionId);
     if (fc.features.length) {
-      fitToCollection(map, fc, 56, animate);
+      mapApp.fitToCollection(map, fc, 56, animate);
     } else {
+      const view = regionView(stages, regionId);
       map.flyTo({
-        center: region.center,
-        zoom: Math.max(region.zoom, 8.6),
+        center: view.center,
+        zoom: view.zoom,
         speed: animate ? 0.9 : 2.5,
         duration: animate ? undefined : 0,
       });
     }
   } else {
     progressive?.setForceDetail(false);
-    highlightStageLine(map, null);
-    if (overviewFc) fitToCollection(map, overviewFc, 48, animate);
+    mapApp.highlightStageLine(map, null);
+    if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
   }
 }
 
@@ -176,6 +162,7 @@ function renderRegionPills(): void {
 function renderList(): void {
   const visible = stages.filter(matchesFilters);
   listEl.innerHTML = "";
+  listEl.dataset.ready = "1";
   if (!visible.length) {
     listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match these filters.</li>`;
     return;
@@ -202,24 +189,25 @@ function renderList(): void {
         <span class="stage-list__open">View stage ›</span>
       </span>`;
     a.addEventListener("mouseenter", () => {
+      if (!map || !mapApp) return;
       if (!window.matchMedia("(hover: hover)").matches) return;
-      highlightStageLine(map, String(stage.id));
+      mapApp.highlightStageLine(map, String(stage.id));
     });
     a.addEventListener("mouseleave", () => {
+      if (!map || !mapApp) return;
       if (!window.matchMedia("(hover: hover)").matches) return;
-      if (activeId) highlightStageLine(map, activeId);
+      if (activeId) mapApp.highlightStageLine(map, activeId);
       else if (activeRegion) {
         const region = REGIONS.find((r) => r.id === activeRegion);
-        if (region) highlightRegionStages(map, region.stageIds);
-        else highlightStageLine(map, null);
-      } else highlightStageLine(map, null);
+        if (region) mapApp.highlightRegionStages(map, region.stageIds);
+        else mapApp.highlightStageLine(map, null);
+      } else mapApp.highlightStageLine(map, null);
     });
     a.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       void selectStage(stage, true);
     });
-    // Primary click navigates to stage detail (default <a> behaviour)
     li.appendChild(a);
     listEl.appendChild(li);
   }
@@ -243,24 +231,25 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 }
 
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
+  if (!map || !mapApp || !PopupCtor) return;
   activeId = String(stage.id);
   progressive?.setForceDetail(true);
-  highlightStageLine(map, activeId);
+  mapApp.highlightStageLine(map, activeId);
   renderList();
 
   const feature = await loadStageFeature(stage);
 
   if (feature) {
-    fitToFeature(map, feature, 64, true);
-    if (alpineMode) await addSlopeRoute(map, feature);
-    showElevation(stage, feature);
+    mapApp.fitToFeature(map, feature, 64, true);
+    if (alpineMode) await mapApp.addSlopeRoute(map, feature);
+    await showElevation(stage, feature);
   } else {
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     elevDock.hidden = true;
   }
 
   if (openPopup) {
-    new Popup({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
+    new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
       .setLngLat([stage.lon, stage.lat])
       .setHTML(
         `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
@@ -273,7 +262,9 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   }
 }
 
-function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
+async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
+  if (!map || !mapApp || !MarkerCtor) return;
+  const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
   const props = feature.properties || {};
   const points = buildElevationPoints(
     (props.distances_m as number[]) || [],
@@ -302,12 +293,12 @@ function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
         scrubMarker = null;
         return;
       }
-      const ll = pointAlongTrack(feature, detail.distanceKm);
-      if (!ll) return;
+      const ll = mapApp!.pointAlongTrack(feature, detail.distanceKm);
+      if (!ll || !map || !MarkerCtor) return;
       if (!scrubMarker) {
         const el = document.createElement("div");
         el.className = "scrub-dot";
-        scrubMarker = new Marker({ element: el }).setLngLat(ll).addTo(map);
+        scrubMarker = new MarkerCtor({ element: el }).setLngLat(ll).addTo(map);
       } else scrubMarker.setLngLat(ll);
     },
     alpineMode ? "#e76f51" : "#062038",
@@ -322,41 +313,66 @@ function clearStayMarkers(): void {
   stayPopup = null;
 }
 
-function renderStayMarkers(): void {
-  clearStayMarkers();
-  if (!staysVisible || !staysLoaded) return;
-  for (const stay of geocodedStays(stays)) {
-    if (stay.lat == null || stay.lon == null) continue;
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}`;
-    el.setAttribute("aria-label", `${stay.name}, ${categoryLabel(stay.category)}`);
-    el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      stayPopup?.remove();
-      stayPopup = new Popup({ offset: 16, maxWidth: "280px" })
-        .setLngLat([stay.lon!, stay.lat!])
-        .setHTML(
-          `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
+function stayPopupHtml(
+  stay: Stay,
+  categoryLabel: (c: Stay["category"]) => string,
+  distanceLabel: (m: number | null | undefined) => string,
+): string {
+  return `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
            <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
              <a href="./stage.html?id=${encodeURIComponent(stay.primary_stage || stay.stage_ids[0] || "")}">Open stage</a>
              ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
              ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
-           </div>`,
-        )
-        .addTo(map);
-      map.flyTo({ center: [stay.lon!, stay.lat!], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
+           </div>`;
+}
+
+async function openStayPopup(stay: Stay, opts: { fly?: boolean } = {}): Promise<void> {
+  const { fly = true } = opts;
+  if (!map || !PopupCtor || stay.lat == null || stay.lon == null) return;
+  const { categoryLabel, distanceLabel } = await import("./lib/accommodations");
+  activeStayId = stay.id;
+  stayPopup?.remove();
+  stayPopup = new PopupCtor({ offset: 16, maxWidth: "280px" })
+    .setLngLat([stay.lon, stay.lat])
+    .setHTML(stayPopupHtml(stay, categoryLabel, distanceLabel))
+    .addTo(map);
+  if (fly) {
+    map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
+  }
+  stayMarkers.forEach((m) => {
+    const el = m.getElement();
+    el.classList.toggle("is-active", el.getAttribute("data-stay") === stay.id);
+  });
+}
+
+async function renderStayMarkers(): Promise<void> {
+  clearStayMarkers();
+  if (!staysVisible || !staysLoaded || !map || !MarkerCtor || !PopupCtor) return;
+  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("./lib/accommodations");
+  for (const stay of geocodedStays(stays)) {
+    if (stay.lat == null || stay.lon == null) continue;
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}${
+      activeStayId === stay.id ? " is-active" : ""
+    }`;
+    el.setAttribute("data-stay", stay.id);
+    el.setAttribute("aria-label", `${stay.name}, ${categoryLabel(stay.category)}`);
+    el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void openStayPopup(stay);
     });
-    stayMarkers.push(new Marker({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
+    stayMarkers.push(new MarkerCtor({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
   }
 }
 
 async function ensureStaysLoaded(): Promise<void> {
   if (staysLoaded) return;
   if (!staysLoading) {
-    staysLoading = getAccommodations()
+    staysLoading = import("./lib/accommodations")
+      .then((mod) => mod.getAccommodations())
       .then((data) => {
         stays = data;
         staysLoaded = true;
@@ -368,8 +384,53 @@ async function ensureStaysLoaded(): Promise<void> {
   await staysLoading;
 }
 
+/** Turn the Accommodations layer on (lazy-loads data) or off. */
+async function setAccommodationsVisible(visible: boolean): Promise<void> {
+  staysVisible = visible;
+  staysToggleBtn?.setAttribute("aria-pressed", visible ? "true" : "false");
+  if (!visible) {
+    clearStayMarkers();
+    activeStayId = null;
+    return;
+  }
+  if (staysToggleBtn) staysToggleBtn.disabled = true;
+  try {
+    await ensureStaysLoaded();
+    await renderStayMarkers();
+  } finally {
+    if (staysToggleBtn) staysToggleBtn.disabled = false;
+  }
+}
+
+/**
+ * Deep-link handler for ?stay=<id>: enable Accommodations, focus the pin, open popup.
+ * Optionally highlights the stay's primary stage without fitting the camera to the stage.
+ */
+async function focusStayDeepLink(stayId: string): Promise<boolean> {
+  await setAccommodationsVisible(true);
+  const stay = stays.find((s) => s.id === stayId);
+  if (!stay) return false;
+
+  const stageId = String(stay.primary_stage || stay.stage_ids[0] || "");
+  if (stageId && map && mapApp) {
+    const stage = stages.find((s) => String(s.id) === stageId);
+    if (stage) {
+      activeId = stageId;
+      progressive?.setForceDetail(true);
+      mapApp.highlightStageLine(map, activeId);
+      renderList();
+      renderRouteBreadcrumb();
+    }
+  }
+
+  if (stay.lat == null || stay.lon == null) return true;
+  await openStayPopup(stay, { fly: true });
+  return true;
+}
+
 async function reapplyLayers(): Promise<void> {
-  const fc = await addRouteLayers(
+  if (!map || !mapApp) return;
+  const fc = await mapApp.addRouteLayers(
     map,
     dataUrl("data/geojson/stages-overview.geojson"),
     alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
@@ -377,28 +438,27 @@ async function reapplyLayers(): Promise<void> {
   overviewFc = fc;
   for (const f of fc.features) {
     const id = String(f.properties?.id ?? "");
-    // Keep fuller stage tracks (with elev) if already fetched; overview is line-only.
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
   if (alpineMode) {
     const full = await fetch(dataUrl("data/geojson/full-route.geojson")).then((r) =>
       r.ok ? r.json() : null,
     );
-    if (full) await addSlopeRoute(map, full);
+    if (full) await mapApp.addSlopeRoute(map, full);
+    const { enableTerrain } = await import("./lib/terrain");
     enableTerrain(map);
     slopeLegend!.hidden = false;
   } else {
     slopeLegend!.hidden = true;
   }
-  if (activeId) highlightStageLine(map, activeId);
+  if (activeId) mapApp.highlightStageLine(map, activeId);
   else if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
-    if (region) highlightRegionStages(map, region.stageIds);
+    if (region) mapApp.highlightRegionStages(map, region.stageIds);
   }
-  if (staysVisible) renderStayMarkers();
+  if (staysVisible) await renderStayMarkers();
 }
 
-/** Client-side region switches from header/footer links while already on route.html. */
 function wireRegionLinks(): void {
   document.addEventListener(
     "click",
@@ -417,8 +477,10 @@ function wireRegionLinks(): void {
       if (url.origin !== location.origin) return;
       if (!/\/route\.html$/i.test(url.pathname)) return;
 
+      // Stay/stage deep links need a full navigation — don't soft-nav them.
+      if (url.searchParams.has("stay") || url.searchParams.has("id")) return;
+
       const region = url.searchParams.get("region");
-      // Same-page route.html navigation → soft switch (or clear).
       e.preventDefault();
       document.body.classList.remove("nav-open");
       document.querySelector("#site-nav")?.classList.remove("is-open");
@@ -439,37 +501,50 @@ function wireRegionLinks(): void {
   );
 }
 
-async function boot(): Promise<void> {
-  stages = await getStages();
-  // Accommodations are lazy — only fetched when the layer toggle is turned ON.
-  map = createMap(document.querySelector("#map")!);
-  document.querySelector("#zoom-in")!.addEventListener("click", () => map.zoomIn());
-  document.querySelector("#zoom-out")!.addEventListener("click", () => map.zoomOut());
-  enableLocate(map, document.querySelector("#locate-me")!);
-  wireRegionLinks();
+function stayIdFromUrl(): string | null {
+  const params = new URLSearchParams(location.search);
+  return params.get("stay");
+}
 
-  const staysToggle = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
-  staysToggle.addEventListener("click", () => {
-    void (async () => {
-      staysVisible = !staysVisible;
-      staysToggle.setAttribute("aria-pressed", staysVisible ? "true" : "false");
-      if (!staysVisible) {
-        clearStayMarkers();
-        return;
-      }
-      staysToggle.disabled = true;
-      try {
-        await ensureStaysLoaded();
-        renderStayMarkers();
-      } finally {
-        staysToggle.disabled = false;
-      }
-    })();
-  });
+function wantsStaysFromUrl(): boolean {
+  const params = new URLSearchParams(location.search);
+  return Boolean(params.get("stay") || params.get("accommodations") === "1");
+}
 
-  map.on("load", async () => {
+async function initMap(): Promise<void> {
+  if (mapInitPromise) return mapInitPromise;
+  mapInitPromise = doInitMap();
+  return mapInitPromise;
+}
+
+async function doInitMap(): Promise<void> {
+  mapApp = await import("./lib/map-app");
+  MarkerCtor = mapApp.Marker;
+  PopupCtor = mapApp.Popup;
+
+  const params = new URLSearchParams(location.search);
+  const regionParam = params.get("region");
+  const initialRegion =
+    regionParam && REGIONS.some((r) => r.id === regionParam) ? regionParam : null;
+
+  const mapOpts =
+    initialRegion != null
+      ? (() => {
+          const view = regionView(stages, initialRegion);
+          return { center: view.center, zoom: view.zoom };
+        })()
+      : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
+
+  map = mapApp.createMap(document.querySelector("#map")!, "editorial", mapOpts);
+  document.querySelector("#zoom-in")!.addEventListener("click", () => map?.zoomIn());
+  document.querySelector("#zoom-out")!.addEventListener("click", () => map?.zoomOut());
+  mapApp.enableLocate(map, document.querySelector("#locate-me")!);
+
+  const onStyleReady = async () => {
+    if (!map || !mapApp) return;
     await reapplyLayers();
 
+    const { resolveMilestones } = await import("./lib/milestones");
     const milestones = resolveMilestones(stages).map((m) => ({
       label: m.label,
       lat: m.lat,
@@ -479,39 +554,51 @@ async function boot(): Promise<void> {
         if (stage) void selectStage(stage, true);
       },
     }));
-    progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
-    renderList();
-    renderRegionPills();
-    renderRouteBreadcrumb();
+    progressive?.destroy();
+    progressive = new mapApp.ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
 
-    const params = new URLSearchParams(location.search);
-    const region = params.get("region");
+    const stayFocus = stayIdFromUrl();
     const focus = params.get("id");
-    if (region && REGIONS.some((r) => r.id === region)) {
-      applyRegion(region, { updateUrl: false, animate: true });
-    } else if (overviewFc) {
-      fitToCollection(map, overviewFc, 48, true);
-    }
-    if (focus) {
-      const stage = stages.find((s) => String(s.id) === focus);
-      if (stage) void selectStage(stage, true);
-    }
-  });
 
-  for (const el of [qInput, typeSelect, diffSelect]) {
-    el.addEventListener("input", renderList);
-    el.addEventListener("change", renderList);
-  }
+    if (stayFocus) {
+      // Accommodation deep link: turn Accommodations on and focus the pin.
+      if (initialRegion) {
+        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      }
+      await focusStayDeepLink(stayFocus);
+    } else {
+      if (initialRegion) {
+        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      } else if (overviewFc) {
+        mapApp.fitToCollection(map, overviewFc, 48, false);
+      }
+      if (focus) {
+        const stage = stages.find((s) => String(s.id) === focus);
+        if (stage) void selectStage(stage, true);
+      }
+      if (wantsStaysFromUrl()) {
+        await setAccommodationsVisible(true);
+      }
+    }
+
+    mapReady = true;
+  };
+
+  // Prefer style.load so overlays are not held until first tiles finish painting.
+  if (map.isStyleLoaded()) void onStyleReady();
+  else map.once("style.load", () => void onStyleReady());
 
   const setMode = async (id: BasemapId) => {
+    if (!map || !mapApp) return;
     alpineMode = id === "alpine";
     document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", id === "editorial" ? "true" : "false");
     document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", id === "alpine" ? "true" : "false");
     document.querySelector("#basemap-topo")!.setAttribute("aria-pressed", id === "topo" ? "true" : "false");
-    setBasemap(map, id === "alpine" ? "alpine" : id);
+    mapApp.setBasemap(map, id === "alpine" ? "alpine" : id);
     map.once("style.load", async () => {
       await reapplyLayers();
       progressive?.destroy();
+      const { resolveMilestones } = await import("./lib/milestones");
       const milestones = resolveMilestones(stages).map((m) => ({
         label: m.label,
         lat: m.lat,
@@ -521,10 +608,10 @@ async function boot(): Promise<void> {
           if (stage) void selectStage(stage, true);
         },
       }));
-      progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
-      if (alpineMode) await setTerrainMode(map, true);
-      else await setTerrainMode(map, false);
-      if (staysVisible) renderStayMarkers();
+      progressive = new mapApp!.ProgressiveMarkers(map!, stages, milestones, (s) => void selectStage(s, true));
+      const { setTerrainMode } = await import("./lib/terrain");
+      await setTerrainMode(map!, alpineMode);
+      if (staysVisible) await renderStayMarkers();
       if (activeId) {
         const stage = stages.find((s) => String(s.id) === activeId);
         if (stage) void selectStage(stage, false);
@@ -537,6 +624,37 @@ async function boot(): Promise<void> {
   document.querySelector("#basemap-editorial")!.addEventListener("click", () => void setMode("editorial"));
   document.querySelector("#basemap-alpine")!.addEventListener("click", () => void setMode("alpine"));
   document.querySelector("#basemap-topo")!.addEventListener("click", () => void setMode("topo"));
+}
+
+async function boot(): Promise<void> {
+  wireRegionLinks();
+
+  const params = new URLSearchParams(location.search);
+  const region = params.get("region");
+  if (region && REGIONS.some((r) => r.id === region)) {
+    activeRegion = region;
+  }
+
+  // Content first — never wait for MapLibre.
+  stages = await getStages();
+  renderRouteBreadcrumb();
+  renderRegionPills();
+  renderList();
+
+  for (const el of [qInput, typeSelect, diffSelect]) {
+    el.addEventListener("input", renderList);
+    el.addEventListener("change", renderList);
+  }
+
+  staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
+  staysToggleBtn.addEventListener("click", () => {
+    void (async () => {
+      if (!mapReady) await initMap();
+      await setAccommodationsVisible(!staysVisible);
+    })();
+  });
+
+  await initMap();
 }
 
 boot().catch(console.error);

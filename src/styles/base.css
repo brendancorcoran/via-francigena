@@ -130,6 +130,10 @@ p {
   border-bottom: 1px solid var(--color-border);
 }
 
+.page-wayfind--reserve {
+  min-height: 3.25rem;
+}
+
 .page-wayfind__inner {
   width: min(100% - 2rem, var(--max));
   margin-inline: auto;
@@ -188,10 +192,12 @@ p {
 
 .wayfind {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.35rem;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .wayfind__prev,
@@ -199,7 +205,9 @@ p {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   min-height: 44px;
+  max-width: 42%;
   padding: 0 0.7rem;
   border: 1px solid var(--color-border);
   background: var(--paper, #fffaf2);
@@ -207,6 +215,18 @@ p {
   font: 700 0.72rem/1.2 var(--font-body);
   letter-spacing: 0.04em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wayfind__full {
+  display: inline;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wayfind__compact {
+  display: none;
 }
 
 .wayfind__prev:hover,
@@ -237,23 +257,48 @@ p {
 }
 
 @media (max-width: 639px) {
+  .page-wayfind--reserve {
+    min-height: 5.75rem;
+  }
+
   .page-wayfind__inner {
     align-items: stretch;
   }
 
   .wayfind {
     width: 100%;
+    flex-wrap: nowrap;
   }
 
   .wayfind__jump {
     flex: 1 1 auto;
+    min-width: 0;
     max-width: none;
   }
 
   .wayfind__prev,
   .wayfind__next {
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    max-width: 34%;
+    padding: 0 0.45rem;
   }
+
+  .wayfind__full {
+    display: none;
+  }
+
+  .wayfind__compact {
+    display: inline;
+  }
+}
+
+/* Reserve chrome slots before JS injects header/footer (CLS). */
+#app-chrome-header {
+  min-height: var(--header-h, 4.25rem);
+}
+
+#app-chrome-footer {
+  min-height: 4rem;
 }
 
 /* —— Sticky header (Ordinariate-style) —— */
