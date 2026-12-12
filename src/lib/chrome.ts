@@ -170,8 +170,15 @@ export function footerHTML(): string {
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
           <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
         </div>
-        <details class="footer-col" open>
-          <summary><h2>The Route</h2></summary>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>The Route</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
           <ul>
             <li><a href="./index.html">Home</a></li>
             <li><a href="./route.html">Interactive Route Map</a></li>
@@ -180,8 +187,15 @@ export function footerHTML(): string {
             <li><a class="footer-more" href="./route.html">— MORE IN THE ROUTE</a></li>
           </ul>
         </details>
-        <details class="footer-col footer-col--regions">
-          <summary><h2>Regions</h2></summary>
+        <details class="footer-col footer-col--accordion footer-col--regions">
+          <summary>
+            <h2>Regions</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
           <ul>
             <li><a href="./route.html?region=switzerland">Switzerland</a></li>
             <li><a href="./route.html?region=aosta">Aosta Valley</a></li>
@@ -194,8 +208,15 @@ export function footerHTML(): string {
             <li><a class="footer-more" href="./route.html">— MORE IN REGIONS</a></li>
           </ul>
         </details>
-        <details class="footer-col footer-col--info">
-          <summary><h2>Pilgrimage Info</h2></summary>
+        <details class="footer-col footer-col--accordion footer-col--info">
+          <summary>
+            <h2>Pilgrimage Info</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
           <ul>
             <li><a href="./index.html#letter-title">Fr Nicholas’s Letter</a></li>
             <li><a href="./route.html">Rest Days</a></li>
