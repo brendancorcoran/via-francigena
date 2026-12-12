@@ -10,3 +10,4 @@ test-results
 *.log
 .env
 .env.*
+public/data/credits-list.fragment.html

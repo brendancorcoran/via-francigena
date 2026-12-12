@@ -1,12 +1,37 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
 /** GitHub Pages project site uses /via-francigena/; local preview keeps relative ./ */
 const base = process.env.VF_BASE || "./";
+
+function injectCreditsFragment(): Plugin {
+  const ensureFragment = () => {
+    const fragPath = join(root, "public/data/credits-list.fragment.html");
+    if (!existsSync(fragPath)) {
+      spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
+    }
+    return existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
+  };
+  return {
+    name: "inject-credits-fragment",
+    buildStart() {
+      spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
+    },
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        if (!ctx.filename?.endsWith("credits.html")) return html;
+        return html.replace("<!--CREDITS_FRAGMENT-->", ensureFragment());
+      },
+    },
+  };
+}
 
 export default defineConfig({
   base,
@@ -18,6 +43,7 @@ export default defineConfig({
         stage: resolve(root, "stage.html"),
         join: resolve(root, "join.html"),
         planner: resolve(root, "planner.html"),
+        credits: resolve(root, "credits.html"),
       },
     },
     target: "es2022",
@@ -25,6 +51,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1600,
   },
   plugins: [
+    injectCreditsFragment(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: false,

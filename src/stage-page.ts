@@ -187,12 +187,6 @@ function renderStagePhotoFromBundle(stage: Stage, bundle: Awaited<ReturnType<typ
     <div class="stage-photo__meta">
       <strong>${escapeHtml(img.landmark_name)}</strong>
       ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}
-      <div>
-        Photo:
-        <a href="${escapeHtml(img.commons_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.author)}</a>
-        ·
-        <a href="${escapeHtml(img.license_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.license)}</a>
-      </div>
     </div>
   `;
 }

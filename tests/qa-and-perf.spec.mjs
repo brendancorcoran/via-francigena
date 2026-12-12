@@ -28,6 +28,7 @@ const PAGES = [
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1000 },
   { id: "planner", path: "/planner.html", transferKb: 1000 },
   { id: "join", path: "/join.html", transferKb: 250 },
+  { id: "credits", path: "/credits.html", transferKb: 400 },
 ];
 
 const VIEWPORTS = [
@@ -213,6 +214,34 @@ async function runSuite() {
             /St\.?\s*Peter|Basilica|Vatican|Rome/i.test(`${photo} ${title} ${bodyText}`),
             `${title} | ${photo.slice(0, 80)}`,
           );
+        }
+
+        // Photo overlays must stay clean — attributions live on credits.html only.
+        if (pageDef.id === "home" || pageDef.id === "stage13" || pageDef.id === "stage50") {
+          const overlayText =
+            pageDef.id === "home"
+              ? await page.locator("#hero-gallery").innerText().catch(() => "")
+              : await page.locator("#stage-photo").innerText().catch(() => "");
+          check(
+            `${label} no CC BY photo clutter`,
+            !/\bCC BY\b/i.test(overlayText) && !/\bPhoto:\s/i.test(overlayText),
+            overlayText.slice(0, 100).replace(/\s+/g, " "),
+          );
+        }
+
+        if (pageDef.id === "credits") {
+          await page.waitForSelector(".credit-card", { timeout: 20000 });
+          const cards = await page.locator(".credit-card").count();
+          const crumb = await page.locator(".breadcrumbs").innerText();
+          check(`${label} attributions rendered`, cards >= 40, `cards=${cards}`);
+          check(
+            `${label} Photo Credits crumb`,
+            /Home/i.test(crumb) && /Photo Credits/i.test(crumb),
+            crumb.replace(/\s+/g, " "),
+          );
+          check(`${label} has licence text`, /CC BY/i.test(bodyText));
+          const footerLink = await page.locator('.site-footer a[href="./credits.html"]').count();
+          check(`${label} footer Photo Credits link`, footerLink >= 1);
         }
 
         if (pageDef.id === "route") {

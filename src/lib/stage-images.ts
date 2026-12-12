@@ -48,6 +48,27 @@ export function heroImages(bundle: StageImagesBundle): StageImage[] {
     .filter((s): s is StageImage => Boolean(s));
 }
 
+/** Optional curated home-strip list (subset of stages). */
+export async function getHeroStrip(): Promise<StageImage[]> {
+  const res = await fetch(dataUrl("data/hero-strip-v2.json"));
+  if (!res.ok) return [];
+  const data = (await res.json()) as StageImage[];
+  return Array.isArray(data) ? data : [];
+}
+
+/** Deduplicate photo credits by Commons file URL (fallback: stage + author). */
+export function dedupePhotoCredits(images: StageImage[]): StageImage[] {
+  const seen = new Set<string>();
+  const out: StageImage[] = [];
+  for (const img of images) {
+    const key = (img.commons_url || `${img.stage_number}:${img.author}:${img.landmark_name}`).trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(img);
+  }
+  return out.sort((a, b) => a.stage_number - b.stage_number || a.landmark_name.localeCompare(b.landmark_name));
+}
+
 /** Resize a Wikimedia Commons thumb URL to a target display width. */
 export function wikiThumbUrl(url: string, width: number): string {
   if (!url) return url;

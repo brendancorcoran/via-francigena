@@ -1,4 +1,4 @@
-export type PageId = "home" | "route" | "planner" | "stage" | "join";
+export type PageId = "home" | "route" | "planner" | "stage" | "join" | "credits";
 
 function brandAsset(file: string): string {
   return new URL(`./assets/branding/${file}`, location.href).href;
@@ -221,6 +221,7 @@ export function footerHTML(): string {
             <li><a href="./index.html#letter-title">Fr Nicholas’s Letter</a></li>
             <li><a href="./route.html">Rest Days</a></li>
             <li><a href="./join.html">Practical Notes</a></li>
+            <li><a href="./credits.html">Photo Credits</a></li>
             <li>
               <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
                 Ordinariate of Our Lady of Walsingham
@@ -238,11 +239,13 @@ export function footerHTML(): string {
           <a href="./route.html">Route</a>
           <a href="./planner.html">Planner</a>
           <a href="./join.html">Join</a>
+          <a href="./credits.html">Photo Credits</a>
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>
         </nav>
         <p>© Via Francigena 2027 · Friends of the Ordinariate of Our Lady of Walsingham</p>
         <p class="footer-muted" style="margin-top:0.35rem">
-          Landmark photographs via Wikimedia Commons — authors &amp; licences shown on each stage photo.
+          Landmark photographs via Wikimedia Commons —
+          <a href="./credits.html" style="color:var(--color-accent)!important">Photo Credits</a>.
           <a href="./data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
         </p>
       </div>
