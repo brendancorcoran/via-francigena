@@ -81,80 +81,52 @@ export function initChrome(current: PageId): void {
     });
   }
 
-  registerServiceWorker();
+  purgeWorkboxAndInstallCleanupSw();
 }
 
 /**
- * Register the PWA service worker AFTER first paint / load.
- *
- * Installing or updating the SW downloads the whole precache (~600 KB) and will
- * starve Slow 4G pages of bandwidth for 10–20s if it races the critical path.
- * Never auto-reload on controllerchange — that doubled every deploy visit.
+ * Shed Workbox permanently: register the tiny cleanup `sw.js` (no fetch handler)
+ * which deletes all Cache Storage entries and unregisters itself on activate.
+ * Also unregister any leftover non-cleanup registrations and wipe Workbox caches.
  */
-function registerServiceWorker(): void {
+function purgeWorkboxAndInstallCleanupSw(): void {
   if (!("serviceWorker" in navigator)) return;
 
-  const resolved = new URL("./sw.js", location.href).href;
-  const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
+  const cleanupUrl = new URL("./sw.js", location.href).href;
 
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    // First claim: silent. Deploy update: offer refresh — never force reload.
-    if (!hadControllerAtStart) return;
-    showUpdateBanner();
-  });
+  void (async () => {
+    try {
+      await navigator.serviceWorker.register(cleanupUrl, { updateViaCache: "none" });
+    } catch {
+      /* preview / file:// */
+    }
 
-  const scheduleIdle = (fn: () => void): void => {
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(
+        regs.map(async (reg) => {
+          const script =
+            reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || "";
+          // Leave the cleanup SW to self-unregister on activate.
+          if (/\/sw\.js(\?|$)/i.test(script)) return;
+          await reg.unregister();
+        }),
+      );
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (typeof caches !== "undefined" && caches.keys) {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys.filter((k) => /workbox|precache|vf-/i.test(k)).map((k) => caches.delete(k)),
+        );
       }
-    ).requestIdleCallback;
-    if (typeof ric === "function") ric(fn, { timeout: 4000 });
-    else window.setTimeout(fn, 1200);
-  };
-
-  let started = false;
-  const start = (): void => {
-    if (started) return;
-    started = true;
-    scheduleIdle(() => {
-      void navigator.serviceWorker
-        .register(resolved, { updateViaCache: "none" })
-        .then((reg) => {
-          // Check for updates only after the page is quiet — never on critical path.
-          scheduleIdle(() => void reg.update());
-          window.setInterval(() => void reg.update(), 60 * 60 * 1000);
-          document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") scheduleIdle(() => void reg.update());
-          });
-        })
-        .catch(() => {
-          /* preview / offline */
-        });
-    });
-  };
-
-  if (document.readyState === "complete") start();
-  else {
-    window.addEventListener("load", start, { once: true });
-    // Map tile requests can delay window.load indefinitely on Slow 4G —
-    // still register the SW so offline precache is not starved forever.
-    window.setTimeout(start, 6000);
-  }
-}
-
-function showUpdateBanner(): void {
-  if (document.getElementById("vf-sw-update")) return;
-  const bar = document.createElement("div");
-  bar.id = "vf-sw-update";
-  bar.setAttribute("role", "status");
-  bar.innerHTML =
-    `<span>Update available</span>` +
-    `<button type="button" class="vf-sw-update__btn">Refresh</button>` +
-    `<button type="button" class="vf-sw-update__dismiss" aria-label="Dismiss">×</button>`;
-  bar.querySelector(".vf-sw-update__btn")?.addEventListener("click", () => location.reload());
-  bar.querySelector(".vf-sw-update__dismiss")?.addEventListener("click", () => bar.remove());
-  document.body.appendChild(bar);
+    } catch {
+      /* ignore */
+    }
+  })();
 }
 
 export function headerHTML(): string {

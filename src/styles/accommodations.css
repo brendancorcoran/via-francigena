@@ -522,3 +522,9 @@ a.stay-show-map.is-busy::after {
   border: 1px dashed var(--color-border);
   color: var(--color-text-muted);
 }
+
+.stay-loading {
+  padding: 0.85rem 0.25rem;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+}

@@ -175,29 +175,51 @@ function renderPager(stages: Stage[], stage: Stage): void {
   `;
 }
 
-function renderStagePhotoFromBundle(stage: Stage, bundle: Awaited<ReturnType<typeof getStageImages>>): void {
+/** Paint the local hero JPEG immediately — never wait on stage-images-bundle.json. */
+function renderStageHeroImmediate(stage: Stage): void {
+  const wrap = document.querySelector<HTMLElement>("#stage-photo");
+  if (!wrap) return;
+  const id = String(stage.id);
+  const imgId = /^\d+$/.test(id) ? String(Number(id)).padStart(2, "0") : id;
+  const src = `./images/stages/stage-${imgId}.jpg`;
+  const label = stage.end || stage.start || stage.title;
+  wrap.hidden = false;
+  wrap.removeAttribute("aria-hidden");
+  wrap.classList.remove("is-pano");
+  wrap.innerHTML = `
+    <img src="${escapeHtml(src)}" alt="${escapeHtml(stage.title)}" width="960" height="540" loading="eager" decoding="async" fetchpriority="high" />
+    <div class="stage-photo__meta">
+      <strong>${escapeHtml(label)}</strong>
+    </div>
+  `;
+}
+
+/** Optional caption enrichment once the slim image bundle arrives (non-blocking). */
+function enrichStagePhotoFromBundle(
+  stage: Stage,
+  bundle: Awaited<ReturnType<typeof getStageImages>>,
+): void {
   const wrap = document.querySelector<HTMLElement>("#stage-photo");
   if (!wrap) return;
   const img = imageForStage(bundle, stage.id);
-  if (!img) {
-    wrap.hidden = true;
-    return;
-  }
-  wrap.hidden = false;
-  wrap.removeAttribute("aria-hidden");
+  if (!img) return;
   const caption =
     img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
       ? img.caption
       : "";
   wrap.classList.toggle("is-pano", img.width / Math.max(img.height, 1) >= 2.2);
-  const src = imageUrl(img.local_url || img.thumb_url, 960);
-  wrap.innerHTML = `
-    <img src="${escapeHtml(src)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width || 960}" height="${img.height || 540}" loading="eager" decoding="async" fetchpriority="high" />
-    <div class="stage-photo__meta">
-      <strong>${escapeHtml(img.landmark_name)}</strong>
-      ${caption ? `<span>${escapeHtml(caption)}</span>` : ""}
-    </div>
-  `;
+  const existing = wrap.querySelector("img");
+  if (existing) {
+    existing.alt = img.landmark_name;
+    if (img.width) existing.width = img.width;
+    if (img.height) existing.height = img.height;
+  }
+  const meta = wrap.querySelector(".stage-photo__meta");
+  if (meta) {
+    meta.innerHTML = `<strong>${escapeHtml(img.landmark_name)}</strong>${
+      caption ? `<span>${escapeHtml(caption)}</span>` : ""
+    }`;
+  }
 }
 
 function actionButtons(
@@ -329,7 +351,8 @@ async function boot(): Promise<void> {
   const content = document.querySelector<HTMLElement>("#stage-content")!;
 
   const stagesP = getStages();
-  const imagesP = getStageImages();
+  // Image bundle is optional caption enrichment only — never on the critical path.
+  const imagesP = getStageImages().catch(() => null);
   const staysP = getAccommodationsForStage(id);
   const geoP = fetch(dataUrl(`data/geojson/stage-${id}.geojson`))
     .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
@@ -365,19 +388,28 @@ async function boot(): Promise<void> {
   renderWayfind(stages, stage);
   renderPager(stages, stage);
 
+  // Hero JPEG from known local path — paints before any bundle / map / stays JSON.
+  renderStageHeroImmediate(stage);
+
   loading.setAttribute("hidden", "");
   content.classList.remove("is-loading");
   content.hidden = false;
+
+  // Placeholder so #stage-stay is never a confusing blank while stage-N.json loads.
+  const stayHostEarly = document.querySelector("#stage-stay");
+  if (stayHostEarly && !stayHostEarly.querySelector(".stay-card, .stay-empty, .stay-loading")) {
+    stayHostEarly.innerHTML = `<div class="stay-loading muted" role="status" aria-live="polite">Loading stays…</div>`;
+  }
 
   const mapOpts = {
     center: [stage.lon, stage.lat] as [number, number],
     zoom: stage.rest ? 12 : 10.5,
   };
 
-  // Paint stage photo as soon as the slim image bundle arrives — do not wait on
-  // map tiles / GeoJSON / Chart.js for LCP or stay cards.
-  const imageBundle = await imagesP;
-  renderStagePhotoFromBundle(stage, imageBundle);
+  // Caption enrichment in the background (never blocks stays or map).
+  void imagesP.then((bundle) => {
+    if (bundle) enrichStagePhotoFromBundle(stage, bundle);
+  });
 
   const stageStays = await staysP;
   const allStays = stageStays;
@@ -788,23 +820,25 @@ async function boot(): Promise<void> {
     return mapBootPromise;
   }
 
-  // Never let MapLibre compete with the stage hero (LCP) on Slow 4G:
-  // wait until the hero <img> finishes, then start only when the map is near.
-  async function afterHeroPaint(): Promise<void> {
+  // Yield so hero + stay cards paint before MapLibre parses (~1 MB). Cap any
+  // hero-image wait — never block map start on a slow/hung JPEG.
+  async function afterContentPaint(): Promise<void> {
     const img = document.querySelector<HTMLImageElement>("#stage-photo img");
-    if (img && !(img.complete && img.naturalWidth > 0)) {
-      await new Promise<void>((resolve) => {
-        img.addEventListener("load", () => resolve(), { once: true });
-        img.addEventListener("error", () => resolve(), { once: true });
-      });
-    }
+    const heroDone =
+      !img || (img.complete && img.naturalWidth > 0)
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            img.addEventListener("load", () => resolve(), { once: true });
+            img.addEventListener("error", () => resolve(), { once: true });
+          });
+    await Promise.race([heroDone, new Promise<void>((r) => window.setTimeout(r, 600))]);
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     });
   }
 
   function armStageMap(): void {
-    void afterHeroPaint().then(() => void ensureStageMap());
+    void afterContentPaint().then(() => void ensureStageMap());
   }
 
   const mapHost =

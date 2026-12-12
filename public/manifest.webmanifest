@@ -1,0 +1,19 @@
+{
+  "name": "Via Francigena 2027 — Aigle to Rome",
+  "short_name": "Via Francigena",
+  "description": "Pilgrimage to Rome 2027 along the Via Francigena: 50 walking stages and 10 rest days from Aigle to St Peter's.",
+  "theme_color": "#08131d",
+  "background_color": "#ede6d4",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
