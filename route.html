@@ -49,7 +49,7 @@
     </section>
     <main id="main" class="map-shell">
       <div class="map-layout" id="map-layout">
-        <div class="map-canvas-wrap">
+        <div class="map-canvas-wrap map-expand-host" id="map-canvas-wrap">
           <div id="map" role="region" aria-label="Interactive Via Francigena pilgrimage map"></div>
 
           <div class="map-glass map-glass--tl" aria-label="Map controls">
@@ -58,13 +58,31 @@
             <button type="button" id="locate-me" aria-label="Show my location">⌖</button>
           </div>
 
-          <div class="map-glass map-glass--tr">
-            <div class="segmented" role="group" aria-label="Basemap style">
-              <button type="button" id="basemap-editorial" aria-pressed="true">Editorial</button>
-              <button type="button" id="basemap-alpine" aria-pressed="false">Alpine 3D</button>
-              <button type="button" id="basemap-topo" aria-pressed="false">Topo</button>
+          <div class="map-glass map-glass--tr is-collapsed" id="route-map-tools">
+            <button
+              type="button"
+              class="map-tools-toggle"
+              id="route-map-tools-toggle"
+              aria-expanded="false"
+              aria-controls="route-map-tools-body"
+              aria-label="Map view and slope legend"
+            >
+              <span class="map-tools-toggle__mode" id="route-map-tools-mode">Editorial</span>
+              <span class="map-tools-toggle__chevron" aria-hidden="true">▾</span>
+            </button>
+            <div class="map-tools-body" id="route-map-tools-body" hidden>
+              <div class="segmented" role="group" aria-label="Basemap style">
+                <button type="button" id="basemap-editorial" aria-pressed="true">Editorial</button>
+                <button type="button" id="basemap-alpine" aria-pressed="false">Alpine 3D</button>
+                <button type="button" id="basemap-topo" aria-pressed="false">Topo</button>
+              </div>
+              <button type="button" id="toggle-stays" aria-pressed="false" title="Show verified stays on the map">Accommodations</button>
+              <div class="slope-legend" id="slope-legend" hidden aria-label="Slope colour legend">
+                <span><i style="background:#1b4332"></i>gentle</span>
+                <span><i style="background:#f4a261"></i>moderate</span>
+                <span><i style="background:#9b2226"></i>steep</span>
+              </div>
             </div>
-            <button type="button" id="toggle-stays" aria-pressed="false" title="Show verified stays on the map">Accommodations</button>
           </div>
         </div>
 
@@ -72,11 +90,6 @@
           <div class="stage-panel__header">
             <h2>Stages</h2>
             <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
-            <div class="slope-legend" id="slope-legend" hidden aria-label="Slope colour legend">
-              <span><i style="background:#1b4332"></i>gentle</span>
-              <span><i style="background:#f4a261"></i>moderate</span>
-              <span><i style="background:#9b2226"></i>steep</span>
-            </div>
             <form class="filters" id="filters" role="search">
               <label class="sr-only" for="filter-q">Search stages</label>
               <input id="filter-q" type="search" placeholder="Search places or stages…" autocomplete="off" />

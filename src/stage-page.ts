@@ -284,7 +284,7 @@ function stayCardHtml(
   }
   if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" data-stay="${escapeHtml(stay.id)}" tabindex="0">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" tabindex="0">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
         <span class="stay-dist">${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</span>
@@ -441,19 +441,59 @@ async function boot(): Promise<void> {
   renderStayList();
 
   const mapApp = await import("./lib/map-app");
+  const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap")!;
   const map = mapApp.createMap(document.querySelector("#stage-map")!, "editorial", mapOpts);
+  const mapExpand = mapApp.enableMapExpand(map, mapShell);
   const locateBtn = document.createElement("button");
   locateBtn.type = "button";
-  locateBtn.className = "btn btn-ghost";
-  locateBtn.style.cssText =
-    "position:absolute;top:0.5rem;left:0.5rem;z-index:2;min-width:44px;min-height:44px";
+  locateBtn.className = "map-corner-btn";
   locateBtn.setAttribute("aria-label", "Show my location");
   locateBtn.textContent = "⌖";
-  document.querySelector("#stage-map-wrap")!.appendChild(locateBtn);
+  mapShell.appendChild(locateBtn);
   mapApp.enableLocate(map, locateBtn);
+
+  function flashStayCard(card: HTMLElement): void {
+    card.classList.remove("is-flash");
+    // Force reflow so re-adding the class retriggers the animation.
+    void card.offsetWidth;
+    card.classList.add("is-flash");
+    window.setTimeout(() => card.classList.remove("is-flash"), 2100);
+  }
+
+  function jumpToStayCard(stayId: string): void {
+    mapExpand.collapse();
+    if (filter !== "all") {
+      filter = "all";
+      renderFilters();
+      renderStayList();
+    }
+    const card = document.getElementById(`stay-${stayId}`);
+    if (!card) return;
+    activeStayId = stayId;
+    renderStayList();
+    const fresh = document.getElementById(`stay-${stayId}`);
+    if (!fresh) return;
+    fresh.scrollIntoView({ behavior: "smooth", block: "center" });
+    flashStayCard(fresh);
+    stayMarkers.forEach((m, sid) => {
+      m.getElement().classList.toggle("is-active", sid === stayId);
+    });
+  }
+
+  mapShell.addEventListener("click", (e) => {
+    const link = (e.target as Element | null)?.closest?.("a.stay-jump-card") as HTMLAnchorElement | null;
+    if (!link) return;
+    const stayId = link.getAttribute("data-stay-id") || link.getAttribute("href")?.replace(/^#stay-/, "");
+    if (!stayId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    jumpToStayCard(stayId);
+  });
 
   const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
   const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
+  const toolsPanel = document.querySelector<HTMLElement>("#stage-map-tools");
+  const mapTools = toolsPanel ? mapApp.enableCollapsibleMapTools(toolsPanel) : null;
 
   async function ensureSlopeColouring(): Promise<void> {
     if (!feature || !mapApp.featureHasElevations(feature)) return;
@@ -463,6 +503,7 @@ async function boot(): Promise<void> {
   async function applyTerrain(enabled: boolean): Promise<void> {
     btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
     btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
+    mapTools?.setModeLabel(enabled ? "3D" : "2D");
     const { setTerrainMode } = await import("./lib/terrain");
     await setTerrainMode(map, enabled);
     // Slope colouring stays on in both 2D Editorial and Alpine 3D when elevs exist.
@@ -533,14 +574,17 @@ async function boot(): Promise<void> {
     map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 13), speed: 0.9 });
     void drawConnector(stay);
     popup?.remove();
-    popup = new mapApp.Popup({ offset: 18, maxWidth: "260px" })
+    popup = new mapApp.Popup({ offset: 18, maxWidth: "280px" })
       .setLngLat([stay.lon, stay.lat])
       .setHTML(
         `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
-         <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>`,
+         <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
+         <a class="stay-jump-card" href="#stay-${escapeHtml(stay.id)}" data-stay-id="${escapeHtml(stay.id)}">View details ↓</a>`,
       )
       .addTo(map);
-    document.querySelector("#stage-map-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (!mapExpand.isExpanded()) {
+      mapShell.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   }
 
   function addStayMarkers(mapInst: MapLibreMap): void {
@@ -617,6 +661,14 @@ async function boot(): Promise<void> {
       document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
     }
     addStayMarkers(map);
+
+    const hash = location.hash.replace(/^#/, "");
+    if (hash.startsWith("stay-")) {
+      const stayId = hash.slice("stay-".length);
+      if (stayId) {
+        requestAnimationFrame(() => jumpToStayCard(stayId));
+      }
+    }
   };
 
   if (map.isStyleLoaded()) void onStyleReady();

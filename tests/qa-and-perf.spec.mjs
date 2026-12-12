@@ -484,12 +484,6 @@ async function runSuite() {
         );
 
         // Slope colouring by default (Editorial 2D) with recalibrated steep thresholds.
-        const legend = await page.locator("#stage-map-wrap .slope-legend").innerText();
-        check(
-          "Stage 5 slope legend has gentle/moderate/steep",
-          /gentle/i.test(legend) && /moderate/i.test(legend) && /steep/i.test(legend),
-          legend.replace(/\s+/g, " ").trim(),
-        );
         await page.waitForSelector("#stage-map-wrap[data-slope='ready']", { timeout: SELECTOR_MS });
         const slopeStats = await page.locator("#stage-map-wrap").evaluate((el) => ({
           ready: el.getAttribute("data-slope"),
@@ -518,6 +512,219 @@ async function runSuite() {
           slopeStats.terrain2d === "true",
           JSON.stringify(slopeStats),
         );
+
+        // v3.7.3: collapsed tools / attribution / expand map / jump to card
+        const toolsCollapsed = await page.evaluate(() => {
+          const panel = document.querySelector("#stage-map-tools");
+          const toggle = document.querySelector("#stage-map-tools-toggle");
+          const body = document.querySelector("#stage-map-tools-body");
+          return {
+            panelCollapsed: panel?.classList.contains("is-collapsed"),
+            aria: toggle?.getAttribute("aria-expanded"),
+            bodyHidden: body?.hasAttribute("hidden"),
+          };
+        });
+        check(
+          "Stage 5 map tools collapsed by default",
+          Boolean(toolsCollapsed.panelCollapsed && toolsCollapsed.aria === "false" && toolsCollapsed.bodyHidden),
+          JSON.stringify(toolsCollapsed),
+        );
+        await page.click("#stage-map-tools-toggle");
+        const toolsOpen = await page.evaluate(() => {
+          const panel = document.querySelector("#stage-map-tools");
+          const toggle = document.querySelector("#stage-map-tools-toggle");
+          const body = document.querySelector("#stage-map-tools-body");
+          const legend = body?.querySelector(".slope-legend")?.textContent || "";
+          return {
+            panelOpen: panel?.classList.contains("is-open"),
+            aria: toggle?.getAttribute("aria-expanded"),
+            bodyHidden: body?.hasAttribute("hidden"),
+            legend,
+          };
+        });
+        check(
+          "Stage 5 map tools expand on toggle",
+          Boolean(toolsOpen.panelOpen && toolsOpen.aria === "true" && !toolsOpen.bodyHidden),
+          JSON.stringify(toolsOpen),
+        );
+        check(
+          "Stage 5 slope legend has gentle/moderate/steep",
+          /gentle/i.test(toolsOpen.legend) &&
+            /moderate/i.test(toolsOpen.legend) &&
+            /steep/i.test(toolsOpen.legend),
+          toolsOpen.legend.replace(/\s+/g, " ").trim(),
+        );
+        await page.click("#stage-map-tools-toggle");
+
+        const attrib = await page.evaluate(() => {
+          const el = document.querySelector("#stage-map .maplibregl-ctrl-attrib");
+          return {
+            compact: el?.classList.contains("maplibregl-compact"),
+            show: el?.classList.contains("maplibregl-compact-show"),
+          };
+        });
+        check(
+          "Stage 5 attribution collapsed by default",
+          Boolean(attrib.compact && !attrib.show),
+          JSON.stringify(attrib),
+        );
+        await page.click("#stage-map .maplibregl-ctrl-attrib-button");
+        await page.waitForTimeout(80);
+        const attribOpen = await page.evaluate(() =>
+          document
+            .querySelector("#stage-map .maplibregl-ctrl-attrib")
+            ?.classList.contains("maplibregl-compact-show"),
+        );
+        check("Stage 5 attribution expands on (i) click", Boolean(attribOpen));
+
+        await page.click(".map-expand-btn");
+        const expanded = await page.evaluate(() => ({
+          shell: document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+          bodyLock: document.body.classList.contains("map-expanded-lock"),
+          aria: document.querySelector(".map-expand-btn")?.getAttribute("aria-expanded"),
+          vh: window.innerHeight,
+          shellH: document.querySelector("#stage-map-wrap")?.getBoundingClientRect().height || 0,
+        }));
+        check(
+          "Stage 5 Expand fills viewport",
+          Boolean(
+            expanded.shell &&
+              expanded.bodyLock &&
+              expanded.aria === "true" &&
+              expanded.shellH >= expanded.vh * 0.92,
+          ),
+          JSON.stringify(expanded),
+        );
+
+        // Pin → View details jumps to card and closes expand
+        await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
+        // Markers can stack at the pass — force-click a pilgrim pin.
+        await page
+          .locator(".vf-stay-marker")
+          .filter({ hasText: "P" })
+          .first()
+          .click({ force: true });
+        await page.waitForSelector("a.stay-jump-card", { timeout: SELECTOR_MS });
+        const jumpId = await page.getAttribute("a.stay-jump-card", "data-stay-id");
+        await page.click("a.stay-jump-card");
+        await page.waitForTimeout(400);
+        const afterJump = await page.evaluate((id) => {
+          const card = document.getElementById(`stay-${id}`);
+          const shell = document.querySelector("#stage-map-wrap");
+          return {
+            card: Boolean(card),
+            flash: card?.classList.contains("is-flash"),
+            expanded: shell?.classList.contains("is-map-expanded"),
+            bodyLock: document.body.classList.contains("map-expanded-lock"),
+          };
+        }, jumpId);
+        check(
+          "Stage 5 View details closes expand and flashes card",
+          Boolean(afterJump.card && afterJump.flash && !afterJump.expanded && !afterJump.bodyLock),
+          JSON.stringify({ jumpId, ...afterJump }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Mobile Stage 5: controls don't overlap; expand works
+    {
+      logStep("Stage 5 mobile map controls");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-map-wrap[data-slope='ready']", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const mobileTools = await page.evaluate(() => {
+          const panel = document.querySelector("#stage-map-tools");
+          const toggle = document.querySelector("#stage-map-tools-toggle");
+          return {
+            collapsed: panel?.classList.contains("is-collapsed"),
+            aria: toggle?.getAttribute("aria-expanded"),
+          };
+        });
+        check(
+          "mobile Stage 5 tools collapsed by default",
+          Boolean(mobileTools.collapsed && mobileTools.aria === "false"),
+          JSON.stringify(mobileTools),
+        );
+
+        const attrib = await page.evaluate(() => {
+          const el = document.querySelector("#stage-map .maplibregl-ctrl-attrib");
+          return {
+            compact: el?.classList.contains("maplibregl-compact"),
+            show: el?.classList.contains("maplibregl-compact-show"),
+          };
+        });
+        check(
+          "mobile Stage 5 attribution collapsed by default",
+          Boolean(attrib.compact && !attrib.show),
+          JSON.stringify(attrib),
+        );
+
+        const overlap = await page.evaluate(() => {
+          const locate = document.querySelector(".map-corner-btn");
+          const tools = document.querySelector("#stage-map-tools");
+          const expand = document.querySelector(".map-expand-btn");
+          if (!locate || !tools || !expand) return { ok: false, reason: "missing controls" };
+          const a = locate.getBoundingClientRect();
+          const b = tools.getBoundingClientRect();
+          const c = expand.getBoundingClientRect();
+          const hit = (r1, r2) =>
+            !(r1.right <= r2.left || r1.left >= r2.right || r1.bottom <= r2.top || r1.top >= r2.bottom);
+          return {
+            ok: !hit(a, b) && !hit(a, c) && !hit(b, c),
+            locate: { x: a.x, y: a.y, w: a.width, h: a.height },
+            tools: { x: b.x, y: b.y, w: b.width, h: b.height },
+            expand: { x: c.x, y: c.y, w: c.width, h: c.height },
+          };
+        });
+        check("mobile Stage 5 map controls do not overlap", Boolean(overlap.ok), JSON.stringify(overlap));
+
+        // Expanded tools still clear of locate
+        await page.click("#stage-map-tools-toggle");
+        await page.waitForTimeout(80);
+        const overlapOpen = await page.evaluate(() => {
+          const locate = document.querySelector(".map-corner-btn");
+          const tools = document.querySelector("#stage-map-tools");
+          if (!locate || !tools) return { ok: false };
+          const a = locate.getBoundingClientRect();
+          const b = tools.getBoundingClientRect();
+          const hit = !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+          return { ok: !hit, toolsW: b.width, locateR: a.right, toolsL: b.left };
+        });
+        check(
+          "mobile Stage 5 expanded tools clear locate",
+          Boolean(overlapOpen.ok),
+          JSON.stringify(overlapOpen),
+        );
+
+        await page.click(".map-expand-btn");
+        const mobExpanded = await page.evaluate(() => ({
+          shell: document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+          h: document.querySelector("#stage-map-wrap")?.getBoundingClientRect().height || 0,
+          vh: window.innerHeight,
+        }));
+        check(
+          "mobile Stage 5 Expand fills viewport",
+          Boolean(mobExpanded.shell && mobExpanded.h >= mobExpanded.vh * 0.92),
+          JSON.stringify(mobExpanded),
+        );
+        await page.keyboard.press("Escape");
+        const mobClosed = await page.evaluate(
+          () => !document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+        );
+        check("mobile Stage 5 Escape closes expand", mobClosed);
       } finally {
         await context.close();
       }

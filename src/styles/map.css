@@ -66,12 +66,55 @@
   left: 0.75rem;
   flex-direction: column;
   align-items: stretch;
+  z-index: 5;
 }
 
 .map-glass--tr {
   top: 0.75rem;
   right: 0.75rem;
   max-width: min(18rem, calc(100% - 5.5rem));
+  z-index: 4;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.map-glass--tr.is-collapsed {
+  max-width: none;
+  padding: 0.25rem;
+}
+
+.map-glass--tr .map-tools-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: min(14rem, 68vw);
+}
+
+.map-glass--tr .map-tools-body[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 420px) {
+  .map-glass--tr:not(.is-collapsed) {
+    max-width: calc(100% - 4.25rem);
+  }
+}
+
+#map-canvas-wrap.is-map-expanded .map-glass--tl {
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  left: calc(0.75rem + env(safe-area-inset-left, 0px));
+}
+
+#map-canvas-wrap.is-map-expanded .map-glass--tr {
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  right: calc(0.75rem + env(safe-area-inset-right, 0px));
+}
+
+#map-canvas-wrap.is-map-expanded .map-expand-btn {
+  /* Keep Close clear of the top-left zoom/locate stack */
+  top: auto;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  left: calc(0.75rem + env(safe-area-inset-left, 0px));
 }
 
 .map-glass button[aria-pressed="true"] {
@@ -388,6 +431,110 @@
 .elev-live strong {
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
+}
+
+/* --- Map expand / collapse --- */
+.map-expand-host {
+  position: relative;
+}
+
+.map-expand-btn {
+  position: absolute;
+  z-index: 5;
+  left: 0.55rem;
+  bottom: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(61, 42, 34, 0.14);
+  background: rgba(250, 246, 238, 0.94);
+  color: var(--color-primary, #062038);
+  box-shadow: 0 6px 18px rgba(26, 36, 51, 0.14);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  font: 700 0.78rem/1.1 var(--font-body, system-ui);
+  letter-spacing: 0.02em;
+}
+
+.map-expand-btn:hover,
+.map-expand-btn:focus-visible {
+  border-color: var(--color-accent, #c7ad73);
+  outline: 2px solid rgba(199, 173, 115, 0.55);
+  outline-offset: 1px;
+}
+
+.map-expand-btn__icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.map-corner-btn {
+  position: absolute;
+  z-index: 5;
+  top: 0.55rem;
+  left: 0.55rem;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid rgba(61, 42, 34, 0.14);
+  background: rgba(250, 246, 238, 0.94);
+  color: var(--color-primary, #062038);
+  box-shadow: 0 6px 18px rgba(26, 36, 51, 0.14);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  font: 700 1rem/1 var(--font-body, system-ui);
+  padding: 0;
+}
+
+html.map-expanded-lock,
+body.map-expanded-lock {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+.is-map-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: none !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  z-index: 9999 !important;
+  box-shadow: none !important;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  background: #d9dde2;
+}
+
+.is-map-expanded #stage-map,
+.is-map-expanded #map,
+.is-map-expanded #planner-map,
+.is-map-expanded .maplibre-map,
+.is-map-expanded .maplibregl-map {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.is-map-expanded .map-expand-btn {
+  /* Keep Close on the bottom-left so it never fights top-left locate / tools */
+  top: auto;
+  bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px));
+  left: calc(0.55rem + env(safe-area-inset-left, 0px));
 }
 
 .slope-legend {

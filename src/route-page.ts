@@ -331,10 +331,13 @@ function stayPopupHtml(
   categoryLabel: (c: Stay["category"]) => string,
   distanceLabel: (m: number | null | undefined) => string,
 ): string {
+  const stageId = stay.primary_stage || stay.stage_ids[0] || "";
+  const cardHref = `./stage.html?id=${encodeURIComponent(stageId)}#stay-${encodeURIComponent(stay.id)}`;
   return `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
            <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
-             <a href="./stage.html?id=${encodeURIComponent(stay.primary_stage || stay.stage_ids[0] || "")}">Open stage</a>
+             <a class="stay-jump-card" href="${cardHref}">View details →</a>
+             <a href="./stage.html?id=${encodeURIComponent(stageId)}">Open stage</a>
              ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
              ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
            </div>`;
@@ -560,6 +563,10 @@ async function doInitMap(): Promise<void> {
       : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
 
   map = mapApp.createMap(document.querySelector("#map")!, "editorial", mapOpts);
+  const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
+  if (mapCanvasWrap) mapApp.enableMapExpand(map, mapCanvasWrap);
+  const routeToolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
+  const routeMapTools = routeToolsPanel ? mapApp.enableCollapsibleMapTools(routeToolsPanel) : null;
   document.querySelector("#zoom-in")!.addEventListener("click", () => map?.zoomIn());
   document.querySelector("#zoom-out")!.addEventListener("click", () => map?.zoomOut());
   mapApp.enableLocate(map, document.querySelector("#locate-me")!);
@@ -618,6 +625,7 @@ async function doInitMap(): Promise<void> {
     document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", id === "editorial" ? "true" : "false");
     document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", id === "alpine" ? "true" : "false");
     document.querySelector("#basemap-topo")!.setAttribute("aria-pressed", id === "topo" ? "true" : "false");
+    routeMapTools?.setModeLabel(id === "alpine" ? "Alpine 3D" : id === "topo" ? "Topo" : "Editorial");
     mapApp.setBasemap(map, id === "alpine" ? "alpine" : id);
     map.once("style.load", async () => {
       await reapplyLayers();

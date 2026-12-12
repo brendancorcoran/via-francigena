@@ -27,12 +27,54 @@ export function styleFor(basemap: BasemapId): StyleSpecification {
   return editorialStyle();
 }
 
+/**
+ * MapLibre's compact AttributionControl starts with `maplibregl-compact-show`
+ * (full text visible). Force the `(i)` chip collapsed until the user opens it.
+ */
+export function forceCollapsedAttribution(map: MapLibreMap): void {
+  let userExpanded = false;
+
+  const collapse = (): void => {
+    if (userExpanded) return;
+    const el = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+    if (!(el instanceof HTMLElement)) return;
+    el.classList.add("maplibregl-compact");
+    el.classList.remove("maplibregl-compact-show");
+    // MapLibre compact-collapsed state keeps the <details open> attribute.
+    el.setAttribute("open", "");
+  };
+
+  const schedule = (): void => {
+    requestAnimationFrame(collapse);
+  };
+
+  if (map.loaded()) schedule();
+  else map.once("load", schedule);
+  // `_updateCompact` re-expands on resize — re-collapse unless the user opened `(i)`.
+  map.on("resize", schedule);
+
+  map.getContainer().addEventListener(
+    "click",
+    (e) => {
+      const t = e.target as Element | null;
+      if (!t?.closest?.(".maplibregl-ctrl-attrib-button, summary.maplibregl-ctrl-attrib-button")) {
+        return;
+      }
+      requestAnimationFrame(() => {
+        const el = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        userExpanded = Boolean(el?.classList.contains("maplibregl-compact-show"));
+      });
+    },
+    true,
+  );
+}
+
 export function createMap(
   container: HTMLElement,
   basemap: BasemapId = "editorial",
   opts: { pitch?: number; bearing?: number; zoom?: number; center?: [number, number] } = {},
 ): MapLibreMap {
-  return new MapLibreMap({
+  const map = new MapLibreMap({
     container,
     style: styleFor(basemap),
     center: opts.center ?? [10.2, 44.2],
@@ -43,6 +85,132 @@ export function createMap(
     cooperativeGestures: true,
     maxPitch: 70,
   });
+  forceCollapsedAttribution(map);
+  return map;
+}
+
+function resizeMapSoon(map: MapLibreMap): void {
+  map.resize();
+  requestAnimationFrame(() => {
+    map.resize();
+    requestAnimationFrame(() => map.resize());
+  });
+}
+
+export type MapExpandControl = {
+  button: HTMLButtonElement;
+  isExpanded: () => boolean;
+  setExpanded: (next: boolean) => void;
+  collapse: () => void;
+};
+
+export type CollapsibleMapTools = {
+  setOpen: (open: boolean) => void;
+  isOpen: () => boolean;
+  setModeLabel: (label: string) => void;
+};
+
+/**
+ * Collapse a map-glass tools panel (terrain + legend) to a compact mode pill by default.
+ */
+export function enableCollapsibleMapTools(
+  panel: HTMLElement,
+  opts: { toggle?: HTMLButtonElement | null; modeLabel?: HTMLElement | null; body?: HTMLElement | null } = {},
+): CollapsibleMapTools {
+  const toggle =
+    opts.toggle ||
+    panel.querySelector<HTMLButtonElement>(".map-tools-toggle, [data-map-tools-toggle]");
+  const body =
+    opts.body ||
+    panel.querySelector<HTMLElement>(".map-tools-body, [data-map-tools-body]");
+  const modeLabel =
+    opts.modeLabel ||
+    panel.querySelector<HTMLElement>(".map-tools-toggle__mode, [data-map-tools-mode]");
+
+  let open = false;
+
+  const setOpen = (next: boolean): void => {
+    open = next;
+    panel.classList.toggle("is-collapsed", !next);
+    panel.classList.toggle("is-open", next);
+    if (body) body.hidden = !next;
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", String(next));
+      const chev = toggle.querySelector(".map-tools-toggle__chevron");
+      if (chev) chev.textContent = next ? "▴" : "▾";
+    }
+  };
+
+  toggle?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(!open);
+  });
+
+  // Start collapsed
+  setOpen(false);
+
+  return {
+    setOpen,
+    isOpen: () => open,
+    setModeLabel: (label: string) => {
+      if (modeLabel) modeLabel.textContent = label;
+    },
+  };
+}
+
+/**
+ * Full-viewport Expand / Close for Stage, Route, and Planner map shells.
+ * `shell` is the framed container that becomes `position: fixed; inset: 0`.
+ */
+export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpandControl {
+  shell.classList.add("map-expand-host");
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "map-expand-btn";
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-label", "Expand map to full screen");
+  if (shell.id) btn.setAttribute("aria-controls", shell.id);
+  btn.innerHTML = `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
+
+  let expanded = false;
+
+  const setExpanded = (next: boolean): void => {
+    if (expanded === next) return;
+    expanded = next;
+    shell.classList.toggle("is-map-expanded", next);
+    document.documentElement.classList.toggle("map-expanded-lock", next);
+    document.body.classList.toggle("map-expanded-lock", next);
+    btn.setAttribute("aria-expanded", String(next));
+    btn.setAttribute("aria-label", next ? "Close full-screen map" : "Expand map to full screen");
+    btn.innerHTML = next
+      ? `<span class="map-expand-btn__icon" aria-hidden="true">×</span><span class="map-expand-btn__label">Close</span>`
+      : `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
+    resizeMapSoon(map);
+  };
+
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setExpanded(!expanded);
+  });
+
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === "Escape" && expanded) {
+      e.preventDefault();
+      setExpanded(false);
+    }
+  };
+  document.addEventListener("keydown", onKey);
+
+  shell.appendChild(btn);
+  return {
+    button: btn,
+    isExpanded: () => expanded,
+    setExpanded,
+    collapse: () => setExpanded(false),
+  };
 }
 
 export function setBasemap(map: MapLibreMap, basemap: BasemapId): void {

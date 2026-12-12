@@ -127,9 +127,88 @@
 
 .stage-map .map-glass {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   top: 0.55rem;
   right: 0.55rem;
+  /* Leave clear room for the top-left locate control on narrow phones */
+  max-width: min(17.5rem, calc(100% - 3.75rem));
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+
+.stage-map .map-glass.is-collapsed {
+  max-width: none;
+  padding: 0.25rem;
+}
+
+.map-tools-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: 700 0.82rem/1.1 var(--font-body);
+}
+
+.map-tools-toggle:hover,
+.map-tools-toggle:focus-visible {
+  background: rgba(6, 32, 56, 0.06);
+  outline: 2px solid rgba(199, 173, 115, 0.55);
+  outline-offset: 1px;
+}
+
+.map-tools-toggle__chevron {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+.map-tools-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: min(15rem, 70vw);
+}
+
+.map-tools-body[hidden] {
+  display: none !important;
+}
+
+.stage-map .map-glass .segmented {
+  width: 100%;
+}
+
+.stage-map .map-glass .slope-legend {
+  justify-content: flex-start;
+}
+
+@media (max-width: 420px) {
+  .stage-map .map-glass:not(.is-collapsed) {
+    max-width: calc(100% - 3.75rem);
+    padding: 0.3rem;
+  }
+
+  .stage-map .map-glass .slope-legend {
+    font-size: 0.68rem;
+    gap: 0.28rem;
+  }
+}
+
+.stage-map.is-map-expanded .map-glass {
+  top: calc(0.55rem + env(safe-area-inset-top, 0px));
+  right: calc(0.55rem + env(safe-area-inset-right, 0px));
+}
+
+.stage-map.is-map-expanded .map-corner-btn {
+  top: calc(0.55rem + env(safe-area-inset-top, 0px));
+  left: calc(0.55rem + env(safe-area-inset-left, 0px));
 }
 
 .elev-panel .chart-wrap {

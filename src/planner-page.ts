@@ -10,6 +10,7 @@ import { buildLegGpx, computeLeg, downloadBlob } from "./lib/gpx";
 import {
   addRouteLayers,
   createMap,
+  enableMapExpand,
   highlightRegionStages,
 } from "./lib/map-app";
 import { dataUrl } from "./lib/paths";
@@ -148,6 +149,8 @@ async function boot(): Promise<void> {
     center: [10.2, 44.2],
     zoom: 5.4,
   });
+  const plannerShell = document.querySelector<HTMLElement>("#planner-map-wrap");
+  if (plannerShell) enableMapExpand(map, plannerShell);
 
   const onStyleReady = async () => {
     map.resize();
