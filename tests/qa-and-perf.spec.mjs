@@ -42,6 +42,33 @@ function assertServiceWorkerBuildStamp() {
     check("SW stamped with build-id", Boolean(buildId) && sw.includes(buildId), buildId.slice(0, 24));
   }
 
+  // v3.8.3: never bulk-precache landmark JPEGs (starves CSS/JS on mobile SW updates).
+  check("SW does not precache images/hero/", !/images\/hero\//i.test(sw));
+  check("SW does not precache images/stages/", !/images\/stages\//i.test(sw));
+  check(
+    "SW still CacheFirst-caches local images at runtime",
+    /vf-local-images/i.test(sw) && /CacheFirst/i.test(sw),
+  );
+  // Precache list should be a slim shell — no multi-MB landmark photos / data payloads.
+  // Small branding assets under assets/branding/ are allowed.
+  const precacheUrls = [...sw.matchAll(/url:\s*["']([^"']+)["']/g)].map((m) => m[1]);
+  const heavyPrecache = precacheUrls.filter(
+    (u) =>
+      /(?:^|\/)images\//i.test(u) ||
+      /(?:^|\/)data\/.+\.(?:json|geojson|gpx|csv)(?:\?|$)/i.test(u) ||
+      (/\.(?:jpg|jpeg|webp)(?:\?|$)/i.test(u) && !/assets\/branding\//i.test(u)),
+  );
+  check(
+    "SW precache omits images/** and large data files",
+    heavyPrecache.length === 0,
+    heavyPrecache.slice(0, 8).join(" | "),
+  );
+  check(
+    "SW precache entry count is slim (≤40)",
+    precacheUrls.length > 0 && precacheUrls.length <= 40,
+    String(precacheUrls.length),
+  );
+
   const heroDir = join(root, "dist/images/hero");
   const stageDir = join(root, "dist/images/stages");
   check("dist/images/hero present", existsSync(heroDir));
@@ -330,7 +357,7 @@ const PIXEL_PNG = Buffer.from(
 
 async function installRouteGuards(page) {
   // Block SW during QA — install/claim + controllerchange reload spikes CLS
-  // (especially now that the SW precaches ~62 local JPEGs).
+  // (images load on demand via vf-local-images CacheFirst — not SW precache).
   await page.route(/\/sw\.js(\?|$)/i, (route) =>
     route.fulfill({
       status: 404,

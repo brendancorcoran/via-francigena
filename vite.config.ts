@@ -91,6 +91,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // Do NOT precache HTML or mutable JSON — those use NetworkFirst at runtime
         // so a browser refresh always picks up the latest deploy when online.
+        // Do NOT precache images/** (or large data blobs): bulk JPEG downloads on SW
+        // install starve CSS/JS on mobile. Photos use CacheFirst runtime caching instead.
         globPatterns: [
           "assets/*.{js,css}",
           "favicon.svg",
@@ -100,13 +102,13 @@ export default defineConfig({
           "sitemap.xml",
           "build-id.txt",
           "assets/branding/*.{svg,png,webp}",
-          // Self-hosted landmark photos (hero strip + stage heroes)
-          "images/hero/*.jpg",
-          "images/stages/*.jpg",
-          "images/manifest.json",
         ],
         globIgnores: [
           "**/*.map",
+          "images/**",
+          "images/**/*.{jpg,jpeg,png,webp,gif}",
+          "data/**",
+          "data/**/*.{json,geojson,gpx,csv}",
           "assets/map-app-*",
           "assets/maplibre-gl-csp-worker-*",
           "assets/elevation-*",
