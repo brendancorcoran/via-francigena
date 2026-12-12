@@ -337,7 +337,7 @@ function assertSitewidePerfStaticBudgets() {
     );
   }
 
-  // v3.17 Home section order in source HTML.
+  // v3.17.1 Home section order in source HTML.
   const indexSrc = join(root, "index.html");
   if (existsSync(indexSrc)) {
     const html = readFileSync(indexSrc, "utf8");
@@ -345,11 +345,12 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('class="home-hero"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="overview-map"'),
-      html.indexOf('id="how-to-join"') >= 0 ? html.indexOf('id="how-to-join"') : html.indexOf('id="history"'),
       html.indexOf('id="fr-nicholas"'),
+      html.indexOf('class="stats"'),
+      html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → gallery → map → join/history → Fr Nicholas",
+      "index.html section order: hero → gallery → map → Fr Nicholas → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
     );
@@ -2464,26 +2465,21 @@ async function runSuite() {
               const letter = document.querySelector("#fr-nicholas");
               const gallery = document.querySelector(".photo-scroller, #home-gallery");
               const map = document.querySelector("#overview-map");
-              const join = document.querySelector("#how-to-join");
+              const stats = document.querySelector(".stats");
               const history = document.querySelector("#history");
-              if (!hero || !letter || !gallery || !map || !join || !history) return null;
+              if (!hero || !letter || !gallery || !map || !stats || !history) return null;
               const y = (el) => el.getBoundingClientRect().top + window.scrollY;
-              const order = [y(hero), y(gallery), y(map), y(join), y(history), y(letter)];
+              const order = [y(hero), y(gallery), y(map), y(letter), y(stats), y(history)];
               return {
                 orderOk: order.every((n, i) => i === 0 || n > order[i - 1] - 1),
-                letterBelowFold: y(letter) > window.innerHeight,
+                letterUnderMap: y(letter) > y(map) && y(letter) < y(stats),
                 hasFeatured: letter.classList.contains("letter--featured"),
                 tops: order.map((n) => Math.round(n)),
               };
             });
             check(
-              `${label} Fr Nicholas after gallery/map/join/history`,
-              Boolean(letterTop?.orderOk),
-              JSON.stringify(letterTop),
-            );
-            check(
-              `${label} Fr Nicholas below the fold (after pilgrimage info)`,
-              Boolean(letterTop?.letterBelowFold),
+              `${label} Fr Nicholas under map, before stats/history`,
+              Boolean(letterTop?.orderOk && letterTop?.letterUnderMap),
               JSON.stringify(letterTop),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
@@ -2563,31 +2559,29 @@ async function runSuite() {
               `loaded=${loadedOk.length}/${localHeroes.length} sample=${JSON.stringify(localHeroes.slice(0, 2))}`,
             );
 
-            const mapStatsGap = await page.evaluate(() => {
+            const letterGaps = await page.evaluate(() => {
               const map = document.querySelector("#overview-map");
               const stats = document.querySelector(".stats");
-              const regions = document.querySelector(".region-preview");
               const letter = document.querySelector("#fr-nicholas");
-              if (!map || !stats || !regions || !letter) return null;
+              if (!map || !stats || !letter) return null;
               const mr = map.getBoundingClientRect();
               const sr = stats.getBoundingClientRect();
-              const rr = regions.getBoundingClientRect();
               const lr = letter.getBoundingClientRect();
               return {
-                mapToStats: sr.top - mr.bottom,
-                regionsToLetter: lr.top - rr.bottom,
+                mapToLetter: lr.top - mr.bottom,
+                letterToStats: sr.top - lr.bottom,
                 hasRule: getComputedStyle(stats).borderTopWidth !== "0px",
               };
             });
             check(
-              `${label} map/stats gap ≥ 24px`,
-              Boolean(mapStatsGap && mapStatsGap.mapToStats >= 24),
-              JSON.stringify(mapStatsGap),
+              `${label} map/letter gap ≥ 24px`,
+              Boolean(letterGaps && letterGaps.mapToLetter >= 24),
+              JSON.stringify(letterGaps),
             );
             check(
-              `${label} regions/letter gap ≥ 24px`,
-              Boolean(mapStatsGap && mapStatsGap.regionsToLetter >= 24),
-              JSON.stringify(mapStatsGap),
+              `${label} letter/stats gap ≥ 32px`,
+              Boolean(letterGaps && letterGaps.letterToStats >= 32),
+              JSON.stringify(letterGaps),
             );
           }
 
@@ -3176,10 +3170,10 @@ async function runSuite() {
       }
     }
 
-    // v3.17: Home map sits under the image row — protect critical path, then allow
-    // near-top load without requiring a deep scroll.
+    // v3.17.1: Home order is gallery → map → Fr Nicholas → stats → history.
+    // Map still sits under the image row — protect critical path, then allow near-top load.
     {
-      logStep("v3.17 home section order + map after first paint");
+      logStep("v3.17.1 home section order + map after first paint");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3204,19 +3198,15 @@ async function runSuite() {
         await page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS });
 
         const order = await page.evaluate(() => {
-          const ids = [
-            "hero-title",
-            "home-gallery",
-            "overview-map",
-            "how-to-join",
-            "history",
-            "fr-nicholas",
+          const nodes = [
+            { id: "home-hero", el: document.querySelector(".home-hero") },
+            { id: "home-gallery", el: document.getElementById("home-gallery") },
+            { id: "overview-map", el: document.getElementById("overview-map") },
+            { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
+            { id: "stats", el: document.querySelector("section.stats") },
+            { id: "history", el: document.getElementById("history") },
           ];
-          return ids.map((id) => {
-            const el =
-              id === "hero-title"
-                ? document.querySelector(".home-hero")
-                : document.getElementById(id);
+          return nodes.map(({ id, el }) => {
             if (!el) return { id, top: null };
             const r = el.getBoundingClientRect();
             return { id, top: Math.round(r.top + window.scrollY) };
@@ -3224,7 +3214,7 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "v3.17 home vertical order: gallery → map → join → history → Fr Nicholas",
+          "v3.17.1 home vertical order: hero → gallery → map → Fr Nicholas → stats → history",
           tops.every((t) => t != null) &&
             tops[1] > tops[0] &&
             tops[2] > tops[1] &&

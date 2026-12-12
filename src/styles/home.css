@@ -180,9 +180,15 @@
   z-index: 2;
 }
 
-/* Soft separation after the near-top map before pilgrimage info. */
-.home-map-section + .stats {
-  margin-top: clamp(1.5rem, 3.5vw, 2.25rem);
+/* Letter sits directly under the near-top map. */
+.home-map-section + .letter--featured {
+  margin-top: clamp(1.75rem, 4vw, 2.5rem);
+  margin-bottom: 0;
+}
+
+/* Soft separation after the letter before stats / pilgrimage info. */
+.letter--featured + .stats {
+  margin-top: clamp(2rem, 4vw, 2.75rem);
   padding-top: clamp(1.1rem, 2.5vw, 1.5rem);
   border-top: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border, #c9c2b4));
 }
@@ -213,11 +219,6 @@
   margin: 0;
   max-width: 42rem;
   color: var(--color-text-muted, #4f575e);
-}
-
-.region-preview + .letter--featured {
-  margin-top: clamp(1.25rem, 3vw, 2rem);
-  margin-bottom: clamp(2rem, 4vw, 2.75rem);
 }
 
 @media (min-width: 720px) {

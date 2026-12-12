@@ -41,6 +41,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.16 Instant SW + Fast Stages** | `v3.16-instant-sw-and-fast-stages` | `6c66bab` | Precache HTML shells (kill NetworkFirst 2s stall); scroll-only MapLibre on home; per-stage stays JSON (~2–5 KB); ≤100 KB stage heroes; 6s stall + 5s no-scroll + real-SW Slow 4G QA locks. |
 | **v3.16.1 Offline Precache + Stage LCP** | `v3.16.1-offline-precache-and-stage-lcp` | `a71b2a5` | Precache all page JS/CSS (still exclude map-app/worker/images); stage MapLibre waits for hero load; fix stage-01.jpg preload mismatch; offline + LCP regression tests. |
 | **v3.17 Home Section Order** | `v3.17-home-section-order` | `6bbc64f` | Home: hero → image row → map → how-to-join/history/regions → Fr Nicholas letter; map still deferred past first paint; Playwright order + near-top map tests. |
+| **v3.17.1 Fr Nicholas Under Map** | `v3.17.1-fr-nicholas-under-map` | _(pending)_ | Home: Fr Nicholas letter sits directly under the interactive map, before stats / how-to-join / history / regions; QA order assertions updated. |
 
 ## Check out a version
 
@@ -86,6 +87,7 @@ git switch --detach v3.15-fix-sw-and-real-perf-tests
 git switch --detach v3.16-instant-sw-and-fast-stages
 git switch --detach v3.16.1-offline-precache-and-stage-lcp
 git switch --detach v3.17-home-section-order
+git switch --detach v3.17.1-fr-nicholas-under-map
 
 # Return to main
 git switch main
