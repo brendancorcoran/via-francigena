@@ -67,6 +67,8 @@ let stayMarkers: Marker[] = [];
 let staysVisible = false;
 let stayPopup: Popup | null = null;
 let staysLoading: Promise<void> | null = null;
+let activeStayId: string | null = null;
+let staysToggleBtn: HTMLButtonElement | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -322,6 +324,34 @@ function clearStayMarkers(): void {
   stayPopup = null;
 }
 
+function stayPopupHtml(stay: Stay): string {
+  return `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
+           <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
+           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
+             <a href="./stage.html?id=${encodeURIComponent(stay.primary_stage || stay.stage_ids[0] || "")}">Open stage</a>
+             ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
+             ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
+           </div>`;
+}
+
+function openStayPopup(stay: Stay, opts: { fly?: boolean } = {}): void {
+  const { fly = true } = opts;
+  if (stay.lat == null || stay.lon == null) return;
+  activeStayId = stay.id;
+  stayPopup?.remove();
+  stayPopup = new Popup({ offset: 16, maxWidth: "280px" })
+    .setLngLat([stay.lon, stay.lat])
+    .setHTML(stayPopupHtml(stay))
+    .addTo(map);
+  if (fly) {
+    map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
+  }
+  stayMarkers.forEach((m) => {
+    const el = m.getElement();
+    el.classList.toggle("is-active", el.getAttribute("data-stay") === stay.id);
+  });
+}
+
 function renderStayMarkers(): void {
   clearStayMarkers();
   if (!staysVisible || !staysLoaded) return;
@@ -329,25 +359,15 @@ function renderStayMarkers(): void {
     if (stay.lat == null || stay.lon == null) continue;
     const el = document.createElement("button");
     el.type = "button";
-    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}`;
+    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}${
+      activeStayId === stay.id ? " is-active" : ""
+    }`;
+    el.setAttribute("data-stay", stay.id);
     el.setAttribute("aria-label", `${stay.name}, ${categoryLabel(stay.category)}`);
     el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
     el.addEventListener("click", (e) => {
       e.stopPropagation();
-      stayPopup?.remove();
-      stayPopup = new Popup({ offset: 16, maxWidth: "280px" })
-        .setLngLat([stay.lon!, stay.lat!])
-        .setHTML(
-          `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
-           <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
-           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
-             <a href="./stage.html?id=${encodeURIComponent(stay.primary_stage || stay.stage_ids[0] || "")}">Open stage</a>
-             ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
-             ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
-           </div>`,
-        )
-        .addTo(map);
-      map.flyTo({ center: [stay.lon!, stay.lat!], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
+      openStayPopup(stay);
     });
     stayMarkers.push(new Marker({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
   }
@@ -366,6 +386,50 @@ async function ensureStaysLoaded(): Promise<void> {
       });
   }
   await staysLoading;
+}
+
+/** Turn the Accommodations layer on (lazy-loads data) or off. */
+async function setAccommodationsVisible(visible: boolean): Promise<void> {
+  staysVisible = visible;
+  staysToggleBtn?.setAttribute("aria-pressed", visible ? "true" : "false");
+  if (!visible) {
+    clearStayMarkers();
+    activeStayId = null;
+    return;
+  }
+  if (staysToggleBtn) staysToggleBtn.disabled = true;
+  try {
+    await ensureStaysLoaded();
+    renderStayMarkers();
+  } finally {
+    if (staysToggleBtn) staysToggleBtn.disabled = false;
+  }
+}
+
+/**
+ * Deep-link handler for ?stay=<id>: enable Accommodations, focus the pin, open popup.
+ * Optionally highlights the stay's primary stage without fitting the camera to the stage.
+ */
+async function focusStayDeepLink(stayId: string): Promise<boolean> {
+  await setAccommodationsVisible(true);
+  const stay = stays.find((s) => s.id === stayId);
+  if (!stay) return false;
+
+  const stageId = String(stay.primary_stage || stay.stage_ids[0] || "");
+  if (stageId) {
+    const stage = stages.find((s) => String(s.id) === stageId);
+    if (stage) {
+      activeId = stageId;
+      progressive?.setForceDetail(true);
+      highlightStageLine(map, activeId);
+      renderList();
+      renderRouteBreadcrumb();
+    }
+  }
+
+  if (stay.lat == null || stay.lon == null) return true;
+  openStayPopup(stay, { fly: true });
+  return true;
 }
 
 async function reapplyLayers(): Promise<void> {
@@ -417,6 +481,10 @@ function wireRegionLinks(): void {
       if (url.origin !== location.origin) return;
       if (!/\/route\.html$/i.test(url.pathname)) return;
 
+      // Stay/stage deep links need a full navigation (or dedicated handlers) — don't
+      // soft-nav them as a bare region clear.
+      if (url.searchParams.has("stay") || url.searchParams.has("id")) return;
+
       const region = url.searchParams.get("region");
       // Same-page route.html navigation → soft switch (or clear).
       e.preventDefault();
@@ -448,23 +516,9 @@ async function boot(): Promise<void> {
   enableLocate(map, document.querySelector("#locate-me")!);
   wireRegionLinks();
 
-  const staysToggle = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
-  staysToggle.addEventListener("click", () => {
-    void (async () => {
-      staysVisible = !staysVisible;
-      staysToggle.setAttribute("aria-pressed", staysVisible ? "true" : "false");
-      if (!staysVisible) {
-        clearStayMarkers();
-        return;
-      }
-      staysToggle.disabled = true;
-      try {
-        await ensureStaysLoaded();
-        renderStayMarkers();
-      } finally {
-        staysToggle.disabled = false;
-      }
-    })();
+  staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
+  staysToggleBtn.addEventListener("click", () => {
+    void setAccommodationsVisible(!staysVisible);
   });
 
   map.on("load", async () => {
@@ -487,14 +541,25 @@ async function boot(): Promise<void> {
     const params = new URLSearchParams(location.search);
     const region = params.get("region");
     const focus = params.get("id");
-    if (region && REGIONS.some((r) => r.id === region)) {
-      applyRegion(region, { updateUrl: false, animate: true });
-    } else if (overviewFc) {
-      fitToCollection(map, overviewFc, 48, true);
-    }
-    if (focus) {
-      const stage = stages.find((s) => String(s.id) === focus);
-      if (stage) void selectStage(stage, true);
+    const stayFocus = params.get("stay");
+
+    if (stayFocus) {
+      // Accommodation deep link: turn Accommodations on and focus the pin.
+      // Skip overview/stage camera so the stay flyTo wins.
+      if (region && REGIONS.some((r) => r.id === region)) {
+        applyRegion(region, { updateUrl: false, animate: false });
+      }
+      await focusStayDeepLink(stayFocus);
+    } else {
+      if (region && REGIONS.some((r) => r.id === region)) {
+        applyRegion(region, { updateUrl: false, animate: true });
+      } else if (overviewFc) {
+        fitToCollection(map, overviewFc, 48, true);
+      }
+      if (focus) {
+        const stage = stages.find((s) => String(s.id) === focus);
+        if (stage) void selectStage(stage, true);
+      }
     }
   });
 

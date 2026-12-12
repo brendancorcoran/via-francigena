@@ -253,7 +253,9 @@ function actionButtons(stay: Stay): string {
     }
   }
 
-  bits.push(`<button type="button" class="btn btn-ghost stay-show-map" data-stay="${escapeHtml(stay.id)}">Show on map →</button>`);
+  bits.push(
+    `<a class="btn btn-ghost stay-show-map" href="./route.html?stay=${encodeURIComponent(stay.id)}">Show on map →</a>`,
+  );
   return bits.join("");
 }
 
@@ -478,10 +480,6 @@ async function boot(): Promise<void> {
       card.addEventListener("click", activate);
       card.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") activate(e);
-      });
-      card.querySelector(".stay-show-map")?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        focusStay(stay);
       });
     });
   }
