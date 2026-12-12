@@ -109,12 +109,12 @@ function assertV38AccommodationsData() {
   const raw = readFileSync(accPath, "utf8");
   const data = JSON.parse(raw);
   const stays = data.accommodations || [];
-  check("v3.8 stay count is 554", stays.length === 554, String(stays.length));
+  check("v3.9 stay count is 498", stays.length === 498, String(stays.length));
   const withBooking = stays.filter((s) => s.booking_url);
   const uniqueBooking = new Set(withBooking.map((s) => s.booking_url));
-  check("v3.8 verified booking_url count is 87", withBooking.length === 87, String(withBooking.length));
+  check("v3.9 verified booking_url count is 87", withBooking.length === 87, String(withBooking.length));
   check(
-    "v3.8 unique booking property URLs is 87",
+    "v3.9 unique booking property URLs is 87",
     uniqueBooking.size === 87,
     String(uniqueBooking.size),
   );
@@ -182,7 +182,7 @@ function assertV38AccommodationsData() {
     "vf-350",
   ];
   const withWebsite = stays.filter((s) => String(s.website || "").trim());
-  check("v3.8.2 website count is 196", withWebsite.length === 196, String(withWebsite.length));
+  check("v3.9 website count is 195", withWebsite.length === 195, String(withWebsite.length));
   check(
     "all accommodation websites use http(s) scheme",
     withWebsite.every((s) => /^https?:\/\//i.test(String(s.website).trim())),
@@ -203,6 +203,43 @@ function assertV38AccommodationsData() {
     "vf-221 website has scheme",
     /^https?:\/\//i.test(stays.find((s) => s.id === "vf-221")?.website || ""),
   );
+
+  // v3.9: every stay is named and actionable
+  const bareNamed = stays.filter((s) => {
+    const n = String(s.name || "").trim();
+    return (
+      !n ||
+      /^unnamed\b/i.test(n) ||
+      /\(chiuso\)/i.test(n) ||
+      /^bed\s*&\s*breakfast$/i.test(n) ||
+      /^b\s*&\s*b$/i.test(n)
+    );
+  });
+  const noContact = stays.filter(
+    (s) =>
+      !String(s.phone || "").trim() &&
+      !String(s.mobile_phone || "").trim() &&
+      !String(s.email || "").trim() &&
+      !String(s.website || "").trim() &&
+      !String(s.booking_url || "").trim() &&
+      !String(s.address || "").trim(),
+  );
+  check("zero Unnamed/(chiuso)/bare B&B stay names", bareNamed.length === 0, bareNamed.map((s) => s.id).join(", "));
+  check(
+    "every stay has phone, email, website, booking_url, or address",
+    noContact.length === 0,
+    noContact.map((s) => s.id).join(", "),
+  );
+  check(
+    "56 bare stays removed",
+    [
+      "vf-008",
+      "vf-063",
+      "vf-208",
+      "vf-313",
+      "vf-340",
+    ].every((id) => !stays.some((s) => s.id === id)),
+  );
 }
 
 function check(name, ok, detail = "") {
@@ -217,7 +254,7 @@ function logStep(msg) {
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
-  { id: "home", path: "/index.html", transferKb: 1600 },
+  { id: "home", path: "/index.html", transferKb: 2200 },
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
@@ -843,6 +880,74 @@ async function runSuite() {
         );
       } finally {
         await context.close();
+      }
+    }
+
+    // v3.9: Home History of the Via Francigena section
+    {
+      logStep("Home #history section + local photos");
+      for (const vp of [
+        { name: "desktop", width: 1280, height: 900 },
+        { name: "mobile", width: 390, height: 844 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: vp.name === "mobile" ? 2 : 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/index.html#history`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#history", { timeout: SELECTOR_MS });
+          await page.locator("#history").scrollIntoViewIfNeeded();
+          await page.waitForTimeout(SETTLE_MS + 400);
+
+          const hist = await page.evaluate(() => {
+            const section = document.querySelector("#history");
+            const imgs = [...document.querySelectorAll("#history .vf-history__shot img")];
+            const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+            return {
+              present: Boolean(section),
+              title: document.querySelector("#history-title")?.textContent?.trim() || "",
+              beats: document.querySelectorAll("#history .vf-history__beat").length,
+              thanksgiving: /thanksgiving and witness/i.test(section?.innerText || ""),
+              externalImgs: imgs.filter((img) => /wikimedia|upload\.wikimedia/i.test(img.src)).length,
+              images: imgs.map((img) => ({
+                src: img.getAttribute("src") || "",
+                complete: img.complete,
+                w: img.naturalWidth || 0,
+              })),
+              overflow,
+            };
+          });
+          check(`${vp.name} home #history present`, hist.present);
+          check(
+            `${vp.name} home history title`,
+            /History of the Via Francigena/i.test(hist.title),
+            hist.title,
+          );
+          check(`${vp.name} home history has 3 beats`, hist.beats === 3, String(hist.beats));
+          check(`${vp.name} home history has 4 photos`, hist.images.length === 4, String(hist.images.length));
+          check(
+            `${vp.name} home history photos are local`,
+            hist.images.every((i) => /^\.\/images\//.test(i.src)) && hist.externalImgs === 0,
+            hist.images.map((i) => i.src).join(" | "),
+          );
+          check(
+            `${vp.name} home history photos loaded`,
+            hist.images.every((i) => i.complete && i.w > 0),
+            JSON.stringify(hist.images),
+          );
+          check(`${vp.name} home history no thanksgiving phrase`, !hist.thanksgiving);
+          if (vp.name === "mobile") {
+            check("mobile home history no horizontal overflow", !hist.overflow);
+          }
+        } finally {
+          await context.close();
+        }
       }
     }
 

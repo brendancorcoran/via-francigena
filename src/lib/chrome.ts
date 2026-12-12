@@ -242,6 +242,7 @@ export function footerHTML(): string {
           </summary>
           <ul>
             <li><a href="./index.html#letter-title">Fr Nicholas’s Letter</a></li>
+            <li><a href="./index.html#history">History of the Via Francigena</a></li>
             <li><a href="./route.html">Rest Days</a></li>
             <li><a href="./join.html">Practical Notes</a></li>
             <li><a href="./credits.html">Photo Credits</a></li>

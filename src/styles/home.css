@@ -377,6 +377,131 @@
   }
 }
 
+/* —— History of the Via Francigena —— */
+.vf-history {
+  position: relative;
+  margin: 0 0 3.25rem;
+  padding: clamp(2.25rem, 5vw, 3.5rem) 0;
+  background:
+    radial-gradient(ellipse 80% 55% at 12% 0%, rgba(199, 173, 115, 0.16), transparent 55%),
+    linear-gradient(180deg, #f7f1e6 0%, #efe6d8 48%, #f7f1e6 100%);
+  border-block: 1px solid rgba(199, 173, 115, 0.35);
+}
+
+.vf-history__inner {
+  width: min(100% - 2rem, var(--max));
+  margin: 0 auto;
+}
+
+.vf-history__kicker {
+  margin: 0 0 0.55rem;
+  font: 700 0.72rem/1.35 var(--font-body);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-accent-dark);
+}
+
+.vf-history h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.65rem, 4.2vw, 2.35rem);
+  line-height: 1.15;
+  color: var(--color-primary);
+  max-width: 18ch;
+}
+
+.vf-history__lede {
+  margin: 0 0 1.75rem;
+  max-width: 52ch;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.vf-history__beats {
+  display: grid;
+  gap: 1.35rem;
+  margin: 0 0 2rem;
+}
+
+@media (min-width: 900px) {
+  .vf-history__beats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem 1.75rem;
+  }
+}
+
+.vf-history__beat {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.vf-history__year {
+  margin: 0 0 0.35rem;
+  font: 700 0.7rem/1.3 var(--font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent-dark);
+}
+
+.vf-history__beat h3 {
+  margin: 0 0 0.55rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  color: var(--color-primary);
+}
+
+.vf-history__beat p {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.62;
+  color: var(--ink);
+}
+
+.vf-history__gallery {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .vf-history__gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.15rem 1.25rem;
+  }
+}
+
+.vf-history__shot {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.vf-history__shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 10px 28px rgba(6, 32, 56, 0.12);
+  background: rgba(6, 32, 56, 0.06);
+}
+
+.vf-history__shot figcaption {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+  max-width: 42ch;
+}
+
 .region-preview {
   width: min(100% - 2rem, var(--max));
   margin: 0 auto 3rem;
