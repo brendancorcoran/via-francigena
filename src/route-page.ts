@@ -86,6 +86,7 @@ function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
 
 function renderRouteBreadcrumb(): void {
   const host = document.querySelector("#route-breadcrumb");
+  const sub = document.querySelector("#route-splash-sub");
   if (!host) return;
   const items: Crumb[] = [
     { label: "Home", href: "./index.html" },
@@ -94,6 +95,11 @@ function renderRouteBreadcrumb(): void {
   if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
     if (region) items.push({ label: region.name });
+    if (sub && region) {
+      sub.textContent = `${region.name} — stages in this chapter of the road.`;
+    }
+  } else if (sub) {
+    sub.textContent = "Fifty walking stages and ten rest days across eight chapters of the road.";
   }
   host.innerHTML = breadcrumbHTML(items);
   host.querySelectorAll("a[href='./route.html']").forEach((a) => {

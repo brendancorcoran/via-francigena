@@ -1,33 +1,5 @@
 .credits-page {
-  padding: 0.5rem 0 3rem;
-}
-
-.credits-hero {
-  padding: 1.25rem 0 1rem;
-  max-width: 42rem;
-}
-
-.credits-hero .kicker {
-  font: var(--font-eyebrow);
-  letter-spacing: var(--letter-eyebrow);
-  text-transform: uppercase;
-  color: var(--color-accent-dark);
-  border-bottom: var(--rule);
-  display: inline-block;
-  padding-bottom: 0.3rem;
-  margin-bottom: 0.65rem;
-}
-
-.credits-hero h1 {
-  margin: 0 0 0.65rem;
-  font-size: clamp(1.7rem, 5vw, 2.5rem);
-}
-
-.credits-hero .lede {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 1.02rem;
-  line-height: 1.55;
+  padding: 1.25rem 0 3rem;
 }
 
 .credits-summary {

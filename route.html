@@ -21,13 +21,18 @@
   </head>
   <body class="map-page">
     <div id="app-chrome-header"></div>
-    <div class="page-wayfind page-wayfind--reserve">
-      <div class="page-wayfind__inner">
-        <div id="route-breadcrumb"></div>
+    <section class="page-splash page-splash--compact" aria-labelledby="route-splash-title">
+      <div class="hero-watermark" aria-hidden="true">
+        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" />
       </div>
-    </div>
+      <div class="page-splash__inner">
+        <div id="route-breadcrumb"></div>
+        <p class="eyebrow">Aigle to Rome · 2027</p>
+        <h1 id="route-splash-title">The Route — Aigle to Rome</h1>
+        <p class="splash-sub" id="route-splash-sub">Fifty walking stages and ten rest days across eight chapters of the road.</p>
+      </div>
+    </section>
     <main id="main" class="map-shell">
-      <h1 class="sr-only">Route map — Via Francigena 2027</h1>
       <div class="map-layout" id="map-layout">
         <div class="map-canvas-wrap">
           <div id="map" role="region" aria-label="Interactive Via Francigena pilgrimage map"></div>

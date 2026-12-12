@@ -15,6 +15,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.4 Performance & QA Suite** | `v3.4-performance-and-qa-suite` | `085bb1e` | Decouple MapLibre from content, parallel fetches, region/stage-first map fit, lazy gallery/home map/stays, trimmed SW precache, hide empty notes, mobile stage switcher fix, Playwright QA + perf budgets in CI. |
 | **v3.4.1 Photo Credits Page** | `v3.4.1-photo-credits-page` | `5bf26c1` | Move Wikimedia photo author/licence lines off Home/Stage overlays onto a dedicated Photo Credits page linked from the footer. |
 | **v3.4.2 CI QA Hang Fix** | `v3.4.2-ci-qa-fix` | `b92c5e4` | Fix GitHub Actions hang: always `process.exit`, Node static server (no vite preview keep-alive), stub external tiles/fonts/images, job `timeout-minutes: 10`, drop redundant QA from deploy workflow. |
+| **v3.5 SW Refresh · Splash · Fr Nicholas** | `v3.5-sw-refresh-splash-fr-nicholas` | _(pending)_ | Network-first SW for HTML/JSON with build-stamped cache + skipWaiting; dark teal/navy top splash on every sub-page; Fr Nicholas letter elevated under Home hero. |
 
 ## Check out a version
 
@@ -34,6 +35,7 @@ git switch --detach v3.3-navigation-breadcrumbs
 git switch --detach v3.4-performance-and-qa-suite
 git switch --detach v3.4.1-photo-credits-page
 git switch --detach v3.4.2-ci-qa-fix
+git switch --detach v3.5-sw-refresh-splash-fr-nicholas
 
 # Return to main
 git switch main

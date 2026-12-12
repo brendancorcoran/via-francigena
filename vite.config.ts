@@ -2,13 +2,16 @@ import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
 /** GitHub Pages project site uses /via-francigena/; local preview keeps relative ./ */
 const base = process.env.VF_BASE || "./";
+
+/** Unique per build so browsers always see a changed SW / precache revision. */
+const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 function injectCreditsFragment(): Plugin {
   const ensureFragment = () => {
@@ -22,6 +25,7 @@ function injectCreditsFragment(): Plugin {
     name: "inject-credits-fragment",
     buildStart() {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
+      writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
     },
     transformIndexHtml: {
       order: "pre",
@@ -35,6 +39,9 @@ function injectCreditsFragment(): Plugin {
 
 export default defineConfig({
   base,
+  define: {
+    __VF_BUILD_ID__: JSON.stringify(BUILD_ID),
+  },
   build: {
     rollupOptions: {
       input: {
@@ -55,16 +62,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: false,
-      includeAssets: [
-        "favicon.svg",
-        "robots.txt",
-        "sitemap.xml",
-        "og-image.svg",
-        "data/stages.json",
-        "data/stage-images-bundle.json",
-        "data/accommodations.json",
-        "data/geojson/stages-overview.geojson",
-      ],
+      includeAssets: ["favicon.svg", "robots.txt", "sitemap.xml", "og-image.svg", "build-id.txt"],
       manifest: {
         name: "Via Francigena 2027 — Aigle to Rome",
         short_name: "Via Francigena",
@@ -86,19 +84,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App shell + core data only — MapLibre/elevation/stage GeoJSON/GPX cache at runtime.
+        // Force a new SW file every deploy.
+        additionalManifestEntries: [{ url: "build-id.txt", revision: BUILD_ID }],
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        // Do NOT precache HTML or mutable JSON — those use NetworkFirst at runtime
+        // so a browser refresh always picks up the latest deploy when online.
         globPatterns: [
-          "*.html",
           "assets/*.{js,css}",
           "favicon.svg",
           "manifest.webmanifest",
           "og-image.svg",
           "robots.txt",
           "sitemap.xml",
-          "data/stages.json",
-          "data/stage-images-bundle.json",
-          "data/accommodations.json",
-          "data/geojson/stages-overview.geojson",
+          "build-id.txt",
           "assets/branding/*.{svg,png,webp}",
         ],
         globIgnores: [
@@ -118,11 +118,45 @@ export default defineConfig({
         navigateFallback: null,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.includes("/data/"),
-            handler: "CacheFirst",
+            // Fresh HTML on every navigation when online; cache only as offline fallback.
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "vf-html",
+              networkTimeoutSeconds: 4,
+              fetchOptions: { cache: "no-cache" },
+              expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            },
+          },
+          {
+            urlPattern: ({ url }) => /\.html(\?|$)/i.test(url.pathname),
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "vf-html",
+              networkTimeoutSeconds: 4,
+              fetchOptions: { cache: "no-cache" },
+              expiration: { maxEntries: 24, maxAgeSeconds: 60 * 60 * 24 * 7 },
+            },
+          },
+          {
+            // Mutable JSON / GeoJSON data — network-first with offline fallback.
+            urlPattern: ({ url }) =>
+              url.pathname.includes("/data/") && /\.(json|geojson)(\?|$)/i.test(url.pathname),
+            handler: "NetworkFirst",
             options: {
               cacheName: "vf-route-data",
-              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              networkTimeoutSeconds: 5,
+              fetchOptions: { cache: "no-cache" },
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.includes("/data/") && /\.(gpx|csv)(\?|$)/i.test(url.pathname),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "vf-route-files",
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 90 },
             },
           },
           {

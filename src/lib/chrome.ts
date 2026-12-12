@@ -81,12 +81,35 @@ export function initChrome(current: PageId): void {
     });
   }
 
-  if ("serviceWorker" in navigator) {
-    const resolved = new URL("./sw.js", location.href).href;
-    navigator.serviceWorker.register(resolved).catch(() => {
+  registerServiceWorker();
+}
+
+/** Fresh deploys: updateViaCache none + controllerchange reload (once). */
+function registerServiceWorker(): void {
+  if (!("serviceWorker" in navigator)) return;
+
+  const resolved = new URL("./sw.js", location.href).href;
+  let refreshing = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
+
+  void navigator.serviceWorker
+    .register(resolved, { updateViaCache: "none" })
+    .then((reg) => {
+      void reg.update();
+      // Periodic check while the tab stays open.
+      window.setInterval(() => void reg.update(), 60 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") void reg.update();
+      });
+    })
+    .catch(() => {
       /* preview / offline */
     });
-  }
 }
 
 export function headerHTML(): string {

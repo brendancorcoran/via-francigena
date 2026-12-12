@@ -144,7 +144,7 @@ function renderWayfind(stages: Stage[], stage: Stage): void {
       if (id) location.href = `./stage.html?id=${encodeURIComponent(id)}`;
     });
   }
-  if (strip) strip.hidden = false;
+  if (strip) strip.removeAttribute("hidden");
 }
 
 function renderPager(stages: Stage[], stage: Stage): void {

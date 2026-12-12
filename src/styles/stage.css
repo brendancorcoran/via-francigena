@@ -10,25 +10,54 @@
   visibility: hidden;
 }
 
-.stage-hero {
-  padding: 1.25rem 0 0.75rem;
-  min-height: 8.5rem;
+.page-splash--stage {
+  min-height: 15.5rem;
 }
 
-.stage-hero .kicker {
+.page-splash .stage-hero {
+  padding: 0;
+  min-height: 5.5rem;
+}
+
+.page-splash .stage-hero .kicker,
+.page-splash #stage-date {
+  min-height: 1.35rem;
+}
+
+.page-splash #stage-subtitle {
+  min-height: 1.45rem;
+}
+
+.page-splash .stage-facts {
+  min-height: 2.75rem;
+}
+
+.page-splash .wayfind {
+  min-height: 2.85rem;
+}
+
+.page-splash .stage-hero .kicker {
   font: var(--font-eyebrow);
   letter-spacing: var(--letter-eyebrow);
   text-transform: uppercase;
-  color: var(--color-accent-dark);
-  border-bottom: var(--rule);
+  color: var(--color-accent);
+  border-bottom: 1px solid rgba(199, 173, 115, 0.45);
   display: inline-block;
   padding-bottom: 0.3rem;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.55rem;
 }
 
-.stage-hero h1 {
-  margin: 0 0 0.4rem;
-  font-size: clamp(1.55rem, 5vw, 2.35rem);
+.page-splash .stage-hero h1 {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.45rem, 4.5vw, 2.2rem);
+  color: #fffaf0;
+}
+
+@media (max-width: 639px) {
+  .page-splash--stage {
+    min-height: 16.25rem;
+    padding-bottom: 1rem;
+  }
 }
 
 .stage-facts {

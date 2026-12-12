@@ -1,0 +1,160 @@
+/* Shared dark navy/teal page splash — matches Home hero language */
+
+.page-splash {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(125deg, rgba(8, 19, 29, 0.98) 0%, rgba(6, 32, 56, 0.95) 55%, rgba(8, 19, 29, 0.97) 100%);
+  color: var(--hero-cream, #faf7f0);
+  padding: clamp(0.85rem, 2.5vw, 1.35rem) 0 clamp(1.1rem, 3vw, 1.65rem);
+  border-bottom: 1px solid rgba(199, 173, 115, 0.35);
+  min-height: 7.5rem;
+}
+
+.page-splash--compact {
+  min-height: 7.75rem;
+  padding-bottom: clamp(0.9rem, 2.2vw, 1.25rem);
+}
+
+.page-splash--compact .splash-sub {
+  min-height: 2.6em;
+}
+
+.page-splash .hero-watermark {
+  position: absolute;
+  right: -2%;
+  top: 40%;
+  transform: translateY(-50%);
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.page-splash .hero-watermark img {
+  width: min(42vw, 220px);
+  height: auto;
+  display: block;
+}
+
+.page-splash__inner {
+  position: relative;
+  z-index: 1;
+  width: min(100% - 2rem, var(--max));
+  margin-inline: auto;
+  max-width: 100%;
+}
+
+.page-splash .breadcrumbs {
+  margin-bottom: 0.55rem;
+}
+
+.page-splash .breadcrumbs__list {
+  color: rgba(250, 247, 240, 0.55);
+}
+
+.page-splash .breadcrumbs__item a {
+  color: var(--color-accent) !important;
+}
+
+.page-splash .breadcrumbs__item a:hover {
+  color: #fffaf0 !important;
+}
+
+.page-splash .breadcrumbs__item [aria-current="page"] {
+  color: #fffaf0;
+}
+
+.page-splash .breadcrumbs__sep {
+  color: rgba(199, 173, 115, 0.45);
+}
+
+.page-splash .eyebrow,
+.page-splash .kicker {
+  color: var(--color-accent) !important;
+  border-bottom-color: rgba(199, 173, 115, 0.45) !important;
+  margin: 0 0 0.55rem;
+}
+
+.page-splash h1 {
+  margin: 0 0 0.4rem;
+  color: #fffaf0;
+  font-size: clamp(1.55rem, 4.5vw, 2.35rem);
+  font-weight: 400;
+  max-width: 22ch;
+}
+
+.page-splash .lede,
+.page-splash .splash-sub {
+  margin: 0;
+  color: var(--hero-muted, rgba(250, 247, 240, 0.78));
+  font-size: clamp(0.95rem, 2vw, 1.08rem);
+  max-width: 40rem;
+  line-height: 1.45;
+}
+
+.page-splash .splash-sub a {
+  color: var(--color-accent) !important;
+}
+
+/* Stage splash extras */
+.page-splash .stage-facts {
+  margin-top: 0.75rem;
+}
+
+.page-splash .fact {
+  background: rgba(250, 247, 240, 0.08);
+  border-color: rgba(199, 173, 115, 0.35);
+  color: rgba(250, 247, 240, 0.9);
+}
+
+.page-splash .fact strong {
+  color: #fffaf0;
+}
+
+.page-splash .wayfind {
+  margin-top: 0.75rem;
+}
+
+.page-splash .wayfind__prev,
+.page-splash .wayfind__next,
+.page-splash .wayfind__jump {
+  background: rgba(8, 19, 29, 0.55);
+  border-color: rgba(199, 173, 115, 0.45);
+  color: #fffaf0 !important;
+}
+
+.page-splash .wayfind__prev:hover,
+.page-splash .wayfind__next:hover {
+  border-color: var(--color-accent);
+  background: rgba(6, 32, 56, 0.85);
+}
+
+.page-splash .wayfind__jump {
+  color: #fffaf0;
+}
+
+.page-splash .wayfind__jump option {
+  color: #062038;
+  background: #fffaf0;
+}
+
+.page-splash .wayfind__prev.is-disabled,
+.page-splash .wayfind__next.is-disabled {
+  opacity: 0.45;
+  color: rgba(250, 247, 240, 0.55) !important;
+  border-color: rgba(199, 173, 115, 0.25);
+}
+
+@media (max-width: 639px) {
+  .page-splash {
+    min-height: 6.5rem;
+  }
+
+  .page-splash--compact {
+    min-height: 8.25rem;
+  }
+
+  .page-splash .hero-watermark {
+    opacity: 0.08;
+  }
+}
