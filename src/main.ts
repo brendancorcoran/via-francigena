@@ -61,20 +61,47 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
     if (started) return;
     started = true;
     const mapApp = await import("./lib/map-app");
+    const isMobile = window.matchMedia("(max-width: 639px)").matches;
     const map = mapApp.createMap(host, "editorial", {
-      center: [10.2, 44.2],
-      zoom: 5.3,
+      // Wide Western/Central Europe context — route sits mid-frame.
+      center: [9.5, 44.5],
+      zoom: isMobile ? 3.8 : 4.1,
     });
     const onReady = async () => {
       map.resize();
-      const fc = await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
-      mapApp.fitToCollection(map, fc, 28, false);
+      await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
+      // Prefer fixed European bounds over fitting the route tightly.
+      map.fitBounds(
+        [
+          [-3.5, 38.0],
+          [20.5, 50.8],
+        ],
+        {
+          // Extra bottom padding on mobile keeps Rome clear of the attribution chip.
+          padding: isMobile
+            ? { top: 28, bottom: 36, left: 16, right: 16 }
+            : { top: 28, bottom: 28, left: 28, right: 28 },
+          duration: 0,
+          maxZoom: isMobile ? 4.05 : 4.25,
+        },
+      );
       const { resolveMilestones } = await import("./lib/milestones");
-      resolveMilestones(stages).forEach((m) => {
-        mapApp.createMilestoneMarker(m.label, m.lat, m.lon, () => {
-          location.href = `./route.html?id=${encodeURIComponent(m.stageId)}`;
-        }).addTo(map);
-      });
+      // Home overview: only the start (Aigle) and finish (Rome) towns.
+      const endpoints = resolveMilestones(stages).filter((m) => m.id === "aigle" || m.id === "rome");
+      for (const m of endpoints) {
+        const placement = m.id === "aigle" ? "start" : "end";
+        mapApp
+          .createMilestoneMarker(
+            m.label,
+            m.lat,
+            m.lon,
+            () => {
+              location.href = `./route.html?id=${encodeURIComponent(m.stageId)}`;
+            },
+            placement,
+          )
+          .addTo(map);
+      }
     };
     if (map.isStyleLoaded()) void onReady();
     else map.once("style.load", () => void onReady());

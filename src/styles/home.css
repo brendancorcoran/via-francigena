@@ -98,14 +98,64 @@
   }
 
   .hero-map {
-    height: 148px;
-    min-height: 148px;
+    height: 210px;
+    min-height: 210px;
   }
 }
 
 .hero-map #home-map {
   position: absolute;
   inset: 0;
+}
+
+/* Home overview pins: label beside the pin, never stacked on the route.
+   Keep position:absolute — MapLibre applies that class to this same element. */
+.hero-map .vf-milestone--home {
+  position: absolute;
+  display: block;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.hero-map .vf-milestone--home .vf-milestone__dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+}
+
+.hero-map .vf-milestone--home .vf-milestone__label {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.hero-map .vf-milestone--start .vf-milestone__label {
+  right: calc(50% + 18px);
+  bottom: calc(50% + 16px);
+  left: auto;
+  top: auto;
+}
+
+.hero-map .vf-milestone--end .vf-milestone__label {
+  left: calc(50% + 18px);
+  top: calc(50% + 16px);
+  right: auto;
+  bottom: auto;
+}
+
+@media (max-width: 639px) {
+  /* Keep Rome's pill above-right (clear of the attribution chip). */
+  .hero-map .vf-milestone--end .vf-milestone__label {
+    top: auto;
+    bottom: calc(50% + 16px);
+    left: calc(50% + 18px);
+  }
 }
 
 .stats {

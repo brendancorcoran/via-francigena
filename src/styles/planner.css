@@ -115,6 +115,14 @@
   max-width: 100%;
 }
 
+@media (max-width: 639px) {
+  .planner-map {
+    /* Fixed px height avoids 70vh + late CSS CLS spikes on mobile. */
+    height: 320px;
+    min-height: 320px;
+  }
+}
+
 @media (min-width: 960px) {
   .planner-map {
     position: sticky;

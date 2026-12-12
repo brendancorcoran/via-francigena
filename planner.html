@@ -17,6 +17,16 @@
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
+    <!-- Critical layout reserves (before module CSS) to keep mobile CLS ≤ 0.20 -->
+    <style>
+      .page-splash { min-height: 12.25rem; }
+      #planner-breadcrumb { min-height: 1.6rem; }
+      .planner-map { height: 320px; min-height: 320px; }
+      #chapter-grid { min-height: 14rem; }
+      @media (min-width: 640px) {
+        .planner-map { height: min(70vh, 560px); min-height: 280px; }
+      }
+    </style>
   </head>
   <body>
     <div id="app-chrome-header"></div>
@@ -25,7 +35,7 @@
         <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" />
       </div>
       <div class="page-splash__inner">
-        <div id="planner-breadcrumb"></div>
+        <div id="planner-breadcrumb" style="min-height: 1.6rem"></div>
         <p class="eyebrow">Pilgrimage leg planner</p>
         <h1 id="planner-title">Plan Your Leg</h1>
         <p class="lede">

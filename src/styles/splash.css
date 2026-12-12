@@ -12,12 +12,16 @@
 }
 
 .page-splash--compact {
-  min-height: 7.75rem;
+  min-height: 10.75rem;
   padding-bottom: clamp(0.9rem, 2.2vw, 1.25rem);
 }
 
+#route-breadcrumb {
+  min-height: 2.6rem;
+}
+
 .page-splash--compact .splash-sub {
-  min-height: 2.6em;
+  min-height: 2.9em;
 }
 
 .page-splash .hero-watermark {
@@ -151,7 +155,11 @@
   }
 
   .page-splash--compact {
-    min-height: 8.25rem;
+    min-height: 11.5rem;
+  }
+
+  #route-breadcrumb {
+    min-height: 3.1rem;
   }
 
   .page-splash .hero-watermark {

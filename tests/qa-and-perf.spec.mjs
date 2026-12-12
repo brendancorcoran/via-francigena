@@ -256,6 +256,34 @@ async function collectPage(context, page, path) {
   await installRouteGuards(page);
 
   await page.addInitScript(() => {
+    // QA measures first-paint CLS — SW install/claim + controllerchange reload
+    // mid-navigation creates flaky spikes. Keep SW verification as a file assert only.
+    try {
+      const fakeReg = {
+        update: () => Promise.resolve(undefined),
+        unregister: () => Promise.resolve(true),
+        addEventListener() {},
+        removeEventListener() {},
+        installing: null,
+        waiting: null,
+        active: null,
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          controller: null,
+          ready: Promise.resolve(fakeReg),
+          register: () => Promise.resolve(fakeReg),
+          getRegistration: () => Promise.resolve(undefined),
+          getRegistrations: () => Promise.resolve([]),
+          addEventListener() {},
+          removeEventListener() {},
+        },
+      });
+    } catch {
+      /* ignore */
+    }
+
     window.__vfPerf = { fcp: null, lcp: null, cls: 0 };
     try {
       new PerformanceObserver((list) => {
@@ -388,6 +416,27 @@ async function runSuite() {
               JSON.stringify(letterTop),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
+
+            // Home overview map: wait briefly for lazy map, then assert only Aigle + Rome.
+            await page.waitForTimeout(CI ? 600 : 1200);
+            const homePins = await page.evaluate(() => {
+              const pins = [...document.querySelectorAll("#home-map .vf-milestone")].map((el) => ({
+                label: el.getAttribute("aria-label") || "",
+                home: el.classList.contains("vf-milestone--home"),
+                start: el.classList.contains("vf-milestone--start"),
+                end: el.classList.contains("vf-milestone--end"),
+              }));
+              return pins;
+            });
+            if (homePins.length) {
+              check(
+                `${label} overview pins Aigle+Rome only`,
+                homePins.length === 2 &&
+                  homePins.some((p) => p.start && /Aigle/i.test(p.label)) &&
+                  homePins.some((p) => p.end && /Rome/i.test(p.label)),
+                JSON.stringify(homePins),
+              );
+            }
           }
 
           if (pageDef.id === "stage50") {

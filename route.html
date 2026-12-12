@@ -18,6 +18,21 @@
     <link rel="preload" href="./data/geojson/stages-overview.geojson" as="fetch" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&display=swap" rel="stylesheet" />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet" />
+    <!-- Critical layout reserves before module CSS (must match map.css mobile rules). -->
+    <style>
+      .page-splash--compact { min-height: 10.75rem; }
+      #route-breadcrumb { min-height: 2.6rem; }
+      .map-canvas-wrap { height: clamp(280px, 42vh, 400px); }
+      #stage-list { min-height: 14rem; }
+      @media (max-width: 639px) {
+        .page-splash--compact { min-height: 11.5rem; }
+        #route-breadcrumb { min-height: 3.1rem; }
+        .page-splash--compact .splash-sub { min-height: 2.9em; }
+      }
+      @media (max-width: 959px) {
+        .map-layout { height: auto; }
+      }
+    </style>
   </head>
   <body class="map-page">
     <div id="app-chrome-header"></div>
@@ -26,7 +41,7 @@
         <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" />
       </div>
       <div class="page-splash__inner">
-        <div id="route-breadcrumb"></div>
+        <div id="route-breadcrumb" style="min-height: 2.6rem"></div>
         <p class="eyebrow">Aigle to Rome · 2027</p>
         <h1 id="route-splash-title">The Route — Aigle to Rome</h1>
         <p class="splash-sub" id="route-splash-sub">Fifty walking stages and ten rest days across eight chapters of the road.</p>

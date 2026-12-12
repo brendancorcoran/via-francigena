@@ -231,22 +231,28 @@ export function createStageMarker(
   return new Marker({ element: el, anchor: "center" }).setLngLat([stage.lon, stage.lat]);
 }
 
+export type MilestonePlacement = "stack" | "start" | "end";
+
 export function createMilestoneMarker(
   label: string,
   lat: number,
   lon: number,
   onClick?: () => void,
+  placement: MilestonePlacement = "stack",
 ): Marker {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = "vf-milestone";
+  el.className =
+    placement === "stack" ? "vf-milestone" : `vf-milestone vf-milestone--home vf-milestone--${placement}`;
   el.setAttribute("aria-label", label);
   el.innerHTML = `<span class="vf-milestone__dot"></span><span class="vf-milestone__label">${label}</span>`;
   el.addEventListener("click", (e) => {
     e.stopPropagation();
     onClick?.();
   });
-  return new Marker({ element: el, anchor: "bottom" }).setLngLat([lon, lat]);
+  // Home start/end pins sit on the route point; labels are offset via CSS.
+  const anchor = placement === "stack" ? "bottom" : "center";
+  return new Marker({ element: el, anchor }).setLngLat([lon, lat]);
 }
 
 /** Tiny dots along the route at overview zoom (non-interactive). */

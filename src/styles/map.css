@@ -545,6 +545,7 @@
     flex: none;
     overflow: visible;
     max-height: none;
+    min-height: 14rem;
   }
 
   .sheet-toggle {
