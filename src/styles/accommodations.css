@@ -345,13 +345,6 @@
   letter-spacing: 0.01em;
 }
 
-.stay-checked {
-  display: inline-block;
-  margin-top: 0.35rem;
-  font-size: 0.78rem;
-  color: var(--color-text-muted);
-}
-
 .stay-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -33,9 +33,10 @@ for (const size of [
       has3d: !!document.querySelector("#basemap-alpine"),
       hasTopo: !!document.querySelector("#basemap-topo"),
       hasStays: !!document.querySelector("#toggle-stays"),
-      staysLabel: (document.querySelector("#toggle-stays")?.textContent || "").trim(),
+      staysLabel: (document.querySelector("#toggle-stays")?.textContent || "").replace(/\s+/g, " ").trim(),
       modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
       hasEditorialLabel: texts.some((t) => /\bEditorial\b/i.test(t || "")),
+      separatePills: !!document.querySelector(".route-map-tr-controls"),
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     };
   });
@@ -43,7 +44,12 @@ for (const size of [
   check(`${size.name} route: no GPX toolbar button`, !toolbar.hasGpx, JSON.stringify(toolbar.texts));
   check(
     `${size.name} route: Stays + 2D/3D terrain present`,
-    toolbar.has2d && toolbar.has3d && !toolbar.hasTopo && toolbar.hasStays && toolbar.staysLabel === "Stays",
+    toolbar.has2d &&
+      toolbar.has3d &&
+      !toolbar.hasTopo &&
+      toolbar.hasStays &&
+      /\bStays\b/.test(toolbar.staysLabel) &&
+      toolbar.separatePills,
     JSON.stringify(toolbar),
   );
   check(

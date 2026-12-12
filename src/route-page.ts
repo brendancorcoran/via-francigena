@@ -12,6 +12,15 @@ import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { BasemapId } from "./lib/map-app";
 import type { Stay } from "./lib/accommodations";
 
+/** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
+function websiteHref(raw: string | undefined | null): string {
+  const url = String(raw || "").trim();
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/\//.test(url)) return `https:${url}`;
+  return `https://${url}`;
+}
+
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
 initChrome("route");
@@ -339,7 +348,12 @@ function stayPopupHtml(
            <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
              <a class="stay-jump-card" href="${cardHref}">View details →</a>
              <a href="./stage.html?id=${encodeURIComponent(stageId)}">Open stage</a>
-             ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
+             ${(() => {
+               const site = websiteHref(stay.website);
+               return site
+                 ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website</a>`
+                 : "";
+             })()}
              ${bookingHref ? `<a class="stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
            </div>`;
 }

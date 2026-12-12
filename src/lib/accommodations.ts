@@ -129,16 +129,16 @@ export function distanceLabel(metres: number | null | undefined): string {
   return `${(metres / 1000).toFixed(1)} km off trail`;
 }
 
-export function formatChecked(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(`${iso}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return `Checked ${iso}`;
-  return `Checked ${d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })}`;
+/**
+ * Normalize a stay website for use in `href`. Ensures http(s) scheme so
+ * scheme-less values never become broken relative links.
+ */
+export function websiteHref(raw: string | undefined | null): string {
+  const url = String(raw || "").trim();
+  if (!url) return "";
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/\//.test(url)) return `https:${url}`;
+  return `https://${url}`;
 }
 
 /** Split a phone cell that may contain several numbers into candidates. */

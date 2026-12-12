@@ -24,7 +24,7 @@ import {
   distanceLabel,
   filterStays,
   formatBookingDateLabel,
-  formatChecked,
+  websiteHref,
   getAccommodations,
   isPilgrimStyle,
   seasonalOpensAfterStage,
@@ -222,9 +222,10 @@ function actionButtons(
         `<a class="btn btn-secondary" href="${waTry}" target="_blank" rel="noopener noreferrer" title="Mobile number — not yet confirmed on WhatsApp">Try WhatsApp →</a>`,
       );
     }
-    if (stay.website) {
+    const site = websiteHref(stay.website);
+    if (site) {
       bits.push(
-        `<a class="btn btn-ghost" href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
+        `<a class="btn btn-ghost" href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
       );
     }
     if (stay.email) {
@@ -236,9 +237,10 @@ function actionButtons(
       );
     }
   } else {
-    if (stay.website) {
+    const site = websiteHref(stay.website);
+    if (site) {
       bits.push(
-        `<a class="btn btn-primary" href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
+        `<a class="btn btn-primary" href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
       );
     }
     if (bookingHref) {
@@ -292,7 +294,6 @@ function stayCardHtml(
       <h3>${escapeHtml(stay.name)}</h3>
       <div class="town">${escapeHtml(stay.town)}${stay.address ? ` · ${escapeHtml(stay.address)}` : ""}</div>
       <div class="stay-meta">${meta.join("")}</div>
-      ${stay.last_checked ? `<span class="stay-checked">${escapeHtml(formatChecked(stay.last_checked))}</span>` : ""}
       <div class="stay-actions">${actionButtons(stay, bookingDates)}</div>
     </article>
   `;

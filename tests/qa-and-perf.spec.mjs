@@ -125,6 +125,57 @@ function assertV38AccommodationsData() {
   );
   check("vf-060 has no booking_url", !stays.find((s) => s.id === "vf-060")?.booking_url);
   check("vf-064 has no booking_url", !stays.find((s) => s.id === "vf-064")?.booking_url);
+
+  // v3.8.2 verified websites
+  const removedWebsites = [
+    "vf-055",
+    "vf-075",
+    "vf-078",
+    "vf-080",
+    "vf-105",
+    "vf-114",
+    "vf-191",
+    "vf-193",
+    "vf-195",
+    "vf-205",
+    "vf-208",
+    "vf-216",
+    "vf-223",
+    "vf-234",
+    "vf-244",
+    "vf-267",
+    "vf-277",
+    "vf-288",
+    "vf-313",
+    "vf-324",
+    "vf-326",
+    "vf-335",
+    "vf-342",
+    "vf-347",
+    "vf-350",
+  ];
+  const withWebsite = stays.filter((s) => String(s.website || "").trim());
+  check("v3.8.2 website count is 196", withWebsite.length === 196, String(withWebsite.length));
+  check(
+    "all accommodation websites use http(s) scheme",
+    withWebsite.every((s) => /^https?:\/\//i.test(String(s.website).trim())),
+    withWebsite
+      .filter((s) => !/^https?:\/\//i.test(String(s.website).trim()))
+      .map((s) => s.id)
+      .join(", "),
+  );
+  check(
+    "25 audited dead websites cleared",
+    removedWebsites.every((id) => !String(stays.find((s) => s.id === id)?.website || "").trim()),
+  );
+  check(
+    "vf-110 website canonical",
+    /ilcortilevercelli\.com/i.test(stays.find((s) => s.id === "vf-110")?.website || ""),
+  );
+  check(
+    "vf-221 website has scheme",
+    /^https?:\/\//i.test(stays.find((s) => s.id === "vf-221")?.website || ""),
+  );
 }
 
 function check(name, ok, detail = "") {
@@ -742,6 +793,27 @@ async function runSuite() {
           "Stage 8 card Booking.com links never use searchresults.html",
           !chatillon.anyCardSearchresults,
         );
+
+        const cardHygiene = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+          const checked = cards.some(
+            (c) => c.querySelector(".stay-checked") || /\bChecked\s+\d/i.test(c.innerText || ""),
+          );
+          const websites = [...document.querySelectorAll('#stage-stay .stay-card a[href]')].filter((a) =>
+            /Website/i.test(a.textContent || ""),
+          );
+          return {
+            checked,
+            websiteCount: websites.length,
+            badWebsites: websites.map((a) => a.href).filter((h) => !/^https?:\/\//i.test(h)),
+          };
+        });
+        check("Stage 8 cards omit Checked line", !cardHygiene.checked);
+        check(
+          "Stage 8 Website links use http(s)",
+          cardHygiene.badWebsites.length === 0,
+          cardHygiene.badWebsites.join(" | "),
+        );
       } finally {
         await context.close();
       }
@@ -786,7 +858,19 @@ async function runSuite() {
             markers: document.querySelectorAll(".vf-stay-marker").length,
           };
         });
-        check("Route Stays pill label is Stays", initial.staysLabel === "Stays", initial.staysLabel);
+        check(
+          "Route Stays pill label is Stays",
+          /\bStays\b/.test(initial.staysLabel.replace(/\s+/g, " ")),
+          initial.staysLabel,
+        );
+        const gap = await page.evaluate(() => {
+          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
+          const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
+          if (!stays || !tools) return -1;
+          // Stays is left of 2D on LTR layout
+          return tools.left - stays.right;
+        });
+        check("Route Stays and 2D pills have clear gap (≥6px)", gap >= 6, `gap=${gap}`);
         check("Route Stays starts unpressed", initial.staysPressed === "false");
         check("Route mode pill is 2D (not Editorial)", initial.modeLabel === "2D", initial.modeLabel);
         check("Route 2D tools start collapsed", initial.toolsCollapsed && initial.modeExpanded === "false");
@@ -879,18 +963,25 @@ async function runSuite() {
 
         const mobileCollapsed = await page.evaluate(() => {
           const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
-          const tr = document.querySelector("#route-map-tools")?.getBoundingClientRect();
+          const group = document.querySelector(".route-map-tr-controls")?.getBoundingClientRect();
           const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
-          const mode = document.querySelector("#route-map-tools-toggle")?.getBoundingClientRect();
+          const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
           const overlap =
-            tl && tr
-              ? !(tl.right <= tr.left || tr.right <= tl.left || tl.bottom <= tr.top || tr.bottom <= tl.top)
+            tl && group
+              ? !(
+                  tl.right <= group.left ||
+                  group.right <= tl.left ||
+                  tl.bottom <= group.top ||
+                  group.bottom <= tl.top
+                )
               : true;
+          const gap = stays && tools ? tools.left - stays.right : -1;
           return {
             overlap,
+            gap,
             staysW: stays?.width || 0,
-            modeW: mode?.width || 0,
-            trRight: tr?.right || 0,
+            toolsW: tools?.width || 0,
+            groupRight: group?.right || 0,
             vw: window.innerWidth,
             modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
             editorial: /\bEditorial\b/i.test(
@@ -905,11 +996,16 @@ async function runSuite() {
           !mobileCollapsed.overlap,
           JSON.stringify(mobileCollapsed),
         );
+        check(
+          "mobile Route Stays and 2D have clear gap (≥6px)",
+          mobileCollapsed.gap >= 6,
+          JSON.stringify(mobileCollapsed),
+        );
         check("mobile Route mode pill is 2D", mobileCollapsed.modeLabel === "2D");
         check("mobile Route controls omit Editorial", !mobileCollapsed.editorial);
         check(
           "mobile Route tools stay within viewport",
-          mobileCollapsed.trRight <= mobileCollapsed.vw + 1,
+          mobileCollapsed.groupRight <= mobileCollapsed.vw + 1,
           JSON.stringify(mobileCollapsed),
         );
 
@@ -917,16 +1013,24 @@ async function runSuite() {
         await page.waitForTimeout(120);
         const mobileOpen = await page.evaluate(() => {
           const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
-          const tr = document.querySelector("#route-map-tools")?.getBoundingClientRect();
+          const group = document.querySelector(".route-map-tr-controls")?.getBoundingClientRect();
+          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
+          const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
           const overlap =
-            tl && tr
-              ? !(tl.right <= tr.left || tr.right <= tl.left || tl.bottom <= tr.top || tr.bottom <= tl.top)
+            tl && group
+              ? !(
+                  tl.right <= group.left ||
+                  group.right <= tl.left ||
+                  tl.bottom <= group.top ||
+                  group.bottom <= tl.top
+                )
               : true;
           return {
             overlap,
+            gap: stays && tools ? tools.left - stays.right : -1,
             aria: document.querySelector("#route-map-tools-toggle")?.getAttribute("aria-expanded"),
             open: document.querySelector("#route-map-tools")?.classList.contains("is-open"),
-            trRight: tr?.right || 0,
+            groupRight: group?.right || 0,
             vw: window.innerWidth,
           };
         });
@@ -937,7 +1041,12 @@ async function runSuite() {
         );
         check(
           "mobile Route expanded tools within viewport",
-          mobileOpen.trRight <= mobileOpen.vw + 1,
+          mobileOpen.groupRight <= mobileOpen.vw + 1,
+          JSON.stringify(mobileOpen),
+        );
+        check(
+          "mobile Route expanded Stays/2D still gapped",
+          mobileOpen.gap >= 6,
           JSON.stringify(mobileOpen),
         );
       } finally {
