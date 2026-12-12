@@ -19,7 +19,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.5.1 Home Map Context** | `v3.5.1-home-map-context` | `449ad35` | Home overview map zoomed out for European context; only Aigle + Rome pins with offset labels. |
 | **v3.6 Local Images · Pins · Planner Map** | `v3.6-local-images-pins-and-planner-map` | `5f346f5` | Self-host 62 landmark JPEGs; Google/Apple Maps drop pins not directions; Esri label overlay + wider planner framing; Fr Nicholas / stats spacing. |
 | **v3.7 Accommodations · EAVF · Dates · Pins** | `v3.7-accommodations-eavf-dates-and-pins` | `2fc3289` | Merge verified pin fixes + website audit + 207 EAVF official stays (557 total); unified cards; Alpine seasonal notices; Booking.com 2027 check-in/out prefill + town browse button. |
-| **v3.7.1 Newman Letter Portrait** | `v3.7.1-newman-letter-portrait` | _(pending)_ | Framed St John Henry Newman portrait beside Fr Nicholas’s sign-off inside the Home parchment letter card. |
+| **v3.7.1 Newman Letter Portrait** | `v3.7.1-newman-letter-portrait` | `25776d8` | Framed St John Henry Newman portrait beside Fr Nicholas’s sign-off inside the Home parchment letter card. |
 
 ## Check out a version
 
