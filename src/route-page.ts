@@ -247,7 +247,14 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
 
   if (feature) {
     mapApp.fitToFeature(map, feature, 64, true);
-    if (alpineMode) await mapApp.addSlopeRoute(map, feature);
+    // Colour the focused stage by grade whenever elevs exist (Editorial or Alpine).
+    if (mapApp.featureHasElevations(feature)) {
+      await mapApp.addSlopeRoute(map, feature);
+      if (slopeLegend) slopeLegend.hidden = false;
+    } else if (!alpineMode) {
+      mapApp.removeSlopeRoute(map);
+      if (slopeLegend) slopeLegend.hidden = true;
+    }
     await showElevation(stage, feature);
   } else {
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
@@ -454,7 +461,18 @@ async function reapplyLayers(): Promise<void> {
     const { enableTerrain } = await import("./lib/terrain");
     enableTerrain(map);
     slopeLegend!.hidden = false;
+  } else if (activeId) {
+    const focused = stages.find((s) => String(s.id) === activeId);
+    const feat = focused ? await loadStageFeature(focused) : null;
+    if (feat && mapApp.featureHasElevations(feat)) {
+      await mapApp.addSlopeRoute(map, feat);
+      slopeLegend!.hidden = false;
+    } else {
+      mapApp.removeSlopeRoute(map);
+      slopeLegend!.hidden = true;
+    }
   } else {
+    mapApp.removeSlopeRoute(map);
     slopeLegend!.hidden = true;
   }
   if (activeId) mapApp.highlightStageLine(map, activeId);

@@ -455,17 +455,19 @@ async function boot(): Promise<void> {
   const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
   const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
 
+  async function ensureSlopeColouring(): Promise<void> {
+    if (!feature || !mapApp.featureHasElevations(feature)) return;
+    await mapApp.addSlopeRoute(map, feature);
+  }
+
   async function applyTerrain(enabled: boolean): Promise<void> {
     btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
     btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
     const { setTerrainMode } = await import("./lib/terrain");
     await setTerrainMode(map, enabled);
+    // Slope colouring stays on in both 2D Editorial and Alpine 3D when elevs exist.
     if (feature) {
-      if (enabled) await mapApp.addSlopeRoute(map, feature);
-      else if (map.getLayer("vf-slope")) {
-        map.removeLayer("vf-slope");
-        if (map.getSource("vf-slope")) map.removeSource("vf-slope");
-      }
+      await ensureSlopeColouring();
       mapApp.fitToFeature(map, feature, 56, false);
     }
   }
@@ -574,6 +576,7 @@ async function boot(): Promise<void> {
       }
       if (feature) {
         mapApp.fitToFeature(map, feature, 56, false);
+        await ensureSlopeColouring();
         const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
         const points = buildElevationPoints(
           (feature.properties?.distances_m as number[]) || [],
@@ -605,7 +608,6 @@ async function boot(): Promise<void> {
             } else scrub.setLngLat(ll);
           },
         );
-        if (String(stage.id) === "5") void applyTerrain(true);
       } else {
         map.jumpTo({ center: [stage.lon, stage.lat], zoom: 11 });
       }

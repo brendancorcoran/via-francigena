@@ -88,14 +88,22 @@ export async function addRouteLayers(
   return data;
 }
 
+export function featureHasElevations(feature: GeoJSON.Feature | null | undefined): boolean {
+  const elevs = feature?.properties?.elevations;
+  return Array.isArray(elevs) && elevs.length > 1;
+}
+
 export async function addSlopeRoute(
   map: MapLibreMap,
   feature: GeoJSON.Feature,
 ): Promise<void> {
   if (feature.geometry.type !== "LineString") return;
   const elevs = (feature.properties?.elevations as number[]) || [];
+  if (elevs.length < 2) return;
   const coords = feature.geometry.coordinates;
-  const fc = slopeSegments(coords, elevs, 2);
+  // sampleEvery=1 keeps short steep pitches (Alpine pitches vanish if over-smoothed)
+  const fc = slopeSegments(coords, elevs, 1);
+  if (!fc.features.length) return;
   if (map.getSource("vf-slope")) {
     (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
   } else {
@@ -111,6 +119,34 @@ export async function addSlopeRoute(
       },
       layout: { "line-join": "round", "line-cap": "round" },
     });
+  }
+
+  // Test hooks + legend sync: grade counts for the active slope layer
+  let ge9 = 0;
+  let ge13 = 0;
+  for (const feat of fc.features) {
+    const abs = Math.abs(Number(feat.properties?.slope) || 0);
+    if (abs >= 9) ge9 += 1;
+    if (abs >= 13) ge13 += 1;
+  }
+  const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+  if (host instanceof HTMLElement) {
+    host.dataset.slope = "ready";
+    host.dataset.slopeSegments = String(fc.features.length);
+    host.dataset.slopeGe9 = String(ge9);
+    host.dataset.slopeGe13 = String(ge13);
+  }
+}
+
+export function removeSlopeRoute(map: MapLibreMap): void {
+  if (map.getLayer("vf-slope")) map.removeLayer("vf-slope");
+  if (map.getSource("vf-slope")) map.removeSource("vf-slope");
+  const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+  if (host instanceof HTMLElement) {
+    delete host.dataset.slope;
+    delete host.dataset.slopeSegments;
+    delete host.dataset.slopeGe9;
+    delete host.dataset.slopeGe13;
   }
 }
 

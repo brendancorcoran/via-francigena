@@ -50,22 +50,21 @@ export function slopeSegments(
 }
 
 export function slopeColorExpression(): maplibregl.ExpressionSpecification {
-  // Absolute grade intensity for hiking readability
+  // Absolute grade for pilgrimage walking stages (smoothed GPX rarely hits 18–28%).
+  // Calibrated so Alpine climbs (Great St Bernard, Cisa) light orange-red / crimson.
   return [
     "interpolate",
     ["linear"],
     ["abs", ["get", "slope"]],
     0,
     "#1b4332",
-    4,
+    3,
     "#2d6a4f",
-    8,
-    "#95d5b2",
-    12,
+    6,
     "#f4a261",
-    18,
+    9,
     "#e76f51",
-    28,
+    13,
     "#9b2226",
   ];
 }

@@ -482,6 +482,42 @@ async function runSuite() {
           sourceLabels.length === 0,
           sourceLabels.join(" | "),
         );
+
+        // Slope colouring by default (Editorial 2D) with recalibrated steep thresholds.
+        const legend = await page.locator("#stage-map-wrap .slope-legend").innerText();
+        check(
+          "Stage 5 slope legend has gentle/moderate/steep",
+          /gentle/i.test(legend) && /moderate/i.test(legend) && /steep/i.test(legend),
+          legend.replace(/\s+/g, " ").trim(),
+        );
+        await page.waitForSelector("#stage-map-wrap[data-slope='ready']", { timeout: SELECTOR_MS });
+        const slopeStats = await page.locator("#stage-map-wrap").evaluate((el) => ({
+          ready: el.getAttribute("data-slope"),
+          segments: Number(el.getAttribute("data-slope-segments") || 0),
+          ge9: Number(el.getAttribute("data-slope-ge9") || 0),
+          ge13: Number(el.getAttribute("data-slope-ge13") || 0),
+          terrain2d: document.querySelector("#terrain-2d")?.getAttribute("aria-pressed"),
+        }));
+        check(
+          "Stage 5 vf-slope layer ready by default",
+          slopeStats.ready === "ready" && slopeStats.segments > 20,
+          JSON.stringify(slopeStats),
+        );
+        check(
+          "Stage 5 slope has steep segments ≥9%",
+          slopeStats.ge9 >= 5,
+          JSON.stringify(slopeStats),
+        );
+        check(
+          "Stage 5 slope has very steep segments ≥13%",
+          slopeStats.ge13 >= 3,
+          JSON.stringify(slopeStats),
+        );
+        check(
+          "Stage 5 still Editorial 2D by default",
+          slopeStats.terrain2d === "true",
+          JSON.stringify(slopeStats),
+        );
       } finally {
         await context.close();
       }

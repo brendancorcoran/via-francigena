@@ -20,6 +20,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.6 Local Images · Pins · Planner Map** | `v3.6-local-images-pins-and-planner-map` | `5f346f5` | Self-host 62 landmark JPEGs; Google/Apple Maps drop pins not directions; Esri label overlay + wider planner framing; Fr Nicholas / stats spacing. |
 | **v3.7 Accommodations · EAVF · Dates · Pins** | `v3.7-accommodations-eavf-dates-and-pins` | `2fc3289` | Merge verified pin fixes + website audit + 207 EAVF official stays (557 total); unified cards; Alpine seasonal notices; Booking.com 2027 check-in/out prefill + town browse button. |
 | **v3.7.1 Newman Letter Portrait** | `v3.7.1-newman-letter-portrait` | `25776d8` | Framed St John Henry Newman portrait beside Fr Nicholas’s sign-off inside the Home parchment letter card. |
+| **v3.7.2 Steep Slope Colours** | `v3.7.2-steep-slope-colours` | _(pending)_ | Recalibrated hiking grade stops (steep from 9%/13%); slope colouring on by default in Editorial 2D + Alpine 3D; shared gentle/moderate/steep legend. |
 
 ## Check out a version
 
@@ -44,6 +45,7 @@ git switch --detach v3.5.1-home-map-context
 git switch --detach v3.6-local-images-pins-and-planner-map
 git switch --detach v3.7-accommodations-eavf-dates-and-pins
 git switch --detach v3.7.1-newman-letter-portrait
+git switch --detach v3.7.2-steep-slope-colours
 
 # Return to main
 git switch main
