@@ -15,8 +15,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <!-- Only preload stages.json — overview GeoJSON waits until the map idle-inits
-         so it does not compete with the stage-list critical path on Slow 4G. -->
+         so it does not compete with the stage-list critical path on Slow 4G.
+         When ?stay= is present, also preload accommodations so stay focus can
+         center the map before MapLibre finishes downloading. -->
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    <script>
+      (function () {
+        if (!/[?&]stay=/.test(location.search)) return;
+        var l = document.createElement("link");
+        l.rel = "preload";
+        l.as = "fetch";
+        l.href = "./data/accommodations.json";
+        l.crossOrigin = "anonymous";
+        document.head.appendChild(l);
+      })();
+    </script>
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
@@ -33,8 +46,42 @@
     <style>
       .page-splash--compact { min-height: 0; }
       #route-breadcrumb { min-height: 0; }
-      .map-canvas-wrap { height: clamp(280px, 42vh, 400px); }
+      .map-canvas-wrap { height: clamp(280px, 42vh, 400px); position: relative; }
       #stage-list { min-height: 14rem; }
+      .map-loading {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        background: color-mix(in srgb, #0a1e2e 55%, #f4efe4);
+        color: #062038;
+        pointer-events: none;
+        transition: opacity 0.28s ease, visibility 0.28s ease;
+      }
+      .map-loading[hidden] {
+        display: none !important;
+      }
+      .map-loading.is-done {
+        opacity: 0;
+        visibility: hidden;
+      }
+      .map-loading__spinner {
+        width: 2.25rem;
+        height: 2.25rem;
+        border: 3px solid rgba(6, 32, 56, 0.18);
+        border-top-color: #0b3d5c;
+        border-radius: 50%;
+        animation: vf-map-spin 0.7s linear infinite;
+      }
+      .map-loading__label {
+        font: 700 0.85rem/1.3 Nunito, system-ui, sans-serif;
+        letter-spacing: 0.02em;
+      }
+      @keyframes vf-map-spin { to { transform: rotate(360deg); } }
       @media (max-width: 639px) {
         .page-splash--compact { min-height: 11.5rem; }
         #route-breadcrumb { min-height: 3.1rem; }
@@ -68,6 +115,16 @@
       <div class="map-layout" id="map-layout">
         <div class="map-canvas-wrap map-expand-host" id="map-canvas-wrap">
           <div id="map" role="region" aria-label="Interactive Via Francigena pilgrimage map"></div>
+          <div
+            id="map-loading"
+            class="map-loading"
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <div class="map-loading__spinner" aria-hidden="true"></div>
+            <span class="map-loading__label">Loading map…</span>
+          </div>
 
           <div class="map-glass map-glass--tl" aria-label="Map controls">
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>

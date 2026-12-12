@@ -43,6 +43,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.17 Home Section Order** | `v3.17-home-section-order` | `6bbc64f` | Home: hero → image row → map → how-to-join/history/regions → Fr Nicholas letter; map still deferred past first paint; Playwright order + near-top map tests. |
 | **v3.17.1 Fr Nicholas Under Map** | `v3.17.1-fr-nicholas-under-map` | `0a8a5ce` | Home: Fr Nicholas letter sits directly under the interactive map, before stats / how-to-join / history / regions; QA order assertions updated. |
 | **v3.18 Accommodations Enrichment** | `v3.18-accommodations-enrichment` | `b88f5c2` | Sync Google Sheet enrichments (websites/phones/emails/Booking); 528 published / 320 with website; vf-189 Locanda dei Limoni; Fr Nicholas letter title promoted to a proper H2. |
+| **v3.18.1 Fast Stage + Route Loads** | `v3.18.1-fast-stage-and-route-loads` | _(pending)_ | Defer SW install/update past `load`; slim precache (no elevation/branding); stay-first route + stage map spinners; sheet audit sync → 520 stays / 304 websites / 93 Booking. |
 
 ## Check out a version
 
@@ -90,6 +91,7 @@ git switch --detach v3.16.1-offline-precache-and-stage-lcp
 git switch --detach v3.17-home-section-order
 git switch --detach v3.17.1-fr-nicholas-under-map
 git switch --detach v3.18-accommodations-enrichment
+git switch --detach v3.18.1-fast-stage-and-route-loads
 
 # Return to main
 git switch main

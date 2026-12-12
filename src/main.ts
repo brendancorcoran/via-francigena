@@ -50,6 +50,16 @@ async function initGallery(): Promise<void> {
   document.querySelector("#gallery-next")?.addEventListener("click", () => scrollBy(1));
 }
 
+function hideHomeMapLoading(): void {
+  const el = document.querySelector<HTMLElement>("#home-map-loading");
+  if (!el) return;
+  el.classList.add("is-done");
+  el.setAttribute("aria-busy", "false");
+  window.setTimeout(() => {
+    if (el.classList.contains("is-done")) el.hidden = true;
+  }, 320);
+}
+
 function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
   const host = document.querySelector<HTMLElement>("#home-map");
   if (!host) return;
@@ -58,6 +68,7 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
   const start = async () => {
     if (started) return;
     started = true;
+    try {
     const mapApp = await import("./lib/map-app");
     const isMobile = window.matchMedia("(max-width: 639px)").matches;
     const map = mapApp.createMap(host, "editorial", {
@@ -66,6 +77,7 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
       zoom: isMobile ? 3.8 : 4.1,
     });
     const onReady = async () => {
+      try {
       map.resize();
       await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
       // Prefer fixed European bounds over fitting the route tightly.
@@ -100,9 +112,16 @@ function initHomeMapLazy(stages: Awaited<ReturnType<typeof getStages>>): void {
           )
           .addTo(map);
       }
+      } finally {
+        hideHomeMapLoading();
+      }
     };
     if (map.isStyleLoaded()) void onReady();
     else map.once("style.load", () => void onReady());
+    } catch (err) {
+      console.warn("Home map failed to start", err);
+      hideHomeMapLoading();
+    }
   };
 
   // Map sits just under the image row (near the top). Still protect LCP:

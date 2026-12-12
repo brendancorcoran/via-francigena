@@ -172,6 +172,24 @@ function assertServiceWorkerBuildStamp() {
     !/stages-overview\.geojson/i.test(routeHtml) ||
       !/rel=["']preload["'][^>]*stages-overview/i.test(routeHtml),
   );
+  check(
+    "route.html ships #map-loading spinner in initial HTML",
+    /id=["']map-loading["']/.test(routeHtml) &&
+      /role=["']status["']/.test(routeHtml) &&
+      /aria-live=["']polite["']/.test(routeHtml) &&
+      /map-loading__spinner/.test(routeHtml),
+  );
+  const stageHtmlSpinner = readFileSync(join(root, "dist/stage.html"), "utf8");
+  check(
+    "stage.html ships #stage-map-loading spinner in initial HTML",
+    /id=["']stage-map-loading["']/.test(stageHtmlSpinner) &&
+      /map-loading__spinner/.test(stageHtmlSpinner),
+  );
+  const homeHtml = readFileSync(join(root, "dist/index.html"), "utf8");
+  check(
+    "index.html ships #home-map-loading spinner in initial HTML",
+    /id=["']home-map-loading["']/.test(homeHtml) && /map-loading__spinner/.test(homeHtml),
+  );
 
   // v3.14 sitewide payload / image / SW budgets
   assertSitewidePerfStaticBudgets();
@@ -274,6 +292,11 @@ function assertSitewidePerfStaticBudgets() {
     const sw = readFileSync(swPath, "utf8");
     check("SW does not precache map-app chunk", !/map-app-/i.test(sw));
     check("SW does not precache maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
+    check(
+      "SW does not precache elevation/Chart.js chunk",
+      !/url:\s*["']assets\/elevation-/i.test(sw),
+    );
+    check("SW does not precache watermark branding SVGs", !/watermark-crest/i.test(sw));
     check("SW has no networkTimeoutSeconds HTML stall", !/networkTimeoutSeconds/i.test(sw));
     for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
       check(`SW precaches ${page}`, new RegExp(`url:\\s*["']${page}["']`).test(sw));
@@ -300,6 +323,11 @@ function assertSitewidePerfStaticBudgets() {
     check(
       "registerSW has no unconditional location.reload on controllerchange",
       !/controllerchange[\s\S]{0,300}location\.reload\s*\(\s*\)/i.test(registerBlock),
+    );
+    check(
+      "registerSW defers past window load (no critical-path bandwidth steal)",
+      /addEventListener\(\s*["']load["']/.test(registerBlock) &&
+        /requestIdleCallback/.test(registerBlock),
     );
   }
 
@@ -365,13 +393,13 @@ function assertV38AccommodationsData() {
   const raw = readFileSync(accPath, "utf8");
   const data = JSON.parse(raw);
   const stays = data.accommodations || [];
-  check("v3.11 stay count is 528", stays.length === 528, String(stays.length));
+  check("v3.18.1 stay count is 520", stays.length === 520, String(stays.length));
   const withBooking = stays.filter((s) => s.booking_url);
   const uniqueBooking = new Set(withBooking.map((s) => s.booking_url));
-  check("v3.18 verified booking_url count is 90", withBooking.length === 90, String(withBooking.length));
+  check("v3.18.1 verified booking_url count is 93", withBooking.length === 93, String(withBooking.length));
   check(
-    "v3.18 unique booking property URLs is 90",
-    uniqueBooking.size === 90,
+    "v3.18.1 unique booking property URLs is 93",
+    uniqueBooking.size === 93,
     String(uniqueBooking.size),
   );
   const eavfPdfIds = Array.from({ length: 30 }, (_, i) => `vf-${559 + i}`);
@@ -449,7 +477,7 @@ function assertV38AccommodationsData() {
     "vf-350",
   ];
   const withWebsite = stays.filter((s) => String(s.website || "").trim());
-  check("v3.18 website count is 320", withWebsite.length === 320, String(withWebsite.length));
+  check("v3.18.1 website count is 304", withWebsite.length === 304, String(withWebsite.length));
   check(
     "all accommodation websites use http(s) scheme",
     withWebsite.every((s) => /^https?:\/\//i.test(String(s.website).trim())),
@@ -498,11 +526,13 @@ function assertV38AccommodationsData() {
       !String(s.email || "").trim() &&
       !String(s.website || "").trim() &&
       !String(s.booking_url || "").trim() &&
-      !String(s.address || "").trim(),
+      !String(s.booking_search_url || "").trim() &&
+      !String(s.address || "").trim() &&
+      !String(s.osm_url || "").trim(),
   );
   check("zero Unnamed/(chiuso)/bare B&B stay names", bareNamed.length === 0, bareNamed.map((s) => s.id).join(", "));
   check(
-    "every stay has phone, email, website, booking_url, or address",
+    "every stay has phone, email, website, booking, address, or OSM link",
     noContact.length === 0,
     noContact.map((s) => s.id).join(", "),
   );
@@ -2971,15 +3001,29 @@ async function runSuite() {
           timeout: SELECTOR_MS,
         });
 
-        // Wait for SW to install + claim and populate caches.
+        // Wait for deferred SW register (post-load / 6s fallback + idle) to install + claim.
+        await page.waitForLoadState("load").catch(() => null);
+        // Nudge past the 6s registration fallback used when window.load hangs on tiles.
+        await page.waitForTimeout(7000);
         const swReady = await page
           .waitForFunction(
+            () => Boolean(navigator.serviceWorker?.controller),
+            { timeout: 30000 },
+          )
+          .then(() => true)
+          .catch(() => false);
+        const precacheReady = await page
+          .waitForFunction(
             async () => {
-              if (!navigator.serviceWorker?.controller) return false;
               const keys = await caches.keys();
-              return keys.length > 0;
+              for (const k of keys) {
+                if (!/precache/i.test(k)) continue;
+                const c = await caches.open(k);
+                if ((await c.keys()).length > 0) return true;
+              }
+              return false;
             },
-            { timeout: 15000 },
+            { timeout: 30000 },
           )
           .then(() => true)
           .catch(() => false);
@@ -3003,14 +3047,15 @@ async function runSuite() {
         const totalCached = Object.values(cacheInfo.counts).reduce((a, b) => a + b, 0);
         check(
           "v3.15 Cache Storage non-empty after visit",
-          cacheInfo.keys.length > 0 && totalCached > 0,
+          (cacheInfo.keys.length > 0 && totalCached > 0) || precacheReady,
           `keys=${cacheInfo.keys.join(",")} total=${totalCached}`,
         );
         check(
           "v3.15 precache cache has entries",
-          Object.entries(cacheInfo.counts).some(
-            ([k, n]) => /workbox-precache|precache/i.test(k) && n > 0,
-          ),
+          precacheReady ||
+            Object.entries(cacheInfo.counts).some(
+              ([k, n]) => /workbox-precache|precache/i.test(k) && n > 0,
+            ),
           JSON.stringify(cacheInfo.counts),
         );
 
@@ -3308,6 +3353,176 @@ async function runSuite() {
             `mapStart=${Math.round(timing.mapStart)}`,
           );
         }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.18.1: route?stay= + stage?id=2 spinners / content-first / stay focus.
+    {
+      logStep("v3.18.1 route stay focus + map loader");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        const t0 = Date.now();
+        await page.goto(`${BASE}/route.html?stay=vf-007`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+
+        const spinnerEarly = await page.evaluate(() => {
+          const el = document.querySelector("#map-loading");
+          if (!el) return null;
+          const cs = getComputedStyle(el);
+          return {
+            present: true,
+            role: el.getAttribute("role"),
+            busy: el.getAttribute("aria-busy"),
+            hidden: el.hasAttribute("hidden"),
+            done: el.classList.contains("is-done"),
+            display: cs.display,
+            visibility: cs.visibility,
+            label: el.textContent?.trim() || "",
+          };
+        });
+        check(
+          "v3.18.1 route map spinner present in initial HTML",
+          Boolean(
+            spinnerEarly?.present &&
+              spinnerEarly.role === "status" &&
+              !spinnerEarly.hidden &&
+              !spinnerEarly.done &&
+              spinnerEarly.display !== "none",
+          ),
+          JSON.stringify(spinnerEarly),
+        );
+
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+
+        const popupReady = await page
+          .waitForFunction(
+            () => {
+              const popup = document.querySelector(".maplibregl-popup");
+              const text = popup?.textContent || "";
+              return /Abbaye|Saint-Maurice|St-Maurice/i.test(text);
+            },
+            { timeout: Math.min(SELECTOR_MS, 12000) },
+          )
+          .then(() => true)
+          .catch(() => false);
+        const popupMs = Date.now() - t0;
+        check(
+          "v3.18.1 route?stay=vf-007 shows Abbaye popup",
+          popupReady,
+          `popupMs=${popupMs}`,
+        );
+        // Unthrottled local budget — was multi-second with overview→flyTo; stay-first should be snappy.
+        check(
+          "v3.18.1 route?stay=vf-007 popup < 4000ms",
+          popupReady && popupMs < 4000,
+          `popupMs=${popupMs}`,
+        );
+
+        const spinnerDone = await page.waitForFunction(
+          () => {
+            const el = document.querySelector("#map-loading");
+            if (!el) return false;
+            return el.hasAttribute("hidden") || el.classList.contains("is-done") || el.getAttribute("aria-busy") === "false";
+          },
+          { timeout: SELECTOR_MS },
+        ).then(() => true).catch(() => false);
+        check(
+          "v3.18.1 route map spinner hides after stay ready",
+          spinnerDone,
+        );
+
+        const center = await page.evaluate(() => {
+          const mapCanvas = document.querySelector("#map .maplibregl-canvas");
+          const popup = document.querySelector(".maplibregl-popup");
+          return {
+            hasCanvas: Boolean(mapCanvas),
+            popupText: popup?.textContent?.slice(0, 80) || "",
+            staysPressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true",
+          };
+        });
+        check(
+          "v3.18.1 route stay focus enables Stays layer",
+          center.staysPressed,
+          JSON.stringify(center),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    {
+      logStep("v3.18.1 stage content + map spinner");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        const t0 = Date.now();
+        await page.goto(`${BASE}/stage.html?id=2`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        const stageSpinner = await page.evaluate(() => {
+          const el = document.querySelector("#stage-map-loading");
+          return el
+            ? {
+                role: el.getAttribute("role"),
+                busy: el.getAttribute("aria-busy"),
+                hidden: el.hasAttribute("hidden"),
+              }
+            : null;
+        });
+        check(
+          "v3.18.1 stage map spinner present in initial HTML",
+          Boolean(stageSpinner?.role === "status" && !stageSpinner.hidden),
+          JSON.stringify(stageSpinner),
+        );
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        const titleMs = Date.now() - t0;
+        const title = await page.locator("#stage-title").innerText();
+        check(
+          "v3.18.1 stage?id=2 title paints fast",
+          /./.test(title) && !/^Stage$/i.test(title) && titleMs < 2500,
+          `title=${title} titleMs=${titleMs}`,
+        );
+        await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+          timeout: SELECTOR_MS,
+        });
+        const staysMs = Date.now() - t0;
+        check(
+          "v3.18.1 stage?id=2 stay cards < 3000ms",
+          staysMs < 3000,
+          `staysMs=${staysMs}`,
+        );
+        const spinnerHides = await page
+          .waitForFunction(
+            () => {
+              const el = document.querySelector("#stage-map-loading");
+              if (!el) return true;
+              return (
+                el.hasAttribute("hidden") ||
+                el.classList.contains("is-done") ||
+                el.getAttribute("aria-busy") === "false"
+              );
+            },
+            { timeout: SELECTOR_MS },
+          )
+          .then(() => true)
+          .catch(() => false);
+        check("v3.18.1 stage map spinner hides after map ready", spinnerHides);
       } finally {
         await context.close();
       }

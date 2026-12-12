@@ -312,6 +312,17 @@ function stayCardHtml(
 }
 
 async function boot(): Promise<void> {
+  // Immediate tap feedback before navigating to route.html?stay=…
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = (e.target as Element | null)?.closest?.("a.stay-show-map") as HTMLAnchorElement | null;
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      a.classList.add("is-busy");
+      a.setAttribute("aria-busy", "true");
+    },
+    true,
+  );
   const params = new URLSearchParams(location.search);
   const id = params.get("id") || "1";
   const loading = document.querySelector("#stage-loading")!;
@@ -363,12 +374,12 @@ async function boot(): Promise<void> {
     zoom: stage.rest ? 12 : 10.5,
   };
 
-  // Paint stage photo as soon as the slim image bundle arrives — do not wait on the
-  // ~850KB accommodations.json (or map tiles) for LCP.
+  // Paint stage photo as soon as the slim image bundle arrives — do not wait on
+  // map tiles / GeoJSON / Chart.js for LCP or stay cards.
   const imageBundle = await imagesP;
   renderStagePhotoFromBundle(stage, imageBundle);
 
-  const [stageStays, featureEarly] = await Promise.all([staysP, geoP]);
+  const stageStays = await staysP;
   const allStays = stageStays;
   const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));
@@ -377,7 +388,7 @@ async function boot(): Promise<void> {
   let filter: StayFilter = "all";
   let sortMode: StaySortMode = "recommended";
   let activeStayId: string | null = null;
-  let feature: GeoJSON.Feature | null = featureEarly;
+  let feature: GeoJSON.Feature | null = null;
   let scrub: Marker | null = null;
   let elevChart: Chart | null = null;
   let stayMarkers = new Map<string, Marker>();
@@ -488,8 +499,22 @@ async function boot(): Promise<void> {
     void ensureStageMap();
   }
 
+  function hideStageMapLoading(): void {
+    const el = document.querySelector<HTMLElement>("#stage-map-loading");
+    if (!el) return;
+    el.classList.add("is-done");
+    el.setAttribute("aria-busy", "false");
+    window.setTimeout(() => {
+      if (el.classList.contains("is-done")) el.hidden = true;
+    }, 320);
+  }
+
   async function bootStageMap(): Promise<void> {
     if (map) return;
+    // GeoJSON for the track — fetch in parallel with MapLibre, never block stay cards.
+    if (!feature) {
+      feature = await geoP;
+    }
     mapApp = await import("./lib/map-app");
     const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap")!;
     map = mapApp.createMap(document.querySelector("#stage-map")!, "editorial", mapOpts);
@@ -667,72 +692,87 @@ async function boot(): Promise<void> {
 
     const onStyleReady = async () => {
       if (!map || !mapApp) return;
-      map.resize();
-      new mapApp.Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
-      if (!stage.rest) {
-        new mapApp.Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
-        if (!feature) {
-          feature = await mapApp.addSingleStageTrack(map, String(stage.id));
+      try {
+        map.resize();
+        new mapApp.Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
+        if (!stage.rest) {
+          new mapApp.Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
+          if (!feature) {
+            feature = await mapApp.addSingleStageTrack(map, String(stage.id));
+          } else {
+            mapApp.addStageFeature(map, feature);
+          }
+          if (feature) {
+            mapApp.fitToFeature(map, feature, 56, false);
+          } else {
+            map.jumpTo({ center: [stage.lon, stage.lat], zoom: 11 });
+          }
         } else {
-          mapApp.addStageFeature(map, feature);
+          map.jumpTo({ center: [stage.lon, stage.lat], zoom: 12 });
+          document.querySelector(".elev-panel")?.setAttribute("hidden", "");
+          document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
         }
-        if (feature) {
-          mapApp.fitToFeature(map, feature, 56, false);
-          await ensureSlopeColouring();
-          const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
-          const points = buildElevationPoints(
-            (feature.properties?.distances_m as number[]) || [],
-            (feature.properties?.elevations as number[]) || [],
-          );
-          const live = document.querySelector("#stage-elev-live");
-          elevChart = renderElevationChart(
-            document.querySelector("#stage-elev-chart")!,
-            points,
-            (detail) => {
-              if (!map || !mapApp) return;
-              if (live) {
-                live.innerHTML = detail
-                  ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
-                     <span><strong>${Math.round(detail.elevation)}</strong> m</span>
-                     <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
-                  : "";
-              }
-              if (!detail) {
-                scrub?.remove();
-                scrub = null;
-                return;
-              }
-              const ll = mapApp.pointAlongTrack(feature!, detail.distanceKm);
-              if (!ll) return;
-              if (!scrub) {
-                const el = document.createElement("div");
-                el.className = "scrub-dot";
-                scrub = new mapApp.Marker({ element: el }).setLngLat(ll).addTo(map);
-              } else scrub.setLngLat(ll);
-            },
-          );
-        } else {
-          map.jumpTo({ center: [stage.lon, stage.lat], zoom: 11 });
-        }
-      } else {
-        map.jumpTo({ center: [stage.lon, stage.lat], zoom: 12 });
-        document.querySelector(".elev-panel")?.setAttribute("hidden", "");
-        document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
-      }
-      addStayMarkers(map);
+        addStayMarkers(map);
 
-      if (pendingFocusStay) {
-        const stay = pendingFocusStay;
-        pendingFocusStay = null;
-        focusStayLive?.(stay);
+        if (pendingFocusStay) {
+          const stay = pendingFocusStay;
+          pendingFocusStay = null;
+          focusStayLive?.(stay);
+        }
+
+        const hash = location.hash.replace(/^#/, "");
+        if (hash.startsWith("stay-")) {
+          const stayId = hash.slice("stay-".length);
+          if (stayId) {
+            requestAnimationFrame(() => jumpToStayCard(stayId));
+          }
+        }
+      } finally {
+        // Map is usable — hide spinner before Chart.js / slope colouring.
+        hideStageMapLoading();
       }
 
-      const hash = location.hash.replace(/^#/, "");
-      if (hash.startsWith("stay-")) {
-        const stayId = hash.slice("stay-".length);
-        if (stayId) {
-          requestAnimationFrame(() => jumpToStayCard(stayId));
-        }
+      // Defer elevation chart + slope colour (Chart.js ~160 KB) after first map paint.
+      if (!stage.rest && feature) {
+        void (async () => {
+          try {
+            await ensureSlopeColouring();
+            const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
+            const points = buildElevationPoints(
+              (feature!.properties?.distances_m as number[]) || [],
+              (feature!.properties?.elevations as number[]) || [],
+            );
+            const live = document.querySelector("#stage-elev-live");
+            elevChart = renderElevationChart(
+              document.querySelector("#stage-elev-chart")!,
+              points,
+              (detail) => {
+                if (!map || !mapApp) return;
+                if (live) {
+                  live.innerHTML = detail
+                    ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
+                       <span><strong>${Math.round(detail.elevation)}</strong> m</span>
+                       <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
+                    : "";
+                }
+                if (!detail) {
+                  scrub?.remove();
+                  scrub = null;
+                  return;
+                }
+                const ll = mapApp.pointAlongTrack(feature!, detail.distanceKm);
+                if (!ll) return;
+                if (!scrub) {
+                  const el = document.createElement("div");
+                  el.className = "scrub-dot";
+                  scrub = new mapApp.Marker({ element: el }).setLngLat(ll).addTo(map);
+                } else scrub.setLngLat(ll);
+              },
+            );
+          } catch (err) {
+            console.warn("Elevation panel deferred load failed", err);
+          }
+        })();
       }
     };
 

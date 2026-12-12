@@ -113,9 +113,14 @@ export default defineConfig({
           "images/**/*.{jpg,jpeg,png,webp,gif}",
           "data/**",
           "data/**/*.{json,geojson,gpx,csv}",
+          // Heavy on-demand chunks — never steal Slow 4G bandwidth during SW install.
           "assets/map-app-*",
           "assets/map-app-*.css",
           "assets/maplibre-gl-csp-worker-*",
+          "assets/elevation-*",
+          // Large decorative brand SVGs (footer/watermark) — CacheFirst at runtime.
+          "assets/branding/watermark-*",
+          "assets/branding/ofooterbranding.svg",
         ],
         navigateFallback: null,
         runtimeCaching: [

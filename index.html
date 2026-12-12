@@ -71,6 +71,16 @@
           <p class="home-map-section__lede">Aigle to Rome at a glance — pan and zoom once the map loads.</p>
           <div class="hero-map" role="region" aria-label="Route overview map">
             <div id="home-map"></div>
+            <div
+              id="home-map-loading"
+              class="map-loading"
+              role="status"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <div class="map-loading__spinner" aria-hidden="true"></div>
+              <span class="map-loading__label">Loading map…</span>
+            </div>
           </div>
         </div>
       </section>

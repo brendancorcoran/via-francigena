@@ -1,5 +1,24 @@
 /* Camino Ninja–inspired stays + photo scroller (Southwark palette) */
 
+a.stay-show-map.is-busy {
+  position: relative;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+a.stay-show-map.is-busy::after {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.4em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.05em;
+  animation: vf-map-spin 0.65s linear infinite;
+}
+
 .photo-scroller {
   background: var(--color-primary-dark);
   border-bottom: 2px solid var(--color-accent);

@@ -85,11 +85,11 @@ export function initChrome(current: PageId): void {
 }
 
 /**
- * Register the PWA service worker.
+ * Register the PWA service worker AFTER first paint / load.
  *
- * Never auto-reload on controllerchange — that doubled every deploy visit
- * (~5s on Slow 4G). The new worker activates; HTML uses NetworkFirst so the
- * next navigation gets a fresh shell. Optionally offer a non-blocking banner.
+ * Installing or updating the SW downloads the whole precache (~600 KB) and will
+ * starve Slow 4G pages of bandwidth for 10–20s if it races the critical path.
+ * Never auto-reload on controllerchange — that doubled every deploy visit.
  */
 function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
@@ -103,18 +103,44 @@ function registerServiceWorker(): void {
     showUpdateBanner();
   });
 
-  void navigator.serviceWorker
-    .register(resolved, { updateViaCache: "none" })
-    .then((reg) => {
-      void reg.update();
-      window.setInterval(() => void reg.update(), 60 * 60 * 1000);
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") void reg.update();
-      });
-    })
-    .catch(() => {
-      /* preview / offline */
+  const scheduleIdle = (fn: () => void): void => {
+    const ric = (
+      window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    if (typeof ric === "function") ric(fn, { timeout: 4000 });
+    else window.setTimeout(fn, 1200);
+  };
+
+  let started = false;
+  const start = (): void => {
+    if (started) return;
+    started = true;
+    scheduleIdle(() => {
+      void navigator.serviceWorker
+        .register(resolved, { updateViaCache: "none" })
+        .then((reg) => {
+          // Check for updates only after the page is quiet — never on critical path.
+          scheduleIdle(() => void reg.update());
+          window.setInterval(() => void reg.update(), 60 * 60 * 1000);
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") scheduleIdle(() => void reg.update());
+          });
+        })
+        .catch(() => {
+          /* preview / offline */
+        });
     });
+  };
+
+  if (document.readyState === "complete") start();
+  else {
+    window.addEventListener("load", start, { once: true });
+    // Map tile requests can delay window.load indefinitely on Slow 4G —
+    // still register the SW so offline precache is not starved forever.
+    window.setTimeout(start, 6000);
+  }
 }
 
 function showUpdateBanner(): void {

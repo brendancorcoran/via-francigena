@@ -51,6 +51,24 @@
         href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
       />
     </noscript>
+    <style>
+      .stage-map { position: relative; min-height: 16rem; }
+      .map-loading {
+        position: absolute; inset: 0; z-index: 6;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+        background: color-mix(in srgb, #0a1e2e 55%, #f4efe4); color: #062038; pointer-events: none;
+        transition: opacity 0.28s ease, visibility 0.28s ease;
+      }
+      .map-loading.is-done { opacity: 0; visibility: hidden; }
+      .map-loading[hidden] { display: none !important; }
+      .map-loading__spinner {
+        width: 2.25rem; height: 2.25rem;
+        border: 3px solid rgba(6, 32, 56, 0.18); border-top-color: #0b3d5c; border-radius: 50%;
+        animation: vf-map-spin 0.7s linear infinite;
+      }
+      .map-loading__label { font: 700 0.85rem/1.3 Nunito, system-ui, sans-serif; }
+      @keyframes vf-map-spin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
     <div id="app-chrome-header"></div>
@@ -80,6 +98,16 @@
           <div>
             <div class="stage-map" id="stage-map-wrap" role="region" aria-label="Stage route map">
               <div id="stage-map"></div>
+              <div
+                id="stage-map-loading"
+                class="map-loading"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <div class="map-loading__spinner" aria-hidden="true"></div>
+                <span class="map-loading__label">Loading map…</span>
+              </div>
               <div class="map-glass stage-map-tools is-collapsed" id="stage-map-tools">
                 <button
                   type="button"
