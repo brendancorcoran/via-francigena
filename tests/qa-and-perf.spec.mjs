@@ -908,10 +908,16 @@ async function runSuite() {
           const hist = await page.evaluate(() => {
             const section = document.querySelector("#history");
             const imgs = [...document.querySelectorAll("#history .vf-history__shot img")];
+            const headings = [...document.querySelectorAll("#history .vf-history__beat h3")].map(
+              (el) => el.textContent?.trim() || "",
+            );
+            const lede = document.querySelector("#history .vf-history__lede")?.textContent?.trim() || "";
             const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
             return {
               present: Boolean(section),
               title: document.querySelector("#history-title")?.textContent?.trim() || "",
+              lede,
+              headings,
               beats: document.querySelectorAll("#history .vf-history__beat").length,
               thanksgiving: /thanksgiving and witness/i.test(section?.innerText || ""),
               externalImgs: imgs.filter((img) => /wikimedia|upload\.wikimedia/i.test(img.src)).length,
@@ -926,10 +932,24 @@ async function runSuite() {
           check(`${vp.name} home #history present`, hist.present);
           check(
             `${vp.name} home history title`,
-            /History of the Via Francigena/i.test(hist.title),
+            hist.title === "History of the Via Francigena",
             hist.title,
           );
+          check(
+            `${vp.name} home history intro (Brendan copy)`,
+            hist.lede.startsWith("English pilgrims have been walking to Rome for more than a thousand years.") &&
+              /Fr Nicholas joins their road at Aigle/.test(hist.lede) &&
+              /about 1,100 km to St Peter's/.test(hist.lede),
+            hist.lede.slice(0, 120),
+          );
           check(`${vp.name} home history has 3 beats`, hist.beats === 3, String(hist.beats));
+          check(
+            `${vp.name} home history column headings`,
+            hist.headings[0] === "AD 990: Archbishop Sigeric of Canterbury" &&
+              hist.headings[1] === "Across the Alps: the Great St Bernard" &&
+              hist.headings[2] === "1994 to today",
+            hist.headings.join(" | "),
+          );
           check(`${vp.name} home history has 4 photos`, hist.images.length === 4, String(hist.images.length));
           check(
             `${vp.name} home history photos are local`,
