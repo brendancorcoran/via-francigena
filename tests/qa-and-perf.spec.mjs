@@ -71,6 +71,33 @@ function assertServiceWorkerBuildStamp() {
   check("editorial style has Gray Reference labels", styleHit);
 }
 
+/** v3.7 accommodations merge + Booking.com date prefill invariants. */
+function assertV37AccommodationsData() {
+  const accPath = join(root, "dist/data/accommodations.json");
+  check("dist/data/accommodations.json present", existsSync(accPath));
+  if (!existsSync(accPath)) return;
+  const raw = readFileSync(accPath, "utf8");
+  const data = JSON.parse(raw);
+  const stays = data.accommodations || [];
+  check("v3.7 stay count ≥ 550", stays.length >= 550, String(stays.length));
+  check(
+    "Stage 5 includes Great St Bernard Hospice",
+    stays.some(
+      (s) =>
+        (s.stage_ids || []).map(String).includes("5") &&
+        /Hospice du Grand-Saint-Bernard/i.test(s.name || ""),
+    ),
+  );
+  check("dead wixsite URL absent", !/bblabarletta\.wixsite\.com/i.test(raw));
+  check("dead business.site URL absent", !/casa-aladina-tourist-stay\.business\.site/i.test(raw));
+  check("aggregator thebest100hotels absent", !/thebest100hotels\.com/i.test(raw));
+  check("Cascina Toledina deduped (no vf-124)", !stays.some((s) => s.id === "vf-124"));
+  check(
+    "vf-294 renamed Istituto Suore",
+    /Istituto Suore SS\.?\s*Sacramento/i.test(stays.find((s) => s.id === "vf-294")?.name || ""),
+  );
+}
+
 function check(name, ok, detail = "") {
   const line = `${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`;
   console.log(line);
@@ -372,6 +399,7 @@ async function runSuite() {
   logStep(`Start (CI=${CI})`);
   await ensureBuild();
   assertServiceWorkerBuildStamp();
+  assertV37AccommodationsData();
   const server = await startStaticServer();
 
   const browser = await chromium.launch({
@@ -386,6 +414,76 @@ async function runSuite() {
   });
 
   try {
+    // Dedicated Stage 5 (Great St Bernard) accommodations UX checks.
+    {
+      logStep("Stage 5 accommodations + Booking.com dates");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const hospiceVisible = await page
+          .locator("#stage-stay .stay-card")
+          .filter({ hasText: /Hospice du Grand-Saint-Bernard/i })
+          .count();
+        check("Stage 5 UI lists Great St Bernard Hospice", hospiceVisible > 0);
+
+        const bookingHrefs = await page.$$eval(
+          '#stage-stay a[href*="booking.com"], #stay-booking-browse a[href*="booking.com"]',
+          (els) => els.map((a) => a.href),
+        );
+        check("Stage 5 has Booking.com links", bookingHrefs.length > 0, String(bookingHrefs.length));
+        check(
+          "Stage 5 Booking.com links include checkin=2027-",
+          bookingHrefs.every((h) => /[?&]checkin=2027-/.test(h)),
+          bookingHrefs.slice(0, 2).join(" | "),
+        );
+        check(
+          "Stage 5 Booking.com links include checkout=2027-",
+          bookingHrefs.every((h) => /[?&]checkout=2027-/.test(h)),
+          bookingHrefs.slice(0, 2).join(" | "),
+        );
+
+        const badgeText = await page.$$eval("#stage-stay .stay-badge", (els) =>
+          els.map((el) => el.textContent || ""),
+        );
+        check(
+          "no curated-vs-OSM source badges on stay cards",
+          badgeText.every((t) => !/\b(Curated|OSM|EAVF)\b/i.test(t)),
+          badgeText.filter((t) => /\b(Curated|OSM|EAVF)\b/i.test(t)).join(" | "),
+        );
+        const sourceLabels = await page.$$eval("#stage-stay .stay-card", (cards) =>
+          cards.flatMap((card) => {
+            const text = card.innerText || "";
+            const hits = [];
+            if (/\bCurated\b/i.test(text)) hits.push("Curated");
+            if (/\bEAVF\b/i.test(text)) hits.push("EAVF");
+            // Source-style OSM badge only (not incidental "OSM tourism=" notes)
+            if (/\b(source|listed as|from)\s*OSM\b/i.test(text) || /\bOSM\s*(source|listing)\b/i.test(text)) {
+              hits.push("OSM-source");
+            }
+            return hits;
+          }),
+        );
+        check(
+          "stay cards omit Curated/OSM/EAVF source labels",
+          sourceLabels.length === 0,
+          sourceLabels.join(" | "),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     for (const vp of VIEWPORTS) {
       for (const pageDef of PAGES) {
         const label = `${vp.name} ${pageDef.id}`;

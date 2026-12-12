@@ -271,6 +271,21 @@
   margin-bottom: 0.45rem;
 }
 
+.stay-booking-browse {
+  margin-top: 0.75rem;
+}
+
+.stay-booking-browse__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 0.55rem 0.9rem;
+}
+
 .stay-meta {
   display: grid;
   gap: 0.25rem;
@@ -282,6 +297,22 @@
 .stay-meta strong {
   color: var(--color-primary);
   font-weight: 700;
+}
+
+.stay-hours--seasonal {
+  padding: 0.35rem 0.45rem;
+  border-left: 3px solid #c47b2c;
+  background: #fff8ef;
+  border-radius: 0 2px 2px 0;
+}
+
+.stay-seasonal-notice {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #8a5a1a;
+  letter-spacing: 0.01em;
 }
 
 .stay-checked {

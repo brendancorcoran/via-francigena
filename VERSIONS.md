@@ -18,6 +18,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.5 SW Refresh · Splash · Fr Nicholas** | `v3.5-sw-refresh-splash-fr-nicholas` | `2c67ad5` | Network-first SW for HTML/JSON with build-stamped cache + skipWaiting; dark teal/navy top splash on every sub-page; Fr Nicholas letter elevated under Home hero. |
 | **v3.5.1 Home Map Context** | `v3.5.1-home-map-context` | `449ad35` | Home overview map zoomed out for European context; only Aigle + Rome pins with offset labels. |
 | **v3.6 Local Images · Pins · Planner Map** | `v3.6-local-images-pins-and-planner-map` | `5f346f5` | Self-host 62 landmark JPEGs; Google/Apple Maps drop pins not directions; Esri label overlay + wider planner framing; Fr Nicholas / stats spacing. |
+| **v3.7 Accommodations · EAVF · Dates · Pins** | `v3.7-accommodations-eavf-dates-and-pins` | _(pending)_ | Merge verified pin fixes + website audit + 207 EAVF official stays (557 total); unified cards; Alpine seasonal notices; Booking.com 2027 check-in/out prefill + town browse button. |
 
 ## Check out a version
 
@@ -40,6 +41,7 @@ git switch --detach v3.4.2-ci-qa-fix
 git switch --detach v3.5-sw-refresh-splash-fr-nicholas
 git switch --detach v3.5.1-home-map-context
 git switch --detach v3.6-local-images-pins-and-planner-map
+git switch --detach v3.7-accommodations-eavf-dates-and-pins
 
 # Return to main
 git switch main

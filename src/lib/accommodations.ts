@@ -177,3 +177,153 @@ export function waHref(raw: string): string | null {
 export function geocodedStays(stays: Stay[]): Stay[] {
   return stays.filter((s) => s.lat != null && s.lon != null);
 }
+
+/** Append Booking.com check-in / check-out query params (YYYY-MM-DD). */
+export function bookingUrlWithDates(
+  url: string,
+  checkin: string,
+  checkout: string,
+): string {
+  if (!url || !checkin || !checkout) return url;
+  try {
+    const u = new URL(url);
+    u.searchParams.set("checkin", checkin);
+    u.searchParams.set("checkout", checkout);
+    return u.toString();
+  } catch {
+    const join = url.includes("?") ? "&" : "?";
+    return `${url}${join}checkin=${encodeURIComponent(checkin)}&checkout=${encodeURIComponent(checkout)}`;
+  }
+}
+
+/** Town-level Booking.com search with pilgrimage dates pre-filled. */
+export function townBookingBrowseUrl(town: string, checkin: string, checkout: string): string {
+  const base = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(town)}`;
+  return bookingUrlWithDates(base, checkin, checkout);
+}
+
+const MONTHS: Record<string, number> = {
+  january: 1,
+  february: 2,
+  march: 3,
+  april: 4,
+  may: 5,
+  june: 6,
+  july: 7,
+  august: 8,
+  september: 9,
+  october: 10,
+  november: 11,
+  december: 12,
+  gennaio: 1,
+  febbraio: 2,
+  marzo: 3,
+  aprile: 4,
+  maggio: 5,
+  giugno: 6,
+  luglio: 7,
+  agosto: 8,
+  settembre: 9,
+  ottobre: 10,
+  novembre: 11,
+  dicembre: 12,
+  juin: 6,
+  septembre: 9,
+};
+
+/**
+ * True when opening_hours suggests the stay opens after this stage's date
+ * (e.g. Alpine mid-June openings vs early-June Great St Bernard stages).
+ */
+export function seasonalOpensAfterStage(
+  openingHours: string | undefined,
+  stageDate: string,
+): boolean {
+  if (!openingHours || !stageDate) return false;
+  const text = openingHours;
+  const stage = new Date(`${stageDate}T12:00:00Z`);
+  if (Number.isNaN(stage.getTime())) return false;
+
+  // Explicit early-June closed / verify notes (Alpine huts after GSB crossing)
+  if (
+    /closed early june|verify for early june|opens?\s+(?:mid[- ]?june|\d{1,2}\s+june\s+2027)/i.test(
+      text,
+    )
+  ) {
+    const y = stage.getUTCFullYear();
+    const m = stage.getUTCMonth() + 1;
+    const d = stage.getUTCDate();
+    if (y === 2027 && m === 6 && d < 18) return true;
+  }
+
+  // Parse "18 June 2027", "19 giugno", "open 19 June – …"
+  const re =
+    /(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|juin)\s*(20\d{2})?/gi;
+  let match: RegExpExecArray | null;
+  let earliest: Date | null = null;
+  while ((match = re.exec(text)) !== null) {
+    const day = Number(match[1]);
+    const month = MONTHS[match[2].toLowerCase()];
+    const year = match[3] ? Number(match[3]) : stage.getUTCFullYear();
+    if (!month || !day) continue;
+    const dt = new Date(Date.UTC(year, month - 1, day, 12));
+    if (!earliest || dt < earliest) earliest = dt;
+  }
+  if (earliest && earliest > stage) return true;
+
+  // mid-June / metà giugno without a day → treat as June 15
+  if (/mid[- ]?june|met[aà]'?\s*giugno|meta'\s*giugno/i.test(text)) {
+    const mid = new Date(Date.UTC(stage.getUTCFullYear(), 5, 15, 12));
+    if (mid > stage) return true;
+  }
+  return false;
+}
+
+/** Format a short en-GB date for Booking.com button labels. */
+export function formatBookingDateLabel(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/**
+ * Check-in = stage date; check-out = next walking stage date
+ * (rest days in between automatically span 2 nights).
+ */
+export function stageBookingDates(
+  stages: { id: string | number; date: string; rest?: boolean }[],
+  stageId: string,
+): { checkin: string; checkout: string } | null {
+  const idx = stages.findIndex((s) => String(s.id) === String(stageId));
+  if (idx < 0) return null;
+  const checkin = stages[idx]?.date;
+  if (!checkin) return null;
+
+  const walking = stages.filter((s) => !s.rest);
+  const wIdx = walking.findIndex((s) => String(s.id) === String(stageId));
+  let checkout = "";
+  if (wIdx >= 0 && wIdx < walking.length - 1) {
+    checkout = walking[wIdx + 1].date;
+  } else {
+    // Rest day page, or last stage: next calendar stage, else +1 day
+    for (let i = idx + 1; i < stages.length; i += 1) {
+      if (!stages[i].rest) {
+        checkout = stages[i].date;
+        break;
+      }
+    }
+    if (!checkout && idx < stages.length - 1) checkout = stages[idx + 1].date;
+    if (!checkout) {
+      const d = new Date(`${checkin}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + 1);
+      checkout = d.toISOString().slice(0, 10);
+    }
+  }
+  return { checkin, checkout };
+}

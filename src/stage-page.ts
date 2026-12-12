@@ -19,14 +19,19 @@ import {
   walkingNeighbors,
 } from "./lib/stages";
 import {
+  bookingUrlWithDates,
   categoryLabel,
   distanceLabel,
   filterStays,
+  formatBookingDateLabel,
   formatChecked,
   getAccommodations,
   isPilgrimStyle,
+  seasonalOpensAfterStage,
+  stageBookingDates,
   staysForStage,
   telHref,
+  townBookingBrowseUrl,
   waHref,
   type Stay,
   type StayFilter,
@@ -190,7 +195,10 @@ function renderStagePhotoFromBundle(stage: Stage, bundle: Awaited<ReturnType<typ
   `;
 }
 
-function actionButtons(stay: Stay): string {
+function actionButtons(
+  stay: Stay,
+  bookingDates: { checkin: string; checkout: string } | null,
+): string {
   const call = telHref(stay.phone) || telHref(stay.mobile_phone);
   const waConfirmed = stay.whatsapp ? waHref(stay.whatsapp) : null;
   const waTry = !waConfirmed && stay.mobile_phone ? waHref(stay.mobile_phone) : null;
@@ -198,6 +206,10 @@ function actionButtons(stay: Stay): string {
     stay.lat != null && stay.lon != null ? googleMapsUrl(stay.lat, stay.lon) : "";
   const pilgrim = isPilgrimStyle(stay.category);
   const bits: string[] = [];
+  const bookingHref =
+    stay.booking_search_url && bookingDates
+      ? bookingUrlWithDates(stay.booking_search_url, bookingDates.checkin, bookingDates.checkout)
+      : stay.booking_search_url;
 
   if (pilgrim) {
     if (call) bits.push(`<a class="btn btn-primary" href="${call}">Call →</a>`);
@@ -218,9 +230,9 @@ function actionButtons(stay: Stay): string {
     if (stay.email) {
       bits.push(`<a class="btn btn-ghost" href="mailto:${escapeHtml(stay.email)}">Email →</a>`);
     }
-    if (stay.booking_search_url) {
+    if (bookingHref) {
       bits.push(
-        `<a class="btn btn-ghost" href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+        `<a class="btn btn-ghost" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
       );
     }
   } else {
@@ -229,9 +241,9 @@ function actionButtons(stay: Stay): string {
         `<a class="btn btn-primary" href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
       );
     }
-    if (stay.booking_search_url) {
+    if (bookingHref) {
       bits.push(
-        `<a class="btn btn-secondary" href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+        `<a class="btn btn-secondary" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
       );
     }
     if (call) bits.push(`<a class="btn btn-ghost" href="${call}">Call →</a>`);
@@ -251,12 +263,24 @@ function actionButtons(stay: Stay): string {
   return bits.join("");
 }
 
-function stayCardHtml(stay: Stay, activeId: string | null): string {
+function stayCardHtml(
+  stay: Stay,
+  activeId: string | null,
+  stageDate: string,
+  bookingDates: { checkin: string; checkout: string } | null,
+): string {
   const meta: string[] = [];
   if (stay.beds) meta.push(`<div><strong>Beds:</strong> ${escapeHtml(stay.beds)}</div>`);
   if (stay.cost_note) meta.push(`<div><strong>Cost:</strong> ${escapeHtml(stay.cost_note)}</div>`);
   if (stay.opening_hours) {
-    meta.push(`<div><strong>Hours:</strong> ${escapeHtml(stay.opening_hours)}</div>`);
+    const seasonal = seasonalOpensAfterStage(stay.opening_hours, stageDate);
+    meta.push(
+      `<div class="stay-hours${seasonal ? " stay-hours--seasonal" : ""}"><strong>Hours:</strong> ${escapeHtml(stay.opening_hours)}${
+        seasonal
+          ? `<span class="stay-seasonal-notice">Opens after this stage’s 2027 date — verify availability</span>`
+          : ""
+      }</div>`,
+    );
   }
   if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
   return `
@@ -269,7 +293,7 @@ function stayCardHtml(stay: Stay, activeId: string | null): string {
       <div class="town">${escapeHtml(stay.town)}${stay.address ? ` · ${escapeHtml(stay.address)}` : ""}</div>
       <div class="stay-meta">${meta.join("")}</div>
       ${stay.last_checked ? `<span class="stay-checked">${escapeHtml(formatChecked(stay.last_checked))}</span>` : ""}
-      <div class="stay-actions">${actionButtons(stay)}</div>
+      <div class="stay-actions">${actionButtons(stay, bookingDates)}</div>
     </article>
   `;
 }
@@ -330,6 +354,9 @@ async function boot(): Promise<void> {
   renderStagePhotoFromBundle(stage, imageBundle);
 
   const allStays = staysForStage(staysAll, String(stage.id));
+  const bookingDates = stageBookingDates(stages, String(stage.id));
+  const stageDate = stage.date;
+  const stayTown = stage.end || allStays[0]?.town || stage.start || "this town";
   let filter: StayFilter = "all";
   let activeStayId: string | null = null;
   let feature: GeoJSON.Feature | null = featureEarly;
@@ -337,6 +364,18 @@ async function boot(): Promise<void> {
   let elevChart: Chart | null = null;
   let stayMarkers = new Map<string, Marker>();
   let popup: Popup | null = null;
+
+  function renderBookingBrowse(): void {
+    const el = document.querySelector("#stay-booking-browse");
+    if (!el || !bookingDates) {
+      if (el) el.innerHTML = "";
+      return;
+    }
+    const href = townBookingBrowseUrl(stayTown, bookingDates.checkin, bookingDates.checkout);
+    const inLabel = formatBookingDateLabel(bookingDates.checkin);
+    const outLabel = formatBookingDateLabel(bookingDates.checkout);
+    el.innerHTML = `<a class="btn btn-secondary stay-booking-browse__btn" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Browse all stays in ${escapeHtml(stayTown)} on Booking.com (${escapeHtml(inLabel)}–${escapeHtml(outLabel)})</a>`;
+  }
 
   function renderFilters(): void {
     const el = document.querySelector("#stay-filters")!;
@@ -376,7 +415,9 @@ async function boot(): Promise<void> {
       el.innerHTML = `<div class="stay-empty">No stays in this category for this stage yet. Check the WhatsApp group closer to the date.</div>`;
       return;
     }
-    el.innerHTML = visible.map((s) => stayCardHtml(s, activeStayId)).join("");
+    el.innerHTML = visible
+      .map((s) => stayCardHtml(s, activeStayId, stageDate, bookingDates))
+      .join("");
     el.querySelectorAll<HTMLElement>(".stay-card").forEach((card) => {
       const sid = card.getAttribute("data-stay")!;
       const stay = allStays.find((s) => s.id === sid);
@@ -395,6 +436,7 @@ async function boot(): Promise<void> {
   }
 
   // Stays + photo render without waiting for map tiles.
+  renderBookingBrowse();
   renderFilters();
   renderStayList();
 
