@@ -28,7 +28,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.8.3 Fast SW · No Image Precache** | `v3.8.3-fast-sw-no-image-precache` | `6df3ba0` | Stop Workbox from precaching 62 landmark JPEGs on SW install; keep on-demand `vf-local-images` CacheFirst; slim precache QA. |
 | **v3.9 Clean Stays · Pilgrimage History** | `v3.9-clean-stays-and-pilgrimage-history` | `7aadd2d` | Remove 56 bare stays (498 actionable); Home `#history` editorial section with 4 local landmark photos; data/UI QA. |
 | **v3.9.1 History Copy** | `v3.9.1-history-copy` | `d8bc7cd` | Home `#history` prose updated to Brendan’s exact Sigeric / Great St Bernard / 1994-to-today wording. |
-| **v3.10 Route Sidebar · Stage Header** | `v3.10-route-sidebar-and-stage-header` | _(pending)_ | Compact Route RHS Filters ▾ + denser stage cards; card body focuses map (only `View stage ›` navigates); unclipped elevation dock with ×; tighter Stage splash/hero so map sits near the fold. |
+| **v3.10 Route Sidebar · Stage Header** | `v3.10-route-sidebar-and-stage-header` | `f3b4862` | Compact Route RHS Filters ▾ + denser stage cards; card body focuses map (only `View stage ›` navigates); unclipped elevation dock with ×; tighter Stage splash/hero so map sits near the fold. |
 
 ## Check out a version
 
