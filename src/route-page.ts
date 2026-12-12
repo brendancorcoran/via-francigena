@@ -1,5 +1,6 @@
 import "./styles/base.css";
 import "./styles/map.css";
+import "./styles/accommodations.css";
 import { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { headerHTML, initChrome } from "./lib/chrome";
 import { formatShortDate, getStages } from "./lib/stages";
@@ -21,6 +22,14 @@ import {
 import { setTerrainMode, enableTerrain } from "./lib/terrain";
 import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
 import { dataUrl } from "./lib/paths";
+import {
+  categoryLabel,
+  distanceLabel,
+  geocodedStays,
+  getAccommodations,
+  isPilgrimStyle,
+  type Stay,
+} from "./lib/accommodations";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
@@ -49,6 +58,10 @@ let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
 let alpineMode = false;
+let stays: Stay[] = [];
+let stayMarkers: Marker[] = [];
+let staysVisible = false;
+let stayPopup: Popup | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -207,6 +220,44 @@ function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
   );
 }
 
+function clearStayMarkers(): void {
+  stayMarkers.forEach((m) => m.remove());
+  stayMarkers = [];
+  stayPopup?.remove();
+  stayPopup = null;
+}
+
+function renderStayMarkers(): void {
+  clearStayMarkers();
+  if (!staysVisible) return;
+  for (const stay of geocodedStays(stays)) {
+    if (stay.lat == null || stay.lon == null) continue;
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}`;
+    el.setAttribute("aria-label", `${stay.name}, ${categoryLabel(stay.category)}`);
+    el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      stayPopup?.remove();
+      stayPopup = new Popup({ offset: 16, maxWidth: "280px" })
+        .setLngLat([stay.lon!, stay.lat!])
+        .setHTML(
+          `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
+           <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
+           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
+             <a href="./stage.html?id=${encodeURIComponent(stay.primary_stage || stay.stage_ids[0] || "")}">Open stage</a>
+             ${stay.website ? `<a href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website</a>` : ""}
+             ${stay.booking_search_url ? `<a href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
+           </div>`,
+        )
+        .addTo(map);
+      map.flyTo({ center: [stay.lon!, stay.lat!], zoom: Math.max(map.getZoom(), 11), speed: 0.85 });
+    });
+    stayMarkers.push(new Marker({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
+  }
+}
+
 async function reapplyLayers(): Promise<void> {
   const fc = await addRouteLayers(
     map,
@@ -228,14 +279,23 @@ async function reapplyLayers(): Promise<void> {
     slopeLegend!.hidden = true;
   }
   if (activeId) highlightStageLine(map, activeId);
+  renderStayMarkers();
 }
 
 async function boot(): Promise<void> {
   stages = await getStages();
+  stays = await getAccommodations();
   map = createMap(document.querySelector("#map")!);
   document.querySelector("#zoom-in")!.addEventListener("click", () => map.zoomIn());
   document.querySelector("#zoom-out")!.addEventListener("click", () => map.zoomOut());
   enableLocate(map, document.querySelector("#locate-me")!);
+
+  const staysToggle = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
+  staysToggle.addEventListener("click", () => {
+    staysVisible = !staysVisible;
+    staysToggle.setAttribute("aria-pressed", staysVisible ? "true" : "false");
+    renderStayMarkers();
+  });
 
   sheetToggle.addEventListener("click", () => {
     if (layoutEl.classList.contains("sheet-open")) setSheet("peek");
@@ -304,6 +364,7 @@ async function boot(): Promise<void> {
       progressive = new ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
       if (alpineMode) await setTerrainMode(map, true);
       else await setTerrainMode(map, false);
+      renderStayMarkers();
       if (activeId) {
         const stage = stages.find((s) => String(s.id) === activeId);
         if (stage) void selectStage(stage, false);

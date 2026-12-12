@@ -71,6 +71,12 @@
   max-width: min(18rem, calc(100% - 5.5rem));
 }
 
+.map-glass button[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+
 .map-glass button,
 .map-glass a {
   min-width: var(--touch);

@@ -213,6 +213,10 @@ export function footerHTML(): string {
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>
         </nav>
         <p>© Via Francigena 2027 · Friends of the Ordinariate of Our Lady of Walsingham</p>
+        <p class="footer-muted" style="margin-top:0.35rem">
+          Landmark photographs via Wikimedia Commons — authors &amp; licences shown on each stage photo.
+          <a href="./data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
+        </p>
       </div>
     </div>
   </footer>`;

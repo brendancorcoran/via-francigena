@@ -1,6 +1,7 @@
 import "./styles/base.css";
 import "./styles/home.css";
 import "./styles/map.css";
+import "./styles/accommodations.css";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { computeStats, getStages } from "./lib/stages";
 import { REGIONS } from "./lib/regions";
@@ -12,6 +13,7 @@ import {
   fitToCollection,
 } from "./lib/map-app";
 import { dataUrl } from "./lib/paths";
+import { getStageImages, heroImages } from "./lib/stage-images";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
@@ -25,7 +27,34 @@ document.querySelector("#region-grid")!.innerHTML = REGIONS.map(
     </a>`,
 ).join("");
 
+function escapeHtml(s: string): string {
+  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+async function initGallery(): Promise<void> {
+  const track = document.querySelector<HTMLElement>("#hero-gallery");
+  if (!track) return;
+  const bundle = await getStageImages();
+  const heroes = heroImages(bundle);
+  track.innerHTML = heroes
+    .map(
+      (img) => `
+      <a class="photo-scroller__card" href="./stage.html?id=${img.stage_number}">
+        <img src="${escapeHtml(img.thumb_url)}" alt="${escapeHtml(img.landmark_name)}" width="280" height="168" loading="eager" decoding="async" fetchpriority="high" />
+        <span class="cap">Stage ${img.stage_number} · ${escapeHtml(img.landmark_name)}${img.town ? `, ${escapeHtml(img.town)}` : ""}</span>
+      </a>`,
+    )
+    .join("");
+
+  const scrollBy = (dir: number) => {
+    track.scrollBy({ left: dir * Math.min(track.clientWidth * 0.8, 320), behavior: "smooth" });
+  };
+  document.querySelector("#gallery-prev")?.addEventListener("click", () => scrollBy(-1));
+  document.querySelector("#gallery-next")?.addEventListener("click", () => scrollBy(1));
+}
+
 async function boot(): Promise<void> {
+  await initGallery();
   const stages = await getStages();
   const stats = computeStats(stages);
   const km = document.querySelector("#stat-km");

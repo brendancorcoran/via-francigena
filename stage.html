@@ -19,6 +19,7 @@
     <main id="main" class="wrap">
       <p id="stage-loading" class="muted" style="padding: 2rem 0">Loading stage…</p>
       <article id="stage-content" hidden>
+        <div id="stage-photo" class="stage-photo" hidden></div>
         <header class="stage-hero">
           <p class="kicker" id="stage-date"></p>
           <h1 id="stage-title"></h1>
@@ -56,12 +57,21 @@
               <h2 id="notes-heading">Notes &amp; travel</h2>
               <div id="stage-notes"></div>
             </section>
-            <section class="panel" style="margin-top: 1rem" aria-labelledby="stay-heading">
-              <h2 id="stay-heading">Accommodation</h2>
-              <div id="stage-stay"></div>
-            </section>
           </div>
         </div>
+
+        <section class="stay-section" aria-labelledby="stay-heading">
+          <div class="stay-section__head">
+            <div>
+              <h2 id="stay-heading">Accommodation</h2>
+              <p class="muted" style="margin: 0.25rem 0 0">
+                Verified stays near this stage. Click a card to highlight it on the map and see the off-trail distance.
+              </p>
+            </div>
+            <div class="stay-filters" id="stay-filters" role="group" aria-label="Filter stays by type"></div>
+          </div>
+          <div class="stay-grid" id="stage-stay"></div>
+        </section>
 
         <nav class="pager" id="stage-pager" aria-label="Stage navigation"></nav>
       </article>

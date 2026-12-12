@@ -9,7 +9,9 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "fetch-route": "python3 scripts/build-route.py",
     "verify": "node scripts/verify.mjs",
-    "verify:v2": "node scripts/verify-v2.mjs"
+    "verify:v2": "node scripts/verify-v2.mjs",
+    "verify:v3": "node scripts/verify-v3.mjs",
+    "sync:accommodations": "node scripts/csv-to-accommodations.mjs"
   },
   "dependencies": {
     "chart.js": "^4.5.1",

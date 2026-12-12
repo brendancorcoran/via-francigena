@@ -1,7 +1,8 @@
 import "./styles/base.css";
 import "./styles/stage.css";
 import "./styles/map.css";
-import { Marker } from "maplibre-gl";
+import "./styles/accommodations.css";
+import { Marker, Popup, type GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
 import { dataUrl } from "./lib/paths";
 import {
@@ -11,8 +12,6 @@ import {
   formatLongDate,
   getStages,
   googleMapsUrl,
-  isAccommodationTbd,
-  parseContactLinks,
   stageById,
   walkingNeighbors,
 } from "./lib/stages";
@@ -26,6 +25,21 @@ import {
 } from "./lib/map-app";
 import { setTerrainMode } from "./lib/terrain";
 import { buildElevationPoints, renderElevationChart } from "./lib/elevation";
+import {
+  categoryLabel,
+  distanceLabel,
+  filterStays,
+  formatChecked,
+  getAccommodations,
+  isPilgrimStyle,
+  staysForStage,
+  telHref,
+  waHref,
+  type Stay,
+  type StayFilter,
+} from "./lib/accommodations";
+import { getStageImages, imageForStage } from "./lib/stage-images";
+import { lineCoordsFromFeature, nearestPointOnLine } from "./lib/geo";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
 
@@ -65,14 +79,10 @@ function renderActions(stage: Stage): void {
   const label = stage.rest ? stage.start : stage.end;
   const gpx = stage.rest ? "" : dataUrl(`data/gpx/stage-${stage.id}.gpx`);
   el.innerHTML = `
-    ${
-      stage.rest
-        ? ""
-        : `<a class="btn btn-primary" href="${gpx}" download>Download GPX</a>`
-    }
-    <a class="btn btn-secondary" href="${googleMapsUrl(destLat, destLon)}" target="_blank" rel="noopener noreferrer">Google Maps</a>
-    <a class="btn btn-ghost" href="${appleMapsUrl(destLat, destLon, label)}" target="_blank" rel="noopener noreferrer">Apple Maps</a>
-    <button type="button" class="btn btn-ghost" onclick="window.print()">Print</button>
+    ${stage.rest ? "" : `<a class="btn btn-primary" href="${gpx}" download>Download GPX →</a>`}
+    <a class="btn btn-secondary" href="${googleMapsUrl(destLat, destLon)}" target="_blank" rel="noopener noreferrer">Google Maps →</a>
+    <a class="btn btn-ghost" href="${appleMapsUrl(destLat, destLon, label)}" target="_blank" rel="noopener noreferrer">Apple Maps →</a>
+    <button type="button" class="btn btn-ghost" onclick="window.print()">Print →</button>
   `;
 }
 
@@ -81,55 +91,13 @@ function renderNotes(stage: Stage): void {
   const bits: string[] = [];
   const travel = cleanTravelNote(stage.transport);
   const notes = cleanNotes(stage.notes);
-  if (travel) {
-    bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
-  }
-  if (notes) {
-    bits.push(`<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>`);
-  }
-  if (!bits.length) {
-    bits.push(`<p class="muted">No additional travel notes for this day.</p>`);
-  }
+  if (travel) bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
+  if (notes) bits.push(`<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>`);
+  if (!bits.length) bits.push(`<p class="muted">No additional travel notes for this day.</p>`);
   bits.push(
     `<p class="muted">From <strong>${escapeHtml(stage.start)}</strong> to <strong>${escapeHtml(stage.end)}</strong>.</p>`,
   );
   el.innerHTML = bits.join("");
-}
-
-function renderStay(stage: Stage): void {
-  const el = document.querySelector("#stage-stay")!;
-  if (isAccommodationTbd(stage)) {
-    el.innerHTML = `
-      <div class="tbd-note">
-        <p><strong>Accommodation to be confirmed.</strong></p>
-        <p class="muted" style="margin:0">
-          Stages later in the itinerary still need lodging details. Check the
-          <a href="./join.html">WhatsApp group</a> or email
-          <a href="mailto:OLWViaFrancigena@proton.me">OLWViaFrancigena@proton.me</a>
-          closer to the date — and remember you are responsible for booking your own stay.
-        </p>
-      </div>`;
-    return;
-  }
-  const items = stage.accommodation
-    .map((a) => {
-      const links = parseContactLinks(a.contact || "");
-      const linkHtml = links
-        .map(
-          (l) =>
-            `<a href="${escapeHtml(l.href)}" ${l.kind === "url" ? 'target="_blank" rel="noopener noreferrer"' : ""}>${escapeHtml(l.label)}</a>`,
-        )
-        .join("");
-      return `<li>
-        <h3>${escapeHtml(a.address)}</h3>
-        ${a.cost ? `<p><strong>Cost:</strong> ${escapeHtml(a.cost)}</p>` : ""}
-        ${a.notes ? `<p class="muted">${escapeHtml(a.notes)}</p>` : ""}
-        ${a.contact && !links.length ? `<p class="muted">${escapeHtml(a.contact)}</p>` : ""}
-        ${linkHtml ? `<div class="contact-links">${linkHtml}</div>` : ""}
-      </li>`;
-    })
-    .join("");
-  el.innerHTML = `<ul class="accommodation-list">${items}</ul>`;
 }
 
 function renderPager(stages: Stage[], stage: Stage): void {
@@ -147,6 +115,116 @@ function renderPager(stages: Stage[], stage: Stage): void {
         ? `<a class="btn btn-secondary" href="./stage.html?id=${encodeURIComponent(next.id)}">${escapeHtml(next.title)} →</a>`
         : `<span></span>`
     }
+  `;
+}
+
+function renderStagePhoto(stage: Stage): void {
+  const wrap = document.querySelector<HTMLElement>("#stage-photo");
+  if (!wrap) return;
+  void getStageImages().then((bundle) => {
+    const img = imageForStage(bundle, stage.id);
+    if (!img) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    wrap.innerHTML = `
+      <img src="${escapeHtml(img.thumb_url)}" alt="${escapeHtml(img.landmark_name)}" width="${img.width}" height="${img.height}" loading="eager" />
+      <div class="stage-photo__meta">
+        <strong>${escapeHtml(img.landmark_name)}</strong>
+        <span>${escapeHtml(img.caption)}</span>
+        <div>
+          Photo:
+          <a href="${escapeHtml(img.commons_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.author)}</a>
+          ·
+          <a href="${escapeHtml(img.license_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(img.license)}</a>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function actionButtons(stay: Stay): string {
+  const call = telHref(stay.phone) || telHref(stay.mobile_phone);
+  const waConfirmed = stay.whatsapp ? waHref(stay.whatsapp) : null;
+  const waTry = !waConfirmed && stay.mobile_phone ? waHref(stay.mobile_phone) : null;
+  const directions =
+    stay.lat != null && stay.lon != null
+      ? googleMapsUrl(stay.lat, stay.lon)
+      : "";
+  const pilgrim = isPilgrimStyle(stay.category);
+  const bits: string[] = [];
+
+  if (pilgrim) {
+    if (call) bits.push(`<a class="btn btn-primary" href="${call}">Call →</a>`);
+    if (waConfirmed) {
+      bits.push(
+        `<a class="btn btn-secondary" href="${waConfirmed}" target="_blank" rel="noopener noreferrer">WhatsApp →</a>`,
+      );
+    } else if (waTry) {
+      bits.push(
+        `<a class="btn btn-secondary" href="${waTry}" target="_blank" rel="noopener noreferrer" title="Mobile number — not yet confirmed on WhatsApp">Try WhatsApp →</a>`,
+      );
+    }
+    if (stay.website) {
+      bits.push(
+        `<a class="btn btn-ghost" href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
+      );
+    }
+    if (stay.email) {
+      bits.push(`<a class="btn btn-ghost" href="mailto:${escapeHtml(stay.email)}">Email →</a>`);
+    }
+    if (stay.booking_search_url) {
+      bits.push(
+        `<a class="btn btn-ghost" href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+      );
+    }
+  } else {
+    if (stay.website) {
+      bits.push(
+        `<a class="btn btn-primary" href="${escapeHtml(stay.website)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
+      );
+    }
+    if (stay.booking_search_url) {
+      bits.push(
+        `<a class="btn btn-secondary" href="${escapeHtml(stay.booking_search_url)}" target="_blank" rel="noopener noreferrer">Search Booking.com →</a>`,
+      );
+    }
+    if (call) bits.push(`<a class="btn btn-ghost" href="${call}">Call →</a>`);
+    if (stay.email) {
+      bits.push(`<a class="btn btn-ghost" href="mailto:${escapeHtml(stay.email)}">Email →</a>`);
+    }
+    if (directions) {
+      bits.push(
+        `<a class="btn btn-ghost" href="${directions}" target="_blank" rel="noopener noreferrer">Directions →</a>`,
+      );
+    }
+  }
+
+  bits.push(`<button type="button" class="btn btn-ghost stay-show-map" data-stay="${escapeHtml(stay.id)}">Show on map →</button>`);
+  return bits.join("");
+}
+
+function stayCardHtml(stay: Stay, activeId: string | null): string {
+  const meta: string[] = [];
+  if (stay.beds) meta.push(`<div><strong>Beds:</strong> ${escapeHtml(stay.beds)}</div>`);
+  if (stay.cost_note) meta.push(`<div><strong>Cost:</strong> ${escapeHtml(stay.cost_note)}</div>`);
+  if (stay.opening_hours) {
+    meta.push(`<div><strong>Hours:</strong> ${escapeHtml(stay.opening_hours)}</div>`);
+  }
+  if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
+  return `
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" data-stay="${escapeHtml(stay.id)}" tabindex="0">
+      <div class="stay-card__top">
+        <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
+        <span class="stay-dist">${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</span>
+      </div>
+      <h3>${escapeHtml(stay.name)}</h3>
+      <div class="town">${escapeHtml(stay.town)}${stay.address ? ` · ${escapeHtml(stay.address)}` : ""}</div>
+      <div class="stay-meta">${meta.join("")}</div>
+      ${stay.last_checked ? `<span class="stay-checked">${escapeHtml(formatChecked(stay.last_checked))}</span>` : ""}
+      <div class="stay-actions">${actionButtons(stay)}</div>
+    </article>
   `;
 }
 
@@ -181,8 +259,8 @@ async function boot(): Promise<void> {
   renderFacts(stage);
   renderActions(stage);
   renderNotes(stage);
-  renderStay(stage);
   renderPager(stages, stage);
+  renderStagePhoto(stage);
 
   loading.setAttribute("hidden", "");
   content.hidden = false;
@@ -201,13 +279,17 @@ async function boot(): Promise<void> {
   let feature: GeoJSON.Feature | null = null;
   let scrub: Marker | null = null;
   let elevChart: Chart | null = null;
-  let terrain3d = false;
+  let activeStayId: string | null = null;
+  let stayMarkers = new Map<string, Marker>();
+  let popup: Popup | null = null;
+
+  const allStays = staysForStage(await getAccommodations(), String(stage.id));
+  let filter: StayFilter = "all";
 
   const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
   const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
 
   async function applyTerrain(enabled: boolean): Promise<void> {
-    terrain3d = enabled;
     btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
     btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
     await setTerrainMode(map, enabled);
@@ -223,6 +305,154 @@ async function boot(): Promise<void> {
 
   btn2d?.addEventListener("click", () => void applyTerrain(false));
   btn3d?.addEventListener("click", () => void applyTerrain(true));
+
+  function clearConnector(): void {
+    if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
+    if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+    document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
+  }
+
+  function drawConnector(stay: Stay): void {
+    clearConnector();
+    if (stay.lat == null || stay.lon == null || !feature) return;
+    const coords = lineCoordsFromFeature(feature);
+    const nearest = nearestPointOnLine(coords, [stay.lon, stay.lat]);
+    if (!nearest) return;
+    const metres = stay.distance_from_trail_m ?? Math.round(nearest.distanceM);
+    const fc: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { distance_m: metres },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [stay.lon, stay.lat],
+              nearest.point,
+            ],
+          },
+        },
+      ],
+    };
+    map.addSource("vf-stay-connector", { type: "geojson", data: fc });
+    map.addLayer({
+      id: "vf-stay-connector",
+      type: "line",
+      source: "vf-stay-connector",
+      paint: {
+        "line-color": "#c7ad73",
+        "line-width": 3,
+        "line-dasharray": [1.2, 1.6],
+        "line-opacity": 0.95,
+      },
+    });
+    document
+      .querySelector("#stage-map-wrap")
+      ?.setAttribute("data-connector", `${stay.id}:${metres}`);
+  }
+
+  function focusStay(stay: Stay): void {
+    activeStayId = stay.id;
+    renderStayList();
+    stayMarkers.forEach((m, sid) => {
+      const el = m.getElement();
+      el.classList.toggle("is-active", sid === stay.id);
+    });
+    if (stay.lat == null || stay.lon == null) return;
+    map.flyTo({ center: [stay.lon, stay.lat], zoom: Math.max(map.getZoom(), 13), speed: 0.9 });
+    drawConnector(stay);
+    popup?.remove();
+    popup = new Popup({ offset: 18, maxWidth: "260px" })
+      .setLngLat([stay.lon, stay.lat])
+      .setHTML(
+        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
+         <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>`,
+      )
+      .addTo(map);
+    document.querySelector("#stage-map-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function renderFilters(): void {
+    const el = document.querySelector("#stay-filters")!;
+    const counts = {
+      all: allStays.length,
+      pilgrim: filterStays(allStays, "pilgrim").length,
+      hostel: filterStays(allStays, "hostel").length,
+      bnb_hotel: filterStays(allStays, "bnb_hotel").length,
+      campsite: filterStays(allStays, "campsite").length,
+    };
+    const items: [StayFilter, string][] = [
+      ["all", `All (${counts.all})`],
+      ["pilgrim", `Pilgrim & Religious (${counts.pilgrim})`],
+      ["hostel", `Hostels & Huts (${counts.hostel})`],
+      ["bnb_hotel", `B&Bs & Hotels (${counts.bnb_hotel})`],
+      ["campsite", `Campsites (${counts.campsite})`],
+    ];
+    el.innerHTML = items
+      .map(
+        ([key, label]) =>
+          `<button type="button" data-filter="${key}" aria-pressed="${filter === key}">${escapeHtml(label)}</button>`,
+      )
+      .join("");
+    el.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filter = btn.getAttribute("data-filter") as StayFilter;
+        renderFilters();
+        renderStayList();
+      });
+    });
+  }
+
+  function renderStayList(): void {
+    const el = document.querySelector("#stage-stay")!;
+    const visible = filterStays(allStays, filter);
+    if (!visible.length) {
+      el.innerHTML = `<div class="stay-empty">No stays in this category for this stage yet. Check the WhatsApp group closer to the date.</div>`;
+      return;
+    }
+    el.innerHTML = visible.map((s) => stayCardHtml(s, activeStayId)).join("");
+    el.querySelectorAll<HTMLElement>(".stay-card").forEach((card) => {
+      const sid = card.getAttribute("data-stay")!;
+      const stay = allStays.find((s) => s.id === sid);
+      if (!stay) return;
+      const activate = (e: Event) => {
+        const t = e.target as HTMLElement;
+        if (t.closest("a")) return;
+        e.preventDefault();
+        focusStay(stay);
+      };
+      card.addEventListener("click", activate);
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") activate(e);
+      });
+      card.querySelector(".stay-show-map")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        focusStay(stay);
+      });
+    });
+  }
+
+  function addStayMarkers(mapInst: MapLibreMap): void {
+    stayMarkers.forEach((m) => m.remove());
+    stayMarkers.clear();
+    for (const stay of allStays) {
+      if (stay.lat == null || stay.lon == null) continue;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}`;
+      el.setAttribute("aria-label", stay.name);
+      el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        focusStay(stay);
+      });
+      const marker = new Marker({ element: el, anchor: "center" })
+        .setLngLat([stay.lon, stay.lat])
+        .addTo(mapInst);
+      stayMarkers.set(stay.id, marker);
+    }
+  }
 
   map.on("load", async () => {
     map.resize();
@@ -262,7 +492,6 @@ async function boot(): Promise<void> {
             } else scrub.setLngLat(ll);
           },
         );
-        // Stage 5 Alpine default for dramatic Great St Bernard view
         if (String(stage.id) === "5") void applyTerrain(true);
       } else {
         map.flyTo({ center: [stage.lon, stage.lat], zoom: 11 });
@@ -272,10 +501,13 @@ async function boot(): Promise<void> {
       document.querySelector(".elev-panel")?.setAttribute("hidden", "");
       document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
     }
+    addStayMarkers(map);
+    renderFilters();
+    renderStayList();
   });
 
   void elevChart;
-  void terrain3d;
+  void (0 as unknown as GeoJSONSource);
 }
 
 boot().catch((err) => {
