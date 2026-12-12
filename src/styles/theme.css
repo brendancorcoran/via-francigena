@@ -1,0 +1,89 @@
+/**
+ * =============================================================================
+ * Via Francigena 2027 — Theme (Archdiocese of Southwark + Ordinariate)
+ * =============================================================================
+ *
+ * Edit THIS FILE to recolour or retype the whole site.
+ * Brand references:
+ *   - https://rcaos.org.uk/  (Southwark palette & Lora/Nunito)
+ *   - https://www.ordinariate.org.uk/  (crest, bars menu, footer lockup)
+ *
+ * Contrast rules (WCAG 2.1 AA):
+ *   - On cream/white surfaces use --color-accent-dark (#7b6432) for gold text/links
+ *   - On navy (#08131d / #062038) use --color-accent (#c7ad73) for gold text/rules
+ * =============================================================================
+ */
+
+:root {
+  /* —— Brand colours —— */
+  --color-primary: #062038;
+  --color-primary-dark: #08131d;
+  --color-accent: #c7ad73;
+  --color-accent-hover: #b8984f;
+  --color-accent-soft: rgba(199, 173, 115, 0.3);
+  --color-accent-dark: #7b6432;
+  --color-surface: #ffffff;
+  --color-surface-alt: #ede6d4;
+  --color-surface-muted: #f4f4f4;
+  --color-border: #dfe5e8;
+  --color-text: #212529;
+  /* Darker than Bootstrap muted so AA passes on cream (#ede6d4) surfaces */
+  --color-text-muted: #4f575e;
+  --color-social: #167cab;
+  --color-on-primary: #ffffff;
+  --color-on-accent: #062038;
+
+  /* —— Typography —— */
+  --font-display: "Lora", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-body: "Nunito", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-size-body: 1.0625rem; /* 17px */
+  --line-height-body: 1.75;
+  --font-eyebrow: 700 0.75rem/1.2 var(--font-body);
+  --letter-eyebrow: 0.1em;
+
+  /* —— Spacing & chrome —— */
+  --space-xs: 0.35rem;
+  --space-sm: 0.65rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --max: 72rem;
+  --header-h: 4.25rem;
+  --touch: 44px;
+  --radius: 0; /* Southwark / Ordinariate: square corners */
+  --radius-sm: 0;
+  --shadow: 0 10px 28px rgba(8, 19, 29, 0.12);
+  --rule: 2px solid var(--color-accent);
+
+  /* —— Legacy aliases (keep existing CSS working) —— */
+  --cream: var(--color-surface-alt);
+  --cream-deep: #e2d8c0;
+  --parchment: var(--color-surface);
+  --ink: var(--color-text);
+  --ink-muted: var(--color-text-muted);
+  --burgundy: var(--color-primary);
+  --burgundy-deep: var(--color-primary-dark);
+  --burgundy-soft: #0a3a5c;
+  --bronze: var(--color-accent-dark);
+  --gold: var(--color-accent);
+  --gold-soft: #d4c49a;
+  --navy: var(--color-primary-dark);
+  --navy-soft: var(--color-primary);
+  --paper: var(--color-surface);
+  --line: var(--color-border);
+  --hero-cream: #faf6ee;
+  --hero-muted: #d8d2c7;
+
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

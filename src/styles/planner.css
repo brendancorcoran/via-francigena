@@ -1,7 +1,14 @@
 .planner-hero {
-  background: linear-gradient(125deg, #1a2433 0%, #4a1522 55%, #1a2433 100%);
+  position: relative;
+  background: linear-gradient(125deg, #08131d 0%, #062038 55%, #08131d 100%);
   color: var(--hero-cream);
   padding: clamp(1.75rem, 5vw, 2.75rem) 0 1.5rem;
+  overflow: hidden;
+}
+
+.planner-hero .wrap {
+  position: relative;
+  z-index: 1;
 }
 
 .planner-hero h1 {
@@ -18,11 +25,9 @@
 }
 
 .planner-hero .eyebrow {
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 0.78rem;
-  color: var(--gold-soft);
-  margin: 0;
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+  margin: 0 0 0.85rem;
 }
 
 .planner-body {
@@ -57,9 +62,8 @@
 
 .chapter-card {
   text-align: left;
-  border: 1px solid var(--line);
-  background: var(--paper);
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
   padding: 0.75rem 0.85rem;
   min-height: 44px;
   cursor: pointer;
@@ -70,18 +74,19 @@
 .chapter-card strong {
   display: block;
   font-family: var(--font-display);
-  color: var(--burgundy);
+  color: var(--color-primary);
   font-size: 0.98rem;
+  font-weight: 400;
 }
 
 .chapter-card span {
-  color: var(--ink-muted);
+  color: var(--color-text-muted);
   font-size: 0.8rem;
 }
 
 .chapter-card.is-active,
 .chapter-card:hover {
-  border-color: var(--burgundy);
+  border-color: var(--color-accent);
   box-shadow: var(--shadow);
 }
 
@@ -94,14 +99,14 @@
 .planner-fields label {
   display: grid;
   gap: 0.35rem;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.92rem;
 }
 
 .planner-fields select {
   min-height: var(--touch);
-  border-radius: 10px;
-  border: 1px solid var(--line);
+  border-radius: 0;
+  border: 1px solid var(--color-border);
   padding: 0.55rem 0.75rem;
   font: inherit;
   background: #fff;
@@ -117,25 +122,25 @@
 }
 
 .planner-stats div {
-  background: rgba(107, 32, 48, 0.06);
-  border-radius: 12px;
+  background: var(--color-surface-alt);
   padding: 0.7rem;
+  border: 1px solid var(--color-border);
 }
 
 .planner-stats strong {
   display: block;
   font-family: var(--font-display);
   font-size: 1.25rem;
-  color: var(--burgundy);
+  color: var(--color-primary);
+  font-weight: 400;
 }
 
 .planner-map {
   position: relative;
   height: min(70vh, 560px);
   min-height: 280px;
-  border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-border);
   background: #d9dde2;
   box-shadow: var(--shadow);
   max-width: 100%;

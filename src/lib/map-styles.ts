@@ -1,9 +1,9 @@
 import type { StyleSpecification } from "maplibre-gl";
 
 /**
- * Sanctorum-inspired muted warm editorial basemap.
+ * Southwark-harmonised muted editorial basemap.
  * Esri World Light Gray (no API key) with MapLibre raster paint to quiet labels
- * so burgundy/gold route markers read clearly.
+ * so navy/gold route markers read clearly.
  */
 export function editorialStyle(): StyleSpecification {
   return {
@@ -88,8 +88,8 @@ export function topoStyle(): StyleSpecification {
   };
 }
 
-export const ROUTE_COLOR = "#6b2030";
-export const ROUTE_HALO = "#c9a227";
-export const MARKER_FILL = "#6b2030";
-export const MARKER_STROKE = "#c9a227";
-export const HIGHLIGHT = "#8a2f3b";
+export const ROUTE_COLOR = "#062038";
+export const ROUTE_HALO = "#c7ad73";
+export const MARKER_FILL = "#062038";
+export const MARKER_STROKE = "#c7ad73";
+export const HIGHLIGHT = "#7b6432";

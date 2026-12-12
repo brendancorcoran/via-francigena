@@ -159,8 +159,8 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     new Popup({ offset: 18, maxWidth: "280px" })
       .setLngLat([stage.lon, stage.lat])
       .setHTML(
-        `<strong style="font-family:var(--font-display);color:#6b2030">${escapeHtml(stage.title)}</strong>
-         <div style="font-size:0.9rem;margin:0.35rem 0;color:#5c4638">${formatShortDate(stage.date)}${
+        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
+         <div style="font-size:0.9rem;margin:0.35rem 0;color:#6c757d">${formatShortDate(stage.date)}${
            stage.rest ? " · Rest" : ` · ${stage.distance.toFixed(1)} km`
          }</div>
          <a href="./stage.html?id=${encodeURIComponent(stage.id)}">Open stage details</a>`,
@@ -202,8 +202,8 @@ function showElevation(stage: Stage, feature: GeoJSON.Feature): void {
         scrubMarker = new Marker({ element: el }).setLngLat(ll).addTo(map);
       } else scrubMarker.setLngLat(ll);
     },
-    alpineMode ? "#e76f51" : "#6b2030",
-    alpineMode ? "rgba(231,111,81,0.18)" : "rgba(107,32,48,0.18)",
+    alpineMode ? "#e76f51" : "#062038",
+    alpineMode ? "rgba(231,111,81,0.18)" : "rgba(6,32,56,0.18)",
   );
 }
 

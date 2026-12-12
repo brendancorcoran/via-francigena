@@ -3,11 +3,14 @@
 }
 
 .stage-hero .kicker {
-  letter-spacing: 0.14em;
+  font: var(--font-eyebrow);
+  letter-spacing: var(--letter-eyebrow);
   text-transform: uppercase;
-  font-size: 0.78rem;
-  color: var(--bronze);
-  margin-bottom: 0.35rem;
+  color: var(--color-accent-dark);
+  border-bottom: var(--rule);
+  display: inline-block;
+  padding-bottom: 0.3rem;
+  margin-bottom: 0.65rem;
 }
 
 .stage-hero h1 {
@@ -23,9 +26,9 @@
 }
 
 .fact {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
   padding: 0.35rem 0.75rem;
   min-height: 2.4rem;
   display: inline-flex;
@@ -35,7 +38,7 @@
 }
 
 .fact strong {
-  color: var(--burgundy);
+  color: var(--color-primary);
 }
 
 .stage-grid {

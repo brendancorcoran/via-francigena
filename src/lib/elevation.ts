@@ -56,8 +56,8 @@ export function renderElevationChart(
   canvas: HTMLCanvasElement,
   points: ElevationPoint[],
   onScrub?: ScrubHandler,
-  accent = "#6b2030",
-  fill = "rgba(107, 32, 48, 0.18)",
+  accent = "#062038",
+  fill = "rgba(6, 32, 56, 0.18)",
 ): Chart | null {
   if (!points.length) return null;
 

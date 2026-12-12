@@ -226,9 +226,9 @@ async function boot(): Promise<void> {
 
   map.on("load", async () => {
     map.resize();
-    new Marker({ color: "#6b2030" }).setLngLat([stage.lon, stage.lat]).addTo(map);
+    new Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
     if (!stage.rest) {
-      new Marker({ color: "#c9a227" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
+      new Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
       feature = await addSingleStageTrack(map, String(stage.id));
       if (feature) {
         fitToFeature(map, feature, 56);

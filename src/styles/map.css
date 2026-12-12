@@ -106,7 +106,7 @@
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--burgundy);
+  background: var(--color-primary);
   color: #fff;
 }
 
@@ -138,7 +138,7 @@
 }
 
 .region-pills button[aria-pressed="true"] {
-  background: var(--burgundy);
+  background: var(--color-primary);
   color: #fff;
   border-color: transparent;
 }
@@ -154,7 +154,7 @@
   padding: 0 1.1rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: var(--burgundy);
+  background: var(--color-primary);
   color: #fff;
   font: inherit;
   font-weight: 600;
@@ -167,7 +167,7 @@
 }
 
 .stage-panel {
-  background: var(--cream);
+  background: var(--color-surface-alt);
   border-top: 1px solid var(--line);
   display: none;
   flex-direction: column;
@@ -244,8 +244,8 @@
 .stage-list a:hover,
 .stage-list a:focus-visible,
 .stage-list a.is-active {
-  border-color: var(--gold);
-  background: var(--paper);
+  border-color: var(--color-accent);
+  background: var(--color-surface);
 }
 
 .stage-list .idx {
@@ -255,14 +255,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--burgundy);
+  background: var(--color-primary);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 700;
 }
 
 .stage-list .idx.rest {
-  background: var(--navy);
+  background: var(--color-primary-dark);
 }
 
 .stage-list .meta {
@@ -274,8 +274,9 @@
 
 .stage-list .meta strong {
   font-family: var(--font-display);
-  color: var(--burgundy);
+  color: var(--color-primary);
   font-size: 1rem;
+  font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -314,7 +315,7 @@
 }
 
 .elev-live strong {
-  color: var(--burgundy);
+  color: var(--color-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -360,9 +361,9 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: var(--burgundy);
-  border: 2px solid var(--gold);
-  box-shadow: 0 2px 8px rgba(42, 28, 24, 0.35);
+  background: var(--color-primary);
+  border: 2px solid var(--color-accent);
+  box-shadow: 0 2px 8px rgba(8, 19, 29, 0.35);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -371,12 +372,12 @@
 }
 
 .vf-marker.is-rest .vf-marker__pin {
-  background: var(--navy);
+  background: var(--color-primary-dark);
 }
 
 .vf-marker.is-active .vf-marker__pin {
   transform: scale(1.15);
-  background: var(--burgundy-soft);
+  background: #0a3a5c;
 }
 
 .vf-milestone {
@@ -396,29 +397,29 @@
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: var(--burgundy);
-  border: 2px solid var(--gold);
-  box-shadow: 0 2px 8px rgba(42, 28, 24, 0.35);
+  background: var(--color-primary);
+  border: 2px solid var(--color-accent);
+  box-shadow: 0 2px 8px rgba(8, 19, 29, 0.35);
 }
 
 .vf-milestone__label {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--navy);
-  background: rgba(250, 246, 238, 0.92);
-  border: 1px solid rgba(61, 42, 34, 0.14);
+  color: var(--color-primary);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--color-border);
   border-radius: 999px;
   padding: 0.15rem 0.45rem;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(26, 36, 51, 0.12);
+  box-shadow: 0 2px 8px rgba(8, 19, 29, 0.12);
 }
 
 .vf-stage-dot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: rgba(107, 32, 48, 0.55);
-  border: 1px solid rgba(201, 162, 39, 0.7);
+  background: rgba(6, 32, 56, 0.55);
+  border: 1px solid rgba(199, 173, 115, 0.75);
   pointer-events: none;
 }
 
@@ -426,9 +427,9 @@
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: var(--gold);
-  border: 2px solid var(--burgundy);
-  box-shadow: 0 0 0 4px rgba(201, 162, 39, 0.25);
+  background: var(--color-accent);
+  border: 2px solid var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(199, 173, 115, 0.25);
 }
 
 .maplibre-popup .maplibregl-popup-content {

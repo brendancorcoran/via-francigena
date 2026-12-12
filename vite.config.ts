@@ -31,8 +31,8 @@ export default defineConfig({
         short_name: "Via Francigena",
         description:
           "Pilgrimage to Rome 2027 along the Via Francigena: 50 walking stages and 10 rest days from Aigle to St Peter's.",
-        theme_color: "#3d1f28",
-        background_color: "#f3e8d8",
+        theme_color: "#08131d",
+        background_color: "#ede6d4",
         display: "standalone",
         start_url: "./",
         lang: "en",
