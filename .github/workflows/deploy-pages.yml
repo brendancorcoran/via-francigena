@@ -19,12 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm run build
+      # Project Pages live at /via-francigena/ — absolute base avoids broken assets when the
+      # trailing slash is missing. Local/dev keeps relative ./ via default VF_BASE.
+      - run: VF_BASE=/via-francigena/ npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

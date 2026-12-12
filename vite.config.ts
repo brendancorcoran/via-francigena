@@ -5,8 +5,11 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
+/** GitHub Pages project site uses /via-francigena/; local preview keeps relative ./ */
+const base = process.env.VF_BASE || "./";
+
 export default defineConfig({
-  base: "./",
+  base,
   build: {
     rollupOptions: {
       input: {
@@ -35,6 +38,7 @@ export default defineConfig({
         background_color: "#ede6d4",
         display: "standalone",
         start_url: "./",
+        scope: "./",
         lang: "en",
         icons: [
           {
@@ -46,7 +50,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,geojson,gpx,webmanifest}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,json,geojson,gpx,csv,webmanifest}"],
         navigateFallback: null,
         runtimeCaching: [
           {
