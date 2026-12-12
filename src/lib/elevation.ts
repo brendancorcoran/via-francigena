@@ -52,14 +52,29 @@ export type ScrubDetail = {
 
 export type ScrubHandler = (detail: ScrubDetail) => void;
 
+export type ElevationChartOptions = {
+  accent?: string;
+  fill?: string;
+  /** Compact RHS dock: omit axis titles and pad ticks so labels never clip. */
+  compact?: boolean;
+};
+
 export function renderElevationChart(
   canvas: HTMLCanvasElement,
   points: ElevationPoint[],
   onScrub?: ScrubHandler,
-  accent = "#062038",
-  fill = "rgba(6, 32, 56, 0.18)",
+  accentOrOpts: string | ElevationChartOptions = "#062038",
+  fillArg = "rgba(6, 32, 56, 0.18)",
 ): Chart | null {
   if (!points.length) return null;
+
+  const opts: ElevationChartOptions =
+    typeof accentOrOpts === "string"
+      ? { accent: accentOrOpts, fill: fillArg, compact: false }
+      : accentOrOpts;
+  const accent = opts.accent ?? "#062038";
+  const fill = opts.fill ?? "rgba(6, 32, 56, 0.18)";
+  const compact = Boolean(opts.compact);
 
   const labels = points.map((p) => p.distanceKm);
   const data = points.map((p) => p.elevation);
@@ -79,7 +94,7 @@ export function renderElevationChart(
           pointRadius: 0,
           pointHoverRadius: 6,
           pointHoverBackgroundColor: accent,
-          borderWidth: 2.5,
+          borderWidth: compact ? 2 : 2.5,
         },
       ],
     },
@@ -87,6 +102,9 @@ export function renderElevationChart(
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
+      layout: compact
+        ? { padding: { top: 6, right: 6, bottom: 2, left: 2 } }
+        : { padding: { top: 4, right: 4, bottom: 0, left: 0 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -106,13 +124,38 @@ export function renderElevationChart(
       scales: {
         x: {
           type: "linear",
-          title: { display: true, text: "Distance (km)", color: "#3d2a22" },
-          ticks: { color: "#5c4638", maxTicksLimit: 8 },
+          title: compact
+            ? { display: false }
+            : { display: true, text: "Distance (km)", color: "#3d2a22" },
+          ticks: {
+            color: "#5c4638",
+            maxTicksLimit: compact ? 6 : 8,
+            font: { size: compact ? 10 : 12 },
+            padding: compact ? 4 : 3,
+            callback: (value) => {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return value;
+              // Compact dock: keep the unit on the last tick only so it never
+              // collides with neighbouring distance labels.
+              if (compact) {
+                const max = points[points.length - 1]?.distanceKm ?? 0;
+                return Math.abs(n - max) < 0.05 ? `${Math.round(n)} km` : String(Math.round(n));
+              }
+              return value;
+            },
+          },
           grid: { color: "rgba(61, 42, 34, 0.08)" },
         },
         y: {
-          title: { display: true, text: "Elevation (m)", color: "#3d2a22" },
-          ticks: { color: "#5c4638" },
+          title: compact
+            ? { display: false }
+            : { display: true, text: "Elevation (m)", color: "#3d2a22" },
+          ticks: {
+            color: "#5c4638",
+            font: { size: compact ? 10 : 12 },
+            padding: compact ? 4 : 3,
+            maxTicksLimit: compact ? 4 : 8,
+          },
           grid: { color: "rgba(61, 42, 34, 0.08)" },
         },
       },

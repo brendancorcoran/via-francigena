@@ -109,14 +109,27 @@ function assertV38AccommodationsData() {
   const raw = readFileSync(accPath, "utf8");
   const data = JSON.parse(raw);
   const stays = data.accommodations || [];
-  check("v3.9 stay count is 498", stays.length === 498, String(stays.length));
+  check("v3.11 stay count is 528", stays.length === 528, String(stays.length));
   const withBooking = stays.filter((s) => s.booking_url);
   const uniqueBooking = new Set(withBooking.map((s) => s.booking_url));
-  check("v3.9 verified booking_url count is 87", withBooking.length === 87, String(withBooking.length));
+  check("v3.11 verified booking_url count is 89", withBooking.length === 89, String(withBooking.length));
   check(
-    "v3.9 unique booking property URLs is 87",
-    uniqueBooking.size === 87,
+    "v3.11 unique booking property URLs is 89",
+    uniqueBooking.size === 89,
     String(uniqueBooking.size),
+  );
+  const eavfPdfIds = Array.from({ length: 30 }, (_, i) => `vf-${559 + i}`);
+  check(
+    "v3.11 EAVF PDF stays vf-559…vf-588 present",
+    eavfPdfIds.every((id) => stays.some((s) => s.id === id)),
+    eavfPdfIds.filter((id) => !stays.some((s) => s.id === id)).join(", "),
+  );
+  const stage19 = stays.filter((s) => (s.stage_ids || []).map(String).includes("19"));
+  check("v3.11 Stage 19 has 2 stays", stage19.length === 2, String(stage19.length));
+  check(
+    "v3.11 Stage 19 includes parish hostel Giovanni Paolo II",
+    stage19.some((s) => /Ostello presso la Chiesa Parrocchiale dedicato a Giovanni Paolo II/i.test(s.name || "")),
+    stage19.map((s) => s.name).join(" | "),
   );
   check(
     "all booking_url values are /hotel/ property pages",
@@ -182,7 +195,7 @@ function assertV38AccommodationsData() {
     "vf-350",
   ];
   const withWebsite = stays.filter((s) => String(s.website || "").trim());
-  check("v3.9 website count is 195", withWebsite.length === 195, String(withWebsite.length));
+  check("v3.11 website count is 206", withWebsite.length === 206, String(withWebsite.length));
   check(
     "all accommodation websites use http(s) scheme",
     withWebsite.every((s) => /^https?:\/\//i.test(String(s.website).trim())),
@@ -1492,8 +1505,9 @@ async function runSuite() {
     }
 
     // v3.10: Stage 19 compact header — map near / above the fold
+    // v3.11: Stage 19 Accommodation lists parish hostel + existing stay
     {
-      logStep("v3.10 Stage 19 compact header");
+      logStep("v3.10/v3.11 Stage 19 compact header + stays");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
         deviceScaleFactor: 1,
@@ -1507,6 +1521,9 @@ async function runSuite() {
         });
         await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
         await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
+        await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+          timeout: SELECTOR_MS,
+        });
         await page.waitForTimeout(SETTLE_MS);
 
         const layout = await page.evaluate(() => {
@@ -1517,6 +1534,8 @@ async function runSuite() {
           const jumpText = jump instanceof HTMLSelectElement ? jump.selectedOptions[0]?.text || "" : "";
           const jumpRect = jump?.getBoundingClientRect();
           const date = document.querySelector("#stage-date");
+          const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+          const names = cards.map((c) => c.querySelector("h3")?.textContent?.trim() || "");
           const vh = window.innerHeight;
           return {
             splashH: splash?.height || 0,
@@ -1527,6 +1546,9 @@ async function runSuite() {
             jumpW: jumpRect?.width || 0,
             dateInline: date?.classList.contains("stage-date-inline") === true,
             dateInMeta: Boolean(date?.closest(".stage-splash-meta")),
+            stayCount: cards.length,
+            stayNames: names,
+            bodyText: document.body.innerText,
           };
         });
         check(
@@ -1553,6 +1575,19 @@ async function runSuite() {
           "v3.10 stage19 jump wide enough for long name",
           layout.jumpW >= 220,
           `jumpW=${layout.jumpW}`,
+        );
+        check(
+          "v3.11 stage19 lists 2 accommodation cards",
+          layout.stayCount === 2,
+          `stayCount=${layout.stayCount} names=${layout.stayNames.join(" | ")}`,
+        );
+        check(
+          "v3.11 stage19 shows parish hostel Giovanni Paolo II",
+          /Ostello presso la Chiesa Parrocchiale dedicato a Giovanni Paolo II/i.test(layout.bodyText),
+        );
+        check(
+          "v3.11 stage19 still lists Parrocchia San Michele",
+          /Parrocchia San Michele Arcangelo/i.test(layout.bodyText),
         );
       } finally {
         await context.close();

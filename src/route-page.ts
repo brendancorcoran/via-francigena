@@ -349,33 +349,31 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
   elevTitle.textContent = `Elevation · ${stage.title}`;
   fitMapLayoutToViewport();
   elevChart?.destroy();
-  elevChart = renderElevationChart(
-    elevCanvas,
-    points,
-    (detail) => {
-      if (elevLive) {
-        elevLive.innerHTML = detail
-          ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
+  elevChart = renderElevationChart(elevCanvas, points, (detail) => {
+    if (elevLive) {
+      elevLive.innerHTML = detail
+        ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
              <span><strong>${Math.round(detail.elevation)}</strong> m</span>
              <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
-          : "";
-      }
-      if (!detail) {
-        scrubMarker?.remove();
-        scrubMarker = null;
-        return;
-      }
-      const ll = mapApp!.pointAlongTrack(feature, detail.distanceKm);
-      if (!ll || !map || !MarkerCtor) return;
-      if (!scrubMarker) {
-        const el = document.createElement("div");
-        el.className = "scrub-dot";
-        scrubMarker = new MarkerCtor({ element: el }).setLngLat(ll).addTo(map);
-      } else scrubMarker.setLngLat(ll);
-    },
-    alpineMode ? "#e76f51" : "#062038",
-    alpineMode ? "rgba(231,111,81,0.18)" : "rgba(6,32,56,0.18)",
-  );
+        : "";
+    }
+    if (!detail) {
+      scrubMarker?.remove();
+      scrubMarker = null;
+      return;
+    }
+    const ll = mapApp!.pointAlongTrack(feature, detail.distanceKm);
+    if (!ll || !map || !MarkerCtor) return;
+    if (!scrubMarker) {
+      const el = document.createElement("div");
+      el.className = "scrub-dot";
+      scrubMarker = new MarkerCtor({ element: el }).setLngLat(ll).addTo(map);
+    } else scrubMarker.setLngLat(ll);
+  }, {
+    accent: alpineMode ? "#e76f51" : "#062038",
+    fill: alpineMode ? "rgba(231,111,81,0.18)" : "rgba(6,32,56,0.18)",
+    compact: true,
+  });
 }
 
 function clearStayMarkers(): void {

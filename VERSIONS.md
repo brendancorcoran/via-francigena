@@ -29,6 +29,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.9 Clean Stays · Pilgrimage History** | `v3.9-clean-stays-and-pilgrimage-history` | `7aadd2d` | Remove 56 bare stays (498 actionable); Home `#history` editorial section with 4 local landmark photos; data/UI QA. |
 | **v3.9.1 History Copy** | `v3.9.1-history-copy` | `d8bc7cd` | Home `#history` prose updated to Brendan’s exact Sigeric / Great St Bernard / 1994-to-today wording. |
 | **v3.10 Route Sidebar · Stage Header** | `v3.10-route-sidebar-and-stage-header` | `f3b4862` | Compact Route RHS Filters ▾ + denser stage cards; card body focuses map (only `View stage ›` navigates); unclipped elevation dock with ×; tighter Stage splash/hero so map sits near the fold. |
+| **v3.11 EAVF PDF Stays** | `v3.11-eavf-pdf-stays` | _(pending)_ | Import 30 verified EAVF PDF + Santa Cristina stays (`vf-559`–`vf-588`, 528 total); compact Route elevation dock omits clipped axis titles; Stage 19 lists parish hostel + San Michele. |
 
 ## Check out a version
 
@@ -62,6 +63,7 @@ git switch --detach v3.8.3-fast-sw-no-image-precache
 git switch --detach v3.9-clean-stays-and-pilgrimage-history
 git switch --detach v3.9.1-history-copy
 git switch --detach v3.10-route-sidebar-and-stage-header
+git switch --detach v3.11-eavf-pdf-stays
 
 # Return to main
 git switch main
