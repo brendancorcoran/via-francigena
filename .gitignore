@@ -12,3 +12,6 @@ test-results
 .env.*
 public/data/credits-list.fragment.html
 public/build-id.txt
+data/_tmp-*.csv
+data/accommodations-audit.csv
+data/accommodations-audit-report.json

@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Allow sync-accommodations.yml to redeploy after a GITHUB_TOKEN push
+  # (token pushes do not trigger push-based workflows on their own).
+  workflow_call:
 
 permissions:
   contents: read

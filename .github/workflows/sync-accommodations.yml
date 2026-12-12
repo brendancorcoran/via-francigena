@@ -1,0 +1,132 @@
+name: Sync accommodations from Google Sheet
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      sheet_csv_url:
+        description: "Published Google Sheet CSV URL (overrides repo variable)"
+        required: false
+        type: string
+      dry_run:
+        description: "Validate and report without writing / deploying"
+        required: false
+        type: boolean
+        default: false
+      run_audit:
+        description: "Also run optional URL/coord audit (writes data/accommodations-audit*)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sync-accommodations
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Need a token that can push; default GITHUB_TOKEN pushes do not
+          # re-trigger deploy workflows — we workflow_call deploy below instead.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+
+      - name: Resolve sheet URL + mode
+        id: meta
+        env:
+          INPUT_URL: ${{ inputs.sheet_csv_url }}
+          VAR_URL: ${{ vars.ACCOMMODATIONS_SHEET_CSV_URL }}
+          INPUT_DRY: ${{ inputs.dry_run }}
+        run: |
+          URL="${INPUT_URL:-}"
+          if [ -z "$URL" ]; then URL="${VAR_URL:-}"; fi
+          DRY="${INPUT_DRY:-false}"
+          if [ "$DRY" = "true" ]; then DRY_FLAG="--dry-run"; else DRY_FLAG=""; fi
+          echo "dry_run=$DRY" >> "$GITHUB_OUTPUT"
+          echo "url<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$URL" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+          echo "dry_flag=$DRY_FLAG" >> "$GITHUB_OUTPUT"
+          if [ -z "$URL" ]; then
+            echo "has_url=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_url=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip when sheet URL missing (scheduled)
+        if: steps.meta.outputs.has_url != 'true'
+        run: |
+          echo "No ACCOMMODATIONS_SHEET_CSV_URL configured."
+          echo "Set repository variable ACCOMMODATIONS_SHEET_CSV_URL to the Google Sheet"
+          echo "'Publish to web' CSV link, or pass sheet_csv_url on workflow_dispatch."
+          echo "Exiting successfully without changes."
+
+      - name: Sync from sheet
+        if: steps.meta.outputs.has_url == 'true'
+        env:
+          ACCOMMODATIONS_SHEET_CSV_URL: ${{ steps.meta.outputs.url }}
+        run: |
+          # Prefer env URL; --no-geocode keeps CI deterministic/fast.
+          # Organisers can re-run locally without --no-geocode to fill blanks.
+          npm run sync:accommodations -- --url "$ACCOMMODATIONS_SHEET_CSV_URL" --no-geocode ${{ steps.meta.outputs.dry_flag }}
+
+      - name: Optional audit
+        if: steps.meta.outputs.has_url == 'true' && inputs.run_audit == true
+        run: npm run audit:accommodations
+
+      - name: Detect accommodations data changes
+        id: detect
+        if: steps.meta.outputs.has_url == 'true' && steps.meta.outputs.dry_run != 'true'
+        run: |
+          if git diff --quiet -- public/data/accommodations.json public/data/accommodations.csv src/data/accommodations.json src/data/accommodations.csv; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No accommodations data changes."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Accommodations data changed."
+          fi
+
+      - name: Build + QA before commit
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run build
+          CI=true VF_SKIP_BUILD=1 npm run test:qa
+
+      - name: Commit synced accommodations
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/accommodations.json public/data/accommodations.csv \
+                  src/data/accommodations.json src/data/accommodations.csv
+          git commit -m "chore: sync accommodations from Google Sheet"
+          git push origin HEAD:main
+
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true' && needs.sync.outputs.dry_run != 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml

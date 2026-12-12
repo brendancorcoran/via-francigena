@@ -12,7 +12,12 @@
     "verify": "node scripts/verify.mjs",
     "verify:v2": "node scripts/verify-v2.mjs",
     "verify:v3": "node scripts/verify-v3.mjs",
-    "sync:accommodations": "node scripts/csv-to-accommodations.mjs",
+    "sync:accommodations:csv": "node scripts/csv-to-accommodations.mjs",
+    "export:accommodations-csv": "node scripts/export-accommodations-csv.mjs",
+    "sync:accommodations": "node scripts/sync-accommodations-sheet.mjs",
+    "audit:accommodations": "node scripts/audit-accommodations.mjs",
+    "test:accommodations-sheet": "node scripts/test-accommodations-sheet.mjs",
+    "test": "npm run test:accommodations-sheet",
     "test:qa": "node tests/qa-and-perf.spec.mjs",
     "test:qa:ci": "CI=true VF_SKIP_BUILD=0 node tests/qa-and-perf.spec.mjs"
   },
