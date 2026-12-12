@@ -42,7 +42,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.16.1 Offline Precache + Stage LCP** | `v3.16.1-offline-precache-and-stage-lcp` | `a71b2a5` | Precache all page JS/CSS (still exclude map-app/worker/images); stage MapLibre waits for hero load; fix stage-01.jpg preload mismatch; offline + LCP regression tests. |
 | **v3.17 Home Section Order** | `v3.17-home-section-order` | `6bbc64f` | Home: hero → image row → map → how-to-join/history/regions → Fr Nicholas letter; map still deferred past first paint; Playwright order + near-top map tests. |
 | **v3.17.1 Fr Nicholas Under Map** | `v3.17.1-fr-nicholas-under-map` | `0a8a5ce` | Home: Fr Nicholas letter sits directly under the interactive map, before stats / how-to-join / history / regions; QA order assertions updated. |
-| **v3.18 Accommodations Enrichment** | `v3.18-accommodations-enrichment` | _(pending)_ | Sync Google Sheet enrichments (websites/phones/emails/Booking); 528 published / 320 with website; vf-189 Locanda dei Limoni; Fr Nicholas letter title promoted to a proper H2. |
+| **v3.18 Accommodations Enrichment** | `v3.18-accommodations-enrichment` | `b88f5c2` | Sync Google Sheet enrichments (websites/phones/emails/Booking); 528 published / 320 with website; vf-189 Locanda dei Limoni; Fr Nicholas letter title promoted to a proper H2. |
 
 ## Check out a version
 
