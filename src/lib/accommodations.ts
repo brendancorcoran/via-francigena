@@ -11,9 +11,12 @@ export type StayCategory =
   | "campsite"
   | string;
 
-export type StaySortMode = "destination" | "trail" | "category" | "name";
+export type StaySortMode = "recommended" | "destination" | "trail" | "category" | "name";
 
 export type DestCoords = { lat: number; lon: number };
+
+/** Pilgrim/religious stays within this radius of destination float first in recommended sort. */
+export const RECOMMENDED_PILGRIM_RADIUS_M = 2000;
 
 export interface Stay {
   id: string;
@@ -58,11 +61,16 @@ export const CATEGORY_ORDER: Record<string, number> = {
 };
 
 export const STAY_SORT_OPTIONS: { value: StaySortMode; label: string }[] = [
+  { value: "recommended", label: "Pilgrim nearby, then distance" },
   { value: "destination", label: "Nearest to destination" },
   { value: "trail", label: "Nearest to trail" },
   { value: "category", label: "Type (Pilgrim first)" },
   { value: "name", label: "Name (A–Z)" },
 ];
+
+function isPilgrimOrReligious(category: StayCategory): boolean {
+  return category === "pilgrim_hostel" || category === "religious";
+}
 
 let cache: Stay[] | null = null;
 
@@ -110,8 +118,10 @@ export function staysForStage(stays: Stay[], stageId: string): Stay[] {
 }
 
 /**
- * Sort stays for a stage page. Default mode is nearest to destination town.
- * Missing distances sort last within each mode.
+ * Sort stays for a stage page.
+ * Default `recommended`: pilgrim/religious ≤2 km from destination first (by dest distance),
+ * then all remaining stays by destination distance.
+ * Missing distances sort last within each bucket/mode.
  */
 export function sortStays(
   stays: Stay[],
@@ -121,6 +131,17 @@ export function sortStays(
   const destDist = (s: Stay) => distanceToDestinationM(s, destCoords) ?? 9e9;
   const trailDist = (s: Stay) => s.distance_from_trail_m ?? 9e9;
   const byName = (a: Stay, b: Stay) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const byDestinationThenTrail = (a: Stay, b: Stay) => {
+    const da = destDist(a);
+    const db = destDist(b);
+    if (da !== db) return da - db;
+    const ta = trailDist(a);
+    const tb = trailDist(b);
+    if (ta !== tb) return ta - tb;
+    return byName(a, b);
+  };
+  const isNearbyPilgrim = (s: Stay) =>
+    isPilgrimOrReligious(s.category) && destDist(s) <= RECOMMENDED_PILGRIM_RADIUS_M;
 
   const list = stays.slice();
   list.sort((a, b) => {
@@ -130,30 +151,25 @@ export function sortStays(
       const ta = trailDist(a);
       const tb = trailDist(b);
       if (ta !== tb) return ta - tb;
-      const da = destDist(a);
-      const db = destDist(b);
-      if (da !== db) return da - db;
-      return byName(a, b);
+      return byDestinationThenTrail(a, b);
     }
 
     if (sortMode === "category") {
       const oa = CATEGORY_ORDER[a.category] ?? 50;
       const ob = CATEGORY_ORDER[b.category] ?? 50;
       if (oa !== ob) return oa - ob;
-      const da = destDist(a);
-      const db = destDist(b);
-      if (da !== db) return da - db;
-      return byName(a, b);
+      return byDestinationThenTrail(a, b);
     }
 
-    // destination (default)
-    const da = destDist(a);
-    const db = destDist(b);
-    if (da !== db) return da - db;
-    const ta = trailDist(a);
-    const tb = trailDist(b);
-    if (ta !== tb) return ta - tb;
-    return byName(a, b);
+    if (sortMode === "destination") {
+      return byDestinationThenTrail(a, b);
+    }
+
+    // recommended (default)
+    const aNear = isNearbyPilgrim(a);
+    const bNear = isNearbyPilgrim(b);
+    if (aNear !== bNear) return aNear ? -1 : 1;
+    return byDestinationThenTrail(a, b);
   });
   return list;
 }

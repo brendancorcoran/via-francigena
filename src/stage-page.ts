@@ -373,7 +373,7 @@ async function boot(): Promise<void> {
   const stageDate = stage.date;
   const stayTown = stage.end || allStays[0]?.town || stage.start || "this town";
   let filter: StayFilter = "all";
-  let sortMode: StaySortMode = "destination";
+  let sortMode: StaySortMode = "recommended";
   let activeStayId: string | null = null;
   let feature: GeoJSON.Feature | null = featureEarly;
   let scrub: Marker | null = null;
@@ -404,7 +404,7 @@ async function boot(): Promise<void> {
     };
     const items: [StayFilter, string][] = [
       ["all", `All (${counts.all})`],
-      ["pilgrim", `Pilgrim & Religious (${counts.pilgrim})`],
+      ["pilgrim", `Pilgrim (${counts.pilgrim})`],
       ["hostel", `Hostels & Huts (${counts.hostel})`],
       ["bnb_hotel", `B&Bs & Hotels (${counts.bnb_hotel})`],
       ["campsite", `Campsites (${counts.campsite})`],
@@ -430,7 +430,7 @@ async function boot(): Promise<void> {
     select.value = sortMode;
     select.addEventListener("change", () => {
       const next = select.value as StaySortMode;
-      if (!["destination", "trail", "category", "name"].includes(next)) return;
+      if (!["recommended", "destination", "trail", "category", "name"].includes(next)) return;
       sortMode = next;
       renderStayList();
     });

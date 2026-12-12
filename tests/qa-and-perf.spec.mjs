@@ -1760,7 +1760,7 @@ async function runSuite() {
       }
     }
 
-    // v3.12: Accommodation sort control (default nearest to destination)
+    // v3.12 / v3.12.1: Accommodation sort (default recommended = nearby pilgrim, then distance)
     {
       logStep("v3.12 Stage 2 accommodation sorting");
       const context = await browser.newContext({
@@ -1792,8 +1792,13 @@ async function runSuite() {
             }));
           });
 
+        const isNearbyPilgrim = (c) =>
+          (c.category === "pilgrim_hostel" || c.category === "religious") &&
+          Number.isFinite(c.destM) &&
+          c.destM <= 2000;
+
         const sortValue = await page.locator("#stay-sort").inputValue();
-        check("v3.12 default sort is destination", sortValue === "destination", sortValue);
+        check("v3.12.1 default sort is recommended", sortValue === "recommended", sortValue);
 
         const initial = await readCards();
         check("v3.12 Stage 2 has multiple stays", initial.length >= 8, String(initial.length));
@@ -1802,16 +1807,48 @@ async function runSuite() {
           initial.every((c) => c.hasTownBadge),
           String(initial.filter((c) => !c.hasTownBadge).length),
         );
-        const destSorted = initial.every((c, i, arr) => {
+
+        const firstNonNearbyIdx = initial.findIndex((c) => !isNearbyPilgrim(c));
+        const nearbyBlock =
+          firstNonNearbyIdx < 0 ? initial : initial.slice(0, firstNonNearbyIdx);
+        const restBlock = firstNonNearbyIdx < 0 ? [] : initial.slice(firstNonNearbyIdx);
+        const nearbyOk =
+          nearbyBlock.length > 0 &&
+          nearbyBlock.every(isNearbyPilgrim) &&
+          nearbyBlock.every((c, i, arr) => i === 0 || arr[i - 1].destM <= c.destM + 0.5);
+        const restHasNoNearbyPilgrim = restBlock.every((c) => !isNearbyPilgrim(c));
+        const restDestOk = restBlock.every((c, i, arr) => {
+          if (i === 0) return true;
+          if (!Number.isFinite(c.destM) || !Number.isFinite(arr[i - 1].destM)) return true;
+          return arr[i - 1].destM <= c.destM + 0.5;
+        });
+        check(
+          "v3.12.1 recommended: nearby pilgrim/religious first by dest distance",
+          nearbyOk,
+          nearbyBlock.map((c) => `${c.category}:${c.name}:${c.destM}`).join(" | "),
+        );
+        check(
+          "v3.12.1 recommended: remaining stays by dest distance (no nearby pilgrim after)",
+          restHasNoNearbyPilgrim && restDestOk && restBlock.length > 0,
+          restBlock
+            .slice(0, 6)
+            .map((c) => `${c.category}:${c.name}:${c.destM}`)
+            .join(" | "),
+        );
+
+        await page.selectOption("#stay-sort", "destination");
+        await page.waitForTimeout(80);
+        const byDest = await readCards();
+        const destSorted = byDest.every((c, i, arr) => {
           if (i === 0) return true;
           const prev = arr[i - 1];
           if (!Number.isFinite(c.destM) || !Number.isFinite(prev.destM)) return true;
           return prev.destM <= c.destM + 0.5;
         });
         check(
-          "v3.12 default order ascending by destination distance",
+          "v3.12 Nearest to destination ascending by dest distance",
           destSorted,
-          initial
+          byDest
             .slice(0, 6)
             .map((c) => `${c.name}:${c.destM}`)
             .join(" | "),
