@@ -272,7 +272,78 @@ export function loadStages(root) {
 }
 
 export function loadAccommodationsDoc(root) {
-  return JSON.parse(readFileSync(join(root, "public/data/accommodations.json"), "utf8"));
+  // Prefer the full editor copy (src) so export/sync keep audit fields even when
+  // public/data/accommodations.json is slimmed for mobile payloads.
+  const srcPath = join(root, "src/data/accommodations.json");
+  const pubPath = join(root, "public/data/accommodations.json");
+  const path = existsSync(srcPath) ? srcPath : pubPath;
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+/** Fields kept only in the editor/sheet copy — omitted from public runtime JSON. */
+export const PUBLIC_STRIP_FIELDS = [
+  "website_status",
+  "booking_status",
+  "verification_status",
+  "check_notes",
+  "credential_required",
+  "existing_contact_raw",
+  "geocode_method",
+  "coord_precision",
+  "distance_to_destination_km",
+  "distance_to_trail_km",
+  "whatsapp_note",
+  "photo_url",
+];
+
+/** String fields the UI reads without null-checks — keep as "" when empty. */
+const PUBLIC_KEEP_EMPTY_STRINGS = new Set([
+  "phone",
+  "mobile_phone",
+  "whatsapp",
+  "email",
+  "website",
+  "beds",
+  "cost_note",
+  "notes",
+  "opening_hours",
+  "address",
+  "last_checked",
+  "booking_search_url",
+  "osm_url",
+]);
+
+/**
+ * Slim a stay for public/data: drop audit/internal fields + optional empties.
+ * Keeps every field the frontend Stay cards/maps need.
+ */
+export function slimStayForPublic(stay) {
+  const out = {};
+  for (const [k, v] of Object.entries(stay || {})) {
+    if (PUBLIC_STRIP_FIELDS.includes(k)) continue;
+    if (v == null) continue;
+    if (typeof v === "string" && v.trim() === "" && !PUBLIC_KEEP_EMPTY_STRINGS.has(k)) continue;
+    if (Array.isArray(v) && v.length === 0) continue;
+    out[k] = v;
+  }
+  for (const k of PUBLIC_KEEP_EMPTY_STRINGS) {
+    if (out[k] == null) out[k] = "";
+  }
+  return out;
+}
+
+export function buildPublicAccommodationsDoc(doc) {
+  const stays = Array.isArray(doc.accommodations) ? doc.accommodations : [];
+  const slim = stays.map(slimStayForPublic);
+  const fields = Array.from(
+    new Set(slim.flatMap((s) => Object.keys(s))),
+  ).sort();
+  return {
+    generated: doc.generated || new Date().toISOString().slice(0, 10),
+    license_note: doc.license_note || "",
+    fields,
+    accommodations: slim,
+  };
 }
 
 export function stageTown(stage) {

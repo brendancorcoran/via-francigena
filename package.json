@@ -15,8 +15,10 @@
     "sync:accommodations:csv": "node scripts/csv-to-accommodations.mjs",
     "export:accommodations-csv": "node scripts/export-accommodations-csv.mjs",
     "sync:accommodations": "node scripts/sync-accommodations-sheet.mjs",
+    "slim:accommodations": "node scripts/slim-public-accommodations.mjs",
     "audit:accommodations": "node scripts/audit-accommodations.mjs",
     "test:accommodations-sheet": "node scripts/test-accommodations-sheet.mjs",
+    "profile:mobile-load": "node scripts/profile-mobile-load.mjs",
     "test": "npm run test:accommodations-sheet",
     "test:qa": "node tests/qa-and-perf.spec.mjs",
     "test:qa:ci": "CI=true VF_SKIP_BUILD=0 node tests/qa-and-perf.spec.mjs"

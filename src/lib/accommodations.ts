@@ -238,8 +238,8 @@ export function websiteHref(raw: string | undefined | null): string {
 }
 
 /** Split a phone cell that may contain several numbers into candidates. */
-export function splitPhoneNumbers(raw: string): string[] {
-  return raw
+export function splitPhoneNumbers(raw: string | null | undefined): string[] {
+  return String(raw || "")
     .split(/[;|/]|[–—-]{1}|\s{2,}|\s+and\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);

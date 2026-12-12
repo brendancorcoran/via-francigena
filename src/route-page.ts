@@ -796,7 +796,19 @@ async function boot(): Promise<void> {
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
-  await initMap();
+  // Defer MapLibre (~289 KB gz) until the stage list has bandwidth. Idle timeout
+  // still starts the map quickly on desktop; Slow 4G no longer waits on map-app
+  // before the sidebar is interactive.
+  const startMap = () => {
+    void initMap();
+  };
+  const ric = (
+    window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    }
+  ).requestIdleCallback;
+  if (typeof ric === "function") ric(startMap, { timeout: 1800 });
+  else setTimeout(startMap, 150);
 }
 
 boot().catch(console.error);

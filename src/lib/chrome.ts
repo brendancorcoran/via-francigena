@@ -84,14 +84,23 @@ export function initChrome(current: PageId): void {
   registerServiceWorker();
 }
 
-/** Fresh deploys: updateViaCache none + controllerchange reload (once). */
+/**
+ * Register the PWA service worker.
+ *
+ * Critical: do NOT reload on the first `controllerchange`. skipWaiting +
+ * clientsClaim fires that event on every cold mobile visit and a blind
+ * location.reload() doubles the load (~5s on Slow 4G). Only reload when an
+ * already-controlling worker is replaced by a newly deployed one.
+ */
 function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
 
   const resolved = new URL("./sw.js", location.href).href;
+  const hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
   let refreshing = false;
 
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadControllerAtStart) return;
     if (refreshing) return;
     refreshing = true;
     location.reload();
@@ -119,11 +128,11 @@ export function headerHTML(): string {
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="site-header__watermark" aria-hidden="true">
-      <img src="${watermark}" alt="" width="120" height="116" />
+      <img src="${watermark}" alt="" width="120" height="116" decoding="async" />
     </div>
     <div class="site-header__inner">
       <a class="brand" href="./index.html" aria-label="Pilgrimage to Rome 2027 Via Francigena — home">
-        <img class="brand__crest" src="${crest}" width="44" height="64" alt="" />
+        <img class="brand__crest" src="${crest}" width="44" height="64" alt="" decoding="async" fetchpriority="high" />
         <span class="brand__text">
           <small>Pilgrimage to Rome 2027</small>
           <strong>Via Francigena</strong>
@@ -183,12 +192,12 @@ export function footerHTML(): string {
     </div>
     <div class="site-footer__body">
       <div class="site-footer__watermark" aria-hidden="true">
-        <img src="${watermark}" alt="" width="280" height="270" />
+        <img src="${watermark}" alt="" width="280" height="270" loading="lazy" decoding="async" />
       </div>
       <div class="wrap site-footer__grid">
         <div class="footer-col footer-col--brand">
           <a class="footer-lockup" href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
-            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" />
+            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="lazy" decoding="async" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
           <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>

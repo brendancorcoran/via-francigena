@@ -22,6 +22,7 @@ import {
   PRESERVE_KEYS,
   SHEET_COLUMNS,
   applySheetRowToStay,
+  buildPublicAccommodationsDoc,
   createTrailIndex,
   csvEscape,
   geocodeStay,
@@ -124,11 +125,14 @@ function writeJsonCsvMirrors(doc, accommodations) {
 
   mkdirSync(dirname(srcJson), { recursive: true });
   mkdirSync(dirname(pubJson), { recursive: true });
+  // Full pretty JSON+CSV for editors / sheet export (keeps audit fields).
   writeFileSync(srcJson, jsonText);
   writeFileSync(srcCsv, csvText);
-  copyFileSync(srcJson, pubJson);
+  // Slim minified JSON for the live site (drops audit/empty fields ~half the bytes).
+  const publicDoc = buildPublicAccommodationsDoc(out);
+  writeFileSync(pubJson, `${JSON.stringify(publicDoc)}\n`);
   copyFileSync(srcCsv, pubCsv);
-  return { out, srcJson, pubJson };
+  return { out, publicDoc, srcJson, pubJson };
 }
 
 async function main() {

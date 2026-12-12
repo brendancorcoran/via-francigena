@@ -137,6 +137,115 @@ function assertServiceWorkerBuildStamp() {
     !/rel=["']preload["'][^>]+accommodations\.json/i.test(stageHtml) &&
       !/accommodations\.json[^>]+rel=["']preload["']/i.test(stageHtml),
   );
+  const routeHtml = readFileSync(join(root, "dist/route.html"), "utf8");
+  check(
+    "route.html does not preload stages-overview.geojson",
+    !/stages-overview\.geojson/i.test(routeHtml) ||
+      !/rel=["']preload["'][^>]*stages-overview/i.test(routeHtml),
+  );
+
+  // v3.14 sitewide payload / image / SW budgets
+  assertSitewidePerfStaticBudgets();
+}
+
+/** Static sitewide performance budgets (no browser). */
+function assertSitewidePerfStaticBudgets() {
+  const pages = ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"];
+  for (const page of pages) {
+    const htmlPath = join(root, "dist", page);
+    check(`${page} exists in dist`, existsSync(htmlPath));
+    if (!existsSync(htmlPath)) continue;
+    const html = readFileSync(htmlPath, "utf8");
+    // No render-blocking external stylesheets (must use media=print onload or be absent).
+    // Ignore <noscript> fallback font links — they only apply without JS.
+    const htmlNoNoscript = html.replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, "");
+    const extStyles = [
+      ...htmlNoNoscript.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi),
+    ].map((m) => m[0]);
+    const blockingExt = extStyles.filter(
+      (tag) =>
+        /https?:\/\//i.test(tag) &&
+        !/media=["']print["']/i.test(tag) &&
+        !/onload=/i.test(tag),
+    );
+    check(
+      `${page} zero render-blocking external stylesheets`,
+      blockingExt.length === 0,
+      blockingExt.slice(0, 2).join(" | "),
+    );
+    const syncExtScripts = [
+      ...html.matchAll(/<script\b[^>]*src=["']https?:\/\/[^"']+["'][^>]*>/gi),
+    ].map((m) => m[0]);
+    const blockingScripts = syncExtScripts.filter(
+      (tag) => !/\btype=["']module["']/i.test(tag) && !/\basync\b/i.test(tag) && !/\bdefer\b/i.test(tag),
+    );
+    check(
+      `${page} zero sync external scripts in HTML`,
+      blockingScripts.length === 0,
+      blockingScripts.slice(0, 2).join(" | "),
+    );
+  }
+
+  // Image size cap
+  const imgRoot = join(root, "dist/images");
+  if (existsSync(imgRoot)) {
+    const oversized = [];
+    const walk = (dir) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        const st = statSync(p);
+        if (st.isDirectory()) walk(p);
+        else if (/\.(jpe?g|png|webp)$/i.test(name) && st.size > 300 * 1024) {
+          oversized.push(`${p.replace(root + "/", "")}:${Math.round(st.size / 1024)}KB`);
+        }
+      }
+    };
+    walk(imgRoot);
+    check("no dist/images file exceeds 300KB", oversized.length === 0, oversized.slice(0, 5).join(" | "));
+  }
+
+  // Public accommodations slim budget
+  const accPath = join(root, "dist/data/accommodations.json");
+  if (existsSync(accPath)) {
+    const bytes = statSync(accPath).size;
+    check(
+      "public accommodations.json ≤ 500KB (slimmed)",
+      bytes <= 500 * 1024,
+      `${Math.round(bytes / 1024)}KB`,
+    );
+    const doc = JSON.parse(readFileSync(accPath, "utf8"));
+    const sample = doc.accommodations?.[0] || {};
+    check(
+      "public accommodations omit audit fields",
+      !("check_notes" in sample) && !("website_status" in sample) && !("verification_status" in sample),
+    );
+  }
+
+  // Overview geojson / stages budgets
+  const overview = join(root, "dist/data/geojson/stages-overview.geojson");
+  if (existsSync(overview)) {
+    check(
+      "stages-overview.geojson ≤ 150KB",
+      statSync(overview).size <= 150 * 1024,
+      `${Math.round(statSync(overview).size / 1024)}KB`,
+    );
+  }
+  const stagesPath = join(root, "dist/data/stages.json");
+  if (existsSync(stagesPath)) {
+    check(
+      "stages.json ≤ 50KB",
+      statSync(stagesPath).size <= 50 * 1024,
+      `${Math.round(statSync(stagesPath).size / 1024)}KB`,
+    );
+  }
+
+  // map-app must NOT be in SW precache (too large for install)
+  const swPath = join(root, "dist/sw.js");
+  if (existsSync(swPath)) {
+    const sw = readFileSync(swPath, "utf8");
+    check("SW does not precache map-app chunk", !/map-app-/i.test(sw));
+    check("SW has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
+  }
 }
 
 /** v3.7 accommodations merge + Booking.com date prefill invariants. */
@@ -2552,6 +2661,107 @@ async function runSuite() {
         } finally {
           await context.close();
         }
+      }
+    }
+
+    // v3.14: sitewide external-stall resilience + meaningful-content budgets
+    {
+      logStep("v3.14 sitewide 5s third-party stall resilience");
+      const pages = [
+        { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
+        { id: "route", path: "/route.html", ready: "#stage-list[data-ready='1'] .stage-list__card" },
+        { id: "stage1", path: "/stage.html?id=1", ready: "#stage-content:not(.is-loading) h1, #stage-title" },
+        { id: "stage19", path: "/stage.html?id=19", ready: "#stage-content:not(.is-loading) h1, #stage-title" },
+        { id: "planner", path: "/planner.html", ready: "h1" },
+        { id: "join", path: "/join.html", ready: "h1" },
+        { id: "credits", path: "/credits.html", ready: "h1" },
+      ];
+      for (const pageDef of pages) {
+        const context = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 2,
+        });
+        try {
+          const page = await context.newPage();
+          // Keep SW off for this isolation test (stall resilience of HTML/CSS/JS path).
+          await page.route(/\/sw\.js(\?|$)/i, (route) =>
+            route.fulfill({ status: 404, contentType: "text/plain", body: "sw off" }),
+          );
+          // 5s delay on every third-party host — page must still paint.
+          await page.route(
+            (url) => {
+              const href = typeof url === "string" ? url : url.href;
+              return /fonts\.googleapis|fonts\.gstatic|arcgisonline|opentopomap|openfreemap|wikimedia|elevation-tiles|amazonaws\.com/i.test(
+                href,
+              );
+            },
+            async (route) => {
+              await new Promise((r) => setTimeout(r, 5000));
+              await route.abort();
+            },
+          );
+          const t0 = Date.now();
+          await page.goto(`${BASE}${pageDef.path}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(pageDef.ready, { timeout: SELECTOR_MS });
+          const visibleMs = Date.now() - t0;
+          const fcp = await page.evaluate(
+            () =>
+              performance.getEntriesByType("paint").find((p) => p.name === "first-contentful-paint")
+                ?.startTime || null,
+          );
+          check(
+            `v3.14 ${pageDef.id} meaningful content <2000ms under 5s 3p stall`,
+            visibleMs < 2000,
+            `visibleMs=${visibleMs}`,
+          );
+          check(
+            `v3.14 ${pageDef.id} FCP <2000ms under 5s 3p stall`,
+            fcp != null && fcp < 2000,
+            `fcp=${fcp == null ? "null" : Math.round(fcp)}`,
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
+    // v3.14: SW first-claim must NOT reload (was the ~5s mobile route.html stall)
+    {
+      logStep("v3.14 SW first install does not double-load");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        // Allow real SW for this one test — override the 404 from installRouteGuards
+        await page.unroute(/\/sw\.js(\?|$)/i);
+        let navigations = 0;
+        page.on("framenavigated", (frame) => {
+          if (frame === page.mainFrame()) navigations += 1;
+        });
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+          timeout: SELECTOR_MS,
+        });
+        // Give SW time to install + claim; old bug reloaded within ~1–2s.
+        await page.waitForTimeout(2500);
+        const cards = await page.locator("#stage-list .stage-list__card").count();
+        check(
+          "v3.14 SW first claim does not reload route.html",
+          navigations === 1,
+          `navigations=${navigations}`,
+        );
+        check("v3.14 route stage cards still present after SW settle", cards >= 50, `cards=${cards}`);
+      } finally {
+        await context.close();
       }
     }
 

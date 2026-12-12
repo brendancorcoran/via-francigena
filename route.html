@@ -14,8 +14,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <!-- Only preload stages.json — overview GeoJSON waits until the map idle-inits
+         so it does not compete with the stage-list critical path on Slow 4G. -->
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
-    <link rel="preload" href="./data/geojson/stages-overview.geojson" as="fetch" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
@@ -54,7 +55,7 @@
     <div id="app-chrome-header"></div>
     <section class="page-splash page-splash--compact" aria-labelledby="route-splash-title">
       <div class="hero-watermark" aria-hidden="true">
-        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" />
+        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
       </div>
       <div class="page-splash__inner">
         <div id="route-breadcrumb"></div>
