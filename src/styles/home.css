@@ -287,6 +287,18 @@
   color: var(--color-accent-dark);
 }
 
+/* Prominent section heading (same weight as map / history H2s). */
+.letter--featured > h2#letter-title {
+  margin: 0 0 0.85rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-primary);
+}
+
 .letter__mark {
   position: absolute;
   top: 0.35rem;
@@ -308,7 +320,7 @@
   max-width: 34ch;
 }
 
-.letter h2 {
+.letter h2:not(#letter-title) {
   margin-top: 0;
 }
 

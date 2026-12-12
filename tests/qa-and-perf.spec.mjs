@@ -368,10 +368,10 @@ function assertV38AccommodationsData() {
   check("v3.11 stay count is 528", stays.length === 528, String(stays.length));
   const withBooking = stays.filter((s) => s.booking_url);
   const uniqueBooking = new Set(withBooking.map((s) => s.booking_url));
-  check("v3.11 verified booking_url count is 89", withBooking.length === 89, String(withBooking.length));
+  check("v3.18 verified booking_url count is 90", withBooking.length === 90, String(withBooking.length));
   check(
-    "v3.11 unique booking property URLs is 89",
-    uniqueBooking.size === 89,
+    "v3.18 unique booking property URLs is 90",
+    uniqueBooking.size === 90,
     String(uniqueBooking.size),
   );
   const eavfPdfIds = Array.from({ length: 30 }, (_, i) => `vf-${559 + i}`);
@@ -422,14 +422,12 @@ function assertV38AccommodationsData() {
   check("vf-060 has no booking_url", !stays.find((s) => s.id === "vf-060")?.booking_url);
   check("vf-064 has no booking_url", !stays.find((s) => s.id === "vf-064")?.booking_url);
 
-  // v3.8.2 verified websites
+  // Historically cleared dead websites (v3.8.2); vf-075 / vf-114 restored in v3.18 enrichment.
   const removedWebsites = [
     "vf-055",
-    "vf-075",
     "vf-078",
     "vf-080",
     "vf-105",
-    "vf-114",
     "vf-191",
     "vf-193",
     "vf-195",
@@ -451,7 +449,7 @@ function assertV38AccommodationsData() {
     "vf-350",
   ];
   const withWebsite = stays.filter((s) => String(s.website || "").trim());
-  check("v3.11 website count is 206", withWebsite.length === 206, String(withWebsite.length));
+  check("v3.18 website count is 320", withWebsite.length === 320, String(withWebsite.length));
   check(
     "all accommodation websites use http(s) scheme",
     withWebsite.every((s) => /^https?:\/\//i.test(String(s.website).trim())),
@@ -461,8 +459,17 @@ function assertV38AccommodationsData() {
       .join(", "),
   );
   check(
-    "25 audited dead websites cleared",
+    "23 audited dead websites remain cleared",
     removedWebsites.every((id) => !String(stays.find((s) => s.id === id)?.website || "").trim()),
+    removedWebsites
+      .filter((id) => String(stays.find((s) => s.id === id)?.website || "").trim())
+      .join(", "),
+  );
+  check(
+    "v3.18 vf-189 Locanda dei Limoni",
+    stays.find((s) => s.id === "vf-189")?.name === "Locanda dei Limoni" &&
+      /locandadeilimoni\.com/i.test(stays.find((s) => s.id === "vf-189")?.website || "") &&
+      /\+39 0187 621485/.test(stays.find((s) => s.id === "vf-189")?.phone || ""),
   );
   check(
     "vf-110 website canonical",
@@ -2483,6 +2490,31 @@ async function runSuite() {
               JSON.stringify(letterTop),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
+
+            const letterHeading = await page.evaluate(() => {
+              const h2 = document.querySelector("#fr-nicholas > h2#letter-title");
+              if (!h2) return null;
+              const cs = getComputedStyle(h2);
+              const srOnly = h2.classList.contains("sr-only");
+              return {
+                text: (h2.textContent || "").trim(),
+                srOnly,
+                fontSize: parseFloat(cs.fontSize) || 0,
+                clip: cs.clip,
+                position: cs.position,
+              };
+            });
+            check(
+              `${label} Fr Nicholas visible H2 heading`,
+              Boolean(
+                letterHeading &&
+                  !letterHeading.srOnly &&
+                  /A word from Fr Nicholas Leviseur/i.test(letterHeading.text) &&
+                  letterHeading.fontSize >= 20 &&
+                  letterHeading.clip !== "rect(0px, 0px, 0px, 0px)",
+              ),
+              JSON.stringify(letterHeading),
+            );
 
             const newman = await page.evaluate(() => {
               const letter = document.querySelector("#fr-nicholas");

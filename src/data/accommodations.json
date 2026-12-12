@@ -55,11 +55,11 @@
       "distance_from_trail_m": 12273,
       "distance_ref": "trail",
       "address": "Passage de l'Auberge 8, 1820 Montreux (Territet)",
-      "phone": "",
+      "phone": "+41 21 963 49 34",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "montreux@youthhostel.ch",
       "website": "https://www.youthhostel.ch/fr/auberges/auberge-de-jeunesse-montreux",
       "beds": "",
       "cost_note": "-from 50 CHF PPPN",
@@ -80,7 +80,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=existing"
+      "check_notes": "website set; Booking.com direct; coords present; source=existing; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-002",
@@ -183,7 +183,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "contact@aubergedelacouronne.ch",
-      "website": "",
+      "website": "https://aubergedelacouronne.ch/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -200,10 +200,10 @@
       "distance_to_trail_km": 1.41,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-005",
@@ -367,7 +367,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Deep link now redirects to saint-maurice.ch \"Appartement Cime de l'Est\" page (different apartment name); kept, worth a look"
     },
     {
       "id": "vf-011",
@@ -429,7 +429,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotellerie-franciscaine.ch",
-      "website": "",
+      "website": "https://hotellerie-franciscaine.ch/",
       "beds": "",
       "cost_note": "From 75 CHF PPPN",
       "notes": "High",
@@ -446,10 +446,10 @@
       "distance_to_destination_km": 0.19,
       "distance_to_trail_km": 0.16,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=existing+osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=existing+osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-013",
@@ -510,7 +510,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@campingduboisnoir.ch",
       "website": "https://www.campingduboisnoir.ch/",
       "beds": "",
       "cost_note": "",
@@ -531,7 +531,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-015",
@@ -588,11 +588,11 @@
       "distance_from_trail_m": 1315,
       "distance_ref": "trail",
       "address": "Rue du Bourg 35, 1920 Martigny",
-      "phone": "",
+      "phone": "+41 27 721 00 50",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "martigny@youthhostel.ch",
       "website": "https://www.youthhostel.ch/fr/auberges/auberge-de-jeunesse-martigny",
       "beds": "",
       "cost_note": "46CHF PPPN (bed in large mixed dorm)",
@@ -613,7 +613,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=existing"
+      "check_notes": "website set; Booking.com direct; coords present; source=existing; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-017",
@@ -798,7 +798,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hoteldustand.ch",
-      "website": "",
+      "website": "https://hoteldustand.ch/",
       "beds": "",
       "cost_note": "From 40CHF PPPN",
       "notes": "No meals",
@@ -815,10 +815,10 @@
       "distance_to_destination_km": 0.59,
       "distance_to_trail_km": 0.52,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=existing+osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=existing+osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-022",
@@ -859,7 +859,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=existing"
+      "check_notes": "website set; no direct Booking; coords present; source=existing; HTTP 503 but serves the hotel's own branded maintenance page with address/phone/email; kept (domain live). Re-check later."
     },
     {
       "id": "vf-024",
@@ -1039,12 +1039,12 @@
       "distance_from_trail_m": 1869,
       "distance_ref": "trail",
       "address": "Route du Signal 18, 1938 Orsières",
-      "phone": "",
+      "phone": "+41 27 783 11 14",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "belvedere@dransnet.ch",
+      "website": "https://le-belvedere.ch/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -1061,10 +1061,10 @@
       "distance_to_trail_km": 1.87,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-030",
@@ -1635,10 +1635,10 @@
       "distance_to_trail_km": 3.39,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: 202 SiteGround sgcaptcha bot challenge"
     },
     {
       "id": "vf-047",
@@ -2068,7 +2068,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelbellepoqueaosta.it",
       "website": "https://www.hotelbellepoqueaosta.it/",
       "beds": "",
       "cost_note": "From 60 € PPPN",
@@ -2089,7 +2089,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=existing+osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=existing+osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-058",
@@ -2110,7 +2110,7 @@
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
       "email": "focolare@suoresangiuseppeaosta.it",
-      "website": "",
+      "website": "https://suoresangiuseppeaosta.it/",
       "beds": "15",
       "cost_note": "36 € PPPN",
       "notes": "15 beds",
@@ -2127,10 +2127,10 @@
       "distance_to_trail_km": 0.18,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=existing"
+      "check_notes": "website set; no direct Booking; coords present; source=existing; website found via web search 2026-12-12"
     },
     {
       "id": "vf-059",
@@ -2191,7 +2191,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@leverger.it",
       "website": "https://www.leverger.it/en",
       "beds": "",
       "cost_note": "",
@@ -2212,7 +2212,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-061",
@@ -2233,7 +2233,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@residencesaintvincent.it",
-      "website": "",
+      "website": "https://residencesaintvincent.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -2250,10 +2250,10 @@
       "distance_to_trail_km": 2.83,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-062",
@@ -2397,7 +2397,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotelausoleil.it",
-      "website": "",
+      "website": "https://hotelausoleil.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -2414,10 +2414,10 @@
       "distance_to_trail_km": 2.45,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-067",
@@ -2683,8 +2683,8 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "mail@larmanac.it",
+      "website": "https://www.larmanac.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -2701,10 +2701,10 @@
       "distance_to_destination_km": 2.91,
       "distance_to_trail_km": 2.89,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-076",
@@ -2761,7 +2761,7 @@
       "distance_from_trail_m": 3256,
       "distance_ref": "trail",
       "address": "Via Circonvalazione 49, 10010 Settimo Vittone",
-      "phone": "",
+      "phone": "+39 328 6252557",
       "mobile_phone": "+39 328 625 2557",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
@@ -2786,7 +2786,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-078",
@@ -3685,10 +3685,10 @@
       "distance_to_trail_km": 0.03,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=existing+osm"
+      "check_notes": "website set; no direct Booking; coords present; source=existing+osm; bot-blocked but live: 403 bot challenge \"Wait a moment...\""
     },
     {
       "id": "vf-101",
@@ -3832,7 +3832,7 @@
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
       "email": "info.giusygabry@gmail.com",
-      "website": "",
+      "website": "https://www.giusyegabry.it/",
       "beds": "10",
       "cost_note": "Price per night: €19.00 per person. fixed price per night with shared room (1 triple and 3 doubles)",
       "notes": "",
@@ -3849,10 +3849,10 @@
       "distance_to_destination_km": 0.84,
       "distance_to_trail_km": 0.63,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-105",
@@ -4054,10 +4054,10 @@
       "distance_to_trail_km": 0.24,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: 202 SiteGround sgcaptcha bot challenge"
     },
     {
       "id": "vf-111",
@@ -4095,10 +4095,10 @@
       "distance_to_destination_km": 0.72,
       "distance_to_trail_km": 0.21,
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; bot-blocked but live: 403 Cloudflare \"Attention Required\""
     },
     {
       "id": "vf-112",
@@ -4200,8 +4200,8 @@
       "mobile_phone": "+39 3751261017",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
-      "email": "",
-      "website": "",
+      "email": "info@giardinettovercelli.it",
+      "website": "https://www.giardinettovercelli.it/",
       "beds": "",
       "cost_note": "",
       "notes": "stars: 3",
@@ -4218,10 +4218,10 @@
       "distance_to_destination_km": 0.76,
       "distance_to_trail_km": 0.26,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-115",
@@ -4570,7 +4570,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@paviaostello.it",
-      "website": "",
+      "website": "https://www.paviaostello.it/",
       "beds": "10",
       "cost_note": "€ 20 PPPN",
       "notes": "approx. 2 miles off route - served by #3 and #4 busses",
@@ -4587,10 +4587,10 @@
       "distance_to_trail_km": 0.79,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=existing"
+      "check_notes": "website set; no direct Booking; coords present; source=existing; website found via web search 2026-12-12"
     },
     {
       "id": "vf-129",
@@ -4610,7 +4610,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@lestanzedelcardinale.com",
       "website": "https://lestanzedelcardinale.com/",
       "beds": "",
       "cost_note": "",
@@ -4631,7 +4631,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-130",
@@ -4647,12 +4647,12 @@
       "distance_from_trail_m": 2769,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0382 413604",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "resort@cascinascova.it",
+      "website": "https://www.cascinascova.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -4669,10 +4669,10 @@
       "distance_to_destination_km": 2.77,
       "distance_to_trail_km": 2.77,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-131",
@@ -4733,7 +4733,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelmoderno.it",
       "website": "https://hotelmoderno.it/",
       "beds": "",
       "cost_note": "",
@@ -4754,7 +4754,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-133",
@@ -4815,7 +4815,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "campeggioticino@gmail.com",
       "website": "https://www.campingticino.it/",
       "beds": "",
       "cost_note": "",
@@ -4836,7 +4836,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-141",
@@ -4893,11 +4893,11 @@
       "distance_from_trail_m": 2632,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 320 2827688",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@amicidelcolle.eu",
       "website": "https://www.amicidelcolle.eu",
       "beds": "",
       "cost_note": "",
@@ -4918,7 +4918,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-145",
@@ -4938,8 +4938,8 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "p.dellagiovane@libero.it",
+      "website": "https://collegiodipiacenza.it/it/protezionegiovane/protezionegiovane.htm",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -4956,10 +4956,10 @@
       "distance_to_trail_km": 0.61,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-146",
@@ -5061,8 +5061,8 @@
       "mobile_phone": "+39 349 802 2849",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
-      "email": "",
-      "website": "",
+      "email": "info@bbpiacenza.com",
+      "website": "https://www.bbpiacenza.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -5079,10 +5079,10 @@
       "distance_to_destination_km": 1.31,
       "distance_to_trail_km": 1.32,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-149",
@@ -5139,12 +5139,12 @@
       "distance_from_trail_m": 642,
       "distance_ref": "trail",
       "address": "Via San Marco, Piacenza",
-      "phone": "",
+      "phone": "+39 0523 323201",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "info@grandealbergoroma.it",
+      "website": "https://www.grandealbergoroma.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -5161,10 +5161,10 @@
       "distance_to_destination_km": 0.67,
       "distance_to_trail_km": 0.64,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-151",
@@ -5795,11 +5795,11 @@
       "distance_from_trail_m": 500,
       "distance_ref": "trail",
       "address": "Strada Statale 62 della Cisa 146, Berceto",
-      "phone": "",
+      "phone": "+39 333 3228147",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "prenotazioni@campingvillageilpoggio.it",
       "website": "https://www.campingvillageilpoggio.it/",
       "beds": "",
       "cost_note": "",
@@ -5820,7 +5820,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-175",
@@ -5840,8 +5840,8 @@
       "mobile_phone": "+39 339 1956 770",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
-      "email": "",
-      "website": "",
+      "email": "info@cappuccinipontremoli.it",
+      "website": "https://cappuccinipontremoli.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -5858,10 +5858,10 @@
       "distance_to_trail_km": 0.09,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-176",
@@ -5882,7 +5882,7 @@
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
       "email": "villalacartiera@gmail.com",
-      "website": "",
+      "website": "https://www.villalacartiera.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -5899,10 +5899,10 @@
       "distance_to_trail_km": 0.07,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-177",
@@ -5959,7 +5959,7 @@
       "distance_from_trail_m": 2131,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0187 833332",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
@@ -5984,7 +5984,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-179",
@@ -6045,8 +6045,8 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "info@bedebike.it",
+      "website": "https://bedebike.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -6063,10 +6063,10 @@
       "distance_to_trail_km": 0.41,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-182",
@@ -6186,10 +6186,10 @@
       "distance_to_trail_km": 3.44,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: Booking.com 202 bot challenge"
     },
     {
       "id": "vf-185",
@@ -6210,7 +6210,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@demyhotel.it",
-      "website": "",
+      "website": "https://www.demyhotel.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -6227,10 +6227,10 @@
       "distance_to_trail_km": 0.1,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-187",
@@ -6280,25 +6280,25 @@
       ],
       "primary_stage": "29",
       "town": "Sarzana",
-      "name": "La Locanda dei Limone",
+      "name": "Locanda dei Limoni",
       "category": "hotel",
       "lat": 44.109105,
       "lon": 9.960987,
       "distance_from_trail_m": 694,
       "distance_ref": "trail",
       "address": "Piazza Jurgens 14",
-      "phone": "+39 0187 420148",
+      "phone": "+39 0187 621485",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "locandadeilimoni@virgilio.it",
-      "website": "",
+      "website": "https://www.locandadeilimoni.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
       "opening_hours": "",
       "photo_url": "",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=La%20Locanda%20dei%20Limone%2C%20Sarzana",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Locanda%20dei%20Limoni%2C%20Sarzana",
       "osm_url": "https://www.openstreetmap.org/node/4378820190",
       "source": "osm",
       "geocode_method": "osm",
@@ -6309,10 +6309,10 @@
       "distance_to_trail_km": 0.69,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12; name corrected (OSM misspelling); phone corrected to official site number"
     },
     {
       "id": "vf-191",
@@ -6373,7 +6373,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@alsantandrea.com",
       "website": "https://alsantandrea.com/",
       "beds": "",
       "cost_note": "",
@@ -6394,7 +6394,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-193",
@@ -6578,7 +6578,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "bottaccio@bottaccio.com",
       "website": "https://www.bottaccio.com/",
       "beds": "",
       "cost_note": "",
@@ -6599,7 +6599,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-199",
@@ -6620,7 +6620,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "",
-      "website": "",
+      "website": "https://www.ilcascinaleresidence.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -6637,10 +6637,10 @@
       "distance_to_trail_km": 2.38,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-200",
@@ -6742,7 +6742,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@nicobio.it",
       "website": "https://nicobio.it/",
       "beds": "",
       "cost_note": "",
@@ -6763,7 +6763,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-205",
@@ -6825,7 +6825,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@lemonache.com",
-      "website": "",
+      "website": "https://lemonache.com/",
       "beds": "28",
       "cost_note": "Price for overnight stay: Sing min45/max55 double min 65/85 triple min 70/100 Price for overnight stay + breakfast: Sing min50/max60 double min 65/85 triple min 75/100 Price for half board Min 18. Max 25 or à la carte menu Via Francigena stamp",
       "notes": "",
@@ -6842,10 +6842,10 @@
       "distance_to_trail_km": 0.02,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-209",
@@ -7214,7 +7214,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Organisation homepage (deep Hostal Badia page was removed earlier); kept"
     },
     {
       "id": "vf-218",
@@ -7234,7 +7234,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@bblaloggia.it",
       "website": "https://www.bblaloggia.it/",
       "beds": "",
       "cost_note": "",
@@ -7255,7 +7255,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; HTTP failed from box (plain-HTTP egress blocked) but HTTPS returned 200 \"B&B La Loggia\"; kept; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-219",
@@ -7316,8 +7316,8 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "info@tenutedibadia.it",
+      "website": "https://www.tenutedibadia.it/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -7334,10 +7334,10 @@
       "distance_to_destination_km": 2.73,
       "distance_to_trail_km": 0.07,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-221",
@@ -7378,7 +7378,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; No URL scheme in data (renders as a relative link on the site); served over plain HTTP only (HTTPS fails); live Hotel Paola page; kept with url update to http://"
     },
     {
       "id": "vf-222",
@@ -7419,7 +7419,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Plain-HTTP-only host; box could not fetch (HTTP egress blocked / HTTPS fails) but domain resolves on normal nameservers and Wayback Apr 2026 shows the live Cavalieri del Tau hotel site; kept as not clearly dead"
     },
     {
       "id": "vf-223",
@@ -7604,7 +7604,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "ostellosanminiato@gmail.com",
-      "website": "",
+      "website": "https://www.ostellosanminiato.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -7619,12 +7619,12 @@
       "last_checked": "2026-12-12",
       "distance_to_destination_km": 0.33,
       "distance_to_trail_km": 0.02,
-      "booking_url": "",
+      "booking_url": "https://www.booking.com/hotel/it/ostello-san-miniato.html",
       "credential_required": "",
-      "website_status": "none",
-      "booking_status": "none",
+      "website_status": "live",
+      "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-229",
@@ -7644,7 +7644,7 @@
       "mobile_phone": "+39 377 3119060",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
-      "email": "",
+      "email": "info@essenzainsanminiato.it",
       "website": "https://essenzainsanminiato.it/",
       "beds": "",
       "cost_note": "",
@@ -7665,7 +7665,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-231",
@@ -7681,11 +7681,11 @@
       "distance_from_trail_m": 10,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0571 419904",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelmiravallesanminiato.it",
       "website": "https://www.hotelmiravallesanminiato.it/it/",
       "beds": "",
       "cost_note": "",
@@ -7706,7 +7706,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-232",
@@ -7722,11 +7722,11 @@
       "distance_from_trail_m": 210,
       "distance_ref": "trail",
       "address": "Via Aldo Moro 2",
-      "phone": "",
+      "phone": "+39 0571 418904",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelsanminiato.com",
       "website": "https://www.hotelsanminiato.com/",
       "beds": "",
       "cost_note": "",
@@ -7747,7 +7747,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-233",
@@ -7886,12 +7886,12 @@
       "distance_from_trail_m": 87,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0571 632899",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "",
-      "website": "",
+      "website": "https://www.borgodellameliana.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -7908,10 +7908,10 @@
       "distance_to_destination_km": 2.7,
       "distance_to_trail_km": 0.09,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-241",
@@ -8136,7 +8136,7 @@
       "mobile_phone": "+39 334 5865623",
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
-      "email": "",
+      "email": "info@ilnidodianna.it",
       "website": "https://www.ilnidodianna.it/",
       "beds": "",
       "cost_note": "",
@@ -8157,7 +8157,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-247",
@@ -8177,7 +8177,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelcisterna.it",
       "website": "https://www.hotelcisterna.it/en/",
       "beds": "",
       "cost_note": "",
@@ -8198,7 +8198,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-248",
@@ -8260,7 +8260,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "monteriggioni.caseaccoglienza@gmail.com; casaferiesma@yahoo.it",
-      "website": "",
+      "website": "https://www.confraternitadisanjacopo.it/",
       "beds": "16",
       "cost_note": "Free hospitality with the possibility of a donation to the reception manager. The donation is reserved for pilgrims who walk in poverty or who are planning a long journey, of at least 30 days. Contribution of 3.00 euros for a complete kit of sheets and towels Kitchen. Upon request, a catering service can provide dinner.",
       "notes": "Book ahead; Donation-based (donativo); Pilgrim credential required/accepted",
@@ -8277,10 +8277,10 @@
       "distance_to_trail_km": 0.01,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-250",
@@ -8419,11 +8419,11 @@
       "distance_from_trail_m": 1094,
       "distance_ref": "trail",
       "address": "Loc. Caminata 3, 53035",
-      "phone": "",
+      "phone": "+39 348 4420184",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@borgodebrandi.com",
       "website": "https://www.borgodebrandi.com/",
       "beds": "",
       "cost_note": "",
@@ -8444,7 +8444,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-255",
@@ -8465,7 +8465,7 @@
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
       "email": "info@fattoriailcolombaio.com",
-      "website": "",
+      "website": "https://fattoriailcolombaio.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -8482,10 +8482,10 @@
       "distance_to_destination_km": 1.87,
       "distance_to_trail_km": 0.67,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-256",
@@ -8505,7 +8505,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelmonteriggioni.it",
       "website": "https://www.hotelmonteriggioni.it/",
       "beds": "",
       "cost_note": "",
@@ -8526,7 +8526,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-257",
@@ -8936,7 +8936,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Plain-HTTP host on Altervista; fetched OK via alternate fetcher: 200 \"Affittacamere Martelli\"; kept"
     },
     {
       "id": "vf-267",
@@ -9059,7 +9059,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Plain-HTTP host; box could not fetch but domain resolves and Wayback 2025 shows a bot-challenge page (live host); kept as not clearly dead"
     },
     {
       "id": "vf-270",
@@ -9100,7 +9100,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Third-party SPHG unofficial-hotel listing (JS app), loads 200; kept"
     },
     {
       "id": "vf-271",
@@ -9141,7 +9141,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Plain-HTTP host on Altervista; fetched OK via alternate fetcher: 200 \"Affittacamere Martelli\"; kept"
     },
     {
       "id": "vf-272",
@@ -9161,7 +9161,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelghibellino.com",
       "website": "https://www.hotelghibellino.it",
       "beds": "",
       "cost_note": "",
@@ -9182,7 +9182,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-273",
@@ -9302,10 +9302,10 @@
       "distance_to_trail_km": 0.3,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: Booking.com 202 bot challenge"
     },
     {
       "id": "vf-276",
@@ -9321,11 +9321,11 @@
       "distance_from_trail_m": 1748,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 350 5323952",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "azienda@agriturismocantagalli.it",
       "website": "https://www.agriturismocantagalli.it/",
       "beds": "",
       "cost_note": "",
@@ -9346,7 +9346,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-277",
@@ -9510,7 +9510,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; No URL scheme in data; HTTPS gives 503 SSL error, plain HTTP serves JS redirect to https://www.garibaldisteakhouse.com/ (live \"GARIBALDI STEAK HOUSE\" page, apparently the same business); kept with url update"
     },
     {
       "id": "vf-281",
@@ -9608,11 +9608,11 @@
       "distance_from_trail_m": 33,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 339 5418528",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "agriturismopoderesangiorgio@gmail.com",
       "website": "https://poderesangiorgio.net",
       "beds": "",
       "cost_note": "",
@@ -9633,7 +9633,7 @@
       "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "website set; Booking.com direct; coords present; source=osm"
+      "check_notes": "website set; Booking.com direct; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-284",
@@ -10064,7 +10064,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "rrssbolsena@gmail.com",
-      "website": "",
+      "website": "https://www.casa-per-ferie-bolsena.com/",
       "beds": "9",
       "cost_note": "€20 per person",
       "notes": "",
@@ -10081,10 +10081,10 @@
       "distance_to_trail_km": 0.01,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-295",
@@ -10105,7 +10105,7 @@
       "whatsapp": "",
       "whatsapp_note": "mobile number - WhatsApp may work but is not confirmed",
       "email": "info@casacamporitiro.it",
-      "website": "",
+      "website": "https://www.basilicasantacristina.it/",
       "beds": "22",
       "cost_note": "10",
       "notes": "",
@@ -10122,10 +10122,10 @@
       "distance_to_trail_km": 0.06,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-296",
@@ -10166,7 +10166,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Third-party SPHG unofficial-hotel listing (JS app), loads 200; kept"
     },
     {
       "id": "vf-297",
@@ -10368,10 +10368,10 @@
       "distance_to_trail_km": 0.02,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: Booking.com 202 bot challenge"
     },
     {
       "id": "vf-302",
@@ -10597,7 +10597,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "edybertolo@libero.it",
-      "website": "",
+      "website": "https://www.cappucciniimmacolata.it/",
       "beds": "30",
       "cost_note": "",
       "notes": "",
@@ -10614,10 +10614,10 @@
       "distance_to_trail_km": 0.75,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; website found via web search 2026-12-12"
     },
     {
       "id": "vf-311",
@@ -10655,10 +10655,10 @@
       "distance_to_trail_km": 0.52,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; bot-blocked but live: SiteGround sgcaptcha bot challenge (requests timed out)"
     },
     {
       "id": "vf-312",
@@ -10801,7 +10801,7 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@hotelviterbo.com",
       "website": "https://www.hotelviterbo.com/",
       "beds": "",
       "cost_note": "",
@@ -10822,7 +10822,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-317",
@@ -10863,7 +10863,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Google Maps short link to the property's Maps place; kept"
     },
     {
       "id": "vf-318",
@@ -10920,11 +10920,11 @@
       "distance_from_trail_m": 1897,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0761 481519",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "accoglienza.monastica@gmail.com",
       "website": "https://www.casareginapacis.com/",
       "beds": "",
       "cost_note": "",
@@ -10945,7 +10945,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-320",
@@ -11166,11 +11166,11 @@
       "distance_from_trail_m": 1479,
       "distance_ref": "trail",
       "address": "",
-      "phone": "",
+      "phone": "+39 0761 402812",
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
+      "email": "info@tenutalatorraccia.it",
       "website": "https://tenutalatorraccia.it/",
       "beds": "",
       "cost_note": "",
@@ -11191,7 +11191,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-328",
@@ -11396,7 +11396,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; ostellocampagnano.it 301-redirects to http://www.ostellocampagnano.eu/ which is live (200 \"Ostello Campagnano\"); kept with url update"
     },
     {
       "id": "vf-333",
@@ -11683,7 +11683,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; Subdomain redirects to tophotelsrome.com which redirects to italyromehotels.net generic \"Rome hotels\" directory; kept but questionable (third-party directory)"
     },
     {
       "id": "vf-342",
@@ -11970,7 +11970,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=osm"
+      "check_notes": "website set; no direct Booking; coords present; source=osm; requests failed but alternate fetch returned 200 \"Ostello Marello\"; kept"
     },
     {
       "id": "vf-349",
@@ -12114,7 +12114,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "hospice@gsbernard.com",
-      "website": "",
+      "website": "https://gsbernard.com/",
       "beds": "80",
       "cost_note": "From 47 CHF",
       "notes": "",
@@ -12131,10 +12131,10 @@
       "distance_to_trail_km": 0,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-353",
@@ -12237,7 +12237,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "INFO@TORRACCIADICHIUSI.IT",
-      "website": "",
+      "website": "https://www.torracciadichiusi.it/",
       "beds": "",
       "cost_note": "With pilgrim credentials €95.00 per night including accommodation, dinner, and breakfast (water included, other beverages not included) List price per night with breakfast: double room €220.00 small double room €190.00 suite (if occupied by two people) €260.00 Dinner €40.00 per person (water included, wine and other beverages not included)",
       "notes": "11 accomodations, double rooms and suites Heating, air conditioning, wi-fi, hairdryer, bedding and bath towels, toiletries \"No pets allowed, except for special needs or requests. Official Associazione Vie Francigene Stamp.; Pilgrim credential required/accepted",
@@ -12254,10 +12254,10 @@
       "distance_to_destination_km": 4.41,
       "distance_to_trail_km": 4.37,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-356",
@@ -12442,7 +12442,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "camping.martigny@tcs.ch",
-      "website": "",
+      "website": "https://camping.tcs.ch/en/campsites/tcs-camping-martigny/",
       "beds": "",
       "cost_note": "From 25 CHF",
       "notes": "No meals",
@@ -12459,10 +12459,10 @@
       "distance_to_trail_km": 0.49,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-361",
@@ -12565,7 +12565,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "maisonlacorte@gmail.com",
-      "website": "",
+      "website": "https://www.maisoncorte.com/",
       "beds": "4",
       "cost_note": "Price: 20€ per person with breakfast",
       "notes": "Number of beds: 4 Washing machine Hair dryer Microwave Oven Refrigerator Freezer Bike and luggage storage Parking space Full kitchen",
@@ -12582,10 +12582,10 @@
       "distance_to_trail_km": 0.03,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-364",
@@ -12647,7 +12647,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "segreteria@fraternitaospitalieri.it",
-      "website": "",
+      "website": "https://www.confraternitadisanjacopo.it/",
       "beds": "10",
       "cost_note": "Shared dinner and breakfastDonation",
       "notes": "10 places Entrance starting at 2:30 pm Managed by the San Jacopo Compostela brotherhood",
@@ -12664,10 +12664,10 @@
       "distance_to_trail_km": 0.06,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-366",
@@ -12770,7 +12770,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@sienacamping.com",
-      "website": "",
+      "website": "https://sienacamping.com/",
       "beds": "",
       "cost_note": "",
       "notes": "Campsite with pitches and beds in mobile homes",
@@ -12787,10 +12787,10 @@
       "distance_to_destination_km": 1.97,
       "distance_to_trail_km": 1.16,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-369",
@@ -12869,10 +12869,10 @@
       "distance_to_trail_km": 2.1,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; bot-blocked but live: 202 SiteGround sgcaptcha bot challenge"
     },
     {
       "id": "vf-371",
@@ -12934,7 +12934,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@interalp.ch",
-      "website": "",
+      "website": "https://www.interalp.info/",
       "beds": "",
       "cost_note": "From 122 CHF",
       "notes": "No meals",
@@ -12951,10 +12951,10 @@
       "distance_to_trail_km": 2.85,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-373",
@@ -13016,7 +13016,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@casadiosio.com",
-      "website": "",
+      "website": "https://casadiosio.com/",
       "beds": "7",
       "cost_note": "",
       "notes": "BED AND BREAKFAST, No. of places available: 7 free luggage storage / luggages storage bike storage on the ground floor kitchen available drinking water throughout the property wifi pets welcome: supplement €5.00 per night equipped kitchen available to guests",
@@ -13033,10 +13033,10 @@
       "distance_to_trail_km": 0.52,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-375",
@@ -13057,7 +13057,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "martigny@campanile.com",
-      "website": "",
+      "website": "https://martigny.campanile.com/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -13074,10 +13074,10 @@
       "distance_to_destination_km": 0.45,
       "distance_to_trail_km": 0.4,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "bot_blocked_live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; bot-blocked but live; website found via web search 2026-12-12"
     },
     {
       "id": "vf-376",
@@ -13139,7 +13139,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "artemisiagiovannelli@gmail.com",
-      "website": "",
+      "website": "https://www.colonicailpicchioverde.com/",
       "beds": "",
       "cost_note": "Price for overnight stay + breakfast: One guest €20.00 Two guests €40.00 Three guests €60.00",
       "notes": "Private residence Via Francigena stamp Via Francigena stamp The room is equipped with linen (sheets and towels), hairdryer, fridge, coffee machine, kettle and everything you need for an Italian breakfast (milk, biscuits, jam, yogurt, tea, etc.). Breakfast can be consumed inside or outside, where the",
@@ -13156,10 +13156,10 @@
       "distance_to_trail_km": 2.8,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-378",
@@ -13221,7 +13221,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotelbastimento.com",
-      "website": "",
+      "website": "https://hotelbastimento.com/",
       "beds": "20",
       "cost_note": "Overnight stay with breakfast in a single room: €40 Overnight stay with breakfast in a double/twin room: €70 Overnight stay with breakfast in a triple room: €90 Overnight stay with breakfast in a quadruple room: €110 Via Francigena stamp",
       "notes": "B&B, Hostel, No. of beds available 20 Bike storage Luggage storage Luggage transfer available Free Wi-Fi Air conditioning In-room bathroom Hair dryer Washing machine and dryer The Bastimento Hotel has a shared kitchen. The Bastimento Hotel also has an agreement with the Mathis restaurant, just 100m",
@@ -13238,10 +13238,10 @@
       "distance_to_trail_km": 0.28,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-380",
@@ -13303,7 +13303,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hoteletruria.com",
-      "website": "",
+      "website": "https://www.hoteletruria.com/",
       "beds": "47",
       "cost_note": "",
       "notes": "Hotel, No. of places available: 47 Luggage storage, clothes rack, bike storage",
@@ -13320,10 +13320,10 @@
       "distance_to_trail_km": 0.02,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-382",
@@ -13426,7 +13426,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "reservation@aureliodeluxe.it",
-      "website": "",
+      "website": "https://www.aureliodeluxe.it/",
       "beds": "9",
       "cost_note": "Price for overnight stay + breakfast: DUS room 60-75 euros depending on the season Double room 75-90 depending on the season Via Francigena stamp Notes: only small dogs to be communicated in advance",
       "notes": "Bed and Breakfast, No. of beds available 9 Kitchen with snack and drinks dispenser, fridge, hob, free nespresso coffee machine. Shared kitchen equipped for use",
@@ -13443,10 +13443,10 @@
       "distance_to_trail_km": 0.95,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-385",
@@ -13672,7 +13672,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@bedebike.it",
-      "website": "",
+      "website": "https://bedebike.it/",
       "beds": "15",
       "cost_note": "Price per night: Depends on the season and whether single or double, from €80 to €120",
       "notes": "B&B, No. of places available: 15 Towel kit, personal hygiene kit and hairdryer Welcome kit (box with various snacks) in addition to breakfast served in the suites, available, kettle, cappuccino maker, coffee machine, fridge, Smart TV. Air conditioning. WASHING MACHINE DRYER outside the rooms and we",
@@ -13689,10 +13689,10 @@
       "distance_to_trail_km": 0.43,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-391",
@@ -13713,7 +13713,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "antonio.barella@gmail.com",
-      "website": "",
+      "website": "https://www.lastanzadelpetrarca.it/",
       "beds": "",
       "cost_note": "Overnight stay price: Donation-based Breakfast includes pre-packaged snacks and coffee or tea. Foot reflexology sessions can be arranged upon request for €20.",
       "notes": "Relax Room, Number of beds available: maximum 7 Essential amenities are provided (no washing machine, dryer, or bike storage); kettle, electric coffee maker, microwave, induction cooktop, refrigerator, snacks, electric stove, and a toaster Upon request, we can also accommodate other needs that may a",
@@ -13730,10 +13730,10 @@
       "distance_to_trail_km": 0,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-392",
@@ -13754,7 +13754,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "lacadisogn@gmail.com",
-      "website": "",
+      "website": "https://www.lacadisogn.com/",
       "beds": "30",
       "cost_note": "Price per night Studio (maximum capacity 2 people): 65€ 1-bedroom apartment (maximum capacity 4 people): 75€ 1-bedroom apartment Large size (maximum capacity 4 people): 85€ 2-bedroom apartment (maximum capacity 6 people): 95€",
       "notes": "Holiday Home, No. of places available: 30 Washing machine Luggage storage Equipped kitchen in each apartment 10% discount to be applied to the prices displayed Breakfast is an extra service that we offer in agreement with a nearby bar-pastry shop and that delivers directly to the apartment Via Franc",
@@ -13771,10 +13771,10 @@
       "distance_to_trail_km": 0.91,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-393",
@@ -13836,7 +13836,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@32bnb.it",
-      "website": "",
+      "website": "https://www.32bnb.it/",
       "beds": "8",
       "cost_note": "Price for overnight stay + complimentary breakfast: Double room €105 Single room €85 Additional 3rd bed €25 Double loft €125, single use €100 Additional 3rd bed €25",
       "notes": "Lombard guesthouse, No. of places available: 8 Bike storage Pets welcome: Yes, only dogs/cats if calm",
@@ -13853,10 +13853,10 @@
       "distance_to_trail_km": 0.51,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; bot-blocked but live; website found via web search 2026-12-12"
     },
     {
       "id": "vf-395",
@@ -13918,7 +13918,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@bnb.aigle.ch",
-      "website": "",
+      "website": "https://www.bnb-aigle.ch/",
       "beds": "",
       "cost_note": "",
       "notes": "",
@@ -13935,10 +13935,10 @@
       "distance_to_trail_km": 0.52,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-397",
@@ -13959,7 +13959,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "serenella.ripolti@gmail.com",
-      "website": "",
+      "website": "https://www.lapaloma.biz/",
       "beds": "4",
       "cost_note": "€75/night for 3 guests €10/night for 4th guest",
       "notes": "Living room with sofa bed, bedroom with double bed and single bed. Sleeps up to 4 people. Amenities included: Full kitchen with oven, kettle, coffee maker, toaster. Bed linens, towels, toiletries, hairdryer, washing machine upon request, bicycle/equipment storage. Coffee, sugar, detergents. Pets are",
@@ -13976,10 +13976,10 @@
       "distance_to_trail_km": 0.39,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-398",
@@ -14000,7 +14000,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "pellegrini.fiorenzuola@gmail.com",
-      "website": "",
+      "website": "https://www.parrocchiasanfiorenzo.it/",
       "beds": "",
       "cost_note": "Price per night: €20.00",
       "notes": "Religious structure Rooms with private bathroom and shower Disposable sheets and pillowcases blankets or duvets in winter Wi-Fi and washer-dryer Possibility of dinner (water included, special drinks EXCLUDED) and breakfast. Only pilgrims with credentials are accepted Dogs cannot stay in the room Pos; Pilgrim credential required/accepted",
@@ -14017,10 +14017,10 @@
       "distance_to_trail_km": 0.13,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-399",
@@ -14041,7 +14041,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@almabedandbreakfast.com",
-      "website": "",
+      "website": "https://almabedandbreakfast.com/",
       "beds": "13",
       "cost_note": "Price for overnight stay + breakfast: From 25 € per person, minimum 2 people 45 € per single person in a double room for single use Price for half board: From 50 € per person, minimum 2 people 70 € per single person in a double room for single use. Via Francigena stamp",
       "notes": "B&B, No. of beds available 13 Bike storage in external rack, luggage storage Tuscan cuisine in partner restaurant; Pilgrim credential required/accepted",
@@ -14058,10 +14058,10 @@
       "distance_to_trail_km": 0.8,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-400",
@@ -14123,7 +14123,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "contact@lachoume.com",
-      "website": "",
+      "website": "https://www.lachoume.com/",
       "beds": "",
       "cost_note": "From 87 CHF",
       "notes": "Breakfast included",
@@ -14140,10 +14140,10 @@
       "distance_to_trail_km": 2.25,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-402",
@@ -14164,7 +14164,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "booking@palagetto.it",
-      "website": "",
+      "website": "https://www.villaarnilu.com/",
       "beds": "16",
       "cost_note": "Price for overnight stay + BREAKFAST: €130 per room with breakfast included Price for half board: €190 per room with breakfast and dinner included",
       "notes": "Farmhouse, No. of places available: 16 in double room (+ 4 in extra beds) Official Vie Francigene stamp Restaurant - Tuscan fixed menu",
@@ -14181,10 +14181,10 @@
       "distance_to_trail_km": 0.1,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-403",
@@ -14287,7 +14287,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "catia.baldan@hotmail.it",
-      "website": "",
+      "website": "https://www.radicietrusche.it/",
       "beds": "6",
       "cost_note": "Price per night: 50 euros double room for 1/2 people. Quadruple room 50 euros for 2 people 70 euros for 3 people 90 euros for 4 people Animals are welcome and they also have a pillow to sleep on",
       "notes": "Holiday Home, No. of beds available 6 Bike and luggage storage. Coffee and tea available. Bathrooms equipped with towels, soap, shower gel, hairdryer and iron. Kitchen equipped with kettle/microwave oven/fridge/toaster/dishes/pots, plates and glasses.",
@@ -14304,10 +14304,10 @@
       "distance_to_trail_km": 0.17,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-406",
@@ -14328,7 +14328,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "INFO@ILTUCHINO.IT",
-      "website": "",
+      "website": "https://iltuchino.com/",
       "beds": "6",
       "cost_note": "Price per night: 56€ SINGLE (Breakfast included) 89€ DOUBLE (Breakfast included)",
       "notes": "Bed and Breakfast, No. of places available: 6 Washing machine Dryer not self but on request free wi-fi services throughout the property and bike rental on reservation Bike and luggage storage; Book ahead",
@@ -14345,10 +14345,10 @@
       "distance_to_trail_km": 0.42,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-407",
@@ -14369,7 +14369,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@ilmonticello.it",
-      "website": "",
+      "website": "https://www.ilmonticello.it/",
       "beds": "13",
       "cost_note": "Price for overnight stay: €47 per person per night, minimum 2 people, overnight stay only, then add €30 for final cleaning costs.",
       "notes": "Agriturismo, No. of places available: 13 WASHING MACHINE, WI-FI, BARBEQUE",
@@ -14386,10 +14386,10 @@
       "distance_to_trail_km": 1.46,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-408",
@@ -14492,7 +14492,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@tredonzelle.com",
-      "website": "",
+      "website": "https://www.tredonzelle.com/",
       "beds": "50",
       "cost_note": "",
       "notes": "Hotel suitable for young people, No. of beds available 50 Luggage storage, clothes rack, bike storage",
@@ -14509,10 +14509,10 @@
       "distance_to_trail_km": 0.03,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-411",
@@ -14615,7 +14615,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "INFO@TERRAZZECASABONELLI.IT",
-      "website": "",
+      "website": "https://www.terrazzecasabonelli.it/",
       "beds": "5",
       "cost_note": "Price per night: 70 € DOUBLE ROOM 55€ SINGLE USE 15€ EXTRA BED",
       "notes": "B&B, No. of beds available 5 GUARDED PARKING, BIKE AND LUGGAGE STORAGE, WASHING EQUIPMENT, PANNIS SNACK AND/OR WELCOME DRINK",
@@ -14632,10 +14632,10 @@
       "distance_to_trail_km": 0.06,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-414",
@@ -14697,7 +14697,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "bebinpiazzetta@gmail.com",
-      "website": "",
+      "website": "https://www.bebinpiazzetta.it/",
       "beds": "12",
       "cost_note": "Price for overnight stay + breakfast: Single room + breakfast € 60 Double room or separate beds + breakfast € 100 Triple room + breakfast € 150",
       "notes": "Bed and Breakfast, No. of places available: 12 Self-service laundry service Luggage storage Bike storage Pets welcome: Yes, small and medium-sized pets with a supplement of € 10.00 per day",
@@ -14714,10 +14714,10 @@
       "distance_to_trail_km": 0.37,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-416",
@@ -14820,7 +14820,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@albersanmartino.it",
-      "website": "",
+      "website": "https://www.albergosanmartino.it/",
       "beds": "",
       "cost_note": "Overnight stay price: Price varies based on the request for the structure and its availability.",
       "notes": "No. of rooms available: 27 (12 in Albergo San Martino***, 6 in the Depandance***, 9 in Hotel Diana**) Luggage storage, external laundry service, private parking. For those who undertake the Via Francigena, possibility of leaving your car, in addition to the service related to your stay Pets welcome:; Book ahead",
@@ -14837,10 +14837,10 @@
       "distance_to_destination_km": 0.91,
       "distance_to_trail_km": 0.24,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-419",
@@ -14861,7 +14861,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "maurizio3333@virgilio.it",
-      "website": "",
+      "website": "https://www.casadeipotenti.com/",
       "beds": "4",
       "cost_note": "",
       "notes": "B&B overnight stay only Bike and luggage storage",
@@ -14878,10 +14878,10 @@
       "distance_to_trail_km": 0.26,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-420",
@@ -14943,7 +14943,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@cappuccinipontremoli.it",
-      "website": "",
+      "website": "https://cappuccinipontremoli.it/",
       "beds": "",
       "cost_note": "as a donation",
       "notes": "Religious facility. Sleeps 60, kitchen facilities, Wi-Fi, bike storage, pets allowed, no washing machine but there are sinks where you can hang laundry to dry.; Donation-based (donativo)",
@@ -14960,10 +14960,10 @@
       "distance_to_trail_km": 0.11,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-422",
@@ -15025,7 +15025,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "crirenie@gmail.com",
-      "website": "",
+      "website": "https://casailcastello.it/",
       "beds": "13",
       "cost_note": "Price per night: Apartment 6 pax: 80 € Apartment 3 pax: 65 € Apartment 2 pax: 60 € Room 2 pax: 50 € + breakfast 5 euros",
       "notes": "B&B, No. of beds 13 Television, bike storage, luggage transport (for a fee) Equipped with kitchen in 3 apartments with gas stove and electric oven",
@@ -15042,10 +15042,10 @@
       "distance_to_trail_km": 0.77,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; bot-blocked but live; website found via web search 2026-12-12"
     },
     {
       "id": "vf-424",
@@ -15066,7 +15066,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "sancaprasio.aulla@gmail.com",
-      "website": "",
+      "website": "https://www.sancaprasio.it/",
       "beds": "28",
       "cost_note": "Price per night: donation",
       "notes": "They have 28 beds: two rooms with 10 bunk beds each and one room with 8 beds. Amenities include kitchen and laundry facilities, bicycle storage, and no pets allowed; Donation-based (donativo)",
@@ -15083,10 +15083,10 @@
       "distance_to_trail_km": 0.03,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-425",
@@ -15107,7 +15107,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "roadtorome.org@gmail.com",
-      "website": "",
+      "website": "https://www.roadtorome.org/",
       "beds": "6",
       "cost_note": "A donation",
       "notes": "Private reception, No. of places available: 6 Washing machine, Shared dinner and breakfast, Kitchen use, WIFI, Shared kitchen; Donation-based (donativo)",
@@ -15124,10 +15124,10 @@
       "distance_to_trail_km": 0.01,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-426",
@@ -15189,7 +15189,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "resto.la.boveyre@gmail.com",
-      "website": "",
+      "website": "https://restaurant-la-boveyre.jimdofree.com/",
       "beds": "",
       "cost_note": "From 81 CHF",
       "notes": "No meals",
@@ -15206,10 +15206,10 @@
       "distance_to_trail_km": 3.11,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-428",
@@ -15230,7 +15230,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@lacasadelviandanteradicofani.com",
-      "website": "",
+      "website": "https://lacasadelviandanteradicofani.com/",
       "beds": "4",
       "cost_note": "Price per person per night: 70 euros Price for two people per night: 90 euros Price for three people per night: 110 euros Price for four people per night: 130 euros",
       "notes": "Two double bedrooms for a total of 4 beds, 2 bathrooms, bed linen included, pets allowed. Arrangements available for breakfasts and dinners; Pilgrim credential required/accepted",
@@ -15247,10 +15247,10 @@
       "distance_to_trail_km": 0.28,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-429",
@@ -15558,7 +15558,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@pievesprenna.com",
-      "website": "",
+      "website": "https://www.pievesprenna.com/",
       "beds": "55",
       "cost_note": "Prices: overnight stay: 35.00/45.00€ overnight stay + breakfast: 50.00/55.00€ half board: 70.00/80.00€ Via Francigena stamp",
       "notes": "AgriturismoNo. of places available: 55 In our family-run restaurant, you can enjoy typical Tuscan dishes prepared with genuine simplicity. Dinners and breakfasts in the summer are served in the garden. Typical Tuscan cuisine with a fixed menu.",
@@ -15575,10 +15575,10 @@
       "distance_to_trail_km": 1.65,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-437",
@@ -15599,7 +15599,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotelvatel.ch",
-      "website": "",
+      "website": "https://hotelvatel.ch/",
       "beds": "",
       "cost_note": "From 135 CHF",
       "notes": "No meals",
@@ -15616,10 +15616,10 @@
       "distance_to_trail_km": 1.16,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-439",
@@ -15640,7 +15640,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "eremodiperloz@gmail.com",
-      "website": "",
+      "website": "https://www.eremodiperloz.it/",
       "beds": "",
       "cost_note": "",
       "notes": "Guesthouse of the hermitage. Sleeps 5 Laundry, dinner and breakfast available in the property",
@@ -15657,10 +15657,10 @@
       "distance_to_trail_km": 0.05,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-440",
@@ -15845,7 +15845,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "l.anticolavatoio@gmail.com",
-      "website": "",
+      "website": "https://l-anticolavatoio.com/",
       "beds": "3",
       "cost_note": "Price per night: From 85 euros to 120.00 euros per night depending on the period",
       "notes": "Tourist rental, No. of places available: 3 Laundry, indoor bicycle storage, luggage storage, transfer to and from Radicofani, luggage shipping. Pets welcome: at discretion Official Via Francigena stamp Kitchen equipped with everything",
@@ -15862,10 +15862,10 @@
       "distance_to_trail_km": 0.29,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-445",
@@ -15927,7 +15927,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "martigny@youthhostel.ch",
-      "website": "",
+      "website": "https://www.youthhostel.ch/fr/auberges/auberge-de-jeunesse-martigny",
       "beds": "",
       "cost_note": "From 51 CHF",
       "notes": "Breakfast included",
@@ -15944,10 +15944,10 @@
       "distance_to_trail_km": 1.31,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-447",
@@ -15968,7 +15968,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "cippico45@gmail.com",
-      "website": "",
+      "website": "https://www.residenzailcactus.com/",
       "beds": "",
       "cost_note": "",
       "notes": "Bed and Breakfast",
@@ -15985,10 +15985,10 @@
       "distance_to_trail_km": 0.13,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-448",
@@ -16173,7 +16173,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@capitanocollection.com",
-      "website": "",
+      "website": "https://www.palazzodelcapitano.com/",
       "beds": "",
       "cost_note": "",
       "notes": "Bed and Breakfast Laundry service, bike and luggage storage, transfers available Tuscan trattoria Al Vecchio Forno, typical Tuscan cuisine",
@@ -16190,10 +16190,10 @@
       "distance_to_trail_km": 0,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-453",
@@ -16337,7 +16337,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@vacanzeilcampo.it",
-      "website": "",
+      "website": "https://www.sienacentroresidence.com/",
       "beds": "",
       "cost_note": "",
       "notes": "Holiday apartments - Bed and breakfast",
@@ -16354,10 +16354,10 @@
       "distance_to_trail_km": 0.27,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-457",
@@ -16419,7 +16419,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "plateaoche@gmail.com",
-      "website": "",
+      "website": "https://www.plateaoche.com/",
       "beds": "",
       "cost_note": "Price for overnight stay: 20 euros per person Breakfast is always included if the stay is for less than 8 consecutive days. Via Francigena stamp",
       "notes": "Vacation home: sleeps 4 + 1 sofa bed The house is equipped with numerous comforts: Breakfast, Aperitif, Fully equipped kitchen, Fridge with drinks and snacks, Oven, microwave oven, espresso machine, herbal teas and kettle, TV in the kitchen and in the bedrooms, wifi, independent heating, bed linen a; Pilgrim credential required/accepted",
@@ -16436,10 +16436,10 @@
       "distance_to_trail_km": 0.1,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-459",
@@ -16501,7 +16501,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "booking@tenutasantilario.it",
-      "website": "",
+      "website": "https://www.tenutasantilario.it/",
       "beds": "52",
       "cost_note": "Price for overnight stay with breakfast from 70 to 160 Euros Dinner in half board to be added to the cost of the room 30 Euros",
       "notes": "Agriturismo, No. of places available: 52 8 Rooms in the B&B and breakfast with 0 km products 6 Apartments with kitchen, living room and private garden 2 Villas with kitchen, soqqiemo and garden with private pool 1 Large swimming pool immersed in the greenery of the Tuscan countryside 62 hectares wit",
@@ -16518,10 +16518,10 @@
       "distance_to_trail_km": 0.89,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-461",
@@ -16583,7 +16583,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "ristoranteilborgo2013@gmail.com",
-      "website": "",
+      "website": "https://www.ilborgoristorantecamere.com/",
       "beds": "",
       "cost_note": "Double room € 60 Single room € 40 Twin room € 60 Triple room € 70 AUGUST AND HOLIDAYS Double room € 65 Single room € 45 Twin room € 65 Triple room € 75 Prices are for room and board only PELLEGRINO MENU € 15/20",
       "notes": "Restaurant pizzeria bed and breakfast Possibility of bicycle storage, coin-operated laundry nearby Restaurant pizzeria open all year round (Tuesday: restaurant closed except for the period of August, open by reservation); Book ahead",
@@ -16600,10 +16600,10 @@
       "distance_to_trail_km": 0.17,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-463",
@@ -16624,7 +16624,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@anticopozzo.com",
-      "website": "",
+      "website": "https://www.anticopozzo.com/",
       "beds": "43",
       "cost_note": "Price for overnight stay + breakfast 10% discount on the rate (promocode FRANCIGENA2020) inserted here http://book.anticopozzo.com",
       "notes": "3 STAR HOTEL, No. of beds available 43 BIKE AND LUGGAGE STORAGE; Book ahead",
@@ -16641,10 +16641,10 @@
       "distance_to_destination_km": 0.17,
       "distance_to_trail_km": 0.12,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-464",
@@ -16665,7 +16665,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@martigny-hotel.ch",
-      "website": "",
+      "website": "https://martigny-hotel.ch/",
       "beds": "",
       "cost_note": "From 136 CHF",
       "notes": "No meals",
@@ -16682,10 +16682,10 @@
       "distance_to_destination_km": 1.07,
       "distance_to_trail_km": 1.01,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-465",
@@ -16706,7 +16706,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "accoglienza@casareginapacis.com",
-      "website": "",
+      "website": "https://www.casareginapacis.com/",
       "beds": "44",
       "cost_note": "Price for overnight stay 10 euros Price for overnight stay + breakfast 25 euros Price for half board 30 euros",
       "notes": "Cloistered Monastery with Guesthouse44 beds (divided between 17 rooms with bathrooms and 7 rooms with shared bathrooms). Also available to pitch tents in the garden and in covered areas. The monastery is equipped with two kitchens, one used directly by the nuns but also a second completely available",
@@ -16723,10 +16723,10 @@
       "distance_to_trail_km": 1.93,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-466",
@@ -16788,7 +16788,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "contact@porte-octodure.ch",
-      "website": "",
+      "website": "https://porte-octodure.ch/",
       "beds": "",
       "cost_note": "From 120 CHF",
       "notes": "Breakfast included",
@@ -16805,10 +16805,10 @@
       "distance_to_destination_km": 2.04,
       "distance_to_trail_km": 1.95,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-468",
@@ -16829,7 +16829,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@bbviterboantica.com",
-      "website": "",
+      "website": "https://bbviterboantica.com/",
       "beds": "",
       "cost_note": "Overnight stay formula ROOM ONLY 2 pax 70 euros 3 pax 85 euros Overnight stay + breakfast in B&B formula 1 pax 70 euros 2 pax 85 euros 3 pax 95 euros Overnight stay formula Holiday Home 2 pax 80 euros 3 pax 90 euros",
       "notes": "Bed and Breakfast and Holiday Home Free bike and luggage storage, free wi-fi, iron and ironing board. A “coffee point” is always available, free of charge, with tea, herbal teas, mineral water and biscuits. Linen is always included Full meals starting from 10€ nearby",
@@ -16846,10 +16846,10 @@
       "distance_to_trail_km": 0.25,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-469",
@@ -16870,7 +16870,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@bborchard.it",
-      "website": "",
+      "website": "https://www.bborchard.it/",
       "beds": "8",
       "cost_note": "Prices (indicative 2017): overnight stay with breakfast included: 25 € our offer for a bed in a double / triple room, with shared bathroom is 22.50 € and includes linen and wifi internet (breakfast +2.50 euros). If you would like a room for exclusive use (including breakfast, linen and wifi internet), the rates are those published on our website (www.bborchard.it), on which an EXTRA DISCOUNT reser",
       "notes": "B&B, No. of places available: 8 Free wifi, coin-operated washer and dryer. Bike storage in the garage Full meals starting from 10€ nearby.; Pilgrim credential required/accepted; Book ahead",
@@ -16887,10 +16887,10 @@
       "distance_to_trail_km": 0.12,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-470",
@@ -16911,7 +16911,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@casadiosio.com",
-      "website": "",
+      "website": "https://casadiosio.com/",
       "beds": "12",
       "cost_note": "",
       "notes": "GUEST HOUSE, No. of places available: 12 FREE LUGGAGE STORAGE AVAILABLE KITCHEN, DRINKING WATER THROUGHOUT THE STRUCTURE. EQUIPPED KITCHEN AT GUESTS' DISPOSAL VIA FRANCIGENA STAMP WIFI PET WELCOME: SUPPLEMENT €5.00 PER NIGHT",
@@ -16928,10 +16928,10 @@
       "distance_to_trail_km": 0,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-471",
@@ -17215,10 +17215,10 @@
       "distance_to_trail_km": 0.09,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "live",
+      "website_status": "bot_blocked_live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; bot-blocked but live: 202 SiteGround sgcaptcha bot challenge"
     },
     {
       "id": "vf-478",
@@ -17239,7 +17239,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@acasetta.eu",
-      "website": "",
+      "website": "https://www.acasetta.eu/",
       "beds": "6",
       "cost_note": "Price for overnight stay: our offer is overnight stay with a voucher for breakfast at the bar and coffee pods, tea and herbal teas left at home: the double room “Il Pellegrino” for single use € 52.00 (1 French double bed 140*190) the double room “Il Pellegrino” € 70.00 (1 French double bed 140*190) the apartment “Il Paradosso” for single use € 70.00 (1 double bed + 1 single bed) the apartment “Il",
       "notes": "Guesthouse, No. of places available: 6 washing machine available in the two-room apartment called “Il Paradaosso”, hairdryer, iron, smart TV, air conditioning, BIKE STORAGE Equipped kitchen, with induction hob fridge (in the Il Pellegrino apartment) and gas stove (in the Il Paradosso apartment), pod",
@@ -17256,10 +17256,10 @@
       "distance_to_destination_km": 1.12,
       "distance_to_trail_km": 0.23,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-479",
@@ -17280,7 +17280,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "LOCANDAMADDALENA@GMAIL.COM",
-      "website": "",
+      "website": "https://www.locandamaddalena.it/",
       "beds": "14",
       "cost_note": "EURO 20 OVERNIGHT STAY ONLY KITCHEN USE",
       "notes": "Pilgrim welcome, No. of beds available 14 Via Francigena stamp WIFI, WASHING MACHINE, SINK ROOM, BOOT STORAGE, INDOOR BIKE STORAGE, E-BIKE CHARGING AVAILABLE KITCHEN EQUIPPED WITH INDUCTION HOB, ELECTRIC OVEN, FRIDGE, DISHES, MICROWAVE OVEN, LINEN.",
@@ -17297,10 +17297,10 @@
       "distance_to_trail_km": 0.81,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-481",
@@ -17403,7 +17403,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@palazzobuonaccorsi.it",
-      "website": "",
+      "website": "https://www.palazzobuonaccorsi.it/",
       "beds": "22",
       "cost_note": "Price per night 30 / 35 Euro (double/triple/quadruple rooms) Price half board 50 Euro (wine not included)",
       "notes": "Historical PalaceNo. of seats available 22 Luggage storage, bicycle storage (3 Euro), coin-operated washing machine, packed lunch (5 Euro) we also do luggage storage for outsiders who just want to visit San Gimignano, we also host small groups",
@@ -17420,10 +17420,10 @@
       "distance_to_destination_km": 0.14,
       "distance_to_trail_km": 0.09,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-484",
@@ -17444,7 +17444,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@aostacentreapartments.com",
-      "website": "",
+      "website": "https://aostacentreapartments.com/",
       "beds": "8",
       "cost_note": "Price per night: 20-80€",
       "notes": "Apartment housesNo. of places available: 8 Via Francigena stamp A welcome coffee/tea and biscuits will welcome the pilgrims The kitchen is fully equipped with: microwave oven dishwasher (2 apartments out of 3) fridge with freezer pots dishes kettle toaster scales and cleaning products",
@@ -17461,10 +17461,10 @@
       "distance_to_trail_km": 0,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-485",
@@ -17690,7 +17690,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "accoglienzesdfodv@gmail.com",
-      "website": "",
+      "website": "https://www.sentieridifelicita.it/accoglienzaaccessibili/",
       "beds": "19",
       "cost_note": "Donation receptionVia Francigena stamp",
       "notes": "Hostel, 19 beds available Bike storage available for those traveling along the VF. Shared kitchen use with volunteers. All pets are welcome except dogs, as the rooms are shared. They have a lounge, Wi-Fi, but no TV; Donation-based (donativo)",
@@ -17707,10 +17707,10 @@
       "distance_to_trail_km": 0.02,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-491",
@@ -17772,7 +17772,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@anticobordisutri.it",
-      "website": "",
+      "website": "https://www.anticoborgodisutri.it/",
       "beds": "50",
       "cost_note": "",
       "notes": "4 star hotel, No. of beds available 50 Bike and luggage storage Equipped with a restaurant. Local and international menu",
@@ -17789,10 +17789,10 @@
       "distance_to_destination_km": 3.18,
       "distance_to_trail_km": 3.07,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-493",
@@ -17895,7 +17895,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "meditazionedayal@gmail.com",
-      "website": "",
+      "website": "https://www.dayalmeditationcentre.com/",
       "beds": "2",
       "cost_note": "Price for overnight stay: €35 per person. Breakfast included Price for half board: €65 per day",
       "notes": "Tourist accommodation, No. of places available: 2 Washer-dryer, internal space for bicycles Pet friendly: pets allowed on request and additional cleaning €10 Vegan cuisine",
@@ -17912,10 +17912,10 @@
       "distance_to_trail_km": 1.85,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-496",
@@ -18469,7 +18469,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@lammonite.com",
-      "website": "",
+      "website": "https://lammonite.com/",
       "beds": "14",
       "cost_note": "Price for overnight stay + BREAKFAST: From 60 to 160 euros depending on the type of room and time of year Price for half board: Upon reservation 20 euros for organic vegetarian meal Discounts for holders of official AEVF credentials",
       "notes": "Guest House with breakfast, NUMBER OF BEDS AVAILABLE: 14 Internet, laundry, bike and luggage storage, swimming pool, snacks, relax park and woods Kitchen on reservation vegetarian and organic meals for guests of the house; Pilgrim credential required/accepted; Book ahead",
@@ -18486,10 +18486,10 @@
       "distance_to_trail_km": 2.9,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-510",
@@ -18592,7 +18592,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "cobragor@gmail.com",
-      "website": "",
+      "website": "https://www.cobragor.it/",
       "beds": "10",
       "cost_note": "Price per night: Bed in shared room € 20.00 per night without linens Bed in shared room € 30.00 per night with linens Via Francigena stamp",
       "notes": "Agriturismo, No. of places available: 10 Washing machine bike storage Restaurant Saturday and Sunday lunch",
@@ -18609,10 +18609,10 @@
       "distance_to_trail_km": 0.89,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-513",
@@ -18756,7 +18756,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotelcolserena.com",
-      "website": "",
+      "website": "https://hotelcolserena.com/",
       "beds": "30",
       "cost_note": "Discounts for AEVF Official Credential Holders10% off room and breakfast rate in low season5% off room and breakfast rate in high seasonOfficial AEVF Stamp",
       "notes": "3* Hotel, No. of beds available 30 Bike storage luggage bar possibility of takeaway breakfasts / packed lunches Italian restaurant; Pilgrim credential required/accepted",
@@ -18773,10 +18773,10 @@
       "distance_to_trail_km": 0.1,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-517",
@@ -18838,7 +18838,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "",
-      "website": "",
+      "website": "https://www.casaperferiedonorioneroma.it/",
       "beds": "",
       "cost_note": "",
       "notes": "Holiday Home Church, Chapel, Religious assistance, Disabled accessibility, Children's play area, Park, Outdoor space for activities, Meeting room, Conference room, TV room, Five-a-side football pitch, Football pitch, Basketball court, Volleyball court, Payment by debit card, Payment by credit card",
@@ -18855,10 +18855,10 @@
       "distance_to_trail_km": 0.05,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-519",
@@ -18879,7 +18879,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "cozyplace10@gmail.com",
-      "website": "",
+      "website": "https://www.cozyplace10.com/",
       "beds": "2",
       "cost_note": "Price per night BREAKFAST: Depends on the time of year and current promotions The range is from 65 - 80 for single use and 80 - 110 for two people.",
       "notes": "Apartment for tourist rentals, No. of places available: 2 Washing machine shower kettle with tea bags and instant coffee available bike parking on request Kitchen in the apartment for the exclusive use of the guest",
@@ -18896,10 +18896,10 @@
       "distance_to_trail_km": 0.03,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-520",
@@ -19084,7 +19084,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@beblavecchiaquercia.it",
-      "website": "",
+      "website": "https://www.beblavecchiaquercia.it/",
       "beds": "",
       "cost_note": "DOUBLE ROOM 70 € DOUBLE ROOM SINGLE USE 45€",
       "notes": "B&B We have a large garden where in summer we serve continental breakfasts, with homemade cakes and bread, our jams, fresh seasonal fruit and omelettes with eggs of the day. We also offer organic vegetables from our garden and local cured meats. Free use of bicycles, Summer breakfast in the garden",
@@ -19101,10 +19101,10 @@
       "distance_to_trail_km": 1.37,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-525",
@@ -19166,7 +19166,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@icasalidelpino.it",
-      "website": "",
+      "website": "https://www.icasalidelpino.it/",
       "beds": "46",
       "cost_note": "Half board price: Supplement 20 Euro",
       "notes": "Agriturismo, No. of places available: 46 All rooms offer maximum comfort thanks to the very comfortable beds (all divisible) and are equipped with telephone, TV, wifi, safe, hairdryer, minibar, air conditioning, room service and reception available 24 hours a day. In addition, the following services; Book ahead",
@@ -19183,10 +19183,10 @@
       "distance_to_trail_km": 1.75,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-527",
@@ -19453,7 +19453,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@neronebb.com",
-      "website": "",
+      "website": "https://www.neronebb.com/",
       "beds": "4",
       "cost_note": "",
       "notes": "B&B, No. of places available: 4 + 1: 2 double bedrooms + possible sofa/bed in the living room Bathroom with Jacuzzi. Washing machine and dryer available for guests. Feather pillows, orthopedic beds and mattresses, welcome kit in the room In addition: parking, bicycle storage, kettle, snacks and TV i; Book ahead",
@@ -19470,10 +19470,10 @@
       "distance_to_trail_km": 0.35,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-534",
@@ -19535,7 +19535,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "affittacameresanminiato@gmail.com",
-      "website": "",
+      "website": "https://www.affittacameresanminiato.it/",
       "beds": "8",
       "cost_note": "Price per night: 20 Euro",
       "notes": "Bed and Breakfast, No. of places available: 8 Bed and breakfast with double, triple and quadruple rooms with double or single beds and each with a private bathroom inside and air conditioning. The services are Wi-Fi and linen.",
@@ -19552,10 +19552,10 @@
       "distance_to_trail_km": 0.29,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-536",
@@ -19740,7 +19740,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "accoglienzesdfodv@gmail.com",
-      "website": "",
+      "website": "https://www.sentieridifelicita.it/accoglienzaaccessibili/",
       "beds": "10",
       "cost_note": "Free offer",
       "notes": "Accessible pilgrim accommodation, No. of beds available 10; Donation-based (donativo)",
@@ -19757,10 +19757,10 @@
       "distance_to_trail_km": 0.02,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-541",
@@ -19781,7 +19781,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@residenzaimille.it",
-      "website": "",
+      "website": "https://www.residenzaimille.it/",
       "beds": "4",
       "cost_note": "",
       "notes": "B&B, No. of places available: 4 Washing machine Bike and luggage storage Garden Snacks Via Francigena stamp",
@@ -19798,10 +19798,10 @@
       "distance_to_trail_km": 0.32,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-542",
@@ -19863,7 +19863,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@luccainazzurro.it",
-      "website": "",
+      "website": "https://www.luccainazzurro.it/",
       "beds": "",
       "cost_note": "",
       "notes": "B&B",
@@ -19880,10 +19880,10 @@
       "distance_to_destination_km": 1.87,
       "distance_to_trail_km": 0.38,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-544",
@@ -19965,7 +19965,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; Points to Comune di Medesano municipal homepage, not a hostel page; kept"
     },
     {
       "id": "vf-547",
@@ -19986,7 +19986,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@basescoutlavalletta.it",
-      "website": "",
+      "website": "https://www.basescoutlavalletta.it/",
       "beds": "200",
       "cost_note": "",
       "notes": "In tents over 200 places",
@@ -20003,10 +20003,10 @@
       "distance_to_trail_km": 2.27,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-548",
@@ -20149,8 +20149,8 @@
       "mobile_phone": "",
       "whatsapp": "",
       "whatsapp_note": "",
-      "email": "",
-      "website": "",
+      "email": "pensioneitalia@libero.it",
+      "website": "https://www.pensioneitalia.online/",
       "beds": "30",
       "cost_note": "",
       "notes": "Bed and Breakfast, No. of places available: 30",
@@ -20167,10 +20167,10 @@
       "distance_to_destination_km": 0.65,
       "distance_to_trail_km": 0.06,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "verified_direct",
       "verification_status": "verified",
-      "check_notes": "no website; Booking.com direct; coords present; source=viefrancigene.org"
+      "check_notes": "website set; Booking.com direct; coords present; source=viefrancigene.org; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-552",
@@ -20191,7 +20191,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@chezjo.ch",
-      "website": "",
+      "website": "https://chezjo.ch/",
       "beds": "",
       "cost_note": "From 100 CHF",
       "notes": "No meals",
@@ -20208,10 +20208,10 @@
       "distance_to_trail_km": 0.12,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-553",
@@ -20437,7 +20437,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "sanbernardinovt@gmail.com",
-      "website": "",
+      "website": "https://www.clarisseviterbo.it/",
       "beds": "",
       "cost_note": "Price per night: Offer",
       "notes": "Monastic Guesthouse, No. of beds available: Approximately 50 Bike and luggage storage Pets welcome: No Each room has a small kitchen. Kitchen for small groups; Donation-based (donativo)",
@@ -20454,10 +20454,10 @@
       "distance_to_trail_km": 0.27,
       "booking_url": "",
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-559",
@@ -20473,7 +20473,7 @@
       "distance_from_trail_m": 24,
       "distance_ref": "trail",
       "address": "Route de l'Abbaye 15, 1867, Ollon, Switzerland",
-      "phone": "",
+      "phone": "+41 79 586 38 32",
       "mobile_phone": "+41 79 399 87 39",
       "whatsapp": "",
       "whatsapp_note": "",
@@ -20498,7 +20498,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-560",
@@ -20519,7 +20519,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@hotel-gd-st-bernard.ch",
-      "website": "",
+      "website": "https://hotel-gd-st-bernard.ch/",
       "beds": "",
       "cost_note": "From 45 CHF",
       "notes": "No meals; Listed in the EAVF Via Francigene Switzerland services PDF",
@@ -20536,10 +20536,10 @@
       "distance_to_destination_km": 5.15,
       "distance_to_trail_km": 5.14,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-561",
@@ -20765,7 +20765,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "castellaniambra@gmail.com",
-      "website": "",
+      "website": "https://www.latorremerlata.it/",
       "beds": "",
       "cost_note": "€70 for a single room €100 for a double room €130 for a triple room .",
       "notes": "B&B. Three rooms; Listed in the EAVF Via Francigene Italy services PDF",
@@ -20782,10 +20782,10 @@
       "distance_to_destination_km": 5.04,
       "distance_to_trail_km": 0.04,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-567",
@@ -20970,7 +20970,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "abbazia.chiaravalle@gmail.com",
-      "website": "",
+      "website": "https://www.chiaravalledellacolomba.it/",
       "beds": "7",
       "cost_note": "Donation",
       "notes": "Religious structure, No. of places available: 7. Overnight stay only Services: private bathroom with shower, free-use kitchen, bike parking, pets allowed; Donation-based (donativo); Book ahead; Listed in the EAVF Via Francigene Italy services PDF",
@@ -20987,10 +20987,10 @@
       "distance_to_destination_km": 4.96,
       "distance_to_trail_km": 4.99,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-572",
@@ -21334,7 +21334,7 @@
       "distance_from_trail_m": 18,
       "distance_ref": "trail",
       "address": "Strada del Pian del Lago 18, 53100, Siena, Italy",
-      "phone": "",
+      "phone": "+39 376 1921265",
       "mobile_phone": "+39 3761921265",
       "whatsapp": "",
       "whatsapp_note": "",
@@ -21359,7 +21359,7 @@
       "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-581",
@@ -21416,12 +21416,12 @@
       "distance_from_trail_m": 89,
       "distance_ref": "trail",
       "address": "Vicolo Ulisse Crocchi n.6, 53024, Torrenieri, Siena, Italy",
-      "phone": "",
+      "phone": "+39 347 5803678",
       "mobile_phone": "+39 3475803678",
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "info@latuacasinainvaldorcia.it",
-      "website": "",
+      "website": "https://www.latuacasinainvaldorcia.it/",
       "beds": "2",
       "cost_note": "Price for overnight stay + breakfast: From €60 to €120 including breakfast snack (variable depending on the number of people) Discounts for holders of official AEVF credentials 10%",
       "notes": "Holiday Home, No. of places available: 2 + 2 + 1 (double bed + double sofa bed + camp bed) Linen, washing machine, dishwasher, oven, fridge, hob, microwave. Snacks available Bike storage available Hob and appliances; Pilgrim credential required/accepted; Listed in the EAVF Via Francigene Italy services PDF",
@@ -21438,10 +21438,10 @@
       "distance_to_destination_km": 5.11,
       "distance_to_trail_km": 0.09,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-583",
@@ -21539,12 +21539,12 @@
       "distance_from_trail_m": 201,
       "distance_ref": "trail",
       "address": "Piazza Garibaldi 3, 53040 Radicofani, Siena, Italy",
-      "phone": "",
+      "phone": "+39 347 5441130",
       "mobile_phone": "+33 631198967",
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "patrickre26@icloud.com",
-      "website": "",
+      "website": "https://www.poderesangiusepperadicofani.com/",
       "beds": "",
       "cost_note": "",
       "notes": "Listed in the EAVF Via Francigene Italy services PDF",
@@ -21561,10 +21561,10 @@
       "distance_to_destination_km": 0.21,
       "distance_to_trail_km": 0.2,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12; contact details from official website 2026-12-12"
     },
     {
       "id": "vf-586",
@@ -21626,7 +21626,7 @@
       "whatsapp": "",
       "whatsapp_note": "",
       "email": "arch.cerulli@gmail.com",
-      "website": "",
+      "website": "https://www.borgonovus.it/",
       "beds": "",
       "cost_note": "",
       "notes": "Listed in the EAVF Via Francigene Italy services PDF",
@@ -21643,10 +21643,10 @@
       "distance_to_destination_km": 0.48,
       "distance_to_trail_km": 0.53,
       "credential_required": "",
-      "website_status": "none",
+      "website_status": "live",
       "booking_status": "none",
       "verification_status": "verified",
-      "check_notes": "no website; no direct Booking; coords present; source=viefrancigene.org"
+      "check_notes": "website set; no direct Booking; coords present; source=viefrancigene.org; website found via web search 2026-12-12"
     },
     {
       "id": "vf-588",
