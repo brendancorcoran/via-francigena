@@ -21,20 +21,26 @@ import {
 import {
   bookingUrlWithDates,
   categoryLabel,
+  destinationDistanceLabel,
   distanceLabel,
+  distanceToDestinationM,
   filterStays,
   formatBookingDateLabel,
   websiteHref,
   getAccommodations,
   isPilgrimStyle,
   seasonalOpensAfterStage,
+  sortStays,
   stageBookingDates,
+  stageDestinationCoords,
   staysForStage,
   telHref,
   townBookingBrowseUrl,
   waHref,
+  type DestCoords,
   type Stay,
   type StayFilter,
+  type StaySortMode,
 } from "./lib/accommodations";
 import { getStageImages, imageForStage, imageUrl } from "./lib/stage-images";
 import type { Stage } from "./lib/types";
@@ -270,6 +276,7 @@ function stayCardHtml(
   activeId: string | null,
   stageDate: string,
   bookingDates: { checkin: string; checkout: string } | null,
+  destCoords: DestCoords,
 ): string {
   const meta: string[] = [];
   if (stay.beds) meta.push(`<div><strong>Beds:</strong> ${escapeHtml(stay.beds)}</div>`);
@@ -285,11 +292,17 @@ function stayCardHtml(
     );
   }
   if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
+  const destM = distanceToDestinationM(stay, destCoords);
+  const destBadge =
+    destM == null
+      ? ""
+      : `<span class="stay-dist stay-dist--town">${escapeHtml(destinationDistanceLabel(destM))}</span>`;
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" tabindex="0">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" tabindex="0">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
         <span class="stay-dist">${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</span>
+        ${destBadge}
       </div>
       <h3>${escapeHtml(stay.name)}</h3>
       <div class="town">${escapeHtml(stay.town)}${stay.address ? ` · ${escapeHtml(stay.address)}` : ""}</div>
@@ -355,10 +368,12 @@ async function boot(): Promise<void> {
   renderStagePhotoFromBundle(stage, imageBundle);
 
   const allStays = staysForStage(staysAll, String(stage.id));
+  const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));
   const stageDate = stage.date;
   const stayTown = stage.end || allStays[0]?.town || stage.start || "this town";
   let filter: StayFilter = "all";
+  let sortMode: StaySortMode = "destination";
   let activeStayId: string | null = null;
   let feature: GeoJSON.Feature | null = featureEarly;
   let scrub: Marker | null = null;
@@ -409,15 +424,27 @@ async function boot(): Promise<void> {
     });
   }
 
+  function wireStaySort(): void {
+    const select = document.querySelector<HTMLSelectElement>("#stay-sort");
+    if (!select) return;
+    select.value = sortMode;
+    select.addEventListener("change", () => {
+      const next = select.value as StaySortMode;
+      if (!["destination", "trail", "category", "name"].includes(next)) return;
+      sortMode = next;
+      renderStayList();
+    });
+  }
+
   function renderStayList(): void {
     const el = document.querySelector("#stage-stay")!;
-    const visible = filterStays(allStays, filter);
+    const visible = sortStays(filterStays(allStays, filter), sortMode, destCoords);
     if (!visible.length) {
       el.innerHTML = `<div class="stay-empty">No stays in this category for this stage yet. Check the WhatsApp group closer to the date.</div>`;
       return;
     }
     el.innerHTML = visible
-      .map((s) => stayCardHtml(s, activeStayId, stageDate, bookingDates))
+      .map((s) => stayCardHtml(s, activeStayId, stageDate, bookingDates, destCoords))
       .join("");
     el.querySelectorAll<HTMLElement>(".stay-card").forEach((card) => {
       const sid = card.getAttribute("data-stay")!;
@@ -439,6 +466,7 @@ async function boot(): Promise<void> {
   // Stays + photo render without waiting for map tiles.
   renderBookingBrowse();
   renderFilters();
+  wireStaySort();
   renderStayList();
 
   const mapApp = await import("./lib/map-app");

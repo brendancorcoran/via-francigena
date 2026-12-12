@@ -1760,6 +1760,202 @@ async function runSuite() {
       }
     }
 
+    // v3.12: Accommodation sort control (default nearest to destination)
+    {
+      logStep("v3.12 Stage 2 accommodation sorting");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=2`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const readCards = async () =>
+          page.evaluate(() => {
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            return cards.map((c) => ({
+              id: c.getAttribute("data-stay") || "",
+              name: c.querySelector("h3")?.textContent?.trim() || "",
+              destM: Number(c.getAttribute("data-dest-m") || "NaN"),
+              trailM: Number(c.getAttribute("data-trail-m") || "NaN"),
+              category: c.getAttribute("data-category") || "",
+              hasTownBadge: Boolean(c.querySelector(".stay-dist--town")),
+            }));
+          });
+
+        const sortValue = await page.locator("#stay-sort").inputValue();
+        check("v3.12 default sort is destination", sortValue === "destination", sortValue);
+
+        const initial = await readCards();
+        check("v3.12 Stage 2 has multiple stays", initial.length >= 8, String(initial.length));
+        check(
+          "v3.12 destination badges present",
+          initial.every((c) => c.hasTownBadge),
+          String(initial.filter((c) => !c.hasTownBadge).length),
+        );
+        const destSorted = initial.every((c, i, arr) => {
+          if (i === 0) return true;
+          const prev = arr[i - 1];
+          if (!Number.isFinite(c.destM) || !Number.isFinite(prev.destM)) return true;
+          return prev.destM <= c.destM + 0.5;
+        });
+        check(
+          "v3.12 default order ascending by destination distance",
+          destSorted,
+          initial
+            .slice(0, 6)
+            .map((c) => `${c.name}:${c.destM}`)
+            .join(" | "),
+        );
+
+        await page.selectOption("#stay-sort", "name");
+        await page.waitForTimeout(80);
+        const byName = await readCards();
+        const nameOk = byName.every((c, i, arr) => {
+          if (i === 0) return true;
+          return arr[i - 1].name.localeCompare(c.name, undefined, { sensitivity: "base" }) <= 0;
+        });
+        check(
+          "v3.12 Name (A–Z) reorders alphabetically",
+          nameOk,
+          byName
+            .slice(0, 5)
+            .map((c) => c.name)
+            .join(" | "),
+        );
+
+        await page.selectOption("#stay-sort", "category");
+        await page.waitForTimeout(80);
+        const byCat = await readCards();
+        const order = {
+          pilgrim_hostel: 0,
+          religious: 1,
+          alpine_hut: 2,
+          hostel: 3,
+          guesthouse_bnb: 4,
+          hotel: 5,
+          campsite: 6,
+        };
+        const catOk = byCat.every((c, i, arr) => {
+          if (i === 0) return true;
+          const prev = order[arr[i - 1].category] ?? 50;
+          const cur = order[c.category] ?? 50;
+          return prev <= cur;
+        });
+        check(
+          "v3.12 Type (Pilgrim first) places pilgrim before hotels",
+          catOk && (order[byCat[0]?.category] ?? 99) <= 1,
+          byCat
+            .slice(0, 5)
+            .map((c) => `${c.category}:${c.name}`)
+            .join(" | "),
+        );
+
+        await page.selectOption("#stay-sort", "trail");
+        await page.waitForTimeout(80);
+        const byTrail = await readCards();
+        const trailOk = byTrail.every((c, i, arr) => {
+          if (i === 0) return true;
+          const prev = Number.isFinite(arr[i - 1].trailM) ? arr[i - 1].trailM : 9e9;
+          const cur = Number.isFinite(c.trailM) ? c.trailM : 9e9;
+          return prev <= cur;
+        });
+        check(
+          "v3.12 Nearest to trail reorders by off-trail distance",
+          trailOk,
+          byTrail
+            .slice(0, 5)
+            .map((c) => `${c.name}:${c.trailM}`)
+            .join(" | "),
+        );
+
+        // Preserve sort when switching category tabs
+        await page.selectOption("#stay-sort", "name");
+        await page.locator('#stay-filters button[data-filter="bnb_hotel"]').click();
+        await page.waitForTimeout(80);
+        const afterFilter = await page.evaluate(() => ({
+          sort: document.querySelector("#stay-sort")?.value,
+          filter: document.querySelector('#stay-filters button[aria-pressed="true"]')?.getAttribute("data-filter"),
+          names: [...document.querySelectorAll("#stage-stay .stay-card h3")].map((h) => h.textContent?.trim() || ""),
+        }));
+        check("v3.12 sort preserved after category change", afterFilter.sort === "name", afterFilter.sort);
+        check(
+          "v3.12 filtered list still A–Z",
+          afterFilter.names.every((n, i, arr) => i === 0 || arr[i - 1].localeCompare(n, undefined, { sensitivity: "base" }) <= 0),
+          afterFilter.names.slice(0, 5).join(" | "),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.12 mobile: filter tabs + sort selector layout
+    {
+      logStep("v3.12 mobile Stage 2 filter+sort layout");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=2`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+        await page.locator(".stay-section").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(80);
+
+        const mobile = await page.evaluate(() => {
+          const doc = document.documentElement;
+          const footer = document.querySelector("footer.site-footer, footer");
+          const section = document.querySelector(".stay-section");
+          const controls = document.querySelector(".stay-controls");
+          const sort = document.querySelector("#stay-sort");
+          const fr = footer?.getBoundingClientRect();
+          const sr = section?.getBoundingClientRect();
+          const docY = (r, edge) => (edge === "top" ? r.top : r.bottom) + window.scrollY;
+          return {
+            overflow: doc.scrollWidth > doc.clientWidth + 1,
+            controlsW: controls?.getBoundingClientRect().width || 0,
+            vw: window.innerWidth,
+            sortVisible: Boolean(sort && sort.getBoundingClientRect().height > 0),
+            sectionBottom: sr ? docY(sr, "bottom") : -1,
+            footerTop: fr ? docY(fr, "top") : -1,
+          };
+        });
+        check("v3.12 mobile Stage 2 no horizontal overflow", !mobile.overflow);
+        check(
+          "v3.12 mobile Stage 2 controls within viewport width",
+          mobile.controlsW <= mobile.vw + 1,
+          JSON.stringify({ controlsW: mobile.controlsW, vw: mobile.vw }),
+        );
+        check("v3.12 mobile Stage 2 sort visible", mobile.sortVisible);
+        check(
+          "v3.12 mobile Stage 2 stays section above footer",
+          mobile.sectionBottom <= mobile.footerTop + 1,
+          JSON.stringify({
+            sectionBottom: mobile.sectionBottom,
+            footerTop: mobile.footerTop,
+          }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     for (const vp of VIEWPORTS) {
       for (const pageDef of PAGES) {
         const label = `${vp.name} ${pageDef.id}`;

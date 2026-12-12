@@ -100,7 +100,18 @@
               </p>
               <div id="stay-booking-browse" class="stay-booking-browse"></div>
             </div>
-            <div class="stay-filters" id="stay-filters" role="group" aria-label="Filter stays by type"></div>
+            <div class="stay-controls">
+              <div class="stay-filters" id="stay-filters" role="group" aria-label="Filter stays by type"></div>
+              <label class="stay-sort" for="stay-sort">
+                <span class="stay-sort__label">Sort</span>
+                <select id="stay-sort" aria-label="Sort stays">
+                  <option value="destination" selected>Nearest to destination</option>
+                  <option value="trail">Nearest to trail</option>
+                  <option value="category">Type (Pilgrim first)</option>
+                  <option value="name">Name (A–Z)</option>
+                </select>
+              </label>
+            </div>
           </div>
           <div class="stay-grid" id="stage-stay"></div>
         </section>

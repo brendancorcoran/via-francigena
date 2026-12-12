@@ -1,4 +1,5 @@
 import { dataUrl } from "./paths";
+import { haversineM } from "./geo";
 
 export type StayCategory =
   | "pilgrim_hostel"
@@ -9,6 +10,10 @@ export type StayCategory =
   | "hotel"
   | "campsite"
   | string;
+
+export type StaySortMode = "destination" | "trail" | "category" | "name";
+
+export type DestCoords = { lat: number; lon: number };
 
 export interface Stay {
   id: string;
@@ -42,7 +47,7 @@ export interface Stay {
 
 export type StayFilter = "all" | "pilgrim" | "hostel" | "bnb_hotel" | "campsite";
 
-const CATEGORY_ORDER: Record<string, number> = {
+export const CATEGORY_ORDER: Record<string, number> = {
   pilgrim_hostel: 0,
   religious: 1,
   alpine_hut: 2,
@@ -51,6 +56,13 @@ const CATEGORY_ORDER: Record<string, number> = {
   hotel: 5,
   campsite: 6,
 };
+
+export const STAY_SORT_OPTIONS: { value: StaySortMode; label: string }[] = [
+  { value: "destination", label: "Nearest to destination" },
+  { value: "trail", label: "Nearest to trail" },
+  { value: "category", label: "Type (Pilgrim first)" },
+  { value: "name", label: "Name (A–Z)" },
+];
 
 let cache: Stay[] | null = null;
 
@@ -63,19 +75,87 @@ export async function getAccommodations(): Promise<Stay[]> {
   return cache;
 }
 
+/** Destination town coordinates: stage end for walking days, rest town otherwise. */
+export function stageDestinationCoords(stage: {
+  rest?: boolean;
+  lat: number;
+  lon: number;
+  endLat: number;
+  endLon: number;
+}): DestCoords {
+  if (stage.rest) return { lat: stage.lat, lon: stage.lon };
+  if (Number.isFinite(stage.endLat) && Number.isFinite(stage.endLon)) {
+    return { lat: stage.endLat, lon: stage.endLon };
+  }
+  return { lat: stage.lat, lon: stage.lon };
+}
+
+/** Haversine metres from stay pin to destination town (null if stay unlocated). */
+export function distanceToDestinationM(stay: Stay, dest: DestCoords): number | null {
+  if (stay.lat == null || stay.lon == null) return null;
+  if (!Number.isFinite(stay.lat) || !Number.isFinite(stay.lon)) return null;
+  return haversineM([stay.lon, stay.lat], [dest.lon, dest.lat]);
+}
+
+export function destinationDistanceLabel(metres: number | null | undefined): string {
+  if (metres == null || Number.isNaN(metres)) return "Town distance unknown";
+  if (metres <= 80) return "At destination";
+  if (metres < 1000) return `${Math.round(metres)} m from town`;
+  return `${(metres / 1000).toFixed(1)} km from town`;
+}
+
 export function staysForStage(stays: Stay[], stageId: string): Stay[] {
   const id = String(stageId);
-  return stays
-    .filter((s) => s.stage_ids.map(String).includes(id))
-    .sort((a, b) => {
+  return stays.filter((s) => s.stage_ids.map(String).includes(id));
+}
+
+/**
+ * Sort stays for a stage page. Default mode is nearest to destination town.
+ * Missing distances sort last within each mode.
+ */
+export function sortStays(
+  stays: Stay[],
+  sortMode: StaySortMode,
+  destCoords: DestCoords,
+): Stay[] {
+  const destDist = (s: Stay) => distanceToDestinationM(s, destCoords) ?? 9e9;
+  const trailDist = (s: Stay) => s.distance_from_trail_m ?? 9e9;
+  const byName = (a: Stay, b: Stay) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
+  const list = stays.slice();
+  list.sort((a, b) => {
+    if (sortMode === "name") return byName(a, b);
+
+    if (sortMode === "trail") {
+      const ta = trailDist(a);
+      const tb = trailDist(b);
+      if (ta !== tb) return ta - tb;
+      const da = destDist(a);
+      const db = destDist(b);
+      if (da !== db) return da - db;
+      return byName(a, b);
+    }
+
+    if (sortMode === "category") {
       const oa = CATEGORY_ORDER[a.category] ?? 50;
       const ob = CATEGORY_ORDER[b.category] ?? 50;
       if (oa !== ob) return oa - ob;
-      const da = a.distance_from_trail_m ?? 9e9;
-      const db = b.distance_from_trail_m ?? 9e9;
+      const da = destDist(a);
+      const db = destDist(b);
       if (da !== db) return da - db;
-      return a.name.localeCompare(b.name);
-    });
+      return byName(a, b);
+    }
+
+    // destination (default)
+    const da = destDist(a);
+    const db = destDist(b);
+    if (da !== db) return da - db;
+    const ta = trailDist(a);
+    const tb = trailDist(b);
+    if (ta !== tb) return ta - tb;
+    return byName(a, b);
+  });
+  return list;
 }
 
 export function filterStays(stays: Stay[], filter: StayFilter): Stay[] {
