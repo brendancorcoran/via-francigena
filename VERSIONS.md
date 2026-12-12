@@ -32,7 +32,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.11 EAVF PDF Stays** | `v3.11-eavf-pdf-stays` | `ee102a4` | Import 30 verified EAVF PDF + Santa Cristina stays (`vf-559`–`vf-588`, 528 total); compact Route elevation dock omits clipped axis titles; Stage 19 lists parish hostel + San Michele. |
 | **v3.11.1 Mobile Route Footer Fix** | `v3.11.1-mobile-route-footer-fix` | `61b37db` | Scope Route map docking height to desktop only; mobile stage list flows naturally above `<footer>` (no mid-list footer); Playwright mobile footer-overlap regression. |
 | **v3.12 Accommodation Sorting** | `v3.12-accommodation-sorting` | `37293e5` | Stage stays Sort control (default nearest to destination town); trail / type / name modes; destination distance badge; mobile-safe filter+sort layout. |
-| **v3.12.1 Recommended Stay Sort** | `v3.12.1-recommended-stay-sort` | _(pending)_ | Default sort **Pilgrim nearby, then distance** (pilgrim/religious ≤2 km first); filter tab renamed to **Pilgrim** (still includes religious); keep destination / trail / type / name options. |
+| **v3.12.1 Recommended Stay Sort** | `v3.12.1-recommended-stay-sort` | `528e3a7` | Default sort **Pilgrim nearby, then distance** (pilgrim/religious ≤2 km first); filter tab renamed to **Pilgrim** (still includes religious); keep destination / trail / type / name options. |
 
 ## Check out a version
 
