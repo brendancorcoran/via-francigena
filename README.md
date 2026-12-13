@@ -38,7 +38,7 @@ npm run build
 npm run preview
 ```
 
-GitHub Pages: enable Pages from Actions; the workflow in `.github/workflows/deploy-pages.yml` builds and deploys `dist/` on pushes to `main`.
+GitHub Pages: the workflow in `.github/workflows/deploy-pages.yml` builds with base `/` and deploys `dist/` on pushes to `main`. Live site: https://threescoreyearsandten.org/
 
 ## Contact
 

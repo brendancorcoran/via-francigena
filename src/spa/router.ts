@@ -1,5 +1,5 @@
 /**
- * History API router for GitHub Pages (/via-francigena/ base + *.html routes).
+ * History API router for the apex site (base `/` + *.html routes).
  * Never full-document reloads for in-app navigations.
  */
 import type { ViewId, ViewModule, ViewContext } from "./types";
@@ -120,8 +120,7 @@ function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
   const isApp =
     /\/(index|route|planner|stage|join|credits)\.html$/i.test(path) ||
     path === "/" ||
-    path === "" ||
-    /\/via-francigena\/?$/i.test(url.pathname);
+    path === "";
   return isApp;
 }
 
