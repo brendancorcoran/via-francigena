@@ -7,7 +7,7 @@ import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
 import { formatShortDate, getStages } from "../lib/stages";
-import { REGIONS, regionForStage, regionView } from "../lib/regions";
+import { REGIONS, regionForStage, regionGroupSummary, regionView } from "../lib/regions";
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
@@ -86,6 +86,8 @@ let progressive: {
 } | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
+/** Region ids whose stage groups are collapsed in the All-stages list. */
+const collapsedRegions = new Set<string>();
 let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
@@ -202,10 +204,10 @@ function renderRouteBreadcrumb(): void {
     const region = REGIONS.find((r) => r.id === activeRegion);
     if (region) items.push({ label: region.name });
     if (sub && region) {
-      sub.textContent = `${region.name} — stages in this chapter of the road.`;
+      sub.textContent = `${region.name} — stages in this region of the road.`;
     }
   } else if (sub) {
-    sub.textContent = "Fifty walking stages and ten rest days across eight chapters of the road.";
+    sub.textContent = "Fifty walking stages and ten rest days across eight regions.";
   }
   host.innerHTML = breadcrumbHTML(items);
   host.querySelectorAll("a[href='./route.html']").forEach((a) => {
@@ -271,13 +273,21 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
 }
 
 function renderRegionPills(): void {
-  regionPills.innerHTML = REGIONS.map(
+  const allPressed = activeRegion == null;
+  const allBtn = `<button type="button" data-region="" class="region-pills__all" aria-pressed="${allPressed}">All</button>`;
+  const regionBtns = REGIONS.map(
     (r) =>
-      `<button type="button" data-region="${r.id}" aria-pressed="${activeRegion === r.id}">${escapeHtml(r.short)}</button>`,
+      `<button type="button" data-region="${r.id}" aria-pressed="${activeRegion === r.id}" style="--region-accent:${r.accent}">` +
+      `<span class="region-pills__dot" aria-hidden="true"></span>${escapeHtml(r.short)}</button>`,
   ).join("");
+  regionPills.innerHTML = allBtn + regionBtns;
   regionPills.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const id = btn.getAttribute("data-region")!;
+      const id = btn.getAttribute("data-region") || null;
+      if (!id) {
+        applyRegion(null, { updateUrl: true, animate: true });
+        return;
+      }
       applyRegion(activeRegion === id ? null : id, { updateUrl: true, animate: true });
     });
   });
@@ -294,24 +304,24 @@ function updateFiltersBadge(): void {
   badge.setAttribute("aria-label", `${active} filter${active === 1 ? "" : "s"} active`);
 }
 
-function renderList(): void {
-  const visible = stages.filter(matchesFilters);
-  listEl.innerHTML = "";
-  listEl.dataset.ready = "1";
-  updateFiltersBadge();
-  if (!visible.length) {
-    listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match these filters.</li>`;
-    return;
-  }
-  for (const stage of visible) {
-    const li = document.createElement("li");
-    const card = document.createElement("article");
-    card.dataset.id = String(stage.id);
-    card.className = "stage-list__card";
-    // Clickable card body focuses the map; interactive children are the map button + View stage link
-    // (avoid role=button here — nested controls trip axe nested-interactive).
-    if (activeId === String(stage.id)) card.classList.add("is-active");
-    card.innerHTML = `
+function ensureRegionExpanded(regionId: string): void {
+  collapsedRegions.delete(regionId);
+}
+
+function scrollStageCardIntoView(stageId: string): void {
+  const card = listEl.querySelector<HTMLElement>(`.stage-list__card[data-id="${CSS.escape(stageId)}"]`);
+  card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function appendStageCard(host: HTMLElement, stage: Stage): void {
+  const li = document.createElement("li");
+  const card = document.createElement("article");
+  card.dataset.id = String(stage.id);
+  card.className = "stage-list__card";
+  // Clickable card body focuses the map; interactive children are the map button + View stage link
+  // (avoid role=button here — nested controls trip axe nested-interactive).
+  if (activeId === String(stage.id)) card.classList.add("is-active");
+  card.innerHTML = `
       <div class="stage-list__body">
         <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
         <span class="meta">
@@ -327,52 +337,129 @@ function renderList(): void {
         <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖ On map</button>
         <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>`;
-    const focusStage = (btn?: HTMLElement | null): void => {
-      btn?.classList.add("is-busy");
-      btn?.setAttribute("aria-busy", "true");
-      void (async () => {
-        try {
-          showMapLoading("Loading map…");
-          if (!mapReady) await initMap();
-          await selectStage(stage, true);
-        } finally {
-          btn?.classList.remove("is-busy");
-          btn?.removeAttribute("aria-busy");
-          if (mapReady) hideMapLoading();
-        }
-      })();
-    };
-    card.addEventListener("mouseenter", () => {
-      if (!map || !mapApp) return;
-      if (!window.matchMedia("(hover: hover)").matches) return;
-      mapApp.highlightStageLine(map, String(stage.id));
+  const focusStage = (btn?: HTMLElement | null): void => {
+    btn?.classList.add("is-busy");
+    btn?.setAttribute("aria-busy", "true");
+    void (async () => {
+      try {
+        showMapLoading("Loading map…");
+        if (!mapReady) await initMap();
+        await selectStage(stage, true);
+      } finally {
+        btn?.classList.remove("is-busy");
+        btn?.removeAttribute("aria-busy");
+        if (mapReady) hideMapLoading();
+      }
+    })();
+  };
+  card.addEventListener("mouseenter", () => {
+    if (!map || !mapApp) return;
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    mapApp.highlightStageLine(map, String(stage.id));
+  });
+  card.addEventListener("mouseleave", () => {
+    if (!map || !mapApp) return;
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    if (activeId) mapApp.highlightStageLine(map, activeId);
+    else if (activeRegion) {
+      const region = REGIONS.find((r) => r.id === activeRegion);
+      if (region) mapApp.highlightRegionStages(map, region.stageIds);
+      else mapApp.highlightStageLine(map, null);
+    } else mapApp.highlightStageLine(map, null);
+  });
+  card.addEventListener("click", (e) => {
+    const target = e.target as Element | null;
+    if (target?.closest?.("a.stage-list__open, [data-map-focus]")) return;
+    e.preventDefault();
+    focusStage();
+  });
+  card.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    focusStage(e.currentTarget as HTMLElement);
+  });
+  card.querySelector("a.stage-list__open")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+  });
+  li.appendChild(card);
+  host.appendChild(li);
+}
+
+function renderList(): void {
+  const visible = stages.filter(matchesFilters);
+  listEl.innerHTML = "";
+  listEl.dataset.ready = "1";
+  updateFiltersBadge();
+  if (!visible.length) {
+    listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match these filters.</li>`;
+    return;
+  }
+
+  const searching = qInput.value.trim().length > 0;
+  // Search: expand every region that still has matches so results stay visible.
+  if (searching) {
+    for (const stage of visible) {
+      collapsedRegions.delete(regionForStage(stage).id);
+    }
+  }
+  // Single-region filter: keep that region expanded and show a clean group.
+  if (activeRegion) collapsedRegions.delete(activeRegion);
+
+  const byRegion = new Map<string, Stage[]>();
+  for (const stage of visible) {
+    const rid = regionForStage(stage).id;
+    const bucket = byRegion.get(rid);
+    if (bucket) bucket.push(stage);
+    else byRegion.set(rid, [stage]);
+  }
+
+  const showGroupHeaders = !activeRegion || byRegion.size > 1 || searching;
+
+  for (const region of REGIONS) {
+    const regionStages = byRegion.get(region.id);
+    if (!regionStages?.length) continue;
+
+    if (!showGroupHeaders) {
+      for (const stage of regionStages) appendStageCard(listEl, stage);
+      continue;
+    }
+
+    const expanded = !collapsedRegions.has(region.id);
+    const group = document.createElement("li");
+    group.className = "stage-region-group";
+    group.dataset.region = region.id;
+    group.style.setProperty("--region-accent", region.accent);
+
+    const header = document.createElement("button");
+    header.type = "button";
+    header.className = "stage-region-header";
+    header.setAttribute("aria-expanded", String(expanded));
+    header.setAttribute(
+      "aria-controls",
+      `stage-region-stages-${region.id}`,
+    );
+    header.innerHTML = `
+      <span class="stage-region-header__accent" aria-hidden="true"></span>
+      <span class="stage-region-header__chevron" aria-hidden="true">${expanded ? "▾" : "▸"}</span>
+      <span class="stage-region-header__name">${escapeHtml(region.groupLabel)}</span>
+      <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(regionStages))}</span>`;
+    header.addEventListener("click", () => {
+      if (collapsedRegions.has(region.id)) collapsedRegions.delete(region.id);
+      else collapsedRegions.add(region.id);
+      renderList();
     });
-    card.addEventListener("mouseleave", () => {
-      if (!map || !mapApp) return;
-      if (!window.matchMedia("(hover: hover)").matches) return;
-      if (activeId) mapApp.highlightStageLine(map, activeId);
-      else if (activeRegion) {
-        const region = REGIONS.find((r) => r.id === activeRegion);
-        if (region) mapApp.highlightRegionStages(map, region.stageIds);
-        else mapApp.highlightStageLine(map, null);
-      } else mapApp.highlightStageLine(map, null);
-    });
-    card.addEventListener("click", (e) => {
-      const target = e.target as Element | null;
-      if (target?.closest?.("a.stage-list__open, [data-map-focus]")) return;
-      e.preventDefault();
-      focusStage();
-    });
-    card.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      focusStage(e.currentTarget as HTMLElement);
-    });
-    card.querySelector("a.stage-list__open")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-    });
-    li.appendChild(card);
-    listEl.appendChild(li);
+
+    const stagesUl = document.createElement("ul");
+    stagesUl.className = "stage-region-stages";
+    stagesUl.id = `stage-region-stages-${region.id}`;
+    stagesUl.hidden = !expanded;
+    if (expanded) {
+      for (const stage of regionStages) appendStageCard(stagesUl, stage);
+    }
+
+    group.appendChild(header);
+    group.appendChild(stagesUl);
+    listEl.appendChild(group);
   }
 }
 
@@ -396,9 +483,11 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   if (!map || !mapApp || !PopupCtor) return;
   activeId = String(stage.id);
+  ensureRegionExpanded(regionForStage(stage).id);
   progressive?.setForceDetail(true);
   mapApp.highlightStageLine(map, activeId);
   renderList();
+  scrollStageCardIntoView(activeId);
   // Always dismiss any open stage/stay popup before focusing a new stage.
   closeAllMapPopups();
 
@@ -960,6 +1049,7 @@ function resetRouteState(): void {
   progressive = null;
   activeId = null;
   activeRegion = null;
+  collapsedRegions.clear();
   elevChart = null;
   scrubMarker = null;
   stageFeatures = new Map();

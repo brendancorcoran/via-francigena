@@ -1130,17 +1130,97 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "true",
   );
 
-  // Region pills + URL sync (pushState) + clear ("All" via re-click)
-  await page.click('#region-pills button[data-region="tuscany"]');
-  await page.waitForTimeout(150);
-  check("Region pill sets ?region=tuscany", /region=tuscany/i.test(page.url()));
-  check(
-    "Tuscany pill pressed",
-    (await page.locator('#region-pills button[data-region="tuscany"]').getAttribute("aria-pressed")) === "true",
-  );
-  await page.click('#region-pills button[data-region="tuscany"]');
-  await page.waitForTimeout(150);
-  check("Re-click clears region (All)", !/region=/i.test(page.url()));
+  // Regions terminology + pill row + sticky collapsible group headers
+  {
+    await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#regions-title", { timeout: SELECTOR_MS });
+    const homeRegions = await page.locator("#regions-title").innerText();
+    check(
+      "Home: Eight regions, Aigle to Rome",
+      /Eight regions,\s*Aigle to Rome/i.test(homeRegions) && !/chapters of the road/i.test(homeRegions),
+      homeRegions,
+    );
+
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+    const splash = await page.locator("#route-splash-sub").innerText();
+    check(
+      "Route splash: across eight regions",
+      /across eight regions/i.test(splash) && !/chapters of the road/i.test(splash),
+      splash,
+    );
+    check("REGIONS micro-label", /regions/i.test(await page.locator("#region-pills-label").innerText()));
+    const pillCount = await page.locator("#region-pills button").count();
+    check("Region pills = All + 8", pillCount === 9, String(pillCount));
+    check(
+      "All pill active by default",
+      (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "true",
+    );
+
+    const pillLayout = await page.locator("#region-pills").evaluate((el) => {
+      const lazio = el.querySelector('button[data-region="lazio"]');
+      const er = el.getBoundingClientRect();
+      const lr = lazio?.getBoundingClientRect();
+      return {
+        wrap: getComputedStyle(el).flexWrap === "wrap",
+        overflow: el.scrollWidth > el.clientWidth + 2,
+        lazioIn: Boolean(lr && lr.right <= er.right + 1 && lr.left >= er.left - 1),
+        dots: el.querySelectorAll(".region-pills__dot").length,
+      };
+    });
+    check("Region pills wrap (no clip)", pillLayout.wrap && !pillLayout.overflow && pillLayout.lazioIn, JSON.stringify(pillLayout));
+    check("Region accent dots (8)", pillLayout.dots === 8, String(pillLayout.dots));
+
+    const groups = await page.locator("#stage-list .stage-region-group").count();
+    check("Sticky region groups render (All)", groups === 8, String(groups));
+    const expanded = await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count();
+    check("Region groups expanded by default", expanded === 8, String(expanded));
+
+    const firstHeader = page.locator("#stage-list .stage-region-header").first();
+    const firstRegion = await page.locator("#stage-list .stage-region-group").first().getAttribute("data-region");
+    await firstHeader.click();
+    await page.waitForTimeout(80);
+    check(
+      "Region header collapses stages",
+      (await firstHeader.getAttribute("aria-expanded")) === "false" &&
+        (await page.locator(`#stage-region-stages-${firstRegion}`).isHidden()),
+    );
+    await firstHeader.click();
+    await page.waitForTimeout(80);
+    check(
+      "Region header expands stages",
+      (await firstHeader.getAttribute("aria-expanded")) === "true" &&
+        (await page.locator(`#stage-region-stages-${firstRegion} .stage-list__card`).count()) > 0,
+    );
+
+    await page.click('#region-pills button[data-region="tuscany"]');
+    await page.waitForTimeout(150);
+    check("Region pill sets ?region=tuscany", /region=tuscany/i.test(page.url()));
+    check(
+      "Tuscany pill pressed",
+      (await page.locator('#region-pills button[data-region="tuscany"]').getAttribute("aria-pressed")) === "true",
+    );
+    check(
+      "All pill inactive when region selected",
+      (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "false",
+    );
+    const tuscanyCards = await page.locator("#stage-list .stage-list__card").count();
+    check("Tuscany filter shows stages", tuscanyCards > 0 && tuscanyCards < 40, String(tuscanyCards));
+
+    await page.click("#region-pills button.region-pills__all");
+    await page.waitForTimeout(150);
+    check("All pill clears region", !/region=/i.test(page.url()));
+    check(
+      "All pill pressed after clear",
+      (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "true",
+    );
+
+    await page.click('#region-pills button[data-region="tuscany"]');
+    await page.waitForTimeout(100);
+    await page.click('#region-pills button[data-region="tuscany"]');
+    await page.waitForTimeout(150);
+    check("Re-click clears region (All)", !/region=/i.test(page.url()));
+  }
 
   // Filters ▾
   await page.click("#filters-toggle");
@@ -1153,6 +1233,12 @@ async function runExhaustiveInteractions(browser) {
   await page.fill("#filter-q", "Aosta");
   await page.waitForTimeout(100);
   check("Search filters stages", (await page.locator("#stage-list .stage-list__card").count()) > 0);
+  const searchGroups = await page.locator("#stage-list .stage-region-group").count();
+  check("Search hides empty region groups", searchGroups >= 1 && searchGroups < 8, String(searchGroups));
+  check(
+    "Search keeps matching groups expanded",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='false']").count()) === 0,
+  );
   await page.fill("#filter-q", "");
 
   // Stage marker / On map → popup close × and Open Stage
