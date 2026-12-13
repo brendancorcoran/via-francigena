@@ -584,6 +584,49 @@ button.map-corner-pill.route-stays-toggle {
   display: none !important;
 }
 
+.stage-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  min-width: 0;
+}
+
+.stage-list-toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--color-primary);
+  font: 650 0.68rem/1 var(--font-body);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.stage-list-toolbar__btn:hover:not(:disabled),
+.stage-list-toolbar__btn:focus-visible:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.stage-list-toolbar__btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.stage-list-toolbar__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--paper) 80%, var(--color-surface-alt));
+}
+
 .stage-list {
   list-style: none;
   margin: 0;

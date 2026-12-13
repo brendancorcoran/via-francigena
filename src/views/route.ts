@@ -169,8 +169,73 @@ function matchesFilters(stage: Stage): boolean {
   if (typeSelect.value === "walking" && stage.rest) return false;
   if (typeSelect.value === "rest" && !stage.rest) return false;
   if (diffSelect.value !== "all" && stage.difficulty !== diffSelect.value) return false;
-  if (activeRegion && regionForStage(stage).id !== activeRegion) return false;
+  // Region pills control expand/collapse + map focus, not list filtering.
   return true;
+}
+
+function filtersNarrowStages(): boolean {
+  return (
+    qInput.value.trim().length > 0 ||
+    typeSelect.value !== "all" ||
+    diffSelect.value !== "all"
+  );
+}
+
+/** Region-pill selection: expand the chosen region, collapse the other seven (or expand all for All). */
+function applyRegionCollapseState(regionId: string | null): void {
+  collapsedRegions.clear();
+  if (!regionId) return;
+  for (const region of REGIONS) {
+    if (region.id !== regionId) collapsedRegions.add(region.id);
+  }
+}
+
+function visibleRegionIds(visible: Stage[]): Set<string> {
+  const ids = new Set<string>();
+  for (const stage of visible) ids.add(regionForStage(stage).id);
+  return ids;
+}
+
+function setAllVisibleRegionsExpanded(expanded: boolean): void {
+  const ids = visibleRegionIds(stages.filter(matchesFilters));
+  if (expanded) {
+    for (const id of ids) collapsedRegions.delete(id);
+  } else {
+    for (const id of ids) collapsedRegions.add(id);
+  }
+  renderList();
+}
+
+/** On search / type / difficulty changes, expand every region that still has matches. */
+function expandRegionsMatchingFilters(): void {
+  if (!filtersNarrowStages()) return;
+  for (const stage of stages.filter(matchesFilters)) {
+    collapsedRegions.delete(regionForStage(stage).id);
+  }
+}
+
+function updateExpandCollapseToolbar(visibleIds: Set<string>): void {
+  const expandBtn = document.querySelector<HTMLButtonElement>("#expand-all-regions");
+  const collapseBtn = document.querySelector<HTMLButtonElement>("#collapse-all-regions");
+  if (!expandBtn || !collapseBtn) return;
+  if (!visibleIds.size) {
+    expandBtn.disabled = true;
+    collapseBtn.disabled = true;
+    return;
+  }
+  let expandedCount = 0;
+  for (const id of visibleIds) {
+    if (!collapsedRegions.has(id)) expandedCount += 1;
+  }
+  expandBtn.disabled = expandedCount === visibleIds.size;
+  collapseBtn.disabled = expandedCount === 0;
+}
+
+function scrollRegionHeaderIntoView(regionId: string): void {
+  const header = listEl.querySelector<HTMLElement>(
+    `.stage-region-group[data-region="${CSS.escape(regionId)}"] .stage-region-header`,
+  );
+  header?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function syncRegionUrl(regionId: string | null): void {
@@ -228,7 +293,7 @@ function restoreOverviewGeometries(): void {
   mapApp.setRouteOverviewData(map, overviewFc);
 }
 
-/** Instant in-memory region filter — no network, no map teardown. */
+/** Instant in-memory region focus — no network, no map teardown. */
 function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; animate?: boolean } = {}): void {
   const { updateUrl = true, animate = true } = opts;
   activeRegion = regionId;
@@ -239,10 +304,18 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
   scrubMarker?.remove();
   scrubMarker = null;
 
+  // Pill selection drives group expand/collapse; search/filters may re-expand matches in renderList.
+  applyRegionCollapseState(regionId);
+
   if (updateUrl) syncRegionUrl(regionId);
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
+
+  if (regionId) {
+    // Scroll after paint so the sticky header target exists in the list.
+    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
+  }
 
   if (!map || !mapApp) return;
 
@@ -395,18 +468,9 @@ function renderList(): void {
   updateFiltersBadge();
   if (!visible.length) {
     listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match these filters.</li>`;
+    updateExpandCollapseToolbar(new Set());
     return;
   }
-
-  const searching = qInput.value.trim().length > 0;
-  // Search: expand every region that still has matches so results stay visible.
-  if (searching) {
-    for (const stage of visible) {
-      collapsedRegions.delete(regionForStage(stage).id);
-    }
-  }
-  // Single-region filter: keep that region expanded and show a clean group.
-  if (activeRegion) collapsedRegions.delete(activeRegion);
 
   const byRegion = new Map<string, Stage[]>();
   for (const stage of visible) {
@@ -416,16 +480,9 @@ function renderList(): void {
     else byRegion.set(rid, [stage]);
   }
 
-  const showGroupHeaders = !activeRegion || byRegion.size > 1 || searching;
-
   for (const region of REGIONS) {
     const regionStages = byRegion.get(region.id);
     if (!regionStages?.length) continue;
-
-    if (!showGroupHeaders) {
-      for (const stage of regionStages) appendStageCard(listEl, stage);
-      continue;
-    }
 
     const expanded = !collapsedRegions.has(region.id);
     const group = document.createElement("li");
@@ -464,6 +521,8 @@ function renderList(): void {
     group.appendChild(stagesUl);
     listEl.appendChild(group);
   }
+
+  updateExpandCollapseToolbar(visibleRegionIds(visible));
 }
 
 function featureHasElevation(feature: GeoJSON.Feature | null | undefined): boolean {
@@ -1133,6 +1192,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   const region = params.get("region");
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
+    applyRegionCollapseState(region);
   }
 
   const stayFocusEarly = params.get("stay");
@@ -1153,9 +1213,22 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   renderList();
 
   for (const el of [qInput, typeSelect, diffSelect]) {
-    el.addEventListener("input", renderList);
-    el.addEventListener("change", renderList);
+    el.addEventListener("input", () => {
+      expandRegionsMatchingFilters();
+      renderList();
+    });
+    el.addEventListener("change", () => {
+      expandRegionsMatchingFilters();
+      renderList();
+    });
   }
+
+  document.querySelector<HTMLButtonElement>("#expand-all-regions")?.addEventListener("click", () => {
+    setAllVisibleRegionsExpanded(true);
+  });
+  document.querySelector<HTMLButtonElement>("#collapse-all-regions")?.addEventListener("click", () => {
+    setAllVisibleRegionsExpanded(false);
+  });
 
   const filtersToggle = document.querySelector<HTMLButtonElement>("#filters-toggle");
   const filtersExtra = document.querySelector<HTMLElement>("#filters-extra");
