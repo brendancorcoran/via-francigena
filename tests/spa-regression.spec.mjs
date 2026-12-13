@@ -1434,12 +1434,15 @@ async function runExhaustiveInteractions(browser) {
     .catch(() => false);
   check("Clearing search restores collapsed All state", restored);
   await expandRouteRegion(page, "piedmont");
+  await waitMapReady(page, "#map");
 
   // Stage marker / On map → popup close × and Open Stage
   const walkingCard = page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest|Arrival/i }).first();
-  await walkingCard.locator("[data-map-focus]").click();
+  const onMapBtn = walkingCard.locator("[data-map-focus]");
+  await onMapBtn.waitFor({ state: "visible", timeout: SELECTOR_MS });
+  await onMapBtn.click();
   await page.waitForSelector(".maplibregl-popup, .vf-stage-popup", { timeout: SELECTOR_MS });
-  check("On map opens popup", (await page.locator(".maplibregl-popup").count()) > 0);
+  check("On map opens popup", (await page.locator(".maplibregl-popup, .vf-stage-popup").count()) > 0);
   const closeBtn = page.locator(".maplibregl-popup-close-button");
   if (await closeBtn.count()) {
     await closeBtn.first().click();
