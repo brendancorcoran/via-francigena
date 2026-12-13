@@ -309,7 +309,7 @@ function actionButtons(
   }
 
   bits.push(
-    `<a class="btn btn-ghost stay-show-map" href="./route.html?stay=${encodeURIComponent(stay.id)}">Show on map →</a>`,
+    `<button type="button" class="btn btn-ghost stay-show-map" data-stay-map="${escapeHtml(stay.id)}">Show on map →</button>`,
   );
   return bits.join("");
 }
@@ -369,12 +369,24 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   stageGo = ctx.go;
 
   const onStayShowMap = (e: Event) => {
-    const a = (e.target as Element | null)?.closest?.("a.stay-show-map") as HTMLAnchorElement | null;
-    if (!a || (e as MouseEvent).metaKey || (e as MouseEvent).ctrlKey || (e as MouseEvent).shiftKey || (e as MouseEvent).altKey) return;
-    a.classList.add("is-busy");
-    a.setAttribute("aria-busy", "true");
+    const btn = (e.target as Element | null)?.closest?.("button.stay-show-map") as HTMLButtonElement | null;
+    if (!btn) return;
+    const stayId = btn.getAttribute("data-stay-map") || "";
+    if (!stayId) return;
+    e.preventDefault();
+    btn.classList.add("is-busy");
+    btn.setAttribute("aria-busy", "true");
+    const focused = stageFocusStayById?.(stayId);
+    document.querySelector<HTMLElement>("#stage-map-wrap")?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    window.setTimeout(() => {
+      btn.classList.remove("is-busy");
+      btn.removeAttribute("aria-busy");
+    }, focused ? 900 : 1600);
   };
-  document.addEventListener("click", onStayShowMap, true);
+  document.addEventListener("click", onStayShowMap);
 
   const id = ctx.params.get("id") || "1";
   const stayParam = ctx.params.get("stay");
@@ -395,7 +407,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     loading.textContent = "Stage not found.";
     stageCleanup = () => {
       abort.abort();
-      document.removeEventListener("click", onStayShowMap, true);
+      document.removeEventListener("click", onStayShowMap);
       stageCleanup = null;
       stageGo = null;
       stageMountedId = null;
@@ -996,7 +1008,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     io.observe(mapHost);
     stageCleanup = () => {
       abort.abort();
-      document.removeEventListener("click", onStayShowMap, true);
+      document.removeEventListener("click", onStayShowMap);
       io.disconnect();
       try {
         mapExpand?.dispose();
@@ -1037,7 +1049,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
   stageCleanup = () => {
     abort.abort();
-    document.removeEventListener("click", onStayShowMap, true);
+    document.removeEventListener("click", onStayShowMap);
     try {
       mapExpand?.dispose();
     } catch {

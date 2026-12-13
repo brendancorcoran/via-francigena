@@ -1724,9 +1724,9 @@ async function runSuite() {
       }
     }
 
-    // v3.8.1: Route map Stays toggle + compact 2D▾ (no Editorial label)
+    // Route map: compact 2D▾ only (no Editorial label, no Stays layer — stays live on Stage)
     {
-      logStep("Route map Stays toggle + 2D tools");
+      logStep("Route map 2D tools (no Stays)");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
         deviceScaleFactor: 1,
@@ -1739,22 +1739,20 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-        await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#route-map-tools", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
         const initial = await page.evaluate(() => {
           const tools = document.querySelector("#route-map-tools");
           const modeToggle = document.querySelector("#route-map-tools-toggle");
-          const stays = document.querySelector("#toggle-stays");
           const body = document.querySelector("#route-map-tools-body");
-          const controlText = [
-            stays?.textContent || "",
-            modeToggle?.textContent || "",
-            body?.textContent || "",
-          ].join(" ");
+          const trControls = document.querySelector(".route-map-tr-controls");
+          const controlText = [modeToggle?.textContent || "", body?.textContent || ""].join(" ");
           return {
-            staysLabel: (stays?.textContent || "").trim(),
-            staysPressed: stays?.getAttribute("aria-pressed"),
+            hasStaysToggle: Boolean(
+              document.querySelector("#toggle-stays, .route-stays-toggle"),
+            ),
+            trText: (trControls?.textContent || "").replace(/\s+/g, " ").trim(),
             modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
             modeExpanded: modeToggle?.getAttribute("aria-expanded"),
             toolsCollapsed: tools?.classList.contains("is-collapsed"),
@@ -1763,43 +1761,17 @@ async function runSuite() {
             markers: document.querySelectorAll(".vf-stay-marker").length,
           };
         });
+        check("Route map has no Stays toggle", !initial.hasStaysToggle);
         check(
-          "Route Stays pill label is Stays",
-          /\bStays\b/.test(initial.staysLabel.replace(/\s+/g, " ")),
-          initial.staysLabel,
+          "Route map top-right controls have no Stays label",
+          !/\bStays\b/i.test(initial.trText),
+          initial.trText,
         );
-        const gap = await page.evaluate(() => {
-          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
-          const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
-          if (!stays || !tools) return -1;
-          // Stays is left of 2D on LTR layout
-          return tools.left - stays.right;
-        });
-        check("Route Stays and 2D pills have clear gap (≥6px)", gap >= 6, `gap=${gap}`);
-        check("Route Stays starts unpressed", initial.staysPressed === "false");
         check("Route mode pill is 2D (not Editorial)", initial.modeLabel === "2D", initial.modeLabel);
         check("Route 2D tools start collapsed", initial.toolsCollapsed && initial.modeExpanded === "false");
         check("Route tools body starts hidden", initial.bodyHidden === true);
         check("Route map controls have no Editorial label", !initial.hasEditorial);
-        check("Route stays markers hidden by default", initial.markers === 0);
-
-        await page.click("#toggle-stays");
-        await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
-        const staysOn = await page.evaluate(() => ({
-          pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
-          markers: document.querySelectorAll(".vf-stay-marker").length,
-        }));
-        check("Route Stays one-tap enables aria-pressed", staysOn.pressed === "true");
-        check("Route Stays one-tap shows markers", staysOn.markers > 0, String(staysOn.markers));
-
-        await page.click("#toggle-stays");
-        await page.waitForTimeout(200);
-        const staysOff = await page.evaluate(() => ({
-          pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
-          markers: document.querySelectorAll(".vf-stay-marker").length,
-        }));
-        check("Route Stays second tap clears aria-pressed", staysOff.pressed === "false");
-        check("Route Stays second tap hides markers", staysOff.markers === 0);
+        check("Route map renders no stay markers", initial.markers === 0, String(initial.markers));
 
         await page.click("#route-map-tools-toggle");
         const expanded = await page.evaluate(() => {
@@ -1985,9 +1957,9 @@ async function runSuite() {
       }
     }
 
-    // v3.8.1 mobile: Route Stays + 2D▾ no overlap at 390px
+    // v3.8.1 mobile: Route 2D▾ clear of the zoom stack at 390px (no Stays pill)
     {
-      logStep("Route map mobile Stays/2D controls");
+      logStep("Route map mobile 2D controls");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -1999,46 +1971,47 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#route-map-tools-toggle", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
-        const mobileCollapsed = await page.evaluate(() => {
+        // Horizontal clearance between the zoom stack and the 2D▾ control (and its
+        // dropdown body when open — it is absolutely positioned under the pill).
+        const measureRouteTools = () => {
           const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
           const group = document.querySelector(".route-map-tr-controls")?.getBoundingClientRect();
-          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
           const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
-          const overlap =
-            tl && group
-              ? !(
-                  tl.right <= group.left ||
-                  group.right <= tl.left ||
-                  tl.bottom <= group.top ||
-                  group.bottom <= tl.top
-                )
-              : true;
-          const gap = stays && tools ? tools.left - stays.right : -1;
+          const bodyEl = document.querySelector("#route-map-tools-body");
+          const body = bodyEl && !bodyEl.hasAttribute("hidden") ? bodyEl.getBoundingClientRect() : null;
+          const intersects = (a, b) =>
+            Boolean(a && b) &&
+            !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+          const overlap = !tl || !group ? true : intersects(tl, group) || intersects(tl, body);
+          const leftEdge = Math.min(tools?.left ?? Infinity, body?.left ?? Infinity);
           return {
             overlap,
-            gap,
-            staysW: stays?.width || 0,
+            gap: tl && Number.isFinite(leftEdge) ? Math.round(leftEdge - tl.right) : -1,
             toolsW: tools?.width || 0,
             groupRight: group?.right || 0,
             vw: window.innerWidth,
+            hasStaysToggle: Boolean(document.querySelector("#toggle-stays, .route-stays-toggle")),
             modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
             editorial: /\bEditorial\b/i.test(
-              `${document.querySelector("#toggle-stays")?.textContent || ""} ${
-                document.querySelector("#route-map-tools-toggle")?.textContent || ""
-              }`,
+              document.querySelector(".route-map-tr-controls")?.textContent || "",
             ),
+            aria: document.querySelector("#route-map-tools-toggle")?.getAttribute("aria-expanded"),
+            open: document.querySelector("#route-map-tools")?.classList.contains("is-open"),
           };
-        });
+        };
+
+        const mobileCollapsed = await page.evaluate(measureRouteTools);
+        check("mobile Route map has no Stays pill", !mobileCollapsed.hasStaysToggle);
         check(
-          "mobile Route Stays/2D do not overlap zoom stack",
+          "mobile Route 2D does not overlap zoom stack",
           !mobileCollapsed.overlap,
           JSON.stringify(mobileCollapsed),
         );
         check(
-          "mobile Route Stays and 2D have clear gap (≥6px)",
+          "mobile Route zoom stack and 2D have clear gap (≥6px)",
           mobileCollapsed.gap >= 6,
           JSON.stringify(mobileCollapsed),
         );
@@ -2052,29 +2025,7 @@ async function runSuite() {
 
         await page.click("#route-map-tools-toggle");
         await page.waitForTimeout(120);
-        const mobileOpen = await page.evaluate(() => {
-          const tl = document.querySelector(".map-glass--tl")?.getBoundingClientRect();
-          const group = document.querySelector(".route-map-tr-controls")?.getBoundingClientRect();
-          const stays = document.querySelector("#toggle-stays")?.getBoundingClientRect();
-          const tools = document.querySelector("#route-map-tools")?.getBoundingClientRect();
-          const overlap =
-            tl && group
-              ? !(
-                  tl.right <= group.left ||
-                  group.right <= tl.left ||
-                  tl.bottom <= group.top ||
-                  group.bottom <= tl.top
-                )
-              : true;
-          return {
-            overlap,
-            gap: stays && tools ? tools.left - stays.right : -1,
-            aria: document.querySelector("#route-map-tools-toggle")?.getAttribute("aria-expanded"),
-            open: document.querySelector("#route-map-tools")?.classList.contains("is-open"),
-            groupRight: group?.right || 0,
-            vw: window.innerWidth,
-          };
-        });
+        const mobileOpen = await page.evaluate(measureRouteTools);
         check(
           "mobile Route 2D▾ expands without overlapping zoom",
           Boolean(mobileOpen.open && mobileOpen.aria === "true" && !mobileOpen.overlap),
@@ -2086,7 +2037,7 @@ async function runSuite() {
           JSON.stringify(mobileOpen),
         );
         check(
-          "mobile Route expanded Stays/2D still gapped",
+          "mobile Route expanded 2D still gapped from zoom stack",
           mobileOpen.gap >= 6,
           JSON.stringify(mobileOpen),
         );
@@ -4053,9 +4004,10 @@ async function runSuite() {
       }
     }
 
-    // v3.18.1: route?stay= + stage?id=2 spinners / content-first / stay focus.
+    // v3.18.1: legacy route?stay= redirects into the stage explorer (stays left the
+    // Route overview) + stage?id=2 spinners / content-first / stay focus.
     {
-      logStep("v3.18.1 route stay focus + map loader");
+      logStep("v3.18.1 legacy route?stay= → stage stay focus");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -4069,87 +4021,84 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
 
-        const spinnerEarly = await page.evaluate(() => {
-          const el = document.querySelector("#map-loading");
-          if (!el) return null;
-          const cs = getComputedStyle(el);
-          return {
-            present: true,
-            role: el.getAttribute("role"),
-            busy: el.getAttribute("aria-busy"),
-            hidden: el.hasAttribute("hidden"),
-            done: el.classList.contains("is-done"),
-            display: cs.display,
-            visibility: cs.visibility,
-            label: el.textContent?.trim() || "",
-          };
-        });
+        const landed = await page
+          .waitForURL(
+            (u) =>
+              /\/stage\.html$/.test(u.pathname) &&
+              u.searchParams.get("id") === "1" &&
+              u.searchParams.get("stay") === "vf-007",
+            { timeout: SELECTOR_MS },
+          )
+          .then(() => true)
+          .catch(() => false);
+        const landedUrl = new URL(page.url());
         check(
-          "v3.18.1 route map spinner present in initial HTML",
-          Boolean(
-            spinnerEarly?.present &&
-              spinnerEarly.role === "status" &&
-              !spinnerEarly.hidden &&
-              !spinnerEarly.done &&
-              spinnerEarly.display !== "none",
-          ),
-          JSON.stringify(spinnerEarly),
+          "v3.18.1 legacy route?stay=vf-007 lands on stage.html?id=1&stay=vf-007",
+          landed,
+          `${landedUrl.pathname}${landedUrl.search}`,
+        );
+        const history = await page.evaluate(() => history.length);
+        check(
+          "v3.18.1 legacy route?stay= redirect replaces history (no Back loop)",
+          history <= 2,
+          `history.length=${history}`,
         );
 
-        await page.waitForSelector("#stage-list[data-ready='1']", {
-          timeout: SELECTOR_MS,
-        });
-
+        await page.waitForSelector("#stay-vf-007", { timeout: SELECTOR_MS });
         const popupReady = await page
           .waitForFunction(
             () => {
-              const popup = document.querySelector(".maplibregl-popup");
+              const popup = document.querySelector("#stage-map-wrap .maplibregl-popup");
               const text = popup?.textContent || "";
               return /Abbaye|Saint-Maurice|St-Maurice/i.test(text);
             },
+            null,
             { timeout: Math.min(SELECTOR_MS, 12000) },
           )
           .then(() => true)
           .catch(() => false);
         const popupMs = Date.now() - t0;
         check(
-          "v3.18.1 route?stay=vf-007 shows Abbaye popup",
+          "v3.18.1 legacy route?stay=vf-007 shows Abbaye popup on stage map",
           popupReady,
           `popupMs=${popupMs}`,
         );
-        // Unthrottled local budget — was multi-second with overview→flyTo; stay-first should be snappy.
+        // Unthrottled local budget: route shell → catalog lookup → stage map popup.
         check(
-          "v3.18.1 route?stay=vf-007 popup < 4000ms",
-          popupReady && popupMs < 4000,
+          "v3.18.1 legacy route?stay=vf-007 popup < 6000ms",
+          popupReady && popupMs < 6000,
           `popupMs=${popupMs}`,
         );
 
-        const spinnerDone = await page.waitForFunction(
-          () => {
-            const el = document.querySelector("#map-loading");
-            if (!el) return false;
-            return el.hasAttribute("hidden") || el.classList.contains("is-done") || el.getAttribute("aria-busy") === "false";
-          },
-          { timeout: SELECTOR_MS },
-        ).then(() => true).catch(() => false);
-        check(
-          "v3.18.1 route map spinner hides after stay ready",
-          spinnerDone,
-        );
+        const spinnerDone = await page
+          .waitForFunction(
+            () => {
+              const el = document.querySelector("#stage-map-loading");
+              if (!el) return true;
+              return (
+                el.hasAttribute("hidden") ||
+                el.classList.contains("is-done") ||
+                el.getAttribute("aria-busy") === "false"
+              );
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          )
+          .then(() => true)
+          .catch(() => false);
+        check("v3.18.1 stage map spinner hides after stay ready", spinnerDone);
 
-        const center = await page.evaluate(() => {
-          const mapCanvas = document.querySelector("#map .maplibregl-canvas");
-          const popup = document.querySelector(".maplibregl-popup");
-          return {
-            hasCanvas: Boolean(mapCanvas),
-            popupText: popup?.textContent?.slice(0, 80) || "",
-            staysPressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true",
-          };
-        });
+        const focus = await page.evaluate(() => ({
+          hasRouteMap: Boolean(document.querySelector("#map .maplibregl-canvas")),
+          activePins: [...document.querySelectorAll("#stage-map-wrap .vf-stay-marker.is-active")].map(
+            (el) => el.getAttribute("data-stay"),
+          ),
+          activeCard: document.querySelector("#stay-vf-007")?.className || "",
+        }));
         check(
-          "v3.18.1 route stay focus enables Stays layer",
-          center.staysPressed,
-          JSON.stringify(center),
+          "v3.18.1 legacy stay focus highlights vf-007 pin on stage map",
+          focus.activePins.length === 1 && focus.activePins[0] === "vf-007" && !focus.hasRouteMap,
+          JSON.stringify(focus),
         );
       } finally {
         await context.close();
@@ -4437,36 +4386,6 @@ async function runSuite() {
           await hop(`same on-map card ×${i + 1}`, () => mapBtns.nth(0).click(), waitMapIdle);
         }
 
-        // Stays toggle flipped many times (same control)
-        for (let i = 0; i < 6; i++) {
-          const want = i % 2 === 0 ? "true" : "false";
-          await hop(
-            `same stays toggle →${want} ×${i + 1}`,
-            () => page.click("#toggle-stays"),
-            () =>
-              page.waitForFunction(
-                (pressed) =>
-                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === pressed,
-                want,
-                { timeout: SELECTOR_MS },
-              ),
-          );
-        }
-        // Leave stays off for the rest of the journey
-        const staysPressed = await page.locator("#toggle-stays").getAttribute("aria-pressed");
-        if (staysPressed === "true") {
-          await hop(
-            "stays leave off",
-            () => page.click("#toggle-stays"),
-            () =>
-              page.waitForFunction(
-                () =>
-                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "false",
-                { timeout: SELECTOR_MS },
-              ),
-          );
-        }
-
         // 12) View stage › → stage sheet
         await hop(
           "route→stage View stage",
@@ -4479,6 +4398,27 @@ async function runSuite() {
         await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
           timeout: SELECTOR_MS,
         });
+
+        // Stage "Show on map" tapped many times (same control) — focuses the stage map
+        // in place; never navigates to route.html.
+        const showMapBtn = page.locator('#stage-stay .stay-card[data-geo="1"] button.stay-show-map').first();
+        if (await showMapBtn.count()) {
+          const showMapId = await showMapBtn.getAttribute("data-stay-map");
+          for (let i = 0; i < 6; i++) {
+            await hop(
+              `same stage Show on map ×${i + 1}`,
+              () => showMapBtn.click(),
+              () =>
+                page.waitForFunction(
+                  (id) =>
+                    /\/stage\.html$/.test(location.pathname) &&
+                    Boolean(document.getElementById(`stay-${id}`)?.classList.contains("is-active")),
+                  showMapId,
+                  { timeout: SELECTOR_MS },
+                ),
+            );
+          }
+        }
 
         // Stay filter tabs — walk each, then hammer the SAME filter many times
         const filterBtns = page.locator("#stay-filters button[data-filter]");
@@ -4587,19 +4527,22 @@ async function runSuite() {
           );
         }
 
-        // Same stay deep-link URL loaded repeatedly
+        // Same legacy stay deep-link URL loaded repeatedly (redirects to the stage explorer)
         for (let i = 0; i < 4; i++) {
           await hop(
-            `same route?stay=vf-001 ×${i + 1}`,
+            `same legacy route?stay=vf-001 ×${i + 1}`,
             () =>
               page.goto(`${BASE}/route.html?stay=vf-001`, {
                 waitUntil: "domcontentloaded",
                 timeout: GOTO_MS,
               }),
-            () =>
-              page.waitForSelector("#stage-list .stage-list__card, #toggle-stays", {
-                timeout: SELECTOR_MS,
-              }),
+            async () => {
+              await page.waitForURL(
+                (u) => /\/stage\.html$/.test(u.pathname) && u.searchParams.get("stay") === "vf-001",
+                { timeout: SELECTOR_MS },
+              );
+              await page.waitForSelector("#stay-vf-001", { timeout: SELECTOR_MS });
+            },
           );
         }
 
@@ -4793,10 +4736,11 @@ async function runSuite() {
             title: /^42\.|Acquapendente|Radicofani/i,
           },
           {
-            id: "routeStay",
-            path: "/route.html?stay=vf-007",
-            ready: "#stage-list[data-ready='1']",
-            title: null,
+            id: "stageStay",
+            path: "/stage.html?id=1&stay=vf-007",
+            ready: "#stage-content:not(.is-loading)",
+            title: /^1\.|Aigle|St-Maurice/i,
+            stay: "vf-007",
           },
         ];
 
@@ -4862,20 +4806,18 @@ async function runSuite() {
                 heroReady.title,
               );
             }
-          } else {
-            check(
-              `v3.18.2 ${pageDef.id} stage list ready <1500ms (tiles stalled)`,
-              readyMs < 1500,
-              `readyMs=${readyMs}`,
-            );
-            const stayPanel = await page
-              .waitForSelector(
-                "#stay-panel:not([hidden]), .stay-card, [data-stay-id='vf-007'], #map-loading",
-                { timeout: SELECTOR_MS },
-              )
-              .then(() => true)
-              .catch(() => false);
-            check(`v3.18.2 ${pageDef.id} stay UI present while tiles stall`, stayPanel);
+            // ?stay= focuses the card without waiting on MapLibre or stalled tiles.
+            if (pageDef.stay) {
+              const stayCardActive = await page
+                .waitForSelector(`#stay-${pageDef.stay}.is-active`, { timeout: SELECTOR_MS })
+                .then(() => true)
+                .catch(() => false);
+              check(
+                `v3.18.2 ${pageDef.id} ?stay= card active while tiles stall`,
+                stayCardActive,
+                `ms=${Date.now() - t0}`,
+              );
+            }
           }
 
           const nav = await page.evaluate(() => {

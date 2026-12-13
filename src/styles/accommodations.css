@@ -1,12 +1,12 @@
 /* Camino Ninja–inspired stays + photo scroller (Southwark palette) */
 
-a.stay-show-map.is-busy {
+.stay-show-map.is-busy {
   position: relative;
   pointer-events: none;
   opacity: 0.72;
 }
 
-a.stay-show-map.is-busy::after {
+.stay-show-map.is-busy::after {
   content: "";
   display: inline-block;
   width: 0.7em;
