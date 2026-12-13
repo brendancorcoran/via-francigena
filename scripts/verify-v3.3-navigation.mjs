@@ -97,7 +97,7 @@ for (const size of [
 await run({ width: 1440, height: 900 }, async (page, errors) => {
   await page.goto(`${BASE}/planner.html`, { waitUntil: "networkidle", timeout: 60000 });
   const crumb = await page.locator(".breadcrumbs").innerText();
-  check("planner crumbs", /Home/i.test(crumb) && /Leg Planner/i.test(crumb), crumb);
+  check("planner crumbs", /Home/i.test(crumb) && /Pilgrimage Planner/i.test(crumb), crumb);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   const serious = axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   check("planner axe serious/critical", serious.length === 0, serious.map((v) => v.id).join(","));

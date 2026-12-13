@@ -262,7 +262,7 @@ function lazyLoadPlannerMap(): void {
 
 export const plannerView: ViewModule = {
   id: "planner",
-  title: "Leg planner | Via Francigena 2027",
+  title: "Pilgrimage Planner | Via Francigena 2027",
   template: plannerTemplate,
   async mount(root: HTMLElement, ctx: ViewContext) {
     rootEl = root;
@@ -279,7 +279,7 @@ export const plannerView: ViewModule = {
     if (crumb) {
       crumb.innerHTML = breadcrumbHTML([
         { label: "Home", href: "./index.html" },
-        { label: "Leg Planner" },
+        { label: "Pilgrimage Planner" },
       ]);
     }
 

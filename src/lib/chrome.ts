@@ -167,7 +167,7 @@ export function headerHTML(): string {
       <div class="site-nav__inner">
         <a data-page="home" href="./index.html">Home</a>
         <a data-page="route" href="./route.html">Route Map</a>
-        <a data-page="planner" href="./planner.html">Leg Planner</a>
+        <a data-page="planner" href="./planner.html">Pilgrimage Planner</a>
         <div class="nav-submenu">
           <button type="button" id="nav-regions-toggle" aria-expanded="false" aria-controls="nav-regions">
             Regions
@@ -226,7 +226,7 @@ export function footerHTML(): string {
           <ul>
             <li><a href="./index.html">Home</a></li>
             <li><a href="./route.html">Interactive Route Map</a></li>
-            <li><a href="./planner.html">Leg Planner</a></li>
+            <li><a href="./planner.html">Pilgrimage Planner</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX Downloads</a></li>
             <li><a class="footer-more" href="./route.html">— MORE IN THE ROUTE</a></li>
           </ul>
