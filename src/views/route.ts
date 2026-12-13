@@ -12,12 +12,13 @@ import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import type { BasemapId } from "../lib/map-app";
+import type { BasemapId, MapExpandControl } from "../lib/map-app";
 import type { Stay } from "../lib/accommodations";
 import {
   enableCollapsibleMapTools,
   type CollapsibleMapTools,
 } from "../lib/map-tools-ui";
+import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { fetchJsonOrNull } from "../runtime/fetch";
 
 /** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
@@ -108,6 +109,7 @@ let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
 /** Last Stays/control gesture (performance.now()) while settle boot is armed. */
 let lastMapBootInteractionMs = 0;
 let routeMapTools: CollapsibleMapTools | null = null;
+let routeMapExpand: MapExpandControl | null = null;
 /**
  * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
  * paints. Profile of stress `route→planner ×1` under 4× CPU showed the hop
@@ -476,8 +478,9 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
 function clearStayMarkers(): void {
   stayMarkers.forEach((m) => m.remove());
   stayMarkers = [];
-  stayPopup?.remove();
-  stayPopup = null;
+  // Keep stayPopup. Deferred renderStayMarkers() after focusStayDeepLink used to
+  // open the ?stay= popup and then clearStayMarkers() would detach it ~1s later
+  // (idle callback / timeout), so "View details" vanished before the click.
   // Leave stagePopup alone — toggling stays should not dismiss the focused stage popup.
 }
 
@@ -583,6 +586,8 @@ async function setAccommodationsVisible(visible: boolean): Promise<void> {
   staysToggleBtn?.setAttribute("aria-pressed", visible ? "true" : "false");
   if (!visible) {
     clearStayMarkers();
+    stayPopup?.remove();
+    stayPopup = null;
     activeStayId = null;
     return;
   }
@@ -751,7 +756,10 @@ async function doInitMap(): Promise<void> {
   if (!mapEl || viewAbort?.signal.aborted) return;
   map = mapApp.createMap(mapEl, "editorial", mapOpts);
   const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
-  if (mapCanvasWrap) mapApp.enableMapExpand(map, mapCanvasWrap);
+  if (mapCanvasWrap) {
+    routeMapExpand?.dispose();
+    routeMapExpand = mapApp.enableMapExpand(map, mapCanvasWrap);
+  }
   // Tools pill is wired in mountRoute (before MapLibre) — reuse that handle.
   document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
   document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
@@ -894,6 +902,13 @@ function scheduleDeferredMapBoot(delayMs = MAP_BOOT_DELAY_MS): void {
 function resetRouteState(): void {
   cancelDeferredMapBoot();
   lastMapBootInteractionMs = 0;
+  try {
+    routeMapExpand?.dispose();
+  } catch {
+    /* ignore */
+  }
+  routeMapExpand = null;
+  clearMapExpandedLock();
   try {
     routeMapTools?.destroy();
   } catch {

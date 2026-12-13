@@ -17,8 +17,20 @@ import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
 import { flushMapDestroys, trackMap } from "../runtime/map-registry";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
+import {
+  clearMapExpandedLock,
+  clearMapExpandedScrollLock,
+  MAP_EXPANDED_LOCK,
+  MAP_EXPANDED_SHELL,
+} from "./map-expand-lock";
 
 export { Marker, Popup, LngLatBounds, MapLibreMap };
+export {
+  clearMapExpandedLock,
+  clearMapExpandedScrollLock,
+  MAP_EXPANDED_LOCK,
+  MAP_EXPANDED_SHELL,
+};
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.url).href);
 // Default is 16 — dual Esri layers + glyphs saturate mobile Chrome. Cap hard.
@@ -122,6 +134,8 @@ export type MapExpandControl = {
   isExpanded: () => boolean;
   setExpanded: (next: boolean) => void;
   collapse: () => void;
+  /** Collapse, drop document scroll-lock, and detach listeners (call on view unmount). */
+  dispose: () => void;
 };
 
 export type { CollapsibleMapTools } from "./map-tools-ui";
@@ -130,6 +144,11 @@ export { enableCollapsibleMapTools } from "./map-tools-ui";
 /**
  * Full-viewport Expand / Close for Stage, Route, and Planner map shells.
  * `shell` is the framed container that becomes `position: fixed; inset: 0`.
+ *
+ * Important: callers MUST `dispose()` on view unmount. Navigating away while
+ * expanded used to leave `html.map-expanded-lock` stuck (body class was wiped
+ * by the router, but `<html>` kept `overflow: hidden`), which blanked the map
+ * canvas area and made the page unscrollable after "View details" / Back.
  */
 export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpandControl {
   shell.classList.add("map-expand-host");
@@ -143,19 +162,28 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   btn.innerHTML = `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
 
   let expanded = false;
+  let disposed = false;
 
   const setExpanded = (next: boolean): void => {
+    if (disposed) return;
     if (expanded === next) return;
     expanded = next;
-    shell.classList.toggle("is-map-expanded", next);
-    document.documentElement.classList.toggle("map-expanded-lock", next);
-    document.body.classList.toggle("map-expanded-lock", next);
+    shell.classList.toggle(MAP_EXPANDED_SHELL, next);
+    document.documentElement.classList.toggle(MAP_EXPANDED_LOCK, next);
+    document.body.classList.toggle(MAP_EXPANDED_LOCK, next);
+    // Belt-and-suspenders: never leave html lock on after collapse even if
+    // another expand instance raced body.className replacement.
+    if (!next) clearMapExpandedLock();
     btn.setAttribute("aria-expanded", String(next));
     btn.setAttribute("aria-label", next ? "Close full-screen map" : "Expand map to full screen");
     btn.innerHTML = next
       ? `<span class="map-expand-btn__icon" aria-hidden="true">×</span><span class="map-expand-btn__label">Close</span>`
       : `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
-    resizeMapSoon(map);
+    try {
+      resizeMapSoon(map);
+    } catch {
+      /* map may already be mid-teardown */
+    }
   };
 
   btn.addEventListener("click", (e) => {
@@ -178,6 +206,17 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     isExpanded: () => expanded,
     setExpanded,
     collapse: () => setExpanded(false),
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      document.removeEventListener("keydown", onKey);
+      if (expanded) {
+        expanded = false;
+        shell.classList.remove(MAP_EXPANDED_SHELL);
+      }
+      clearMapExpandedLock();
+      btn.remove();
+    },
   };
 }
 

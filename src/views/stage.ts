@@ -4,6 +4,7 @@ import "../styles/map.css";
 import "../styles/accommodations.css";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { breadcrumbHTML, stageCrumbLabel } from "../lib/breadcrumbs";
+import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStageStays } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
@@ -902,6 +903,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       document.removeEventListener("click", onStayShowMap, true);
       io.disconnect();
       try {
+        mapExpand?.dispose();
+      } catch {
+        /* ignore */
+      }
+      mapExpand = null;
+      clearMapExpandedLock();
+      try {
         mapTools?.destroy();
       } catch {
         /* ignore */
@@ -922,6 +930,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   stageCleanup = () => {
     abort.abort();
     document.removeEventListener("click", onStayShowMap, true);
+    try {
+      mapExpand?.dispose();
+    } catch {
+      /* ignore */
+    }
+    mapExpand = null;
+    clearMapExpandedLock();
     try {
       mapTools?.destroy();
     } catch {
@@ -967,6 +982,7 @@ export const stageView: ViewModule = {
   unmount() {
     stageCleanup?.();
     stageCleanup = null;
+    clearMapExpandedLock();
     destroyAllMaps();
   },
   update(ctx) {
