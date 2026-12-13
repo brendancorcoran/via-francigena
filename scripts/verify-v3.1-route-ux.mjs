@@ -1,13 +1,13 @@
 /**
  * Verify route page scroll + region UX after v3.1 fixes.
- * Expects preview at http://127.0.0.1:4173/via-francigena/
+ * Expects preview at the site root (http://127.0.0.1:4173/).
  */
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import fs from "fs";
 import path from "path";
 
-const BASE = process.env.VF_BASE_URL || "http://127.0.0.1:4173/via-francigena";
+const BASE = process.env.VF_BASE_URL || "http://127.0.0.1:4173";
 const OUT = process.env.VF_VERIFY_OUT || "/opt/cursor/artifacts";
 fs.mkdirSync(OUT, { recursive: true });
 

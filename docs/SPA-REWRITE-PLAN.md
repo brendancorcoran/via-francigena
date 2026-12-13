@@ -2,7 +2,7 @@
 
 **Status:** Iterated technical plan (Phase 1 complete)  
 **Target version:** `v4.0.0-spa`  
-**Base path:** `/via-francigena/` (GitHub Pages project site)  
+**Base path:** `/` (https://threescoreyearsandten.org/)  
 **Constraint:** 100% preserve existing UI, CSS tokens, bespoke controls, and separate `data/accommodations/stage-N.json` sheets.
 
 ---
@@ -112,14 +112,14 @@ Private-tab Fairphone 5 Chrome (zero cache, no leftover SW) rules out Workbox / 
 
 | Incoming URL | View | State |
 | --- | --- | --- |
-| `/via-francigena/` · `/via-francigena/index.html` | `home` | optional `#history`, `#fr-nicholas`, … |
-| `/via-francigena/route.html` | `route` | `?region=` · `?id=` · `?stay=` · `?accommodations=1` |
-| `/via-francigena/planner.html` | `planner` | — |
-| `/via-francigena/stage.html?id=9` | `stage` | `id` + optional `#stay-…` |
-| `/via-francigena/join.html` | `join` | — |
-| `/via-francigena/credits.html` | `credits` | — |
+| `/` · `/index.html` | `home` | optional `#history`, `#fr-nicholas`, … |
+| `/route.html` | `route` | `?region=` · `?id=` · `?stay=` · `?accommodations=1` |
+| `/planner.html` | `planner` | — |
+| `/stage.html?id=9` | `stage` | `id` + optional `#stay-…` |
+| `/join.html` | `join` | — |
+| `/credits.html` | `credits` | — |
 
-**Base path:** Vite `base = process.env.VF_BASE \|\| "./"` (CI: `/via-francigena/`). Router normalizes with `import.meta.env.BASE_URL`.
+**Base path:** Vite `base = process.env.VF_BASE \|\| "/"` (CI: `/`). Router normalizes with `import.meta.env.BASE_URL`.
 
 **SPA fallback:** Build copies the SPA shell to `404.html` so unknown paths under the project site still boot the app (defensive; primary routes keep `.html` names).
 
@@ -210,7 +210,7 @@ Why this is still “instant” on Android: SPA navigation does not load a new H
 - Vite: primary input `index.html`; also `route.html`, `planner.html`, `stage.html`, `join.html`, `credits.html`, and generate `404.html` (plugin copy of SPA shell).
 - All shells load `src/app.ts`.
 - Credits fragment: inject into credits **view template** at build time (or fetch `credits-list.fragment.html` once) — preserve current credits content.
-- `npm run build` with `VF_BASE=/via-francigena/` produces Pages-ready `dist/`.
+- `npm run build` with `VF_BASE=/` produces Pages-ready `dist/` for the apex domain.
 - Keep accommodations split plugin + build-id.
 
 ### 3.7 Module layout (new)

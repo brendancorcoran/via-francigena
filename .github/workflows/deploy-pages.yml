@@ -51,9 +51,8 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      # Project Pages live at /via-francigena/ — absolute base avoids broken assets when the
-      # trailing slash is missing. Local/dev keeps relative ./ via default VF_BASE.
-      - run: VF_BASE=/via-francigena/ npm run build
+      # Custom domain apex is the site root. Absolute / keeps assets off any project path.
+      - run: VF_BASE=/ npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
