@@ -31,6 +31,36 @@ async function expandRouteRegion(page, id = "switzerland", { tap = false } = {})
   else await pill.click();
   await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 }
+
+async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
+  await page.waitForFunction(
+    (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
+    n,
+    { timeout },
+  );
+}
+
+async function clickAllAndWaitCollapsed(page, { tap = false } = {}) {
+  const allBtn = page.locator("#region-pills button.region-pills__all");
+  await allBtn.scrollIntoViewIfNeeded();
+  if (tap) await allBtn.tap();
+  else await allBtn.click({ force: true, timeout: SELECTOR_MS });
+  const collapsedFn = () =>
+    document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") === "true" &&
+    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0;
+  try {
+    await page.waitForFunction(collapsedFn, null, { timeout: 1500 });
+    return true;
+  } catch {
+    await allBtn.evaluate((el) => el.click());
+    try {
+      await page.waitForFunction(collapsedFn, null, { timeout: SELECTOR_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
 // Soft budget under 4× CPU on shared 2-vCPU GHA runners — keep hard stalls at 3s
 // and a strict average so real regressions still fail (CI flake was 1183ms soft).
 const HOP_BUDGET_MS = 1500;
@@ -806,6 +836,43 @@ async function runDesktopShots(browser) {
   await context.close();
 }
 
+async function stayCardMapState(page, mapSel = "#stage-map") {
+  return page.evaluate((sel) => {
+    const map = document.querySelector(sel)?.__vfMap;
+    const c = map?.getCenter?.();
+    const card = document.querySelector(".stay-card");
+    const cs = card ? getComputedStyle(card) : null;
+    return {
+      url: location.pathname + location.search + location.hash,
+      scrollY: Math.round(window.scrollY),
+      lng: typeof c?.lng === "number" ? c.lng : null,
+      lat: typeof c?.lat === "number" ? c.lat : null,
+      zoom: typeof map?.getZoom === "function" ? map.getZoom() : null,
+      popup: Boolean(document.querySelector(".maplibregl-popup")),
+      connector: document.querySelector("#stage-map-wrap")?.getAttribute("data-connector") || "",
+      tabindex: card?.getAttribute("tabindex"),
+      role: card?.getAttribute("role"),
+      cursor: cs?.cursor || "",
+      userSelect: (cs?.userSelect || "").toLowerCase(),
+    };
+  }, mapSel);
+}
+
+function stayCardMapUnchanged(before, after, { scrollSlop = 80 } = {}) {
+  if (before.lng == null || after.lng == null) return false;
+  const cam =
+    Math.abs(before.lng - after.lng) < 0.0008 &&
+    Math.abs(before.lat - after.lat) < 0.0008 &&
+    Math.abs((before.zoom ?? 0) - (after.zoom ?? 0)) < 0.2;
+  return (
+    cam &&
+    before.url === after.url &&
+    Math.abs(before.scrollY - after.scrollY) <= scrollSlop &&
+    before.connector === after.connector &&
+    before.popup === after.popup
+  );
+}
+
 async function waitMapReady(page, mapSel = "#map") {
   await page.waitForSelector(`${mapSel} .maplibregl-canvas`, { timeout: SELECTOR_MS }).catch(() => null);
   await page
@@ -1236,7 +1303,7 @@ async function runExhaustiveInteractions(browser) {
     );
 
     await page.click("#expand-all-regions");
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 8);
     check(
       "Expand all expands every region",
       (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
@@ -1246,7 +1313,7 @@ async function runExhaustiveInteractions(browser) {
       (await page.locator("#expand-all-regions").isDisabled()) === true,
     );
     await page.click("#collapse-all-regions");
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 0);
     check(
       "Collapse all collapses every region",
       (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
@@ -1257,7 +1324,7 @@ async function runExhaustiveInteractions(browser) {
     );
 
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(150);
+    await waitExpandedHeaderCount(page, 1);
     check("Region pill sets ?region=tuscany", /region=tuscany/i.test(page.url()));
     check(
       "Tuscany pill pressed",
@@ -1282,7 +1349,7 @@ async function runExhaustiveInteractions(browser) {
 
     const piedmontHeader = page.locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header');
     await piedmontHeader.click();
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 1);
     check(
       "Heading click matches pill (Piedmont)",
       (await page.locator('#region-pills button[data-region="piedmont"]').getAttribute("aria-pressed")) === "true" &&
@@ -1292,7 +1359,7 @@ async function runExhaustiveInteractions(browser) {
 
     const tuscanyHeader = page.locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header');
     await tuscanyHeader.click();
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 1);
     check(
       "Different heading switches region (Tuscany)",
       (await page.locator('#region-pills button[data-region="tuscany"]').getAttribute("aria-pressed")) === "true" &&
@@ -1300,7 +1367,7 @@ async function runExhaustiveInteractions(browser) {
         (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
     );
     await tuscanyHeader.click();
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 0);
     check(
       "Selected region header collapses back to All",
       (await tuscanyHeader.getAttribute("aria-expanded")) === "false" &&
@@ -1308,30 +1375,25 @@ async function runExhaustiveInteractions(browser) {
     );
 
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 1);
     await page.click("#expand-all-regions");
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 8);
     check(
       "Expand all works with region pill selected",
       (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
     );
     await page.click("#collapse-all-regions");
-    await page.waitForTimeout(80);
+    await waitExpandedHeaderCount(page, 0);
     check(
       "Collapse all works with region pill selected",
       (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
     );
 
-    await page.click("#region-pills button.region-pills__all");
-    await page.waitForTimeout(150);
+    check("All pill collapses all regions", await clickAllAndWaitCollapsed(page));
     check("All pill clears region", !/region=/i.test(page.url()));
     check(
       "All pill pressed after clear",
       (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "true",
-    );
-    check(
-      "All pill collapses all regions",
-      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
     );
 
     await page.click('#region-pills button[data-region="tuscany"]');
@@ -1553,7 +1615,103 @@ async function runExhaustiveInteractions(browser) {
   await page.selectOption("#stay-sort", "name");
   check("Stay sort change", (await page.locator("#stay-sort").inputValue()) === "name");
 
-  const firstStayId = await page.locator(".stay-card").first().getAttribute("data-stay");
+  // Stay cards: only Show on map focuses the map; body click / text select do not.
+  const firstStay = page.locator(".stay-card").first();
+  await firstStay.waitFor({ timeout: SELECTOR_MS });
+  const firstStayId = await firstStay.getAttribute("data-stay");
+  const cardUi = await stayCardMapState(page);
+  check("Stay card is not in tab order", cardUi.tabindex == null, String(cardUi.tabindex));
+  check("Stay card has no role=button", cardUi.role !== "button", String(cardUi.role));
+  check("Stay card cursor is not pointer", cardUi.cursor !== "pointer", cardUi.cursor);
+  check("Stay card text is selectable (CSS)", cardUi.userSelect !== "none", cardUi.userSelect);
+
+  await waitMapReady(page, "#stage-map");
+  await page
+    .waitForFunction(() => {
+      const map = document.querySelector("#stage-map")?.__vfMap;
+      return Boolean(map && !map.isMoving?.());
+    }, { timeout: SELECTOR_MS })
+    .catch(() => null);
+  const nameEl = firstStay.locator("h3").first();
+  await nameEl.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(120);
+  const beforeBodyClick = await stayCardMapState(page);
+  await nameEl.click({ position: { x: 12, y: 8 } });
+  await page.waitForTimeout(700);
+  const afterBodyClick = await stayCardMapState(page);
+  check(
+    "Stay card body click does not move the map",
+    stayCardMapUnchanged(beforeBodyClick, afterBodyClick),
+    JSON.stringify({ beforeBodyClick, afterBodyClick }),
+  );
+  check(
+    "Stay card body click does not navigate",
+    /stage\.html/i.test(afterBodyClick.url) && afterBodyClick.url === beforeBodyClick.url,
+    afterBodyClick.url,
+  );
+
+  const nameBox = await nameEl.boundingBox();
+  check("Stay card name has a layout box", Boolean(nameBox));
+  if (nameBox) {
+    await page.mouse.move(nameBox.x + 4, nameBox.y + nameBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(nameBox.x + Math.min(nameBox.width - 4, 90), nameBox.y + nameBox.height / 2, {
+      steps: 10,
+    });
+    await page.mouse.up();
+    const selected = await page.evaluate(() => window.getSelection()?.toString()?.trim() || "");
+    check("Stay card text drag-select works", selected.length > 0, selected);
+    await page.waitForTimeout(400);
+    const afterSelect = await stayCardMapState(page);
+    check(
+      "Stay card text select does not move the map",
+      stayCardMapUnchanged(beforeBodyClick, afterSelect),
+      JSON.stringify({ beforeBodyClick, afterSelect }),
+    );
+  }
+
+  const showOnMap = firstStay.locator("a.stay-show-map");
+  check("Show on map control is a link", (await showOnMap.count()) > 0);
+  const showOnMapA11y = await showOnMap.evaluate((el) => ({
+    tag: el.tagName,
+    tabIndex: el.tabIndex,
+    href: el.getAttribute("href") || "",
+  }));
+  check(
+    "Show on map is a keyboard-accessible link",
+    showOnMapA11y.tag === "A" && showOnMapA11y.tabIndex >= 0 && /route\.html/i.test(showOnMapA11y.href),
+    JSON.stringify(showOnMapA11y),
+  );
+  if (firstStayId && (await showOnMap.count())) {
+    await showOnMap.click();
+    const landed = await page
+      .waitForFunction(
+        (id) => /route\.html/i.test(location.pathname) && location.search.includes(`stay=${id}`),
+        firstStayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Show on map navigates to route.html?stay=", landed, page.url());
+    await waitRouteReady(page);
+    await waitMapReady(page, "#map");
+    const focused = await page
+      .waitForFunction(
+        (id) => {
+          const map = document.querySelector("#map")?.__vfMap;
+          const c = map?.getCenter?.();
+          const toggleOn = document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true";
+          const popup = document.querySelector(".maplibregl-popup");
+          const active = document.querySelector(`.vf-stay-marker.is-active[data-stay="${id}"]`);
+          return Boolean(map && c && toggleOn && (popup || active));
+        },
+        firstStayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Show on map focuses the stay on the route map", focused, page.url());
+  }
   if (firstStayId) {
     await page.goto(`${BASE}/stage.html?id=9#stay-${firstStayId}`, {
       waitUntil: "domcontentloaded",
@@ -2144,19 +2302,19 @@ async function runMobileInteractions(browser) {
   );
   await page.locator("#expand-all-regions").scrollIntoViewIfNeeded();
   await page.locator("#expand-all-regions").tap();
-  await page.waitForTimeout(80);
+  await waitExpandedHeaderCount(page, 8);
   check(
     "Mobile Expand all",
     (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
   );
   await page.locator("#collapse-all-regions").tap();
-  await page.waitForTimeout(80);
+  await waitExpandedHeaderCount(page, 0);
   check(
     "Mobile Collapse all",
     (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
   );
   await page.locator('#region-pills button[data-region="switzerland"]').tap();
-  await page.waitForTimeout(150);
+  await waitExpandedHeaderCount(page, 1);
   check(
     "Mobile CH pill keeps 8 headers",
     (await page.locator("#stage-list .stage-region-group").count()) === 8,
@@ -2169,19 +2327,14 @@ async function runMobileInteractions(browser) {
         .getAttribute("aria-expanded")) === "true",
   );
   await page.locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header').tap();
-  await page.waitForTimeout(80);
+  await waitExpandedHeaderCount(page, 0);
   check(
     "Mobile selected region header collapses",
     (await page
       .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
       .getAttribute("aria-expanded")) === "false",
   );
-  await page.locator("#region-pills button.region-pills__all").tap();
-  await page.waitForTimeout(120);
-  check(
-    "Mobile All collapses all regions",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
-  );
+  check("Mobile All collapses all regions", await clickAllAndWaitCollapsed(page, { tap: true }));
 
   await page.goto(`${BASE}/stage.html?id=19`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
@@ -2205,6 +2358,38 @@ async function runMobileInteractions(browser) {
         document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
       )),
     );
+  }
+
+  await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector(".stay-card", { timeout: SELECTOR_MS });
+  await page.locator("#stage-map-wrap").tap({ position: { x: 24, y: 24 } }).catch(() => null);
+  await waitMapReady(page, "#stage-map");
+  const mobileCard = page.locator(".stay-card").first();
+  await mobileCard.locator("h3").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(120);
+  const beforeTap = await stayCardMapState(page);
+  await mobileCard.locator("h3").tap();
+  await page.waitForTimeout(600);
+  const afterTap = await stayCardMapState(page);
+  check(
+    "Mobile stay card body tap does not move the map",
+    stayCardMapUnchanged(beforeTap, afterTap),
+    JSON.stringify({ beforeTap, afterTap }),
+  );
+  check("Mobile stay card body tap stays on stage", /stage\.html/i.test(page.url()), page.url());
+  const mobileShow = mobileCard.locator("a.stay-show-map");
+  if (await mobileShow.count()) {
+    const stayId = await mobileCard.getAttribute("data-stay");
+    await mobileShow.tap();
+    const mobileLanded = await page
+      .waitForFunction(
+        (id) => /route\.html/i.test(location.pathname) && (!id || location.search.includes(`stay=${id}`)),
+        stayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Mobile Show on map opens the route map", mobileLanded, page.url());
   }
 
   track.assertClean("Mobile interactions");
@@ -2835,6 +3020,18 @@ async function main() {
     "stage map does not inject previous-stage start-town pins",
     !/startTownMapStays/.test(stageViewSrc),
   );
+  check(
+    "stay-card markup has no tabindex",
+    !/class="stay-card[^"]*"[^>]*tabindex/.test(stageViewSrc),
+  );
+  check(
+    "stay-card is not wired as a whole-card button",
+    !/card\.addEventListener\("click", activate\)/.test(stageViewSrc) &&
+      !/card\.addEventListener\("keydown"/.test(stageViewSrc),
+  );
+  const stayCss = readFileSync(join(root, "src/styles/accommodations.css"), "utf8");
+  check("stay-card CSS has no cursor:pointer", !/\.stay-card\s*\{[^}]*cursor:\s*pointer/s.test(stayCss));
+  check("stay-card CSS has no hover click affordance", !/\.stay-card:hover/.test(stayCss));
   check(
     "map-occlusion helper present",
     existsSync(join(root, "src/lib/map-occlusion.ts")),

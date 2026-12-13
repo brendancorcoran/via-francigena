@@ -34,6 +34,36 @@ async function expandRouteRegion(page, id = "switzerland") {
   await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 }
 
+async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
+  await page.waitForFunction(
+    (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
+    n,
+    { timeout },
+  );
+}
+
+/** All pill can miss Playwright hit-testing at 390px × DPR 2 after Expand all rebuilds ~60 cards. */
+async function clickAllAndWaitCollapsed(page) {
+  const collapsedFn = () =>
+    document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") === "true" &&
+    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0;
+  const allBtn = page.locator("#region-pills button.region-pills__all");
+  await allBtn.scrollIntoViewIfNeeded();
+  await allBtn.click({ force: true, timeout: SELECTOR_MS });
+  try {
+    await page.waitForFunction(collapsedFn, null, { timeout: 1500 });
+    return true;
+  } catch {
+    await allBtn.evaluate((el) => el.click());
+    try {
+      await page.waitForFunction(collapsedFn, null, { timeout: SELECTOR_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 const fail = [];
 const pass = [];
 const suiteStarted = Date.now();
@@ -3160,14 +3190,20 @@ async function runSuite() {
               JSON.stringify(toolbarClip),
             );
             await page.locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header').click();
-            await page.waitForTimeout(80);
+            await page.waitForFunction(
+              () =>
+                document.querySelector('#region-pills button[data-region="piedmont"]')?.getAttribute("aria-pressed") ===
+                "true",
+              null,
+              { timeout: SELECTOR_MS },
+            );
             check(
               `${label} heading click selects Piedmont pill`,
               (await page.locator('#region-pills button[data-region="piedmont"]').getAttribute("aria-pressed")) ===
                 "true",
             );
             await page.locator('#region-pills button[data-region="switzerland"]').click();
-            await page.waitForTimeout(120);
+            await waitExpandedHeaderCount(page, 1);
             check(
               `${label} region pill keeps 8 headers`,
               (await page.locator("#stage-list .stage-region-group").count()) === 8,
@@ -3177,30 +3213,18 @@ async function runSuite() {
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
             );
             await page.locator("#collapse-all-regions").click();
-            await page.waitForTimeout(80);
+            await waitExpandedHeaderCount(page, 0);
             check(
               `${label} Collapse all`,
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
             );
             await page.locator("#expand-all-regions").click();
-            await page.waitForTimeout(80);
+            await waitExpandedHeaderCount(page, 8);
             check(
               `${label} Expand all`,
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
             );
-            await page.locator("#region-pills button.region-pills__all").click();
-            const allCollapsed = await page
-              .waitForFunction(
-                () =>
-                  document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") ===
-                    "true" &&
-                  document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
-                undefined,
-                { timeout: SELECTOR_MS },
-              )
-              .then(() => true)
-              .catch(() => false);
-            check(`${label} All collapses all regions`, allCollapsed);
+            check(`${label} All collapses all regions`, await clickAllAndWaitCollapsed(page));
             await page.locator("#zoom-in").click().catch(() => null);
             const hasRegionLayers = await page
               .waitForFunction(

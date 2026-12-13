@@ -302,13 +302,13 @@ a.stay-show-map.is-busy::after {
   background: var(--color-surface-alt);
   padding: 0.95rem 1rem;
   text-align: left;
-  cursor: pointer;
+  cursor: auto;
+  user-select: text;
   transition: border-color 160ms ease, box-shadow 160ms ease;
   scroll-margin-top: 5.5rem;
   scroll-margin-bottom: 1.5rem;
 }
 
-.stay-card:hover,
 .stay-card.is-active {
   border-color: var(--color-accent);
   box-shadow: var(--shadow);

@@ -345,7 +345,7 @@ function stayCardHtml(
     ? `<span class="stay-stars" aria-label="${stars}-star">${escapeHtml(formatStarLabel(stars))}</span>`
     : "";
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-geo="${stayHasCoords(stay) ? "1" : "0"}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" tabindex="0">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-geo="${stayHasCoords(stay) ? "1" : "0"}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
         ${starsBadge}
@@ -544,21 +544,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     el.innerHTML = visible
       .map((s) => stayCardHtml(s, activeStayId, stageDate, bookingDates, destCoords))
       .join("");
-    el.querySelectorAll<HTMLElement>(".stay-card").forEach((card) => {
-      const sid = card.getAttribute("data-stay")!;
-      const stay = allStays.find((s) => s.id === sid);
-      if (!stay) return;
-      const activate = (e: Event) => {
-        const t = e.target as HTMLElement;
-        if (t.closest("a")) return;
-        e.preventDefault();
-        focusStay(stay);
-      };
-      card.addEventListener("click", activate);
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") activate(e);
-      });
-    });
   }
 
   // Stays + photo render without waiting for MapLibre (~408KB).
