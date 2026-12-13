@@ -47,6 +47,10 @@ export interface Stay {
   booking_url?: string;
   osm_url?: string;
   last_checked: string;
+  /** Verified source URL(s) for price/hours/beds/notes enrichment (`; `-separated). */
+  details_source?: string;
+  /** ISO date (YYYY-MM-DD) when enrichment details were gathered. */
+  details_gathered_at?: string;
 }
 
 export type StayFilter = "all" | "pilgrim" | "hostel" | "bnb_hotel" | "campsite";

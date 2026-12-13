@@ -31,6 +31,8 @@ export const SHEET_COLUMNS = [
   "booking_status",
   "verification_status",
   "check_notes",
+  "details_source",
+  "details_gathered_at",
 ];
 
 export const AUDIT_COLUMNS = [
@@ -40,6 +42,8 @@ export const AUDIT_COLUMNS = [
   "booking_status",
   "verification_status",
   "check_notes",
+  "details_source",
+  "details_gathered_at",
 ];
 
 /** Human-readable sheet labels for stay provenance (never rendered on public cards). */
@@ -280,7 +284,11 @@ export function loadAccommodationsDoc(root) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-/** Fields kept only in the editor/sheet copy — omitted from public runtime JSON. */
+/**
+ * Fields kept only in the editor/sheet copy — omitted from public runtime JSON.
+ * Intentionally NOT stripped: details_source / details_gathered_at (provenance
+ * kept on public + per-stage stay payloads for enrichment transparency).
+ */
 export const PUBLIC_STRIP_FIELDS = [
   "website_status",
   "booking_status",
@@ -558,6 +566,8 @@ export function sheetRowFromStay(stay, stages) {
     booking_status: inferBookingStatus(stay),
     verification_status: inferVerificationStatus(stay),
     check_notes: defaultCheckNotes(stay),
+    details_source: stay.details_source || "",
+    details_gathered_at: stay.details_gathered_at || "",
   };
 }
 
@@ -671,6 +681,8 @@ export function applySheetRowToStay(row, existing) {
     verification_status:
       String(row.verification_status ?? "").trim() || inferVerificationStatus({}),
     check_notes: String(row.check_notes ?? "").trim(),
+    details_source: String(row.details_source ?? "").trim(),
+    details_gathered_at: String(row.details_gathered_at ?? "").trim(),
   };
 
   // Ensure preserved contact fields exist as strings for new rows
