@@ -217,6 +217,12 @@ function renderRouteBreadcrumb(): void {
   });
 }
 
+/** Restore stride-decimated overview geometries after a focused-stage swap. */
+function restoreOverviewGeometries(): void {
+  if (!map || !mapApp || !overviewFc) return;
+  mapApp.setRouteOverviewData(map, overviewFc);
+}
+
 /** Instant in-memory region filter — no network, no map teardown. */
 function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; animate?: boolean } = {}): void {
   const { updateUrl = true, animate = true } = opts;
@@ -234,6 +240,12 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
   renderList();
 
   if (!map || !mapApp) return;
+
+  // Drop per-stage slope + restore overview coords so we never leave a detailed
+  // stage track under a region/overview paint pass.
+  mapApp.removeSlopeRoute(map);
+  if (slopeLegend) slopeLegend.hidden = true;
+  restoreOverviewGeometries();
 
   if (regionId) {
     const region = REGIONS.find((r) => r.id === regionId)!;
@@ -393,6 +405,11 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   const feature = await loadStageFeature(stage);
 
   if (feature) {
+    // Align overview line/halo with the detailed stage track BEFORE slope paint
+    // so navy + grade colours stay concentric (overview is stride-decimated).
+    if (overviewFc) {
+      mapApp.setRouteOverviewData(map, overviewFc, activeId, feature);
+    }
     mapApp.fitToFeature(map, feature, 64, true);
     // Colour the focused stage by grade whenever elevs exist (Editorial or Alpine).
     if (mapApp.featureHasElevations(feature)) {
@@ -404,6 +421,11 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     }
     await showElevation(stage, feature);
   } else {
+    restoreOverviewGeometries();
+    if (!alpineMode) {
+      mapApp.removeSlopeRoute(map);
+      if (slopeLegend) slopeLegend.hidden = true;
+    }
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     clearElevationDock();
   }
@@ -674,17 +696,33 @@ async function reapplyLayers(): Promise<void> {
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
   if (alpineMode) {
-    const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
-    if (full) await mapApp.addSlopeRoute(map, full);
     const { enableTerrain } = await import("../lib/terrain");
     enableTerrain(map);
     slopeLegend!.hidden = false;
+    // Prefer the focused stage's detailed track (aligned with overview swap).
+    // Otherwise full-route slope diverges from stride-decimated overview — hide it.
+    const focused = activeId ? stages.find((s) => String(s.id) === activeId) : null;
+    const feat = focused ? await loadStageFeature(focused) : null;
+    if (feat && mapApp.featureHasElevations(feat)) {
+      mapApp.setRouteOverviewData(map, fc, activeId, feat);
+      await mapApp.addSlopeRoute(map, feat);
+    } else {
+      const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
+      if (full) await mapApp.addSlopeRoute(map, full);
+      mapApp.concealOverviewRoute(map);
+    }
   } else if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
     const feat = focused ? await loadStageFeature(focused) : null;
-    if (feat && mapApp.featureHasElevations(feat)) {
-      await mapApp.addSlopeRoute(map, feat);
-      slopeLegend!.hidden = false;
+    if (feat) {
+      mapApp.setRouteOverviewData(map, fc, activeId, feat);
+      if (mapApp.featureHasElevations(feat)) {
+        await mapApp.addSlopeRoute(map, feat);
+        slopeLegend!.hidden = false;
+      } else {
+        mapApp.removeSlopeRoute(map);
+        slopeLegend!.hidden = true;
+      }
     } else {
       mapApp.removeSlopeRoute(map);
       slopeLegend!.hidden = true;
@@ -697,6 +735,8 @@ async function reapplyLayers(): Promise<void> {
   else if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
     if (region) mapApp.highlightRegionStages(map, region.stageIds);
+  } else if (!alpineMode) {
+    mapApp.highlightStageLine(map, null);
   }
   if (staysVisible) await renderStayMarkers();
 }

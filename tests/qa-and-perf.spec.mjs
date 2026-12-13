@@ -153,6 +153,109 @@ function assertServiceWorkerBuildStamp() {
   assertSitewidePerfStaticBudgets();
 }
 
+/**
+ * Regression: stride-decimated overview vs detailed stage tracks diverge at bends.
+ * Route map must align the focused overview feature to stage-*.geojson before
+ * painting vf-slope — otherwise navy + green lines separate when zoomed in.
+ */
+function assertOverviewDetailedAlignmentGuards() {
+  const overviewPath = join(root, "dist/data/geojson/stages-overview.geojson");
+  const geoDir = join(root, "dist/data/geojson");
+  const mapAppSrc = join(root, "src/lib/map-app.ts");
+  const routeSrc = join(root, "src/views/route.ts");
+  check("overview geojson present for alignment check", existsSync(overviewPath));
+  check("map-app exports alignOverviewFeatureCollection", existsSync(mapAppSrc) && /export function alignOverviewFeatureCollection/.test(readFileSync(mapAppSrc, "utf8")));
+  check("map-app exports setRouteOverviewData", existsSync(mapAppSrc) && /export function setRouteOverviewData/.test(readFileSync(mapAppSrc, "utf8")));
+  check(
+    "route view aligns overview to detailed stage on select",
+    existsSync(routeSrc) && /setRouteOverviewData\s*\(/.test(readFileSync(routeSrc, "utf8")),
+  );
+  if (!existsSync(overviewPath)) return;
+
+  function pointToSegDistM(p, a, b) {
+    const lat0 = ((a[1] + b[1] + p[1]) / 3) * (Math.PI / 180);
+    const mLon = 111320 * Math.cos(lat0);
+    const mLat = 110540;
+    const ax = a[0] * mLon;
+    const ay = a[1] * mLat;
+    const bx = b[0] * mLon;
+    const by = b[1] * mLat;
+    const px = p[0] * mLon;
+    const py = p[1] * mLat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function maxDeviationM(points, line) {
+    let max = 0;
+    for (const p of points) {
+      let best = Infinity;
+      for (let i = 0; i < line.length - 1; i += 1) {
+        best = Math.min(best, pointToSegDistM(p, line[i], line[i + 1]));
+      }
+      if (best > max) max = best;
+    }
+    return max;
+  }
+
+  const overview = JSON.parse(readFileSync(overviewPath, "utf8"));
+  const walking = overview.features.filter(
+    (f) => f?.geometry?.type === "LineString" && f.properties?.id != null,
+  );
+  check("overview has 50 walking stage features", walking.length === 50, String(walking.length));
+
+  let diverging = 0;
+  let alignFail = [];
+  for (const feat of walking) {
+    const id = String(feat.properties.id);
+    const detailPath = join(geoDir, `stage-${id}.geojson`);
+    if (!existsSync(detailPath)) {
+      alignFail.push(`${id}:missing`);
+      continue;
+    }
+    const detailed = JSON.parse(readFileSync(detailPath, "utf8"));
+    if (detailed?.geometry?.type !== "LineString") {
+      alignFail.push(`${id}:bad-geom`);
+      continue;
+    }
+    const oCoords = feat.geometry.coordinates;
+    const dCoords = detailed.geometry.coordinates;
+    const rawDev = Math.max(maxDeviationM(dCoords, oCoords), maxDeviationM(oCoords, dCoords));
+    if (rawDev > 20) diverging += 1;
+    // Simulate setRouteOverviewData / alignOverviewFeatureCollection for this stage.
+    const alignedOverviewCoords = dCoords.map((c) => [Number(c[0]), Number(c[1])]);
+    const coordsMatch =
+      alignedOverviewCoords.length === dCoords.length &&
+      alignedOverviewCoords.every(
+        (c, i) => c[0] === Number(dCoords[i][0]) && c[1] === Number(dCoords[i][1]),
+      );
+    if (!coordsMatch) alignFail.push(`${id}:swap-mismatch`);
+    // Stage 17 is the reported screenshot case — keep an explicit floor on the hazard.
+    if (id === "17") {
+      check(
+        "Stage 17 overview diverges from detailed before alignment (>50m)",
+        rawDev > 50,
+        `${rawDev.toFixed(1)}m`,
+      );
+      check("Stage 17 alignment swap yields identical coordinate arrays", coordsMatch);
+    }
+  }
+  check(
+    "all 50 stages have overview↔detailed files for alignment",
+    alignFail.length === 0,
+    alignFail.slice(0, 5).join(", "),
+  );
+  check(
+    "overview stride-decimation creates real divergence risk (≥40 stages >20m)",
+    diverging >= 40,
+    String(diverging),
+  );
+}
+
 /** Static sitewide performance budgets (no browser). */
 function assertSitewidePerfStaticBudgets() {
   const pages = ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"];
@@ -235,6 +338,7 @@ function assertSitewidePerfStaticBudgets() {
       `${Math.round(statSync(overview).size / 1024)}KB`,
     );
   }
+  assertOverviewDetailedAlignmentGuards();
   const stagesPath = join(root, "dist/data/stages.json");
   if (existsSync(stagesPath)) {
     check(

@@ -300,6 +300,14 @@ export async function addRouteLayers(
       layout: { "line-join": "round", "line-cap": "round" },
     });
   }
+  // Fresh overview load is never stage-aligned (clears prior select swap hooks).
+  const host =
+    map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
+    map.getContainer();
+  if (host instanceof HTMLElement) {
+    delete host.dataset.overviewAligned;
+    delete host.dataset.overviewAlignedPts;
+  }
   return data;
 }
 
@@ -586,6 +594,84 @@ export function mapHasLayer(map: MapLibreMap, id: string): boolean {
   }
 }
 
+/**
+ * Pure helper: replace one overview stage LineString with higher-detail coords
+ * (or return overview unchanged). Overview tracks are stride-decimated and can
+ * diverge from `stage-*.geojson` by tens/hundreds of metres at bends.
+ */
+export function alignOverviewFeatureCollection(
+  overview: GeoJSON.FeatureCollection,
+  replaceId: string | null = null,
+  detailed: GeoJSON.Feature | null = null,
+): GeoJSON.FeatureCollection {
+  if (
+    !replaceId ||
+    !detailed ||
+    detailed.geometry.type !== "LineString" ||
+    !Array.isArray(detailed.geometry.coordinates) ||
+    detailed.geometry.coordinates.length < 2
+  ) {
+    return overview;
+  }
+  const coords = detailed.geometry.coordinates.map(
+    (c) => [Number(c[0]), Number(c[1])] as [number, number],
+  );
+  return {
+    type: "FeatureCollection",
+    features: overview.features.map((f) => {
+      if (String(f.properties?.id ?? "") !== replaceId) return f;
+      return {
+        ...f,
+        geometry: { type: "LineString" as const, coordinates: coords },
+      };
+    }),
+  };
+}
+
+/**
+ * Push an aligned (or restored) overview FeatureCollection into `vf-route`
+ * so halo/line stay concentric with `vf-slope` for the focused stage.
+ */
+export function setRouteOverviewData(
+  map: MapLibreMap,
+  overview: GeoJSON.FeatureCollection,
+  replaceId: string | null = null,
+  detailed: GeoJSON.Feature | null = null,
+): void {
+  const src = map.getSource("vf-route") as GeoJSONSource | undefined;
+  if (!src) return;
+  const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
+  src.setData(aligned);
+  const host =
+    map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
+    map.getContainer();
+  if (host instanceof HTMLElement) {
+    if (replaceId && detailed?.geometry?.type === "LineString") {
+      host.dataset.overviewAligned = replaceId;
+      const feat = aligned.features.find((f) => String(f.properties?.id ?? "") === replaceId);
+      const n =
+        feat?.geometry?.type === "LineString" ? feat.geometry.coordinates.length : 0;
+      host.dataset.overviewAlignedPts = String(n);
+    } else {
+      delete host.dataset.overviewAligned;
+      delete host.dataset.overviewAlignedPts;
+    }
+  }
+}
+
+/** Hide overview halo+line (Alpine full-route slope uses a different geometry). */
+export function concealOverviewRoute(map: MapLibreMap): void {
+  if (!mapHasLayer(map, "vf-route-line")) return;
+  try {
+    map.setPaintProperty("vf-route-line", "line-opacity", 0);
+    if (mapHasLayer(map, "vf-route-halo")) {
+      map.setPaintProperty("vf-route-halo", "line-opacity", 0);
+    }
+  } catch {
+    /* style mid-switch or map removed */
+  }
+}
+
 export function highlightStageLine(map: MapLibreMap, stageId: string | null): void {
   if (!mapHasLayer(map, "vf-route-line")) return;
   try {
@@ -607,6 +693,16 @@ export function highlightStageLine(map: MapLibreMap, stageId: string | null): vo
       5.5,
       2.2,
     ]);
+    // Dim halo for non-focused stages so simplified chords don't read as a
+    // second track beside the detailed slope/line of the selection.
+    if (mapHasLayer(map, "vf-route-halo")) {
+      map.setPaintProperty("vf-route-halo", "line-opacity", [
+        "case",
+        ["==", ["get", "id"], stageId],
+        0.55,
+        0.12,
+      ]);
+    }
   } catch {
     /* style mid-switch or map removed */
   }
