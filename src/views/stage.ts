@@ -702,8 +702,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
     function clearConnector(): void {
       if (!map) return;
-      if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
-      if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+      try {
+        if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
+        if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+      } catch {
+        /* map torn down */
+      }
       document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
     }
 
