@@ -11,12 +11,18 @@
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 1.5rem;
+  gap: 1rem 1.25rem;
   align-items: center;
   max-width: var(--max);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "intro"
+    "actions"
+    "map";
 }
 
-.home-hero__copy {
+.home-hero__intro {
+  grid-area: intro;
   max-width: 42rem;
 }
 
@@ -36,10 +42,11 @@
   color: var(--hero-muted);
   font-size: clamp(1.05rem, 2.2vw, 1.2rem);
   max-width: 34rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0;
 }
 
 .hero-actions {
+  grid-area: actions;
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
@@ -53,11 +60,15 @@
 }
 
 .home-hero__map {
-  display: block;
+  grid-area: map;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
   justify-self: center;
-  width: min(100%, 20rem);
-  line-height: 0;
+  width: min(100%, 18rem);
   text-decoration: none;
+  color: inherit;
   border-radius: 2px;
   outline-offset: 3px;
   transition: transform 220ms ease, filter 220ms ease;
@@ -67,8 +78,18 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 640 / 720;
+  aspect-ratio: 520 / 680;
   filter: contrast(1.08) brightness(1.05);
+}
+
+.home-hero__map-caption {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font: 700 0.68rem/1.35 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
 }
 
 .home-hero__map:hover,
@@ -77,25 +98,82 @@
   filter: brightness(1.08);
 }
 
-@media (min-width: 900px) {
+/* Narrow + tablet: map sits right of the stacked button column.
+   Chosen over stacking at 360px — cropped SVG labels stay legible ~140px wide. */
+@media (max-width: 899px) {
   .home-hero__layout {
-    grid-template-columns: minmax(0, 1.05fr) minmax(16rem, 0.95fr);
-    gap: clamp(1.25rem, 3.5vw, 2.5rem);
+    grid-template-columns: minmax(0, 1.15fr) minmax(7.75rem, 40%);
+    grid-template-areas:
+      "intro intro"
+      "actions map";
+    align-items: center;
+    column-gap: 0.7rem;
+    row-gap: 0.65rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+    text-align: center;
+    white-space: normal;
   }
 
   .home-hero__map {
-    width: min(100%, 26rem);
+    width: 100%;
+    max-width: 16rem;
     justify-self: end;
+    align-self: center;
+    justify-content: center;
+  }
+
+  .home-hero__map img {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 520 / 680;
+  }
+
+  .home-hero__map-caption {
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+  }
+}
+
+@media (min-width: 900px) {
+  .home-hero__layout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(17rem, 0.9fr);
+    grid-template-areas:
+      "intro map"
+      "actions map";
+    gap: clamp(0.85rem, 2.5vw, 1.5rem) clamp(1.25rem, 3.5vw, 2.5rem);
+    align-items: center;
+  }
+
+  .home-hero .lede {
+    margin-bottom: 0.35rem;
+  }
+
+  .home-hero__map {
+    width: min(100%, 28rem);
+    justify-self: end;
+    align-self: center;
+  }
+
+  .home-hero__map-caption {
+    font-size: 0.72rem;
   }
 }
 
 @media (max-width: 639px) {
   .home-hero {
     padding: 1.1rem 0 0.85rem;
-  }
-
-  .home-hero__layout {
-    gap: 0.55rem;
   }
 
   .home-hero .eyebrow {
@@ -111,21 +189,11 @@
 
   .home-hero .lede {
     font-size: 0.98rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .hero-actions {
-    gap: 0.45rem;
   }
 
   .hero-actions .btn {
-    padding: 0.55rem 0.85rem;
-    font-size: 0.88rem;
-  }
-
-  .home-hero__map {
-    width: min(58%, 11.25rem);
-    margin-top: 0;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.82rem;
   }
 }
 
@@ -145,8 +213,87 @@
   margin-bottom: 0;
 }
 
-/* Soft separation after the letter before stats / pilgrimage info. */
-.letter--featured + .stats {
+.home-locator {
+  margin: clamp(1.75rem, 4vw, 2.5rem) 0 0;
+  padding: clamp(1.5rem, 3.5vw, 2.25rem) 0;
+  background:
+    radial-gradient(ellipse 70% 50% at 80% 0%, rgba(199, 173, 115, 0.14), transparent 55%),
+    linear-gradient(180deg, #f7f1e6 0%, #efe6d8 100%);
+  border-block: 1px solid rgba(199, 173, 115, 0.35);
+}
+
+.home-locator__inner {
+  display: grid;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+}
+
+.home-locator__map {
+  display: block;
+  width: min(100%, 22rem);
+  line-height: 0;
+  text-decoration: none;
+  border-radius: 2px;
+  outline-offset: 3px;
+  transition: transform 220ms ease, filter 220ms ease;
+}
+
+.home-locator__map img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 720 / 780;
+  background: #f4ebe0;
+}
+
+.home-locator__map:hover,
+.home-locator__map:focus-visible {
+  transform: translateY(-2px);
+  filter: brightness(1.03);
+}
+
+.home-locator__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  max-width: 34rem;
+}
+
+.home-locator__caption {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.6vw, 1.25rem);
+  line-height: 1.4;
+  color: var(--color-primary);
+}
+
+.home-locator__cta {
+  flex: 0 0 auto;
+}
+
+@media (min-width: 900px) {
+  .home-locator__inner {
+    grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
+    justify-items: start;
+    text-align: left;
+    column-gap: clamp(1.5rem, 4vw, 2.75rem);
+  }
+
+  .home-locator__map {
+    width: min(100%, 22rem);
+    justify-self: start;
+  }
+
+  .home-locator__copy {
+    align-items: flex-start;
+  }
+}
+
+/* Soft separation after the locator before stats / pilgrimage info. */
+.home-locator + .stats {
   margin-top: clamp(2rem, 4vw, 2.75rem);
   padding-top: clamp(1.1rem, 2.5vw, 1.5rem);
   border-top: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border, #c9c2b4));
