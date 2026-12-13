@@ -270,7 +270,11 @@ function assertStageMarkerZoomScaleGuards() {
   check("stage-marker-scale exports stageMarkerScaleForZoom", /export function stageMarkerScaleForZoom/.test(scaleBody));
   check("stage-marker-scale exports stageMarkerShowsLabel", /export function stageMarkerShowsLabel/.test(scaleBody));
   check("ProgressiveMarkers applies --vf-marker-scale", /--vf-marker-scale/.test(mapAppBody) && /applyZoomStyle/.test(mapAppBody));
-  check("map.css scales .vf-marker with --vf-marker-scale", /--vf-marker-scale/.test(cssBody) && /transform:\s*scale\(var\(--vf-marker-scale\)\)/.test(cssBody));
+  check(
+    "map.css scales marker btn with --vf-marker-scale",
+    /--vf-marker-scale/.test(cssBody) &&
+      /\.vf-marker__btn[\s\S]*?transform:\s*scale\(var\(--vf-marker-scale\)\)/.test(cssBody),
+  );
   check("route view wires setActiveStageId", /setActiveStageId/.test(routeBody));
 }
 

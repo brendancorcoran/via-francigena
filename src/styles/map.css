@@ -1116,7 +1116,8 @@ body.map-expanded-lock {
 }
 
 .vf-marker {
-  /* Sit above stay pins so stage numbers stay readable/tappable in clusters. */
+  /* Sit above stay pins so stage numbers stay readable/tappable in clusters.
+     MapLibre sets transform on this root — do not override it. */
   position: relative;
   z-index: 3;
   width: 56px;
@@ -1126,11 +1127,8 @@ body.map-expanded-lock {
   padding: 0;
   border: 0;
   background: transparent;
-  /* Zoom-driven size (ProgressiveMarkers sets --vf-marker-scale). Transform-only. */
+  /* Zoom-driven size (ProgressiveMarkers sets --vf-marker-scale). */
   --vf-marker-scale: 1;
-  transform: scale(var(--vf-marker-scale));
-  transform-origin: center center;
-  will-change: transform;
 }
 
 .vf-marker__btn {
@@ -1143,6 +1141,10 @@ body.map-expanded-lock {
   border: 0;
   background: transparent;
   appearance: none;
+  /* Scale the pin UI without fighting MapLibre's marker translate. */
+  transform: scale(var(--vf-marker-scale));
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .vf-marker__pin {
@@ -1209,6 +1211,8 @@ body.map-expanded-lock {
   cursor: pointer;
   appearance: none;
   pointer-events: auto;
+  transform: scale(var(--vf-marker-scale));
+  transform-origin: top right;
 }
 
 .vf-marker__stay-badge[hidden] {
