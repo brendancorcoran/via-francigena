@@ -474,8 +474,9 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
 function clearStayMarkers(): void {
   stayMarkers.forEach((m) => m.remove());
   stayMarkers = [];
-  stayPopup?.remove();
-  stayPopup = null;
+  // Keep stayPopup. Deferred renderStayMarkers() after focusStayDeepLink used to
+  // open the ?stay= popup and then clearStayMarkers() would detach it ~1s later
+  // (idle callback / timeout), so "View details" vanished before the click.
   // Leave stagePopup alone — toggling stays should not dismiss the focused stage popup.
 }
 
@@ -579,6 +580,8 @@ async function setAccommodationsVisible(visible: boolean): Promise<void> {
   staysToggleBtn?.setAttribute("aria-pressed", visible ? "true" : "false");
   if (!visible) {
     clearStayMarkers();
+    stayPopup?.remove();
+    stayPopup = null;
     activeStayId = null;
     return;
   }

@@ -1281,6 +1281,10 @@ async function runStayPopupNavAudit(browser) {
       });
       await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
       await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
+      // Deferred renderStayMarkers used to detach this popup ~1s after ?stay= focus.
+      await page.waitForTimeout(1200);
+      const stillOpen = await page.locator(".maplibregl-popup a.stay-jump-card").count();
+      check(`${name}: ${stayId} popup survives marker repaint`, stillOpen > 0);
       const href = await page.locator(".maplibregl-popup a.stay-jump-card").getAttribute("href");
       check(
         `${name}: ${stayId} popup View details href`,
