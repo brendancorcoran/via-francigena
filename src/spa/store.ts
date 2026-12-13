@@ -116,6 +116,16 @@ export async function loadStageFeature(
   return p;
 }
 
+/**
+ * Per-stage stay sheets exist for walking days (numeric ids) and Arrival (A).
+ * Other rest-day letter ids (B–J) have no stage-<id>.json — never fetch them.
+ */
+export function stageMayHaveStaySheet(stageId: string): boolean {
+  const id = String(stageId);
+  if (/^\d+$/.test(id)) return true;
+  return id.toUpperCase() === "A";
+}
+
 export async function loadStageStays(
   stageId: string,
   signal?: AbortSignal,
@@ -126,6 +136,12 @@ export async function loadStageStays(
 
   const existing = stageStaysPromises.get(id);
   if (existing) return existing;
+
+  // Skip network for rest days without a dedicated sheet (avoids same-origin 404s).
+  if (!stageMayHaveStaySheet(id)) {
+    stageStaysCache.set(id, []);
+    return [];
+  }
 
   const early = earlyStaysPromise(id);
   const p = (early

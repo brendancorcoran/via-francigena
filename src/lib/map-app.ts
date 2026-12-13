@@ -100,6 +100,12 @@ export function createMap(
   });
   trackMap(map);
   forceCollapsedAttribution(map);
+  // Test/debug hook: SPA regression inspects pitch, layers, and terrain.
+  (map.getContainer() as HTMLElement & { __vfMap?: MapLibreMap }).__vfMap = map;
+  map.once("remove", () => {
+    const el = map.getContainer() as HTMLElement & { __vfMap?: MapLibreMap };
+    if (el.__vfMap === map) delete el.__vfMap;
+  });
   return map;
 }
 
@@ -175,15 +181,56 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   };
 }
 
-export function setBasemap(map: MapLibreMap, basemap: BasemapId): void {
+/**
+ * Resolve when the current style is usable for overlays (initial map boot).
+ * Prefer this after `createMap` — the style is already loading from the
+ * constructor, so `isStyleLoaded()` / `once("style.load")` is correct.
+ */
+export function whenStyleReady(map: MapLibreMap): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    if (map.isStyleLoaded()) {
+      finish();
+      return;
+    }
+    map.once("style.load", finish);
+    // Style may have completed between the check and the listener attach.
+    if (map.isStyleLoaded()) {
+      map.off("style.load", finish);
+      finish();
+    }
+  });
+}
+
+/**
+ * Swap basemap and restore camera once the new style is ready.
+ *
+ * Critical: attach `style.load` BEFORE `setStyle`. Object styles (editorial /
+ * alpine) can emit `style.load` synchronously during `setStyle`, so a listener
+ * registered afterwards never runs and overlays/terrain never come back.
+ * `diff: false` forces a full style swap so `style.load` is reliable.
+ */
+export async function setBasemap(map: MapLibreMap, basemap: BasemapId): Promise<void> {
   const center = map.getCenter();
   const zoom = map.getZoom();
   const bearing = map.getBearing();
   const pitch = map.getPitch();
-  map.setStyle(styleFor(basemap));
-  map.once("style.load", () => {
-    map.jumpTo({ center, zoom, bearing, pitch });
+  await new Promise<void>((resolve, reject) => {
+    const onLoad = () => resolve();
+    map.once("style.load", onLoad);
+    try {
+      map.setStyle(styleFor(basemap), { diff: false });
+    } catch (err) {
+      map.off("style.load", onLoad);
+      reject(err);
+    }
   });
+  map.jumpTo({ center, zoom, bearing, pitch });
 }
 
 export async function addRouteLayers(

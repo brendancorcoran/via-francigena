@@ -258,7 +258,7 @@ async function runDesktop(browser) {
   check("Stays toggle present", await page.locator("#toggle-stays").isVisible());
   check("2D tools toggle present", await page.locator("#route-map-tools-toggle").isVisible());
 
-  // 2D/3D panel
+  // 2D/3D panel — assert real map state, not only aria-pressed
   await page.click("#route-map-tools-toggle");
   await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
   check("2D button in panel", await page.locator("#basemap-editorial").isVisible());
@@ -269,11 +269,83 @@ async function runDesktop(browser) {
       (await page.locator("#slope-legend").textContent())?.includes("moderate") &&
       (await page.locator("#slope-legend").textContent())?.includes("steep"),
   );
+  await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+  await page
+    .waitForFunction(
+      () => {
+        const map = document.querySelector("#map")?.__vfMap;
+        return Boolean(map?.getLayer?.("vf-route-line"));
+      },
+      { timeout: SELECTOR_MS },
+    )
+    .catch(() => null);
+
   await page.click("#basemap-alpine");
-  await page.waitForTimeout(400);
-  check("3D pressed", (await page.locator("#basemap-alpine").getAttribute("aria-pressed")) === "true");
+  const alpineOk = await page
+    .waitForFunction(
+      () => {
+        const map = document.querySelector("#map")?.__vfMap;
+        if (!map) return false;
+        const pitch = map.getPitch?.() ?? 0;
+        const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
+        const hasTerrain = Boolean(map.getTerrain?.());
+        const hasDem = Boolean(map.getSource?.("terrarium"));
+        const hasHillshade = Boolean(map.getLayer?.("hillshade"));
+        const pressed =
+          document.querySelector("#basemap-alpine")?.getAttribute("aria-pressed") === "true";
+        const legendOpen = !document.querySelector("#slope-legend")?.hidden;
+        return pressed && hasRoute && pitch > 20 && hasTerrain && hasDem && hasHillshade && legendOpen;
+      },
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  const alpineState = await page.evaluate(() => {
+    const map = document.querySelector("#map")?.__vfMap;
+    return {
+      pressed: document.querySelector("#basemap-alpine")?.getAttribute("aria-pressed"),
+      pitch: map?.getPitch?.() ?? null,
+      hasRoute: Boolean(map?.getLayer?.("vf-route-line")),
+      hasTerrain: Boolean(map?.getTerrain?.()),
+      hasDem: Boolean(map?.getSource?.("terrarium")),
+      hasHillshade: Boolean(map?.getLayer?.("hillshade")),
+      legendHidden: Boolean(document.querySelector("#slope-legend")?.hidden),
+    };
+  });
+  check("3D pressed", alpineState.pressed === "true", JSON.stringify(alpineState));
+  check(
+    "3D Terrain keeps route layers + enables DEM/pitch",
+    alpineOk,
+    JSON.stringify(alpineState),
+  );
+
   await page.click("#basemap-editorial");
-  await page.waitForTimeout(400);
+  const flatOk = await page
+    .waitForFunction(
+      () => {
+        const map = document.querySelector("#map")?.__vfMap;
+        if (!map) return false;
+        const pitch = map.getPitch?.() ?? 99;
+        const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
+        const pressed2d =
+          document.querySelector("#basemap-editorial")?.getAttribute("aria-pressed") === "true";
+        const noTerrain = !map.getTerrain?.();
+        return pressed2d && hasRoute && pitch < 1 && noTerrain;
+      },
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  const flatState = await page.evaluate(() => {
+    const map = document.querySelector("#map")?.__vfMap;
+    return {
+      pressed2d: document.querySelector("#basemap-editorial")?.getAttribute("aria-pressed"),
+      pitch: map?.getPitch?.() ?? null,
+      hasRoute: Boolean(map?.getLayer?.("vf-route-line")),
+      hasTerrain: Boolean(map?.getTerrain?.()),
+    };
+  });
+  check("2D restores flat pitch + route layers", flatOk, JSON.stringify(flatState));
   await page.click("#route-map-tools-toggle");
 
   // On map vs View stage
@@ -358,10 +430,28 @@ async function runDesktop(browser) {
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
   check("Stage 1 title", (await page.locator("#stage-title").textContent())?.includes("Aigle"));
 
-  // Rest day stage
-  await page.goto(`${BASE}/stage.html?id=B`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
-  check("Rest day B loads", (await page.locator("#stage-subtitle").textContent())?.toLowerCase().includes("rest"));
+  // Rest day stages — must render with zero same-origin 404s / console errors
+  async function assertRestDayClean(id, titleHint) {
+    const beforeFail = track.failedSameOrigin.length;
+    const beforeConsole = track.consoleErrors.length;
+    const beforePage = track.pageErrors.length;
+    await page.goto(`${BASE}/stage.html?id=${id}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(500);
+    const title = (await page.locator("#stage-title").textContent()) || "";
+    const subtitle = ((await page.locator("#stage-subtitle").textContent()) || "").toLowerCase();
+    check(`Rest day ${id} loads`, subtitle.includes("rest") || title.includes(titleHint), title);
+    const heroHidden = await page.locator("#stage-photo").isHidden().catch(() => true);
+    check(`Rest day ${id} skips missing hero JPEG`, heroHidden);
+    const new404s = track.failedSameOrigin.slice(beforeFail);
+    const newConsole = track.consoleErrors.slice(beforeConsole);
+    const newPage = track.pageErrors.slice(beforePage);
+    check(`Rest day ${id}: 0 same-origin 404s`, new404s.length === 0, new404s.slice(0, 5).join(" | "));
+    check(`Rest day ${id}: 0 console errors`, newConsole.length === 0, newConsole.slice(0, 3).join(" | "));
+    check(`Rest day ${id}: 0 page errors`, newPage.length === 0, newPage.slice(0, 3).join(" | "));
+  }
+  await assertRestDayClean("A", "Aigle");
+  await assertRestDayClean("B", "Aosta");
 
   // Planner
   await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });

@@ -186,8 +186,14 @@ function renderPager(stages: Stage[], stage: Stage): void {
 function renderStageHeroImmediate(stage: Stage): void {
   const wrap = document.querySelector<HTMLElement>("#stage-photo");
   if (!wrap) return;
-  const id = String(stage.id);
-  const imgId = /^\d+$/.test(id) ? String(Number(id)).padStart(2, "0") : id;
+  // Rest days have no dedicated stage-<id>.jpg — skip the <img> to avoid 404s.
+  if (stage.rest || !/^\d+$/.test(String(stage.id))) {
+    wrap.hidden = true;
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML = "";
+    return;
+  }
+  const imgId = String(Number(stage.id)).padStart(2, "0");
   const src = `./images/stages/stage-${imgId}.jpg`;
   const label = stage.end || stage.start || stage.title;
   wrap.hidden = false;
