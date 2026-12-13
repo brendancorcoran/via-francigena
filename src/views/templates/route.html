@@ -6,7 +6,7 @@
         <div id="route-breadcrumb"></div>
         <p class="eyebrow">Aigle to Rome · 2027</p>
         <h1 id="route-splash-title">The Route — Aigle to Rome</h1>
-        <p class="splash-sub" id="route-splash-sub">Fifty walking stages and ten rest days across eight chapters of the road.</p>
+        <p class="splash-sub" id="route-splash-sub">Fifty walking stages and ten rest days across eight regions.</p>
       </div>
     </section>
     <main id="main" class="map-shell">
@@ -83,7 +83,10 @@
                 <span class="filters-toggle__badge" id="filters-badge" hidden>0</span>
               </button>
             </div>
-            <div class="region-pills" id="region-pills" aria-label="Jump to region"></div>
+            <div class="region-pills-wrap">
+              <p class="region-pills-label" id="region-pills-label">Regions</p>
+              <div class="region-pills" id="region-pills" role="group" aria-labelledby="region-pills-label"></div>
+            </div>
             <form class="filters" id="filters" role="search">
               <label class="sr-only" for="filter-q">Search stages</label>
               <input id="filter-q" type="search" placeholder="Search stages…" autocomplete="off" />

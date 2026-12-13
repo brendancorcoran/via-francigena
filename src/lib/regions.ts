@@ -3,7 +3,11 @@ import type { Stage } from "./types";
 export interface RegionChapter {
   id: string;
   name: string;
+  /** Compact label for sticky group headers (may omit destination suffixes). */
+  groupLabel: string;
   short: string;
+  /** Muted editorial accent for pills + sticky headers (hex). */
+  accent: string;
   /** Inclusive stage id list (walking + rest day letter ids). */
   stageIds: string[];
   blurb: string;
@@ -11,12 +15,14 @@ export interface RegionChapter {
   zoom: number;
 }
 
-/** Eight Via Francigena chapters aligned to the OSM country/region relations. */
+/** Eight Via Francigena regions aligned to the OSM country/region relations. */
 export const REGIONS: RegionChapter[] = [
   {
     id: "switzerland",
     name: "Switzerland",
+    groupLabel: "Switzerland",
     short: "CH",
+    accent: "#5c6b7a",
     stageIds: ["A", "1", "2", "3", "4", "5"],
     blurb: "From Aigle through the Rhône valley to the Great St Bernard Pass.",
     center: [7.05, 46.05],
@@ -25,7 +31,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "aosta",
     name: "Aosta Valley",
+    groupLabel: "Aosta Valley",
     short: "Aosta",
+    accent: "#3d6b55",
     stageIds: ["6", "7", "B", "8", "9", "10"],
     blurb: "Descend into Italy and walk the Valle d’Aosta to Pont-Saint-Martin.",
     center: [7.45, 45.75],
@@ -34,7 +42,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "piedmont",
     name: "Piedmont",
+    groupLabel: "Piedmont",
     short: "Piedmont",
+    accent: "#9a7b4a",
     stageIds: ["11", "12", "C", "13", "14", "15"],
     blurb: "Ivrea, the rice plains, and the approach toward the Po.",
     center: [8.05, 45.4],
@@ -43,7 +53,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "lombardy",
     name: "Lombardy",
+    groupLabel: "Lombardy",
     short: "Lombardy",
+    accent: "#6b7f68",
     stageIds: ["16", "17", "18", "D", "19", "20"],
     blurb: "Mortara to Pavia and the Lombard lowlands beside the Po.",
     center: [9.0, 45.2],
@@ -52,7 +64,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "emilia",
     name: "Emilia-Romagna",
+    groupLabel: "Emilia-Romagna",
     short: "Emilia",
+    accent: "#a66a52",
     stageIds: ["21", "22", "23", "E", "24", "25", "26"],
     blurb: "Piacenza to the Cisa Pass — the climb toward Tuscany.",
     center: [10.0, 44.75],
@@ -61,7 +75,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "liguria",
     name: "Liguria",
+    groupLabel: "Liguria",
     short: "Liguria",
+    accent: "#4a6f8a",
     stageIds: ["27", "F", "28", "29", "30"],
     blurb: "Pontremoli, Aulla and Sarzana — the Lunigiana corridor.",
     center: [9.95, 44.25],
@@ -70,7 +86,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "tuscany",
     name: "Tuscany",
+    groupLabel: "Tuscany",
     short: "Tuscany",
+    accent: "#6f7a45",
     stageIds: ["31", "32", "G", "33", "34", "35", "36", "37", "38", "H", "39", "40", "41", "I"],
     blurb: "Lucca, San Gimignano, Siena and the Val d’Orcia to Radicofani.",
     center: [11.2, 43.4],
@@ -79,7 +97,9 @@ export const REGIONS: RegionChapter[] = [
   {
     id: "lazio",
     name: "Lazio / Rome",
+    groupLabel: "Lazio",
     short: "Lazio",
+    accent: "#7a4555",
     stageIds: ["42", "43", "44", "45", "46", "47", "J", "48", "49", "50"],
     blurb: "From Radicofani into Lazio and the final approach to St Peter’s.",
     center: [12.2, 42.3],
@@ -90,6 +110,14 @@ export const REGIONS: RegionChapter[] = [
 export function regionForStage(stage: Stage): RegionChapter {
   const id = String(stage.id);
   return REGIONS.find((r) => r.stageIds.includes(id)) || REGIONS[0];
+}
+
+/** Compact stage/km summary for region group headers. */
+export function regionGroupSummary(regionStages: Stage[]): string {
+  const walking = regionStages.filter((s) => !s.rest);
+  const km = walking.reduce((sum, s) => sum + (Number.isFinite(s.distance) ? s.distance : 0), 0);
+  const stageWord = walking.length === 1 ? "stage" : "stages";
+  return `${walking.length} ${stageWord} · ${Math.round(km)} km`;
 }
 
 export function stagesInRegion(stages: Stage[], regionId: string): Stage[] {

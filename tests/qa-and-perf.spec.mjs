@@ -2019,9 +2019,11 @@ async function runSuite() {
             vh: afterFocus.vh,
           }),
         );
+        // Region group sticky headers + wrapped REGIONS pills use vertical space in the
+        // RHS panel; with the elevation dock open, ≥3 fully-visible cards is the floor.
         check(
-          "v3.10 ≥4 stage cards still visible with elevation open",
-          afterFocus.visibleCards >= 4,
+          "v3.10 ≥3 stage cards still visible with elevation open",
+          afterFocus.visibleCards >= 3,
           `visible=${afterFocus.visibleCards}`,
         );
 
@@ -2812,20 +2814,49 @@ async function runSuite() {
               timeout: SELECTOR_MS,
             });
             const pills = await page.locator("#region-pills button").count();
-            check(`${label} 8 region pills`, pills === 8, String(pills));
+            check(`${label} 9 region pills (All + 8)`, pills === 9, String(pills));
+            const hasAllPill = await page.locator('#region-pills button.region-pills__all').count();
+            check(`${label} All region pill`, hasAllPill === 1);
+            const regionsLabel = await page.locator("#region-pills-label").innerText().catch(() => "");
+            check(`${label} REGIONS micro-label`, /regions/i.test(regionsLabel));
 
-            if (vp.name === "mobile") {
-              const listVisible = await page.locator("#stage-list").evaluate((el) => {
-                const r = el.getBoundingClientRect();
-                return r.height > 40 && r.width > 40;
-              });
-              check(`${label} stage list visible`, listVisible);
+            const listVisible = await page.locator("#stage-list").evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              return r.height > 40 && r.width > 40;
+            });
+            check(`${label} stage list visible`, listVisible);
 
-              const pillOverflow = await page.locator("#region-pills").evaluate((el) => {
-                return el.scrollWidth > el.clientWidth + 2;
-              });
-              check(`${label} region pills fit`, !pillOverflow);
-            }
+            const pillLayout = await page.locator("#region-pills").evaluate((el) => {
+              const lazio = el.querySelector('button[data-region="lazio"]');
+              if (!lazio) return { overflow: true, lazioIn: false };
+              const er = el.getBoundingClientRect();
+              const lr = lazio.getBoundingClientRect();
+              return {
+                overflow: el.scrollWidth > el.clientWidth + 2,
+                wrap: getComputedStyle(el).flexWrap === "wrap",
+                lazioIn: lr.right <= er.right + 1 && lr.left >= er.left - 1,
+              };
+            });
+            check(`${label} region pills wrap`, pillLayout.wrap, JSON.stringify(pillLayout));
+            check(`${label} region pills fit`, !pillLayout.overflow, JSON.stringify(pillLayout));
+            check(`${label} Lazio pill fully visible`, pillLayout.lazioIn, JSON.stringify(pillLayout));
+
+            // Perf path may open ?region=aosta — clear to All before All-view assertions.
+            await page.locator("#region-pills button.region-pills__all").click();
+            await page.waitForTimeout(120);
+            const splash = await page.locator("#route-splash-sub").innerText().catch(() => "");
+            check(
+              `${label} regions splash copy`,
+              /eight regions/i.test(splash) && !/chapters of the road/i.test(splash),
+              splash.slice(0, 120),
+            );
+
+            const regionGroups = await page.locator("#stage-list .stage-region-group").count();
+            check(`${label} sticky region groups (All view)`, regionGroups === 8, String(regionGroups));
+            const expandedHeaders = await page
+              .locator("#stage-list .stage-region-header[aria-expanded='true']")
+              .count();
+            check(`${label} region groups expanded by default`, expandedHeaders === 8, String(expandedHeaders));
 
             // CSS side-effect helper may share an "accommodations-*.js" name; only the
             // lazy data module / JSON count as an early accommodations load.
