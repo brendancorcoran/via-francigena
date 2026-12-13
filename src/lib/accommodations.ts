@@ -54,6 +54,8 @@ export interface Stay {
   booking_url?: string;
   osm_url?: string;
   last_checked: string;
+  /** Official star rating 1–5 when known (never shown as a raw `stars: N` note). */
+  stars?: number | null;
   /** Verified source URL(s) for price/hours/beds/notes enrichment (`; `-separated). */
   details_source?: string;
   /** ISO date (YYYY-MM-DD) when enrichment details were gathered. */
@@ -67,6 +69,8 @@ export const CATEGORY_ORDER: Record<string, number> = {
   religious: 1,
   alpine_hut: 2,
   hostel: 3,
+  agriturismo: 4,
+  apartment: 4,
   guesthouse_bnb: 4,
   hotel: 5,
   campsite: 6,
@@ -204,6 +208,34 @@ export function staysForStage(stays: Stay[], stageId: string): Stay[] {
   return stays.filter((s) => s.stage_ids.map(String).includes(id));
 }
 
+/** True when a stay can be placed on the map. */
+export function stayHasCoords<T extends Pick<Stay, "lat" | "lon">>(
+  stay: T,
+): stay is T & { lat: number; lon: number } {
+  return stay.lat != null && stay.lon != null && Number.isFinite(stay.lat) && Number.isFinite(stay.lon);
+}
+
+/**
+ * Accommodation sheet id for a stage or rest-day page.
+ * Walking days and Arrival (A) have their own `stage-<id>.json`.
+ * Rest days B–J reuse the inbound walking stage that ends in that town
+ * (e.g. Rest G Lucca → stage 32 Camaiore–Lucca) so the list and map share
+ * one set. Never fetch `stage-G.json` — those files do not exist.
+ */
+export function staySourceStageId(
+  stage: { id: string | number; rest?: boolean },
+  stages: { id: string | number; rest?: boolean }[],
+): string {
+  const id = String(stage.id);
+  if (!stage.rest) return id;
+  const idx = stages.findIndex((s) => String(s.id) === id);
+  if (idx < 0) return id;
+  for (let i = idx - 1; i >= 0; i -= 1) {
+    if (!stages[i].rest) return String(stages[i].id);
+  }
+  return id;
+}
+
 /**
  * Sort stays for a stage page.
  * Default `recommended`: pilgrim/religious ≤2 km from destination first (by dest distance),
@@ -295,7 +327,13 @@ export function filterStays(stays: Stay[], filter: StayFilter): Stay[] {
     return stays.filter((s) => s.category === "hostel" || s.category === "alpine_hut");
   }
   if (filter === "bnb_hotel") {
-    return stays.filter((s) => s.category === "guesthouse_bnb" || s.category === "hotel");
+    return stays.filter(
+      (s) =>
+        s.category === "guesthouse_bnb" ||
+        s.category === "hotel" ||
+        s.category === "agriturismo" ||
+        s.category === "apartment",
+    );
   }
   return stays.filter((s) => s.category === "campsite");
 }
@@ -316,9 +354,71 @@ export function categoryLabel(category: StayCategory): string {
       return "Hotel";
     case "campsite":
       return "Campsite";
+    case "agriturismo":
+      return "Agriturismo";
+    case "apartment":
+      return "Apartment";
     default:
       return String(category).replaceAll("_", " ");
   }
+}
+
+/** Parse `stars: 4` / `4-star` from leftover sheet notes. */
+export function extractStars(text: string | undefined | null): number | null {
+  const t = String(text ?? "");
+  if (!t.trim()) return null;
+  const kv = t.match(/\bstars?\s*[:=]\s*([1-5](?:[.,]\d)?)\b/i);
+  if (kv) {
+    const n = Number(String(kv[1]).replace(",", "."));
+    if (n >= 1 && n <= 5) return Math.round(n);
+  }
+  const words = t.match(/\b([1-5])(?:\s*[-–]\s*|\s+)?stars?\b/i);
+  if (words) {
+    const n = Number(words[1]);
+    if (n >= 1 && n <= 5) return n;
+  }
+  return null;
+}
+
+export function stayStars(stay: Pick<Stay, "stars" | "notes" | "cost_note">): number | null {
+  const n = Number(stay.stars);
+  if (Number.isFinite(n) && n >= 1 && n <= 5) return Math.round(n);
+  return extractStars(stay.notes) || extractStars(stay.cost_note);
+}
+
+export function formatStarLabel(stars: number | null | undefined): string {
+  const n = Number(stars);
+  if (!Number.isFinite(n) || n < 1 || n > 5) return "";
+  const rounded = Math.round(n);
+  return `${"★".repeat(rounded)}${"☆".repeat(5 - rounded)} ${rounded}-star`;
+}
+
+/** Strip raw `stars: N`, OSM dumps, and nullish leftovers from card notes. */
+export function sanitizeCardNotes(raw: string | undefined | null): string {
+  let t = String(raw ?? "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&nbsp;/g, " ");
+  t = t.replace(/\bstars?\s*[:=]\s*[1-5](?:[.,]\d)?\b/gi, "");
+  t = t.replace(/\bosm\s+tourism\s*=\s*\S+/gi, "");
+  t = t.replace(/\b(null|undefined|NaN)\b/gi, "");
+  t = t.replace(/\s+/g, " ").trim();
+  if (/^(high|low|medium|n\/a|na|none|nil|-|—|–|\.|:)+$/i.test(t)) return "";
+  if (/^(stars?|tourism|osm|source)\s*[:=]/i.test(t) && t.length < 40) return "";
+  return t;
+}
+
+export function sanitizeCardCost(raw: string | undefined | null): string {
+  let t = String(raw ?? "")
+    .replace(/&amp;/g, "&")
+    .replace(/^\\+"|^"+|"+$/g, "")
+    .replace(/\\"/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^(null|undefined|NaN|n\/a|none|-)$/i.test(t)) return "";
+  return t;
 }
 
 export function isPilgrimStyle(category: StayCategory): boolean {

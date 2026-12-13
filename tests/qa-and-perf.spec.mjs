@@ -34,6 +34,36 @@ async function expandRouteRegion(page, id = "switzerland") {
   await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 }
 
+async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
+  await page.waitForFunction(
+    (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
+    n,
+    { timeout },
+  );
+}
+
+/** All pill can miss Playwright hit-testing at 390px × DPR 2 after Expand all rebuilds ~60 cards. */
+async function clickAllAndWaitCollapsed(page) {
+  const collapsedFn = () =>
+    document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") === "true" &&
+    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0;
+  const allBtn = page.locator("#region-pills button.region-pills__all");
+  await allBtn.scrollIntoViewIfNeeded();
+  await allBtn.click({ force: true, timeout: SELECTOR_MS });
+  try {
+    await page.waitForFunction(collapsedFn, null, { timeout: 1500 });
+    return true;
+  } catch {
+    await allBtn.evaluate((el) => el.click());
+    try {
+      await page.waitForFunction(collapsedFn, null, { timeout: SELECTOR_MS });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 const fail = [];
 const pass = [];
 const suiteStarted = Date.now();
@@ -1307,6 +1337,167 @@ async function runSuite() {
       }
     }
 
+    // Accommodation card quality: Hostellerie du Cheval Blanc is a 4-star hotel,
+    // never a HOSTEL badge and never a raw "stars: 4" note.
+    {
+      logStep("Stage 7 Hostellerie du Cheval Blanc card quality");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=7`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+        const cheval = await page.evaluate(() => {
+          const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+          const card = cards.find((c) => /Hostellerie du Cheval Blanc/i.test(c.innerText || ""));
+          if (!card) return { missing: true };
+          return {
+            missing: false,
+            badge: card.querySelector(".stay-badge")?.textContent?.trim() || "",
+            stars: card.querySelector(".stay-stars")?.textContent?.trim() || "",
+            text: card.innerText || "",
+            category: card.getAttribute("data-category") || "",
+          };
+        });
+        check("Stage 7 lists Hostellerie du Cheval Blanc", !cheval.missing);
+        check(
+          "Cheval Blanc badge is Hotel (not Hostel)",
+          /hotel/i.test(cheval.badge) && !/hostel/i.test(cheval.badge),
+          `badge=${cheval.badge} category=${cheval.category}`,
+        );
+        check(
+          "Cheval Blanc shows a formatted star rating",
+          /4/.test(cheval.stars) && /star/i.test(cheval.stars),
+          cheval.stars,
+        );
+        check(
+          "Cheval Blanc card has no raw stars: key/value",
+          !/stars\s*:/i.test(cheval.text),
+          cheval.text.slice(0, 240),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Rest-day + stage map pins must come from the same stay array as the list.
+    {
+      logStep("Stage/rest-day map pin count == stay list");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+
+        async function assertPinListParity(id, { expectName = null, minCards = 1 } = {}) {
+          await page.goto(`${BASE}/stage.html?id=${id}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+          await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+            timeout: SELECTOR_MS,
+          });
+          await page
+            .waitForFunction(
+              () => {
+                const el = document.querySelector("#stage-map-loading");
+                return !el || el.hidden || el.classList.contains("is-done");
+              },
+              { timeout: SELECTOR_MS },
+            )
+            .catch(() => {});
+          await page.waitForTimeout(SETTLE_MS);
+          const geoCards = await page.locator('#stage-stay .stay-card[data-geo="1"]').count();
+          if (geoCards > 0) {
+            await page.waitForSelector("#stage-map-wrap .vf-stay-marker", { timeout: SELECTOR_MS });
+          }
+          const stats = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            const geo = cards.filter((c) => c.getAttribute("data-geo") === "1");
+            const allBtn = [...document.querySelectorAll("#stay-filters button")].find((b) =>
+              /^All\s*\(/i.test((b.textContent || "").trim()),
+            );
+            return {
+              cards: cards.length,
+              geoCards: geo.length,
+              markers: document.querySelectorAll("#stage-map-wrap .vf-stay-marker").length,
+              allLabel: allBtn?.textContent?.trim() || "",
+              names: cards.map((c) => c.querySelector("h3")?.textContent?.trim() || ""),
+              empty: Boolean(document.querySelector("#stage-stay .stay-empty")),
+            };
+          });
+          check(
+            `Stage ${id} lists stays`,
+            stats.cards >= minCards && !stats.empty,
+            JSON.stringify({ cards: stats.cards, empty: stats.empty }),
+          );
+          check(
+            `Stage ${id} All (N) matches list count`,
+            stats.allLabel === `All (${stats.cards})`,
+            stats.allLabel,
+          );
+          check(
+            `Stage ${id} pin count == geocoded list count`,
+            stats.markers === stats.geoCards,
+            JSON.stringify({ markers: stats.markers, geoCards: stats.geoCards, cards: stats.cards }),
+          );
+          if (expectName) {
+            check(
+              `Stage ${id} lists ${expectName}`,
+              stats.names.some((n) => n.toLowerCase().includes(expectName.toLowerCase())),
+              stats.names.slice(0, 6).join(" | "),
+            );
+          }
+          return stats;
+        }
+
+        for (const id of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]) {
+          await assertPinListParity(id, {
+            expectName: id === "G" ? "Piccolo Hotel Puccini" : null,
+          });
+        }
+        await assertPinListParity("7", { expectName: "Hostellerie du Cheval Blanc" });
+        await assertPinListParity("21");
+        await assertPinListParity("32", { expectName: "Piccolo Hotel Puccini" });
+        await assertPinListParity("15");
+
+        const lucca = await assertPinListParity("G", { expectName: "Piccolo Hotel Puccini" });
+        await page.waitForSelector('.vf-stay-marker[data-stay="vf-216"]', { timeout: SELECTOR_MS });
+        await page.locator('.vf-stay-marker[data-stay="vf-216"]').evaluate((el) => el.click());
+        await page.waitForSelector("a.stay-jump-card", { state: "attached", timeout: SELECTOR_MS });
+        await page.locator("a.stay-jump-card").evaluate((el) => el.click());
+        await page.waitForTimeout(400);
+        const afterJump = await page.evaluate(() => {
+          const card = document.getElementById("stay-vf-216");
+          const r = card?.getBoundingClientRect();
+          const shell = document.querySelector("#stage-map-wrap");
+          return {
+            card: Boolean(card),
+            flash: card?.classList.contains("is-flash"),
+            inView: Boolean(r && r.top < window.innerHeight && r.bottom > 0),
+            expanded: shell?.classList.contains("is-map-expanded"),
+          };
+        });
+        check(
+          "Rest G View details scrolls to Piccolo Hotel Puccini card",
+          Boolean(afterJump.card && afterJump.flash && afterJump.inView && !afterJump.expanded),
+          JSON.stringify({ ...afterJump, luccaCards: lucca.cards }),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     // v3.9: Home History of the Via Francigena section
     {
       logStep("Home #history section + local photos");
@@ -2306,6 +2497,8 @@ async function runSuite() {
           religious: 1,
           alpine_hut: 2,
           hostel: 3,
+          agriturismo: 4,
+          apartment: 4,
           guesthouse_bnb: 4,
           hotel: 5,
           campsite: 6,
@@ -3310,14 +3503,20 @@ async function runSuite() {
               JSON.stringify(toolbarClip),
             );
             await page.locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header').click();
-            await page.waitForTimeout(80);
+            await page.waitForFunction(
+              () =>
+                document.querySelector('#region-pills button[data-region="piedmont"]')?.getAttribute("aria-pressed") ===
+                "true",
+              null,
+              { timeout: SELECTOR_MS },
+            );
             check(
               `${label} heading click selects Piedmont pill`,
               (await page.locator('#region-pills button[data-region="piedmont"]').getAttribute("aria-pressed")) ===
                 "true",
             );
             await page.locator('#region-pills button[data-region="switzerland"]').click();
-            await page.waitForTimeout(120);
+            await waitExpandedHeaderCount(page, 1);
             check(
               `${label} region pill keeps 8 headers`,
               (await page.locator("#stage-list .stage-region-group").count()) === 8,
@@ -3327,30 +3526,18 @@ async function runSuite() {
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
             );
             await page.locator("#collapse-all-regions").click();
-            await page.waitForTimeout(80);
+            await waitExpandedHeaderCount(page, 0);
             check(
               `${label} Collapse all`,
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
             );
             await page.locator("#expand-all-regions").click();
-            await page.waitForTimeout(80);
+            await waitExpandedHeaderCount(page, 8);
             check(
               `${label} Expand all`,
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
             );
-            await page.locator("#region-pills button.region-pills__all").click();
-            const allCollapsed = await page
-              .waitForFunction(
-                () =>
-                  document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") ===
-                    "true" &&
-                  document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
-                undefined,
-                { timeout: SELECTOR_MS },
-              )
-              .then(() => true)
-              .catch(() => false);
-            check(`${label} All collapses all regions`, allCollapsed);
+            check(`${label} All collapses all regions`, await clickAllAndWaitCollapsed(page));
             await page.locator("#zoom-in").click().catch(() => null);
             const hasRegionLayers = await page
               .waitForFunction(

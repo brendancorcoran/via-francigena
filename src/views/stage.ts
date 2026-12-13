@@ -6,12 +6,11 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-
 import { breadcrumbHTML, stageCrumbLabel } from "../lib/breadcrumbs";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
-import { loadStageStays } from "../spa/store";
+import { loadStaysForStagePage } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { stageTemplate } from "./templates/stage";
 import { regionForStage } from "../lib/regions";
 import { dataUrl } from "../lib/paths";
-import { haversineM } from "../lib/geo";
 import {
   appleMapsUrl,
   calendarNeighbors,
@@ -31,13 +30,18 @@ import {
   distanceToDestinationM,
   filterStays,
   formatBookingDateLabel,
+  formatStarLabel,
   websiteHref,
   isPilgrimStyle,
+  sanitizeCardCost,
+  sanitizeCardNotes,
   seasonalOpensAfterStage,
   sortStays,
   stageBookingDates,
   stageDestinationCoords,
+  stayHasCoords,
   staySortPrice,
+  stayStars,
   STAY_SORT_MODE_VALUES,
   telHref,
   townBookingBrowseUrl,
@@ -318,8 +322,10 @@ function stayCardHtml(
   destCoords: DestCoords,
 ): string {
   const meta: string[] = [];
+  const notes = sanitizeCardNotes(stay.notes);
+  const cost = sanitizeCardCost(stay.cost_note);
   if (stay.beds) meta.push(`<div><strong>Beds:</strong> ${escapeHtml(stay.beds)}</div>`);
-  if (stay.cost_note) meta.push(`<div><strong>Cost:</strong> ${escapeHtml(stay.cost_note)}</div>`);
+  if (cost) meta.push(`<div><strong>Cost:</strong> ${escapeHtml(cost)}</div>`);
   if (stay.opening_hours) {
     const seasonal = seasonalOpensAfterStage(stay.opening_hours, stageDate);
     meta.push(
@@ -330,17 +336,22 @@ function stayCardHtml(
       }</div>`,
     );
   }
-  if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
+  if (notes) meta.push(`<div>${escapeHtml(notes)}</div>`);
   const destM = distanceToDestinationM(stay, destCoords);
   const sortPrice = staySortPrice(stay.cost_note);
   const destBadge =
     destM == null
       ? ""
       : `<span class="stay-dist stay-dist--town">${escapeHtml(destinationDistanceLabel(destM))}</span>`;
+  const stars = stayStars(stay);
+  const starsBadge = stars
+    ? `<span class="stay-stars" aria-label="${stars}-star">${escapeHtml(formatStarLabel(stars))}</span>`
+    : "";
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" data-sort-price="${sortPrice == null ? "" : String(sortPrice)}">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-geo="${stayHasCoords(stay) ? "1" : "0"}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" data-sort-price="${sortPrice == null ? "" : String(sortPrice)}">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
+        ${starsBadge}
         <span class="stay-dist">${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</span>
         ${destBadge}
       </div>
@@ -372,11 +383,10 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   const loading = document.querySelector("#stage-loading")!;
   const content = document.querySelector<HTMLElement>("#stage-content")!;
 
-  // Critical path: stages + stays only. Do NOT start stage-images-bundle (~50KB)
-  // or geojson until stay cards are painted — those competed on Slow4G.
-  const stagesP = getStages();
-  const staysP = loadStageStays(id, abort.signal);
-  const [stages, stageStays] = await Promise.all([stagesP, staysP]);
+  // Critical path: stages first (needed to resolve rest-day stay sheets), then
+  // stays. Do NOT start stage-images-bundle (~50KB) or geojson until stay cards
+  // are painted — those competed on Slow4G.
+  const stages = await getStages();
   if (abort.signal.aborted) return;
 
   const found = stageById(stages, id);
@@ -394,6 +404,8 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     return;
   }
   const stage = found;
+  const stageStays = await loadStaysForStagePage(stage, stages, abort.signal);
+  if (abort.signal.aborted) return;
 
   document.title = `${stage.title} | Via Francigena 2027`;
   const meta = document.querySelector('meta[name="description"]');
@@ -469,8 +481,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   let popup: Popup | null = null;
   let stageStartMarker: Marker | null = null;
   let stayOcclusion: import("../lib/map-occlusion").StayOcclusionController | null = null;
-  /** Overnight stays at the departure town (tagged to the previous stage) shown on the map only. */
-  let startTownMapStays: Stay[] = [];
 
   function renderBookingBrowse(): void {
     const el = document.querySelector("#stay-booking-browse");
@@ -800,9 +810,9 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       stayMarkers.forEach((m) => m.remove());
       stayMarkers.clear();
       const seen = new Set<string>();
-      const mapStays = [...allStays, ...startTownMapStays];
-      for (const stay of mapStays) {
-        if (stay.lat == null || stay.lon == null) continue;
+      // Pins are the geocoded subset of the same `allStays` array as the list.
+      for (const stay of allStays) {
+        if (!stayHasCoords(stay)) continue;
         if (seen.has(stay.id)) continue;
         seen.add(stay.id);
         const el = document.createElement("button");
@@ -834,24 +844,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
         // Numbered start pin (same visual as Route map) so stay occlusion badges apply.
         stageStartMarker?.remove();
         stageStartMarker = mapApp.createStageMarker(stage).addTo(map);
-
-        // Pull previous-stage overnight stays at the departure town onto the map
-        // (e.g. Ostello Grangia Benedettina under Stage 21 in Orio Litta).
-        startTownMapStays = [];
-        const { prev } = walkingNeighbors(stages, String(stage.id));
-        if (prev) {
-          try {
-            const prevStays = await loadStageStays(String(prev.id), abort.signal);
-            startTownMapStays = prevStays.filter(
-              (s) =>
-                s.lat != null &&
-                s.lon != null &&
-                haversineM([stage.lon, stage.lat], [s.lon, s.lat]) <= 250,
-            );
-          } catch {
-            startTownMapStays = [];
-          }
-        }
 
         if (!stage.rest) {
           new mapApp.Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);

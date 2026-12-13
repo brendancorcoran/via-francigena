@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+/**
+ * Unit checks for stay classification + card sanitization.
+ */
+import {
+  EXPECTED_REST_STAY_SOURCE,
+  extractStars,
+  formatStarLabel,
+  improveStay,
+  inferStayCategory,
+  looksLikeRawKv,
+  normalizeSheetCategory,
+  sanitizeStayNotes,
+  stayHasCoords,
+  staySourceStageId,
+  titleCaseName,
+} from "./lib/stay-quality.mjs";
+import { loadStages } from "./lib/accommodations-sheet.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+let failed = 0;
+function check(name, cond, detail = "") {
+  if (cond) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ""}`);
+  else {
+    failed += 1;
+    console.error(`FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
+  }
+}
+
+check(
+  "Hostellerie is hotel, not hostel (no substring 'host')",
+  inferStayCategory({ name: "Hostellerie du Cheval Blanc", category: "hostel", notes: "stars: 4" }) ===
+    "hotel",
+);
+check(
+  "accented Hôtellerie is hotel",
+  inferStayCategory({ name: "Hôtellerie Franciscaine", category: "hostel" }) === "hotel",
+);
+check(
+  "Hotel Le Verger is hotel",
+  inferStayCategory({ name: "Hotel Le Verger", category: "hostel" }) === "hotel",
+);
+check(
+  "Auberge de Jeunesse stays hostel",
+  inferStayCategory({ name: "Auberge de Jeunesse Montreux", category: "hostel" }) === "hostel",
+);
+check(
+  "Ostello del Canoa stays hostel",
+  inferStayCategory({ name: "Ostello del Canoa", category: "hostel" }) === "hostel",
+);
+check(
+  "B&B Ostello della Gioventù stays hostel (youth hostel wins)",
+  inferStayCategory({ name: 'B&B Ostello della Gioventù "Il Casello"', category: "hostel" }) ===
+    "hostel",
+);
+check(
+  "Case Appartamenti Vacanze is apartment",
+  inferStayCategory({ name: "Case Appartamenti Vacanze Da Cien", category: "hostel" }) ===
+    "apartment",
+);
+check(
+  "Agriturismo Costa d'Orsola is agriturismo not hotel",
+  inferStayCategory({ name: "Agriturismo Costa d'Orsola", category: "hotel" }) === "agriturismo",
+);
+check(
+  "Azienda Agricola is agriturismo not hostel",
+  inferStayCategory({
+    name: "Azienda Agricola Biologico Nico",
+    category: "hostel",
+    notes: "Organic farm stay (agriturismo)",
+  }) === "agriturismo",
+);
+check(
+  "stars: 4 + hostel name without ostello → hotel",
+  inferStayCategory({ name: "Relais du Foyer", category: "hostel", notes: "stars: 4" }) === "hotel",
+);
+check(
+  "HOSTEL alias normalizes",
+  normalizeSheetCategory("HOSTEL") === "hostel" && normalizeSheetCategory("Camping") === "campsite",
+);
+check("extractStars from 'stars: 4'", extractStars("stars: 4") === 4);
+check("formatStarLabel 4", formatStarLabel(4) === "★★★★☆ 4-star");
+check("looksLikeRawKv stars", looksLikeRawKv("stars: 4") === true);
+check("sanitize strips stars kv", sanitizeStayNotes("stars: 4") === "");
+check("sanitize keeps real notes", sanitizeStayNotes("Book ahead; Donation-based") === "Book ahead; Donation-based");
+check("sanitize drops High leftover", sanitizeStayNotes("High") === "");
+check(
+  "titleCase ALL CAPS Italian name",
+  titleCaseName("CASA DEI FICHI") === "Casa dei Fichi",
+);
+check(
+  "albergo website reclassifies hostel",
+  inferStayCategory({
+    name: "da Benedetta",
+    category: "hostel",
+    website: "https://www.albergodabenedetta.it/",
+  }) === "hotel",
+);
+check(
+  "genuine hostel not flipped by 'host' in Hostellerie-free name",
+  inferStayCategory({ name: "Lucca Hostel & Rooms", category: "hostel" }) === "hostel",
+);
+check(
+  "B&B Il Monastero stays B&B (not religious)",
+  inferStayCategory({ name: "B&B Il Monastero del Lago", category: "guesthouse_bnb" }) ===
+    "guesthouse_bnb",
+);
+check(
+  "Casa per ferie is religious",
+  inferStayCategory({ name: "Casa per Ferie San Francesco", category: "hostel" }) === "religious",
+);
+
+check("stayHasCoords true", stayHasCoords({ lat: 43.84, lon: 10.5 }) === true);
+check("stayHasCoords false for null", stayHasCoords({ lat: null, lon: 10.5 }) === false);
+
+const stages = loadStages(join(dirname(fileURLToPath(import.meta.url)), ".."));
+for (const [restId, expected] of Object.entries(EXPECTED_REST_STAY_SOURCE)) {
+  const stage = stages.find((s) => String(s.id) === restId);
+  check(
+    `staySourceStageId(${restId}) → ${expected}`,
+    Boolean(stage) && staySourceStageId(stage, stages) === expected,
+    stage ? staySourceStageId(stage, stages) : "missing stage",
+  );
+}
+check(
+  "staySourceStageId walking day is itself",
+  staySourceStageId({ id: "32", rest: false }, stages) === "32",
+);
+const pinned = improveStay(
+  { id: "vf-116", name: "Agriturismo Pescarolo Molino Miradolo", category: "agriturismo", lat: null, lon: null },
+  {
+    overrides: {
+      "vf-116": { lat: 45.2825888, lon: 8.5920972, osm_url: "https://www.openstreetmap.org/node/8261913389" },
+    },
+  },
+);
+check(
+  "vf-116 override pins Cascina Miradolo over a blank sheet",
+  pinned.lat === 45.2825888 &&
+    pinned.lon === 8.5920972 &&
+    pinned.osm_url.endsWith("/node/8261913389"),
+);
+
+if (failed) {
+  console.error(`\n${failed} stay-quality unit test(s) failed`);
+  process.exit(1);
+}
+console.log("\nAll stay-quality unit tests passed");

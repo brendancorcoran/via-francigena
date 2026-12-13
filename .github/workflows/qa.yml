@@ -17,6 +17,8 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - name: Accommodation classification + data validation
+        run: npm run test:stay-quality && npm run validate:accommodations
       - run: npx playwright install --with-deps chromium
       - name: Build + QA / performance suite
         run: CI=true npm run test:qa
