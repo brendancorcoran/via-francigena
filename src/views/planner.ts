@@ -29,6 +29,9 @@ let abort: AbortController | null = null;
 let io: IntersectionObserver | null = null;
 let rootEl: HTMLElement | null = null;
 let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+/** Bumped on every mount/unmount so stale async callbacks become silent no-ops. */
+let sessionGen = 0;
 /** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
 const MAP_BOOT_DELAY_MS = 1600;
 
@@ -38,6 +41,10 @@ function escapeHtml(s: string): string {
 
 function q<T extends Element>(sel: string): T | null {
   return (rootEl?.querySelector(sel) ?? null) as T | null;
+}
+
+function sessionAlive(gen: number): boolean {
+  return gen === sessionGen && !abort?.signal.aborted;
 }
 
 function fillSelects(preferredStart?: string, preferredEnd?: string): void {
@@ -120,15 +127,25 @@ async function showLeg(): Promise<void> {
   set("#stat-descent", String(leg.totalDescent));
   summary.textContent = `${leg.start.title} → ${leg.end.title} · ${leg.walking.length} walking stages`;
 
-  if (!mapReady || !map || !mapApp) return;
+  const gen = sessionGen;
+  const liveMap = map;
+  const liveApp = mapApp;
+  if (!mapReady || !liveMap || !liveApp || !sessionAlive(gen)) return;
 
   const legIds = leg.stages.map((s) => String(s.id));
-  mapApp.highlightRegionStages(map, legIds);
+  try {
+    liveApp.highlightRegionStages(liveMap, legIds);
+  } catch {
+    return;
+  }
 
-  const bounds = new mapApp.LngLatBounds();
+  const bounds = new liveApp.LngLatBounds();
   const features = await Promise.all(
     leg.walking.map((s) => loadStageFeature(s, abort?.signal)),
   );
+  // Fast nav away while GeoJSON loads — do not touch a torn-down map.
+  if (!sessionAlive(gen) || map !== liveMap || !mapReady) return;
+
   features.forEach((f, i) => {
     const s = leg.walking[i];
     if (f?.geometry.type === "LineString") {
@@ -138,22 +155,30 @@ async function showLeg(): Promise<void> {
     }
   });
   if (!bounds.isEmpty()) {
-    const isMobile = window.matchMedia("(max-width: 639px)").matches;
-    map.fitBounds(bounds, {
-      padding: isMobile
-        ? { top: 48, bottom: 48, left: 36, right: 36 }
-        : { top: 72, bottom: 72, left: 80, right: 80 },
-      duration: 0,
-      maxZoom: isMobile ? 7 : 7.5,
-    });
+    try {
+      if (!liveApp.mapStyleAlive(liveMap)) return;
+      const isMobile = window.matchMedia("(max-width: 639px)").matches;
+      liveMap.fitBounds(bounds, {
+        padding: isMobile
+          ? { top: 48, bottom: 48, left: 36, right: 36 }
+          : { top: 72, bottom: 72, left: 80, right: 80 },
+        duration: 0,
+        maxZoom: isMobile ? 7 : 7.5,
+      });
+    } catch {
+      return;
+    }
   }
-  requestAnimationFrame(() => map?.resize());
+  requestAnimationFrame(() => {
+    if (sessionAlive(gen) && map === liveMap) map?.resize();
+  });
 }
 
 async function bootMap(): Promise<void> {
-  if (map || abort?.signal.aborted) return;
+  const gen = sessionGen;
+  if (map || !sessionAlive(gen)) return;
   mapApp = await import("../lib/map-app");
-  if (abort?.signal.aborted) return;
+  if (!sessionAlive(gen) || map) return;
   const host = q<HTMLElement>("#planner-map");
   if (!host) return;
   map = mapApp.createMap(host, "editorial", {
@@ -167,19 +192,35 @@ async function bootMap(): Promise<void> {
   }
 
   const onStyleReady = async () => {
-    if (abort?.signal.aborted || !map || !mapApp) return;
-    map.resize();
-    await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
+    if (!sessionAlive(gen) || !map || !mapApp) return;
+    const liveMap = map;
+    const liveApp = mapApp;
+    try {
+      liveMap.resize();
+    } catch {
+      return;
+    }
+    await liveApp.addRouteLayers(liveMap, dataUrl("data/geojson/stages-overview.geojson"));
+    if (!sessionAlive(gen) || map !== liveMap) return;
     mapReady = true;
     await showLeg();
-    requestAnimationFrame(() => map?.resize());
+    if (!sessionAlive(gen) || map !== liveMap) return;
+    requestAnimationFrame(() => {
+      if (sessionAlive(gen) && map === liveMap) map?.resize();
+    });
   };
   if (map.isStyleLoaded()) void onStyleReady();
   else map.once("style.load", () => void onStyleReady());
 
-  resizeHandler = () => map?.resize();
+  resizeHandler = () => {
+    if (sessionAlive(gen)) map?.resize();
+  };
   window.addEventListener("resize", resizeHandler);
-  window.setTimeout(() => map?.resize(), 400);
+  if (resizeTimer != null) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(() => {
+    resizeTimer = null;
+    if (sessionAlive(gen)) map?.resize();
+  }, 400);
 }
 
 function ensureMap(): Promise<void> {
@@ -189,12 +230,13 @@ function ensureMap(): Promise<void> {
 
 function lazyLoadPlannerMap(): void {
   if (mapBootTimer != null) window.clearTimeout(mapBootTimer);
+  const gen = sessionGen;
   // Fixed settle delay (not IntersectionObserver-alone): on mobile the map
   // is often in/near the viewport, so IO fired during stress Route↔Planner
   // hops and MapLibre parse stole the next gesture's main thread.
   mapBootTimer = window.setTimeout(() => {
     mapBootTimer = null;
-    if (abort?.signal.aborted) return;
+    if (!sessionAlive(gen)) return;
     const host = q<HTMLElement>("#planner-map-wrap") || q("#planner-map");
     if (!host) {
       void ensureMap();
@@ -209,7 +251,7 @@ function lazyLoadPlannerMap(): void {
         if (entries.some((e) => e.isIntersecting)) {
           io?.disconnect();
           io = null;
-          void ensureMap();
+          if (sessionAlive(gen)) void ensureMap();
         }
       },
       { rootMargin: "200px 0px" },
@@ -224,6 +266,7 @@ export const plannerView: ViewModule = {
   template: plannerTemplate,
   async mount(root: HTMLElement, ctx: ViewContext) {
     rootEl = root;
+    sessionGen += 1;
     abort = new AbortController();
     ctx.signal.addEventListener("abort", () => abort?.abort(), { once: true });
     map = null;
@@ -293,11 +336,16 @@ export const plannerView: ViewModule = {
     lazyLoadPlannerMap();
   },
   unmount() {
+    sessionGen += 1;
     abort?.abort();
     abort = null;
     if (mapBootTimer != null) {
       window.clearTimeout(mapBootTimer);
       mapBootTimer = null;
+    }
+    if (resizeTimer != null) {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = null;
     }
     io?.disconnect();
     io = null;

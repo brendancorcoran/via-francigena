@@ -272,33 +272,49 @@ export async function setBasemap(map: MapLibreMap, basemap: BasemapId): Promise<
   map.jumpTo({ center, zoom, bearing, pitch });
 }
 
+/** True when the map still has a live style (not removed / mid-teardown). */
+export function mapStyleAlive(map: MapLibreMap | null | undefined): boolean {
+  try {
+    return Boolean(map && map.getStyle?.());
+  } catch {
+    return false;
+  }
+}
+
 export async function addRouteLayers(
   map: MapLibreMap,
   geojsonUrl = dataUrl("data/geojson/stages-overview.geojson"),
   colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.FeatureCollection> {
   const data = await fetchJson<GeoJSON.FeatureCollection>(geojsonUrl);
+  // Navigation can destroy the map while fetchJson is in flight — getSource throws
+  // when style is gone ("Cannot read properties of undefined (reading 'getSource')").
+  if (!mapStyleAlive(map)) return data;
   const line = colors.line ?? ROUTE_COLOR;
   const halo = colors.halo ?? ROUTE_HALO;
 
-  if (map.getSource("vf-route")) {
-    (map.getSource("vf-route") as GeoJSONSource).setData(data);
-  } else {
-    map.addSource("vf-route", { type: "geojson", data });
-    map.addLayer({
-      id: "vf-route-halo",
-      type: "line",
-      source: "vf-route",
-      paint: { "line-color": halo, "line-width": 7, "line-opacity": 0.55 },
-      layout: { "line-join": "round", "line-cap": "round" },
-    });
-    map.addLayer({
-      id: "vf-route-line",
-      type: "line",
-      source: "vf-route",
-      paint: { "line-color": line, "line-width": 3.5, "line-opacity": 0.95 },
-      layout: { "line-join": "round", "line-cap": "round" },
-    });
+  try {
+    if (map.getSource("vf-route")) {
+      (map.getSource("vf-route") as GeoJSONSource).setData(data);
+    } else {
+      map.addSource("vf-route", { type: "geojson", data });
+      map.addLayer({
+        id: "vf-route-halo",
+        type: "line",
+        source: "vf-route",
+        paint: { "line-color": halo, "line-width": 7, "line-opacity": 0.55 },
+        layout: { "line-join": "round", "line-cap": "round" },
+      });
+      map.addLayer({
+        id: "vf-route-line",
+        type: "line",
+        source: "vf-route",
+        paint: { "line-color": line, "line-width": 3.5, "line-opacity": 0.95 },
+        layout: { "line-join": "round", "line-cap": "round" },
+      });
+    }
+  } catch {
+    /* map torn down mid-apply */
   }
   return data;
 }
@@ -319,21 +335,26 @@ export async function addSlopeRoute(
   // sampleEvery=1 keeps short steep pitches (Alpine pitches vanish if over-smoothed)
   const fc = slopeSegments(coords, elevs, 1);
   if (!fc.features.length) return;
-  if (map.getSource("vf-slope")) {
-    (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
-  } else {
-    map.addSource("vf-slope", { type: "geojson", data: fc });
-    map.addLayer({
-      id: "vf-slope",
-      type: "line",
-      source: "vf-slope",
-      paint: {
-        "line-color": slopeColorExpression(),
-        "line-width": 5,
-        "line-opacity": 0.95,
-      },
-      layout: { "line-join": "round", "line-cap": "round" },
-    });
+  if (!mapStyleAlive(map)) return;
+  try {
+    if (map.getSource("vf-slope")) {
+      (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
+    } else {
+      map.addSource("vf-slope", { type: "geojson", data: fc });
+      map.addLayer({
+        id: "vf-slope",
+        type: "line",
+        source: "vf-slope",
+        paint: {
+          "line-color": slopeColorExpression(),
+          "line-width": 5,
+          "line-opacity": 0.95,
+        },
+        layout: { "line-join": "round", "line-cap": "round" },
+      });
+    }
+  } catch {
+    return;
   }
 
   // Test hooks + legend sync: grade counts for the active slope layer
@@ -344,24 +365,33 @@ export async function addSlopeRoute(
     if (abs >= 9) ge9 += 1;
     if (abs >= 13) ge13 += 1;
   }
-  const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
-  if (host instanceof HTMLElement) {
-    host.dataset.slope = "ready";
-    host.dataset.slopeSegments = String(fc.features.length);
-    host.dataset.slopeGe9 = String(ge9);
-    host.dataset.slopeGe13 = String(ge13);
+  try {
+    const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+    if (host instanceof HTMLElement) {
+      host.dataset.slope = "ready";
+      host.dataset.slopeSegments = String(fc.features.length);
+      host.dataset.slopeGe9 = String(ge9);
+      host.dataset.slopeGe13 = String(ge13);
+    }
+  } catch {
+    /* map gone */
   }
 }
 
 export function removeSlopeRoute(map: MapLibreMap): void {
-  if (map.getLayer("vf-slope")) map.removeLayer("vf-slope");
-  if (map.getSource("vf-slope")) map.removeSource("vf-slope");
-  const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
-  if (host instanceof HTMLElement) {
-    delete host.dataset.slope;
-    delete host.dataset.slopeSegments;
-    delete host.dataset.slopeGe9;
-    delete host.dataset.slopeGe13;
+  if (!mapStyleAlive(map)) return;
+  try {
+    if (map.getLayer("vf-slope")) map.removeLayer("vf-slope");
+    if (map.getSource("vf-slope")) map.removeSource("vf-slope");
+    const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+    if (host instanceof HTMLElement) {
+      delete host.dataset.slope;
+      delete host.dataset.slopeSegments;
+      delete host.dataset.slopeGe9;
+      delete host.dataset.slopeGe13;
+    }
+  } catch {
+    /* map gone */
   }
 }
 

@@ -63,7 +63,18 @@ export function enableCollapsibleMapTools(
     setOpen(false);
   };
 
+  // Selecting 2D / 3D Terrain should dismiss the panel immediately (Escape /
+  // outside-click still work too).
+  const onChoiceClick = (e: MouseEvent): void => {
+    const btn = (e.target as Element | null)?.closest?.(
+      "#basemap-editorial, #basemap-alpine, #terrain-2d, #terrain-3d",
+    );
+    if (!btn || !open) return;
+    setOpen(false);
+  };
+
   toggle?.addEventListener("click", onToggleClick);
+  body?.addEventListener("click", onChoiceClick);
   document.addEventListener("keydown", onKey);
   // Bubble phase so the toggle's own click (stopPropagation) does not race-close.
   document.addEventListener("click", onDocClick);
@@ -79,6 +90,7 @@ export function enableCollapsibleMapTools(
     },
     destroy: () => {
       toggle?.removeEventListener("click", onToggleClick);
+      body?.removeEventListener("click", onChoiceClick);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("click", onDocClick);
     },

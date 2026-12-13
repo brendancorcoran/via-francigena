@@ -72,6 +72,15 @@ export function ensureChrome(): void {
         document.body.classList.add("nav-open");
       }
     });
+
+    // Always close + unlock scroll on every menu link click — including same-page
+    // targets (Home→Home, Route→?region=…) where the SPA soft-update path would
+    // otherwise skip onBeforeNavigate / closeChromeNav.
+    drawer.addEventListener("click", (e) => {
+      const link = (e.target as Element | null)?.closest?.("a");
+      if (!link || !drawer.contains(link)) return;
+      closeChromeNav();
+    });
   }
 
   regionsBtn?.addEventListener("click", () => {
