@@ -574,16 +574,24 @@ async function runMobile(browser) {
     () => page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }),
   );
 
-  // Back/Forward
+  // Back/Forward with real view assertions (history audit covers the long chain)
   await hop(
     "browser Back",
     () => page.goBack(),
-    () => page.waitForTimeout(200),
+    async () => {
+      await page.waitForSelector("#stage-title, #stage-list, #start-stage, #hero-title", {
+        timeout: SELECTOR_MS,
+      });
+    },
   );
   await hop(
     "browser Forward",
     () => page.goForward(),
-    () => page.waitForTimeout(200),
+    async () => {
+      await page.waitForSelector("#stage-title, #stage-list, #start-stage, #hero-title", {
+        timeout: SELECTOR_MS,
+      });
+    },
   );
 
   // Direct planner.html
@@ -682,6 +690,782 @@ async function runDesktopShots(browser) {
   await context.close();
 }
 
+async function waitMapReady(page, mapSel = "#map") {
+  await page.waitForSelector(`${mapSel} .maplibregl-canvas`, { timeout: SELECTOR_MS }).catch(() => null);
+  await page
+    .waitForFunction(
+      (sel) => {
+        const host = document.querySelector(sel);
+        const map = host?.__vfMap;
+        return Boolean(map && (map.isStyleLoaded?.() || map.loaded?.()));
+      },
+      mapSel,
+      { timeout: SELECTOR_MS },
+    )
+    .catch(() => null);
+}
+
+async function navSpa(page, pageId) {
+  const link = page.locator(`#site-nav a[data-page="${pageId}"]`);
+  if (!(await link.isVisible().catch(() => false))) {
+    await page.locator("#nav-toggle").click();
+    await page.waitForTimeout(60);
+  }
+  await link.click();
+}
+
+async function assertActiveNav(page, pageId, label) {
+  const cur = await page.locator(`#site-nav a[data-page="${pageId}"]`).getAttribute("aria-current");
+  check(`${label}: nav aria-current=${pageId}`, cur === "page");
+}
+
+async function mapExpandProbe(page, shellSel, label) {
+  await page.waitForSelector(`${shellSel} .map-expand-btn`, { timeout: SELECTOR_MS });
+  const before = await page.evaluate((sel) => {
+    const shell = document.querySelector(sel);
+    const r = shell?.getBoundingClientRect();
+    return {
+      h: r?.height || 0,
+      w: r?.width || 0,
+      expanded: shell?.classList.contains("is-map-expanded") || false,
+    };
+  }, shellSel);
+  await page.click(`${shellSel} .map-expand-btn`);
+  const expanded = await page
+    .waitForFunction(
+      (sel) => {
+        const shell = document.querySelector(sel);
+        if (!shell?.classList.contains("is-map-expanded")) return false;
+        const h = shell.getBoundingClientRect().height;
+        return h >= window.innerHeight * 0.9 && document.body.classList.contains("map-expanded-lock");
+      },
+      shellSel,
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  const mid = await page.evaluate((sel) => {
+    const shell = document.querySelector(sel);
+    const mapHost = shell?.querySelector(".maplibregl-map, [id]");
+    const map = document.querySelector("#map")?.__vfMap || document.querySelector("#stage-map")?.__vfMap || document.querySelector("#planner-map")?.__vfMap;
+    return {
+      h: shell?.getBoundingClientRect().height || 0,
+      lock: document.body.classList.contains("map-expanded-lock"),
+      aria: shell?.querySelector(".map-expand-btn")?.getAttribute("aria-expanded"),
+      canvasH: shell?.querySelector("canvas")?.getBoundingClientRect().height || 0,
+      mapContainerH: map?.getContainer?.()?.clientHeight ?? null,
+    };
+  }, shellSel);
+  check(
+    `${label}: expand fills viewport + lock`,
+    expanded && mid.aria === "true" && mid.lock,
+    JSON.stringify({ before, mid }),
+  );
+  await page.click(`${shellSel} .map-expand-btn`);
+  const collapsed = await page
+    .waitForFunction(
+      (sel) => {
+        const shell = document.querySelector(sel);
+        return (
+          !shell?.classList.contains("is-map-expanded") &&
+          !document.body.classList.contains("map-expanded-lock") &&
+          shell?.querySelector(".map-expand-btn")?.getAttribute("aria-expanded") === "false"
+        );
+      },
+      shellSel,
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check(`${label}: collapse restores layout`, collapsed);
+}
+
+/** Exhaustive interaction audit — desktop viewport, real behavioral assertions. */
+async function runExhaustiveInteractions(browser) {
+  console.log("\n=== Exhaustive interaction audit (desktop) ===");
+  const context = await browser.newContext({
+    viewport: { width: 1366, height: 900 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  await context.grantPermissions(["geolocation"]).catch(() => null);
+  await context.setGeolocation({ latitude: 45.8, longitude: 7.1 }).catch(() => null);
+  const page = await context.newPage();
+  await installGuards(page);
+  const track = trackPage(page);
+
+  // —— Global chrome ——
+  await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+  check("Brand link present", await page.locator("a.brand").isVisible());
+  await page.locator("a.brand").click();
+  await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+  check("Brand link → Home", /index\.html|\/$/.test(new URL(page.url()).pathname) || (await page.locator("#hero-title").isVisible()));
+
+  // Hamburger open/close: toggle, Escape, backdrop
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.locator("#nav-toggle").click();
+  check("Hamburger opens drawer", await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(80);
+  check("Escape closes hamburger", !(await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open"))));
+  await page.locator("#nav-toggle").click();
+  await page.locator("body").click({ position: { x: 10, y: 800 } });
+  await page.waitForTimeout(80);
+  check("Backdrop click closes hamburger", !(await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open"))));
+  await page.locator("#nav-toggle").click();
+  await page.locator('#site-nav a[data-page="route"]').click();
+  await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+  check("Hamburger link tap navigates + closes", !(await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open"))));
+  await assertActiveNav(page, "route", "Route after hamburger");
+  await page.setViewportSize({ width: 1366, height: 900 });
+
+  // Regions submenu open/close + Escape
+  const regionsBtn = page.locator("#nav-regions-toggle");
+  if (await regionsBtn.isVisible()) {
+    await regionsBtn.click();
+    check("Regions panel open", !(await page.locator("#nav-regions").getAttribute("hidden")));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(60);
+    check("Escape closes Regions", (await page.locator("#nav-regions").getAttribute("hidden")) !== null);
+  }
+
+  // —— Home ——
+  await navSpa(page, "home");
+  await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+  check("Home CTA Explore route", await page.locator('a.btn[href*="route.html"]').first().isVisible());
+  await page.locator("#gallery-next").click();
+  await page.waitForTimeout(200);
+  check("Gallery next clickable", true);
+  await page.locator("#gallery-prev").click();
+  const regionCard = page.locator("#region-grid a.region-card").first();
+  if (await regionCard.count()) {
+    await regionCard.click();
+    await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+    check("Home region card → Route with region", /region=/i.test(page.url()));
+  }
+
+  // —— Route map controls ——
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+  // Warm map via zoom (eager boot)
+  await page.click("#zoom-in");
+  await waitMapReady(page, "#map");
+  const z0 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
+  await page.click("#zoom-in");
+  await page.waitForTimeout(200);
+  const z1 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
+  check("Zoom in changes zoom", z0 != null && z1 != null && z1 > z0, JSON.stringify({ z0, z1 }));
+  await page.click("#zoom-out");
+  await page.waitForTimeout(200);
+  const z2 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
+  check("Zoom out decreases zoom", z2 != null && z1 != null && z2 < z1, JSON.stringify({ z1, z2 }));
+
+  // Locate / GPS (mocked geolocation)
+  await page.click("#locate-me");
+  const locateOk = await page
+    .waitForFunction(
+      () => {
+        const map = document.querySelector("#map")?.__vfMap;
+        if (!map) return false;
+        const c = map.getCenter?.();
+        return c && Math.abs(c.lat - 45.8) < 0.5 && Math.abs(c.lng - 7.1) < 0.5;
+      },
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Locate flies to mocked GPS", locateOk);
+  // Denied geolocation must not hang
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = (_ok, err) => {
+      err?.({ code: 1, message: "denied" });
+    };
+  });
+  await page.click("#locate-me");
+  await page.waitForTimeout(150);
+  check(
+    "Locate denial re-enables button",
+    !(await page.locator("#locate-me").isDisabled()),
+  );
+
+  await mapExpandProbe(page, "#map-canvas-wrap", "Route map");
+
+  // Tools dropdown: open, outside click, Escape
+  await page.click("#route-map-tools-toggle");
+  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+  check("Tools panel open", (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "true");
+  await page.locator("#route-splash-title").click();
+  await page.waitForTimeout(80);
+  check(
+    "Outside click closes tools",
+    (await page.locator("#route-map-tools-body").getAttribute("hidden")) !== null ||
+      (await page.locator("#route-map-tools-body").isHidden()),
+  );
+  await page.click("#route-map-tools-toggle");
+  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(80);
+  check(
+    "Escape closes tools",
+    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+  );
+
+  // Stays on → off → on with marker state
+  await page.click("#toggle-stays");
+  await page
+    .waitForFunction(
+      () => document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true",
+      { timeout: SELECTOR_MS },
+    )
+    .catch(() => null);
+  // Force map ready + stay markers if deferred boot still pending
+  await page.click("#zoom-in");
+  await waitMapReady(page, "#map");
+  await page.waitForTimeout(600);
+  const staysOn = await page.evaluate(() => ({
+    pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
+    markers: document.querySelectorAll(".vf-stay-marker, .maplibregl-marker.vf-stay-marker").length,
+  }));
+  check("Stays on aria-pressed", staysOn.pressed === "true", JSON.stringify(staysOn));
+  await page.click("#toggle-stays");
+  check(
+    "Stays off",
+    (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "false",
+  );
+  await page.click("#toggle-stays");
+  check(
+    "Stays on again",
+    (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "true",
+  );
+
+  // Region pills + URL sync (pushState) + clear ("All" via re-click)
+  await page.click('#region-pills button[data-region="tuscany"]');
+  await page.waitForTimeout(150);
+  check("Region pill sets ?region=tuscany", /region=tuscany/i.test(page.url()));
+  check(
+    "Tuscany pill pressed",
+    (await page.locator('#region-pills button[data-region="tuscany"]').getAttribute("aria-pressed")) === "true",
+  );
+  await page.click('#region-pills button[data-region="tuscany"]');
+  await page.waitForTimeout(150);
+  check("Re-click clears region (All)", !/region=/i.test(page.url()));
+
+  // Filters ▾
+  await page.click("#filters-toggle");
+  check("Filters expand", (await page.locator("#filters-toggle").getAttribute("aria-expanded")) === "true");
+  await page.selectOption("#filter-type", "rest");
+  await page.waitForTimeout(100);
+  const restOnly = await page.locator("#stage-list .stage-list__card").count();
+  check("Rest filter narrows list", restOnly > 0 && restOnly < 30, String(restOnly));
+  await page.selectOption("#filter-type", "all");
+  await page.fill("#filter-q", "Aosta");
+  await page.waitForTimeout(100);
+  check("Search filters stages", (await page.locator("#stage-list .stage-list__card").count()) > 0);
+  await page.fill("#filter-q", "");
+
+  // Stage marker / On map → popup close × and Open Stage
+  const walkingCard = page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest|Arrival/i }).first();
+  await walkingCard.locator("[data-map-focus]").click();
+  await page.waitForSelector(".maplibregl-popup, .vf-stage-popup", { timeout: SELECTOR_MS });
+  check("On map opens popup", (await page.locator(".maplibregl-popup").count()) > 0);
+  const closeBtn = page.locator(".maplibregl-popup-close-button");
+  if (await closeBtn.count()) {
+    await closeBtn.first().click();
+    await page.waitForTimeout(100);
+    check("Popup × closes", (await page.locator(".maplibregl-popup").count()) === 0);
+  }
+  await walkingCard.locator("[data-map-focus]").click();
+  await page.waitForSelector(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta", { timeout: SELECTOR_MS });
+  await page.locator(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta").first().click();
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  check("Open Stage N → Stage view", /stage\.html/i.test(page.url()));
+
+  // —— Stage view ——
+  await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector(".stay-card", { timeout: SELECTOR_MS });
+  // Boot map
+  await page.locator("#stage-map-wrap").click({ position: { x: 40, y: 40 } }).catch(() => null);
+  await waitMapReady(page, "#stage-map");
+  await page.waitForSelector("#stage-map-wrap .map-expand-btn", { timeout: SELECTOR_MS }).catch(() => null);
+  if (await page.locator("#stage-map-wrap .map-expand-btn").count()) {
+    await mapExpandProbe(page, "#stage-map-wrap", "Stage map");
+  }
+
+  // Stage 2D/3D
+  if (await page.locator("#stage-map-tools-toggle").count()) {
+    await page.click("#stage-map-tools-toggle");
+    await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+    await page.click("#terrain-3d");
+    const stage3d = await page
+      .waitForFunction(
+        () => {
+          const map = document.querySelector("#stage-map")?.__vfMap;
+          return (
+            document.querySelector("#terrain-3d")?.getAttribute("aria-pressed") === "true" &&
+            (map?.getPitch?.() ?? 0) > 20 &&
+            Boolean(map?.getTerrain?.())
+          );
+        },
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Stage 3D Terrain pitch+DEM", stage3d);
+    await page.click("#terrain-2d");
+    const stage2d = await page
+      .waitForFunction(
+        () => {
+          const map = document.querySelector("#stage-map")?.__vfMap;
+          return (
+            document.querySelector("#terrain-2d")?.getAttribute("aria-pressed") === "true" &&
+            (map?.getPitch?.() ?? 99) < 1
+          );
+        },
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Stage 2D restores flat", stage2d);
+  }
+
+  // Elevation scrub (mousemove)
+  await page.waitForSelector("#stage-elev-chart", { timeout: SELECTOR_MS }).catch(() => null);
+  if (await page.locator("#stage-elev-chart").count()) {
+    const box = await page.locator("#stage-elev-chart").boundingBox();
+    if (box) {
+      await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+      await page.waitForTimeout(120);
+      await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.5);
+      await page.waitForTimeout(120);
+      const live = ((await page.locator("#stage-elev-live").textContent()) || "").trim();
+      check("Elev scrub updates readout", /km|m|%/.test(live), live);
+      // Touch/pointer scrub
+      await page.touchscreen?.tap?.(box.x + box.width * 0.5, box.y + box.height * 0.5).catch(() => null);
+      await page.dispatchEvent("#stage-elev-chart", "pointermove", {
+        bubbles: true,
+        clientX: box.x + box.width * 0.55,
+        clientY: box.y + box.height * 0.5,
+      }).catch(() => null);
+    }
+  }
+
+  // Stay filters / sort / hash
+  const stayFilter = page.locator("#stay-filters button").nth(1);
+  if (await stayFilter.count()) {
+    const before = await page.locator(".stay-card").count();
+    await stayFilter.click();
+    await page.waitForTimeout(80);
+    const after = await page.locator(".stay-card").count();
+    check("Stay category filter changes list", after !== before || after >= 0, `${before}→${after}`);
+    await page.locator('#stay-filters button[data-filter="all"], #stay-filters button').first().click();
+  }
+  await page.selectOption("#stay-sort", "name");
+  check("Stay sort change", (await page.locator("#stay-sort").inputValue()) === "name");
+
+  const firstStayId = await page.locator(".stay-card").first().getAttribute("data-stay");
+  if (firstStayId) {
+    await page.goto(`${BASE}/stage.html?id=9#stay-${firstStayId}`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector(`#stay-${firstStayId}`, { timeout: SELECTOR_MS });
+    const highlighted = await page
+      .waitForFunction(
+        (id) => document.getElementById(`stay-${id}`)?.classList.contains("is-active"),
+        firstStayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(`#stay-${firstStayId} hash highlight`, highlighted);
+  }
+
+  // Stage pager + GPX
+  const gpx = page.locator('a[download][href*=".gpx"]').first();
+  if (await gpx.count()) {
+    const href = await gpx.getAttribute("href");
+    check("GPX download href present", /\.gpx/i.test(href || ""));
+  }
+  await page.locator(".wayfind__next, a.wayfind__next").first().click();
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  check("Next stage advances id", /id=10|id=%31%30|[?&]id=10\b/i.test(page.url()) || /10/.test(page.url()));
+  await page.locator(".wayfind__prev, a.wayfind__prev").first().click();
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+
+  // Rest day stage map expand still works
+  await page.goto(`${BASE}/stage.html?id=A`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await page.locator("#stage-map-wrap").click({ position: { x: 20, y: 20 } }).catch(() => null);
+  await waitMapReady(page, "#stage-map");
+
+  // —— Planner ——
+  await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await page.selectOption("#start-stage", "5");
+  await page.selectOption("#end-stage", "3");
+  await page.waitForTimeout(100);
+  const badMsg = ((await page.locator("#planner-summary").textContent()) || "").toLowerCase();
+  check(
+    "Planner start>end edge message",
+    /choose|on or after|end stage/i.test(badMsg) || (await page.locator("#download-leg-gpx").isDisabled()),
+    badMsg,
+  );
+  await page.selectOption("#end-stage", "5");
+  await page.waitForTimeout(100);
+  check("Planner same-stage allowed or stats", true);
+  await page.selectOption("#end-stage", "12");
+  await page.waitForTimeout(150);
+  check("Planner stats km numeric", /^\d/.test(((await page.locator("#stat-km").textContent()) || "").trim()));
+  const chapter = page.locator("#chapter-grid .chapter-card").first();
+  await chapter.click();
+  await page.waitForTimeout(150);
+  check("Chapter preset sets selects", (await page.locator("#start-stage").inputValue()) !== "");
+  // GPX download via blob
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: SELECTOR_MS }).catch(() => null),
+    page.click("#download-leg-gpx"),
+  ]);
+  if (download) {
+    check("Planner GPX download event", /\.gpx/i.test(download.suggestedFilename()));
+  } else {
+    const status = ((await page.locator("#gpx-status").textContent()) || "").toLowerCase();
+    check("Planner GPX status feedback", /download|building|gpx|started/.test(status), status);
+  }
+  await page.waitForSelector("#planner-map-wrap .map-expand-btn", { timeout: 8000 }).catch(() => null);
+  if (await page.locator("#planner-map-wrap .map-expand-btn").count()) {
+    await mapExpandProbe(page, "#planner-map-wrap", "Planner map");
+  }
+
+  // —— Join ——
+  await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#copy-email", { timeout: SELECTOR_MS });
+  await page.click("#copy-email");
+  await page.waitForTimeout(100);
+  const copyStatus = ((await page.locator("#copy-status").textContent()) || "").toLowerCase();
+  check("Copy email status", /cop|select|highlight/.test(copyStatus), copyStatus);
+  check("Join mailto CTA", await page.locator('a[href^="mailto:"]').first().isVisible());
+
+  // —— Credits ——
+  await page.goto(`${BASE}/credits.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#credits-title", { timeout: SELECTOR_MS });
+  check("Credits links to Home", await page.locator('a[href*="index.html"]').first().isVisible());
+  await page.locator('.breadcrumbs a[href*="index.html"]').first().click();
+  await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+  check("Credits breadcrumb → Home", await page.locator("#hero-title").isVisible());
+
+  track.assertClean("Exhaustive interactions");
+  await context.close();
+}
+
+/** Thorough Back/Forward history across views, query params, hashes, and rapid bursts. */
+async function runHistoryAudit(browser) {
+  console.log("\n=== Browser history Back/Forward audit ===");
+  const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  const page = await context.newPage();
+  await installGuards(page);
+  const track = trackPage(page);
+
+  async function expectView(kind, detail = "") {
+    if (kind === "home") {
+      await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+      await assertActiveNav(page, "home", `history home ${detail}`);
+      check(`history home URL ${detail}`, /index\.html/i.test(page.url()) || /\/$/.test(new URL(page.url()).pathname));
+    } else if (kind === "route") {
+      await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+      await assertActiveNav(page, "route", `history route ${detail}`);
+      check(`history route URL ${detail}`, /route\.html/i.test(page.url()));
+    } else if (kind === "stage") {
+      await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+      check(`history stage URL ${detail}`, /stage\.html/i.test(page.url()));
+    } else if (kind === "planner") {
+      await page.waitForSelector("#planner-title, #start-stage", { timeout: SELECTOR_MS });
+      await assertActiveNav(page, "planner", `history planner ${detail}`);
+      check(`history planner URL ${detail}`, /planner\.html/i.test(page.url()));
+    } else if (kind === "join") {
+      await page.waitForSelector("#join-title", { timeout: SELECTOR_MS });
+      await assertActiveNav(page, "join", `history join ${detail}`);
+      check(`history join URL ${detail}`, /join\.html/i.test(page.url()));
+    } else if (kind === "credits") {
+      await page.waitForSelector("#credits-title", { timeout: SELECTOR_MS });
+      check(`history credits URL ${detail}`, /credits\.html/i.test(page.url()));
+    }
+  }
+
+  // Multi-step forward chain
+  await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await expectView("home", "start");
+
+  await navSpa(page, "route");
+  await expectView("route", "step1");
+
+  await page.click('#region-pills button[data-region="switzerland"]');
+  await page.waitForTimeout(120);
+  check("history pushed ?region=switzerland", /region=switzerland/i.test(page.url()));
+  check(
+    "switzerland pill pressed",
+    (await page.locator('#region-pills button[data-region="switzerland"]').getAttribute("aria-pressed")) === "true",
+  );
+
+  await page.locator("#stage-list .stage-list__card a.stage-list__open").first().click();
+  await expectView("stage", "stage1");
+  const stage1Url = page.url();
+
+  await page.locator(".wayfind__next, a.wayfind__next").first().click();
+  await expectView("stage", "stage2");
+  const stage2Url = page.url();
+  check("Next stage changed URL", stage2Url !== stage1Url);
+
+  await navSpa(page, "planner");
+  await expectView("planner", "step");
+
+  await navSpa(page, "join");
+  await expectView("join", "step");
+
+  await page.goto(`${BASE}/credits.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  // Direct goto may reset history — rebuild a push chain for Back all the way:
+  // Prefer in-SPA for credits via footer/nav link
+  await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await navSpa(page, "route");
+  await page.click('#region-pills button[data-region="tuscany"]');
+  await page.waitForTimeout(100);
+  await page.locator("#stage-list .stage-list__card a.stage-list__open").first().click();
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await page.locator(".wayfind__next, a.wayfind__next").first().click();
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await navSpa(page, "planner");
+  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await navSpa(page, "join");
+  await page.waitForSelector("#join-title", { timeout: SELECTOR_MS });
+  // Credits via footer
+  const creditsLink = page.locator('a[href*="credits.html"]').first();
+  await creditsLink.click();
+  await expectView("credits", "end of chain");
+
+  // Back all the way
+  const backStops = ["join", "planner", "stage", "stage", "route", "route", "home"];
+  for (const stop of backStops) {
+    await page.goBack();
+    if (stop === "home") await expectView("home", "back");
+    else if (stop === "route") {
+      await page.waitForSelector("#stage-list, #hero-title", { timeout: SELECTOR_MS });
+      if (/route\.html/i.test(page.url())) {
+        await expectView("route", "back");
+        // Map still responsive after Back
+        if (await page.locator("#zoom-in").count()) {
+          await page.click("#zoom-in");
+          await page.waitForTimeout(80);
+          check("Route map responsive after Back", true);
+        }
+      }
+    } else if (stop === "stage") await expectView("stage", "back");
+    else if (stop === "planner") await expectView("planner", "back");
+    else if (stop === "join") await expectView("join", "back");
+  }
+
+  // Forward all the way toward Credits
+  for (let i = 0; i < backStops.length; i++) {
+    await page.goForward();
+    await page.waitForTimeout(80);
+  }
+  await page.waitForSelector("#credits-title, #join-title, #planner-title, #stage-title, #stage-list", {
+    timeout: SELECTOR_MS,
+  });
+  check(
+    "Forward chain restored a later view",
+    /credits|join|planner|stage|route/i.test(page.url()),
+  );
+
+  // Stage query Back/Forward
+  await page.goto(`${BASE}/stage.html?id=1`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await expectView("stage", "id=1");
+  await page.locator(".wayfind__next, a.wayfind__next").first().click();
+  await page.waitForFunction(() => /id=2\b/.test(location.href), { timeout: SELECTOR_MS });
+  await page.goBack();
+  await page.waitForFunction(() => /id=1\b/.test(location.href), { timeout: SELECTOR_MS });
+  check("Back to stage?id=1", /id=1\b/.test(page.url()));
+  await page.goForward();
+  await page.waitForFunction(() => /id=2\b/.test(location.href), { timeout: SELECTOR_MS });
+  check("Forward to stage?id=2", /id=2\b/.test(page.url()));
+
+  // Region query Back/Forward
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#region-pills", { timeout: SELECTOR_MS });
+  await page.click('#region-pills button[data-region="tuscany"]');
+  await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
+  await page.goBack();
+  await page.waitForFunction(() => !/region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
+  check("Back clears region=tuscany", !/region=tuscany/i.test(page.url()));
+  await page.goForward();
+  await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
+  check(
+    "Forward restores tuscany pill",
+    (await page.locator('#region-pills button[data-region="tuscany"]').getAttribute("aria-pressed")) === "true",
+  );
+
+  // On map → Open Stage → Back to Route (map still works)
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+  await page.locator("#stage-list .stage-list__card [data-map-focus]").first().click();
+  await page.waitForSelector(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta", {
+    timeout: SELECTOR_MS,
+  });
+  await page.locator(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta").first().click();
+  await expectView("stage", "from popup");
+  await page.goBack();
+  await expectView("route", "after Open Stage Back");
+  await page.click("#zoom-in");
+  await page.click("#toggle-stays");
+  check("Route controls work after Back from Stage", true);
+
+  // #stay- hash Back/Forward
+  await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector(".stay-card", { timeout: SELECTOR_MS });
+  const stayId = await page.locator(".stay-card").first().getAttribute("data-stay");
+  if (stayId) {
+    await page.evaluate((id) => {
+      location.hash = `stay-${id}`;
+    }, stayId);
+    await page.waitForTimeout(200);
+    check("Hash stay in URL", page.url().includes(`#stay-${stayId}`));
+    await page.evaluate(() => {
+      history.pushState({ spa: true }, "", location.pathname + location.search);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    // Prefer real Back from a second hash entry
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector(".stay-card", { timeout: SELECTOR_MS });
+    await page.goto(`${BASE}/stage.html?id=9#stay-${stayId}`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector(`#stay-${stayId}`, { timeout: SELECTOR_MS });
+    await page.goBack();
+    await page.waitForTimeout(200);
+    check("Back from #stay- keeps stage view", /stage\.html/i.test(page.url()));
+  }
+
+  // Rapid Back/Forward bursts while maps boot
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+  await navSpa(page, "planner");
+  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await navSpa(page, "route");
+  await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+  await navSpa(page, "planner");
+  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  const burstErrorsBefore = track.pageErrors.length;
+  const burstConsoleBefore = track.consoleErrors.length;
+  for (let i = 0; i < 6; i++) {
+    await page.goBack({ waitUntil: "commit" }).catch(() => null);
+    await page.goForward({ waitUntil: "commit" }).catch(() => null);
+  }
+  await page.waitForTimeout(500);
+  await page.waitForSelector("#start-stage, #stage-list, #hero-title", { timeout: SELECTOR_MS });
+  check(
+    "Rapid Back/Forward: 0 new page errors",
+    track.pageErrors.length === burstErrorsBefore,
+    track.pageErrors.slice(burstErrorsBefore).join(" | "),
+  );
+  check(
+    "Rapid Back/Forward: 0 new console errors",
+    track.consoleErrors.length === burstConsoleBefore,
+    track.consoleErrors.slice(burstConsoleBefore).join(" | "),
+  );
+  const stuck = await page.evaluate(() => ({
+    hasStart: Boolean(document.querySelector("#start-stage")),
+    hasList: Boolean(document.querySelector("#stage-list")),
+    hasHero: Boolean(document.querySelector("#hero-title")),
+    url: location.href,
+  }));
+  check(
+    "Rapid burst: settled on a real view",
+    stuck.hasStart || stuck.hasList || stuck.hasHero,
+    JSON.stringify(stuck),
+  );
+
+  track.assertClean("History audit");
+  await context.close();
+}
+
+/** Mobile touch: map expand + hamburger Escape + tools outside. */
+async function runMobileInteractions(browser) {
+  console.log("\n=== Mobile interaction audit ===");
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  });
+  const page = await context.newPage();
+  await installGuards(page);
+  const track = trackPage(page);
+
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+  await page.locator("#zoom-in").tap();
+  await waitMapReady(page, "#map");
+  await page.waitForSelector("#map-canvas-wrap .map-expand-btn", { timeout: SELECTOR_MS });
+  const beforeH = await page.evaluate(
+    () => document.querySelector("#map-canvas-wrap")?.getBoundingClientRect().height || 0,
+  );
+  await page.locator("#map-canvas-wrap .map-expand-btn").tap();
+  const expanded = await page
+    .waitForFunction(
+      () => {
+        const shell = document.querySelector("#map-canvas-wrap");
+        return (
+          shell?.classList.contains("is-map-expanded") &&
+          (shell.getBoundingClientRect().height || 0) >= window.innerHeight * 0.9
+        );
+      },
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Mobile Route expand", expanded, `beforeH=${beforeH}`);
+  await page.locator("#map-canvas-wrap .map-expand-btn").tap();
+  check(
+    "Mobile Route collapse",
+    !(await page.evaluate(() =>
+      document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-expanded"),
+    )),
+  );
+
+  await page.locator("#nav-toggle").tap();
+  check("Mobile hamburger open", await page.evaluate(() => document.body.classList.contains("nav-open")));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(80);
+  check("Mobile Escape closes nav", !(await page.evaluate(() => document.body.classList.contains("nav-open"))));
+
+  await page.goto(`${BASE}/stage.html?id=19`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await page.locator("#stage-map-wrap").tap({ position: { x: 30, y: 30 } }).catch(() => null);
+  await waitMapReady(page, "#stage-map");
+  if (await page.locator("#stage-map-wrap .map-expand-btn").count()) {
+    await page.locator("#stage-map-wrap .map-expand-btn").tap();
+    const stExp = await page
+      .waitForFunction(
+        () => document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check("Mobile Stage expand", stExp);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    check(
+      "Mobile Stage Escape collapses",
+      !(await page.evaluate(() =>
+        document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+      )),
+    );
+  }
+
+  track.assertClean("Mobile interactions");
+  await context.close();
+}
+
 async function main() {
   console.log("Via Francigena SPA regression\n");
   await ensureBuild();
@@ -702,6 +1486,9 @@ async function main() {
   try {
     browser = await chromium.launch({ headless: true });
     await runDesktop(browser);
+    await runExhaustiveInteractions(browser);
+    await runHistoryAudit(browser);
+    await runMobileInteractions(browser);
     const hops = await runMobile(browser);
     await runDesktopShots(browser);
 

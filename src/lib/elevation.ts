@@ -67,6 +67,14 @@ export function renderElevationChart(
   fillArg = "rgba(6, 32, 56, 0.18)",
 ): Chart | null {
   if (!points.length) return null;
+  // SPA navigations can unmount the canvas mid-import — Chart.js otherwise
+  // console.errors "can't acquire context from the given item".
+  if (!canvas.isConnected || typeof canvas.getContext !== "function") return null;
+  try {
+    if (!canvas.getContext("2d")) return null;
+  } catch {
+    return null;
+  }
 
   const opts: ElevationChartOptions =
     typeof accentOrOpts === "string"

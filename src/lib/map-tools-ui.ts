@@ -7,10 +7,12 @@ export type CollapsibleMapTools = {
   setOpen: (open: boolean) => void;
   isOpen: () => boolean;
   setModeLabel: (label: string) => void;
+  destroy: () => void;
 };
 
 /**
  * Collapse a map-glass tools panel (terrain + legend) to a compact mode pill by default.
+ * Escape + outside click close the panel when open.
  */
 export function enableCollapsibleMapTools(
   panel: HTMLElement,
@@ -40,11 +42,31 @@ export function enableCollapsibleMapTools(
     }
   };
 
-  toggle?.addEventListener("click", (e) => {
+  const onToggleClick = (e: MouseEvent): void => {
     e.preventDefault();
     e.stopPropagation();
     setOpen(!open);
-  });
+  };
+
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === "Escape" && open) {
+      e.preventDefault();
+      setOpen(false);
+      toggle?.focus();
+    }
+  };
+
+  const onDocClick = (e: MouseEvent): void => {
+    if (!open) return;
+    const t = e.target as Node | null;
+    if (t && panel.contains(t)) return;
+    setOpen(false);
+  };
+
+  toggle?.addEventListener("click", onToggleClick);
+  document.addEventListener("keydown", onKey);
+  // Bubble phase so the toggle's own click (stopPropagation) does not race-close.
+  document.addEventListener("click", onDocClick);
 
   // Start collapsed
   setOpen(false);
@@ -54,6 +76,11 @@ export function enableCollapsibleMapTools(
     isOpen: () => open,
     setModeLabel: (label: string) => {
       if (modeLabel) modeLabel.textContent = label;
+    },
+    destroy: () => {
+      toggle?.removeEventListener("click", onToggleClick);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("click", onDocClick);
     },
   };
 }
