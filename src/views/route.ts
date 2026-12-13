@@ -101,6 +101,8 @@ let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
 /** Pending deferred map boot — cleared on unmount / eager init. */
 let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+/** Last Stays/control gesture (performance.now()) while settle boot is armed. */
+let lastMapBootInteractionMs = 0;
 let routeMapTools: CollapsibleMapTools | null = null;
 /**
  * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
@@ -108,9 +110,12 @@ let routeMapTools: CollapsibleMapTools | null = null;
  * itself (~18ms to `#start-stage`) was fine — the hamburger *toggle tap* took
  * ~400ms because Route map boot still owned the main thread. Repeats were
  * fast once that cold parse had finished. Delay auto-boot so list→Planner
- * navigation stays snappy; deep links / Stays / On map still boot eagerly.
+ * navigation stays snappy; deep links / On map / zoom still boot eagerly.
+ * Stays taps stay sync-only and reschedule this timer so they never collide
+ * with cold MapLibre parse (CI: `stays toggle ×2` 1183ms at the 1600ms mark).
  */
 const MAP_BOOT_DELAY_MS = 1600;
+const MAP_BOOT_INTERACTION_QUIET_MS = 750;
 
 function showMapLoading(label = "Loading map…"): void {
   if (!mapLoadingEl) return;
@@ -844,8 +849,31 @@ function cancelDeferredMapBoot(): void {
   }
 }
 
+/** Push deferred MapLibre boot out of the current gesture (Stays under 4× CPU). */
+function noteMapBootInteraction(): void {
+  lastMapBootInteractionMs = performance.now();
+  if (mapBootTimer != null) scheduleDeferredMapBoot(MAP_BOOT_INTERACTION_QUIET_MS);
+}
+
+/** Settle-delay auto-boot; yields again if a gesture was recent when it fires. */
+function scheduleDeferredMapBoot(delayMs = MAP_BOOT_DELAY_MS): void {
+  cancelDeferredMapBoot();
+  mapBootTimer = window.setTimeout(() => {
+    mapBootTimer = null;
+    if (viewAbort?.signal.aborted || mapInitPromise || mapReady) return;
+    const since = performance.now() - lastMapBootInteractionMs;
+    if (lastMapBootInteractionMs > 0 && since < MAP_BOOT_INTERACTION_QUIET_MS) {
+      scheduleDeferredMapBoot(MAP_BOOT_INTERACTION_QUIET_MS - since);
+      return;
+    }
+    showMapLoading();
+    void initMap();
+  }, delayMs);
+}
+
 function resetRouteState(): void {
   cancelDeferredMapBoot();
+  lastMapBootInteractionMs = 0;
   routeMapTools = null;
   stages = [];
   map = null;
@@ -927,10 +955,11 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   });
 
   staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
+  staysToggleBtn.addEventListener("pointerdown", noteMapBootInteraction, { passive: true });
   staysToggleBtn.addEventListener("click", () => {
-    // Sync UI only on this turn. Do NOT fetch/parse accommodations.json
-    // (~444KB) or boot MapLibre here — either blocks the next tap under 4× CPU
-    // (stress `stays toggle ×2`). Deferred map boot applies staysVisible.
+    // Sync UI only. Do NOT fetch accommodations.json or boot MapLibre here.
+    // Reschedule settle boot so parse never lands on this tap (stays ×2 flake).
+    noteMapBootInteraction();
     const next = staysToggleBtn!.getAttribute("aria-pressed") !== "true";
     staysToggleBtn!.setAttribute("aria-pressed", String(next));
     staysVisible = next;
@@ -969,15 +998,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (stayFocusEarly) {
     bootMapNow();
   } else {
-    // Fixed delay — NOT requestIdleCallback. ric fires as soon as the stage
-    // list paints (main thread briefly idle), which races the common
-    // "open hamburger → Leg Planner" gesture under 4× CPU.
-    mapBootTimer = window.setTimeout(() => {
-      mapBootTimer = null;
-      if (viewAbort?.signal.aborted) return;
-      showMapLoading();
-      void initMap();
-    }, MAP_BOOT_DELAY_MS);
+    // Fixed delay — NOT requestIdleCallback (ric races hamburger→Planner under 4×).
+    lastMapBootInteractionMs = 0;
+    scheduleDeferredMapBoot();
   }
 }
 
