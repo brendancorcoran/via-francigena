@@ -12,7 +12,27 @@ const base = process.env.VF_BASE || "./";
 /** Unique per build (debug / cache-bust breadcrumbs). */
 const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-function injectCreditsFragment(): Plugin {
+const SHELL_VIEWS: Record<string, string> = {
+  "index.html": "home",
+  "route.html": "route",
+  "stage.html": "stage",
+  "planner.html": "planner",
+  "join.html": "join",
+  "credits.html": "credits",
+};
+
+function readViewHtml(viewId: string): string {
+  const path = join(root, "src/views/templates", `${viewId}.html`);
+  let html = existsSync(path) ? readFileSync(path, "utf8") : "";
+  if (viewId === "credits") {
+    const fragPath = join(root, "public/data/credits-list.fragment.html");
+    const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
+    html = html.replace('<div id="credits-fragment"></div>', `<div id="credits-fragment">${frag}</div>`);
+  }
+  return html;
+}
+
+function spaShellPlugin(): Plugin {
   const ensureFragment = () => {
     const fragPath = join(root, "public/data/credits-list.fragment.html");
     if (!existsSync(fragPath)) {
@@ -20,16 +40,42 @@ function injectCreditsFragment(): Plugin {
     }
     return existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
   };
+
   return {
-    name: "inject-credits-fragment",
+    name: "vf-spa-shell",
     buildStart() {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
       spawnSync("node", ["scripts/split-accommodations.mjs"], { cwd: root, stdio: "inherit" });
       writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
       ensureFragment();
     },
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
+        const viewId = SHELL_VIEWS[baseName];
+        if (!viewId) return html;
+        const viewHtml = readViewHtml(viewId);
+        if (!viewHtml) return html;
+        // Prerender view markup for first paint. Chrome header is only inlined on
+        // credits — desktop credits CLS failed when the header injected after paint;
+        // other shells keep an empty header host so stage Slow4G stay budgets stay
+        // under 1500ms (full chrome in every shell pushed readyMs ~1500→1560).
+        let out = html.replace(
+          '<div id="app-view"></div>',
+          `<div id="app-view" data-spa-ssr="${viewId}">${viewHtml}</div>`,
+        );
+        if (viewId === "credits") {
+          const header = readFileSync(join(root, "src/views/templates/chrome-header.html"), "utf8");
+          out = out.replace(
+            '<div id="app-chrome-header"></div>',
+            `<div id="app-chrome-header" data-ready="1">${header}</div>`,
+          );
+        }
+        return out;
+      },
+    },
     closeBundle() {
-      // GitHub Pages SPA fallback: unknown paths boot the same shell as index.
       const indexPath = join(root, "dist/index.html");
       const notFoundPath = join(root, "dist/404.html");
       if (existsSync(indexPath)) {
@@ -59,5 +105,5 @@ export default defineConfig({
     sourcemap: true,
     chunkSizeWarningLimit: 1600,
   },
-  plugins: [injectCreditsFragment()],
+  plugins: [spaShellPlugin()],
 });

@@ -336,19 +336,29 @@ function assertSitewidePerfStaticBudgets() {
   }
 
   // Home map: IO + after first paint / gallery image (no idleCallback).
-  const mainSrc = join(root, "src/main.ts");
-  if (existsSync(mainSrc)) {
-    const main = readFileSync(mainSrc, "utf8");
+  // v4.0 SPA: home lives in src/views/home.ts (legacy src/main.ts removed).
+  const homeSrc = existsSync(join(root, "src/views/home.ts"))
+    ? join(root, "src/views/home.ts")
+    : join(root, "src/main.ts");
+  if (existsSync(homeSrc)) {
+    const main = readFileSync(homeSrc, "utf8");
     check(
       "home map uses IntersectionObserver (no requestIdleCallback)",
       /IntersectionObserver/.test(main) && !/requestIdleCallback/.test(main),
     );
   }
 
-  // v3.17.1 Home section order in source HTML.
+  // v3.17.1 / v4.0 Home section order — SPA template HTML (or legacy index.html).
+  const homeTplHtml = join(root, "src/views/templates/home.html");
+  const homeTplTs = join(root, "src/views/templates/home.ts");
   const indexSrc = join(root, "index.html");
-  if (existsSync(indexSrc)) {
-    const html = readFileSync(indexSrc, "utf8");
+  const orderSrc = existsSync(homeTplHtml)
+    ? homeTplHtml
+    : existsSync(homeTplTs)
+      ? homeTplTs
+      : indexSrc;
+  if (existsSync(orderSrc)) {
+    const html = readFileSync(orderSrc, "utf8");
     const order = [
       html.indexOf('class="home-hero"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),

@@ -55,6 +55,7 @@
           img.href = "./images/stages/stage-" + imgId + ".jpg";
           img.fetchPriority = "high";
           document.head.appendChild(img);
+          // Preload hints only — do not fetch() here (steals Slow4G bandwidth from app.js).
           var stays = document.createElement("link");
           stays.rel = "preload"; stays.as = "fetch";
           stays.href = "./data/accommodations/stage-" + id + ".json";

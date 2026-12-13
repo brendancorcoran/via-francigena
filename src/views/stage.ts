@@ -560,14 +560,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   }
 
   async function bootStageMap(): Promise<void> {
-    if (map) return;
+    if (map || abort.signal.aborted) return;
     // GeoJSON for the track — fetch in parallel with MapLibre, never block stay cards.
     if (!feature) {
       feature = await geoP;
     }
+    if (abort.signal.aborted) return;
     mapApp = await import("../lib/map-app");
-    const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap")!;
-    map = mapApp.createMap(document.querySelector("#stage-map")!, "editorial", mapOpts);
+    if (abort.signal.aborted) return;
+    const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap");
+    const mapEl = document.querySelector<HTMLElement>("#stage-map");
+    if (!mapShell || !mapEl) return;
+    map = mapApp.createMap(mapEl, "editorial", mapOpts);
     mapExpand = mapApp.enableMapExpand(map, mapShell);
     const locateBtn = document.createElement("button");
     locateBtn.type = "button";
@@ -856,7 +860,10 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   }
 
   function armStageMap(): void {
-    void afterContentPaint().then(() => void ensureStageMap());
+    void afterContentPaint().then(() => {
+      if (abort.signal.aborted) return;
+      void ensureStageMap();
+    });
   }
 
   const mapHost =
@@ -876,6 +883,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     );
     io.observe(mapHost);
     stageCleanup = () => {
+      abort.abort();
       document.removeEventListener("click", onStayShowMap, true);
       io.disconnect();
       elevChart?.destroy();
@@ -891,6 +899,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   }
 
   stageCleanup = () => {
+    abort.abort();
     document.removeEventListener("click", onStayShowMap, true);
     elevChart?.destroy();
     scrub?.remove();

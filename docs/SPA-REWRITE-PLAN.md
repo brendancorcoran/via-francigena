@@ -314,17 +314,22 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 **Critique:** Spec calls out A & B; IDs C–J are also rest days without geojson.  
 **Resolution:** Generic `if (stage.rest) skip track fetch` covers all rest days; tests at least A & B plus one letter rest day on Stage view.
 
+### Iteration 8 → 9: Credits CLS vs stage Slow4G budgets
+
+**Critique:** Prerendering full chrome (header+footer) into every shell fixed desktop credits CLS (0.24→0.06) but pushed stage `readyMs` / stay cards over the 1500ms Slow4G+4×CPU budget (~1150→~1560). Early `fetch()` of stages/stays before the module also hurt by stealing bandwidth from `app.js`.  
+**Resolution:** Build-time prerender (1) view HTML into `#app-view` for all shells, (2) **header chrome only on `credits.html`**, (3) credits breadcrumb + fragment in the credits template. Footer stays runtime-injected (below fold). Abort in-flight map boots **before** DOM teardown; null-check map containers. Do not early-`fetch()` JSON in `<head>` — preload hints only.
+
 ---
 
 ## 8. Success criteria
 
-- [ ] `docs/SPA-REWRITE-PLAN.md` merged with iterations above
-- [ ] SPA navigations never full-document reload for in-app links
-- [ ] Fairphone-class failure mode eliminated (no pointerdown map destroy; no cross-document planner hop)
-- [ ] All bespoke controls preserved visually and functionally
-- [ ] `data/accommodations/stage-N.json` files untouched; still fetched on demand
-- [ ] Rest-day On map: 0 geojson 404s
-- [ ] Regions submenu on Route: 0 `getLayer` errors
-- [ ] `npm run build` + full regression: **100% pass**, 0 console/page errors, 0 same-origin 404s
-- [ ] `VERSIONS.md` records `v4.0.0`
+- [x] `docs/SPA-REWRITE-PLAN.md` merged with iterations above
+- [x] SPA navigations never full-document reload for in-app links
+- [x] Fairphone-class failure mode eliminated (no pointerdown map destroy; no cross-document planner hop)
+- [x] All bespoke controls preserved visually and functionally
+- [x] `data/accommodations/stage-N.json` files untouched; still fetched on demand
+- [x] Rest-day On map: 0 geojson 404s
+- [x] Regions submenu on Route: 0 `getLayer` errors
+- [x] `npm run build` + full regression: **100% pass**, 0 console/page errors, 0 same-origin 404s
+- [x] `VERSIONS.md` records `v4.0.0`
 - [ ] PR includes plan link, root cause, pass counts, mobile timings, screenshots

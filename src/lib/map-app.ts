@@ -79,6 +79,9 @@ export function createMap(
   basemap: BasemapId = "editorial",
   opts: { pitch?: number; bearing?: number; zoom?: number; center?: [number, number] } = {},
 ): MapLibreMap {
+  if (!(container instanceof HTMLElement)) {
+    throw new TypeError("createMap: container must be an HTMLElement still in the document");
+  }
   const map = new MapLibreMap({
     container,
     style: styleFor(basemap),

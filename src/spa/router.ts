@@ -13,7 +13,7 @@ export type RouteState = {
 };
 
 type RouterHooks = {
-  getView: (id: ViewId) => ViewModule;
+  getView: (id: ViewId) => ViewModule | Promise<ViewModule>;
   onBeforeNavigate?: () => void;
   onViewChange?: (id: ViewId) => void;
 };
@@ -145,7 +145,7 @@ function saveScroll(): void {
 async function activate(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }): Promise<void> {
   if (!hooks || !viewRoot) return;
 
-  const view = hooks.getView(route.viewId);
+  const view = await hooks.getView(route.viewId);
   const sameView = currentView?.id === view.id;
 
   if (sameView && opts.soft && view.update) {
@@ -167,14 +167,25 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
   hooks.onBeforeNavigate?.();
   saveScroll();
 
-  // Unmount previous view FIRST (destroy maps after nav intent is already handled —
-  // never on pointerdown of the gesture that triggered navigation).
+  // Abort in-flight mount work BEFORE tearing down the DOM so async map boots
+  // (await import / geojson) can bail before createMap hits a detached host.
+  // Map destroy still happens in unmount — never on the navigation pointerdown.
+  currentAbort?.abort();
   currentView?.unmount();
   currentView = null;
-  currentAbort?.abort();
   currentAbort = new AbortController();
 
-  viewRoot.innerHTML = view.template();
+  // Cold load: reuse build-time prerendered markup (data-spa-ssr) to avoid CLS.
+  // Client navigations always swap the template.
+  const ssrId = viewRoot.getAttribute("data-spa-ssr");
+  const reuseSsr = Boolean(ssrId && ssrId === view.id && viewRoot.childElementCount > 0);
+  if (!reuseSsr) {
+    viewRoot.innerHTML = view.template();
+    viewRoot.removeAttribute("data-spa-ssr");
+  } else {
+    // Consume SSR marker so a later remount of the same view refreshes cleanly.
+    viewRoot.removeAttribute("data-spa-ssr");
+  }
   setBodyClass(view);
   document.title = view.title || TITLES[view.id];
   currentView = view;

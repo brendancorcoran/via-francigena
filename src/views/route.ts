@@ -692,6 +692,7 @@ async function doInitMap(): Promise<void> {
   const staysP =
     stayFocus || wantsStaysFromUrl() ? ensureStaysLoaded() : Promise.resolve();
   const [mapMod] = await Promise.all([mapAppP, staysP]);
+  if (viewAbort?.signal.aborted) return;
   mapApp = mapMod;
   MarkerCtor = mapApp.Marker;
   PopupCtor = mapApp.Popup;
@@ -709,14 +710,17 @@ async function doInitMap(): Promise<void> {
         })()
       : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
 
-  map = mapApp.createMap(document.querySelector("#map")!, "editorial", mapOpts);
+  const mapEl = document.querySelector<HTMLElement>("#map");
+  if (!mapEl || viewAbort?.signal.aborted) return;
+  map = mapApp.createMap(mapEl, "editorial", mapOpts);
   const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
   if (mapCanvasWrap) mapApp.enableMapExpand(map, mapCanvasWrap);
   const routeToolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
   const routeMapTools = routeToolsPanel ? mapApp.enableCollapsibleMapTools(routeToolsPanel) : null;
-  document.querySelector("#zoom-in")!.addEventListener("click", () => map?.zoomIn());
-  document.querySelector("#zoom-out")!.addEventListener("click", () => map?.zoomOut());
-  mapApp.enableLocate(map, document.querySelector("#locate-me")!);
+  document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
+  document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
+  const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
+  if (locateBtn) mapApp.enableLocate(map, locateBtn);
 
   const onStyleReady = async () => {
     if (!map || !mapApp) return;

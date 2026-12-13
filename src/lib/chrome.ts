@@ -40,12 +40,18 @@ export function ensureChrome(): void {
 
   const headerHost = document.querySelector<HTMLElement>("#app-chrome-header");
   const footerHost = document.querySelector<HTMLElement>("#app-chrome-footer");
-  if (headerHost && !headerHost.dataset.ready) {
+  // Build-time prerendered shells already include chrome (data-ready=1) — do not
+  // reinject (that caused desktop CLS on content-heavy pages like Credits).
+  if (headerHost && headerHost.dataset.ready !== "1" && headerHost.childElementCount === 0) {
     headerHost.innerHTML = headerHTML();
     headerHost.dataset.ready = "1";
+  } else if (headerHost) {
+    headerHost.dataset.ready = "1";
   }
-  if (footerHost && !footerHost.dataset.ready) {
+  if (footerHost && footerHost.dataset.ready !== "1" && footerHost.childElementCount === 0) {
     footerHost.innerHTML = footerHTML();
+    footerHost.dataset.ready = "1";
+  } else if (footerHost) {
     footerHost.dataset.ready = "1";
   }
 

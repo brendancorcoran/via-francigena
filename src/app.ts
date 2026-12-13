@@ -1,10 +1,13 @@
 /**
  * Via Francigena SPA entry — single long-lived document, History API routing.
  * Never registers a Service Worker. Maps are destroyed only in view unmount.
+ *
+ * Views are imported eagerly so their CSS ships with the app entry (prerendered
+ * shell HTML must not restyle after first paint — that caused CLS ~0.8–1.2).
+ * MapLibre stays dynamic via map-app imports inside map views only.
  */
 import "./styles/base.css";
 import { closeChromeNav, ensureChrome, setActiveNav } from "./lib/chrome";
-import { configureMapLibreDefaults } from "./runtime/map-registry";
 import { purgeServiceWorkers } from "./runtime/sw-purge";
 import { startRouter } from "./spa/router";
 import type { ViewId, ViewModule } from "./spa/types";
@@ -27,7 +30,6 @@ const views: Record<ViewId, ViewModule> = {
 async function boot(): Promise<void> {
   purgeServiceWorkers();
   ensureChrome();
-  void configureMapLibreDefaults();
 
   const viewRoot = document.querySelector<HTMLElement>("#app-view");
   if (!viewRoot) {
