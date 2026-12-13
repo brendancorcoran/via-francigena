@@ -1,32 +1,17 @@
 import "../styles/base.css";
 import "../styles/home.css";
-import "../styles/map.css";
 import "../styles/accommodations.css";
 import { computeStats, getStages } from "../lib/stages";
 import { REGIONS } from "../lib/regions";
-import { dataUrl } from "../lib/paths";
 import { getHeroStrip, imageUrl } from "../lib/stage-images";
-import { destroyAllMaps } from "../runtime/map-registry";
-import { navigate } from "../spa/router";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { homeTemplate } from "./templates/home";
 
 let abort: AbortController | null = null;
-let io: IntersectionObserver | null = null;
 let galleryCleanup: (() => void) | null = null;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-function hideHomeMapLoading(root: HTMLElement): void {
-  const el = root.querySelector<HTMLElement>("#home-map-loading");
-  if (!el) return;
-  el.classList.add("is-done");
-  el.setAttribute("aria-busy", "false");
-  window.setTimeout(() => {
-    if (el.classList.contains("is-done")) el.hidden = true;
-  }, 320);
 }
 
 async function initGallery(root: HTMLElement, signal: AbortSignal): Promise<void> {
@@ -59,119 +44,6 @@ async function initGallery(root: HTMLElement, signal: AbortSignal): Promise<void
     prev?.removeEventListener("click", onPrev);
     next?.removeEventListener("click", onNext);
   };
-}
-
-function initHomeMapLazy(
-  root: HTMLElement,
-  stages: Awaited<ReturnType<typeof getStages>>,
-  signal: AbortSignal,
-): void {
-  const host = root.querySelector<HTMLElement>("#home-map");
-  if (!host) return;
-
-  let started = false;
-  const start = async () => {
-    if (started || signal.aborted) return;
-    started = true;
-    try {
-      const mapApp = await import("../lib/map-app");
-      if (signal.aborted) return;
-      const isMobile = window.matchMedia("(max-width: 639px)").matches;
-      const map = mapApp.createMap(host, "editorial", {
-        center: [9.5, 44.5],
-        zoom: isMobile ? 3.8 : 4.1,
-      });
-      const onReady = async () => {
-        try {
-          if (signal.aborted) return;
-          map.resize();
-          await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
-          map.fitBounds(
-            [
-              [-3.5, 38.0],
-              [20.5, 50.8],
-            ],
-            {
-              padding: isMobile
-                ? { top: 28, bottom: 36, left: 16, right: 16 }
-                : { top: 28, bottom: 28, left: 28, right: 28 },
-              duration: 0,
-              maxZoom: isMobile ? 4.05 : 4.25,
-            },
-          );
-          const { resolveMilestones } = await import("../lib/milestones");
-          const endpoints = resolveMilestones(stages).filter((m) => m.id === "aigle" || m.id === "rome");
-          for (const m of endpoints) {
-            const placement = m.id === "aigle" ? "start" : "end";
-            mapApp
-              .createMilestoneMarker(
-                m.label,
-                m.lat,
-                m.lon,
-                () => {
-                  void navigate(`./route.html?id=${encodeURIComponent(m.stageId)}`);
-                },
-                placement,
-              )
-              .addTo(map);
-          }
-        } finally {
-          hideHomeMapLoading(root);
-        }
-      };
-      if (map.isStyleLoaded()) void onReady();
-      else map.once("style.load", () => void onReady());
-    } catch (err) {
-      console.warn("Home map failed to start", err);
-      hideHomeMapLoading(root);
-    }
-  };
-
-  async function afterHeroPaint(): Promise<void> {
-    const startedAt = performance.now();
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    });
-    const img = root.querySelector<HTMLImageElement>("#hero-gallery img");
-    if (img && !(img.complete && img.naturalWidth > 0)) {
-      await Promise.race([
-        new Promise<void>((resolve) => {
-          img.addEventListener("load", () => resolve(), { once: true });
-          img.addEventListener("error", () => resolve(), { once: true });
-        }),
-        new Promise<void>((resolve) => {
-          window.setTimeout(resolve, 1400);
-        }),
-      ]);
-    }
-    const minDeferMs = 520;
-    const elapsed = performance.now() - startedAt;
-    if (elapsed < minDeferMs) {
-      await new Promise<void>((resolve) => {
-        window.setTimeout(resolve, minDeferMs - elapsed);
-      });
-    }
-  }
-
-  const arm = () => {
-    void afterHeroPaint().then(() => void start());
-  };
-
-  if (!("IntersectionObserver" in window)) {
-    arm();
-    return;
-  }
-  io = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        io?.disconnect();
-        io = null;
-        arm();
-      }
-    },
-    { rootMargin: "150px 0px" },
-  );
-  io.observe(host);
 }
 
 export const homeView: ViewModule = {
@@ -215,7 +87,6 @@ export const homeView: ViewModule = {
 
     await galleryP;
     if (signal.aborted) return;
-    initHomeMapLazy(root, stages, signal);
 
     if (ctx.hash) {
       const id = ctx.hash.slice(1);
@@ -232,10 +103,7 @@ export const homeView: ViewModule = {
   unmount() {
     abort?.abort();
     abort = null;
-    io?.disconnect();
-    io = null;
     galleryCleanup?.();
     galleryCleanup = null;
-    destroyAllMaps();
   },
 };

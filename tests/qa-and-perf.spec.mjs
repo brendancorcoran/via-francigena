@@ -551,7 +551,7 @@ function assertSitewidePerfStaticBudgets() {
     check("stage hero JPEGs ≤ 100KB each", fat.length === 0, fat.slice(0, 5).join(" | "));
   }
 
-  // Home map: IO + after first paint / gallery image (no idleCallback).
+  // Home no longer ships a MapLibre overview — keep map-app out of the home view.
   // v4.0 SPA: home lives in src/views/home.ts (legacy src/main.ts removed).
   const homeSrc = existsSync(join(root, "src/views/home.ts"))
     ? join(root, "src/views/home.ts")
@@ -559,12 +559,13 @@ function assertSitewidePerfStaticBudgets() {
   if (existsSync(homeSrc)) {
     const main = readFileSync(homeSrc, "utf8");
     check(
-      "home map uses IntersectionObserver (no requestIdleCallback)",
-      /IntersectionObserver/.test(main) && !/requestIdleCallback/.test(main),
+      "home view does not import map-app or MapLibre",
+      !/map-app|maplibre|IntersectionObserver|home-map/i.test(main),
     );
+    check("home view does not use requestIdleCallback", !/requestIdleCallback/.test(main));
   }
 
-  // v3.17.1 / v4.0 Home section order — SPA template HTML (or legacy index.html).
+  // Home section order — SPA template HTML (or legacy index.html).
   const homeTplHtml = join(root, "src/views/templates/home.html");
   const homeTplTs = join(root, "src/views/templates/home.ts");
   const indexSrc = join(root, "index.html");
@@ -578,15 +579,39 @@ function assertSitewidePerfStaticBudgets() {
     const order = [
       html.indexOf('class="home-hero"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
-      html.indexOf('id="overview-map"'),
       html.indexOf('id="fr-nicholas"'),
       html.indexOf('class="stats"'),
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → gallery → map → Fr Nicholas → stats → history",
+      "index.html section order: hero → gallery → Fr Nicholas → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
+    );
+    check(
+      "home template has no Route overview map section",
+      !/id="overview-map"|id="home-map"|Route overview/i.test(html),
+    );
+    check(
+      "home hero links static route image to route page",
+      /home-hero__map[\s\S]*href="\.\/route\.html"[\s\S]*hero-route\.svg/i.test(html) ||
+        /href="\.\/route\.html"[\s\S]*home-hero__map[\s\S]*hero-route\.svg/i.test(html) ||
+        (/class="home-hero__map"/.test(html) &&
+          /href="\.\/route\.html"/.test(html) &&
+          /hero-route\.svg/.test(html)),
+    );
+  }
+
+  const heroRouteSvg = join(root, "public/images/hero-route.svg");
+  check("public/images/hero-route.svg present", existsSync(heroRouteSvg));
+  if (existsSync(heroRouteSvg)) {
+    const svg = readFileSync(heroRouteSvg, "utf8");
+    check(
+      "hero-route.svg has width/height and Aigle/Rome labels",
+      /width="640"/.test(svg) &&
+        /height="720"/.test(svg) &&
+        /Aigle/.test(svg) &&
+        /Rome/.test(svg),
     );
   }
 }
@@ -766,7 +791,7 @@ function logStep(msg) {
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
-  { id: "home", path: "/index.html", transferKb: 2200 },
+  { id: "home", path: "/index.html", transferKb: 1400 },
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
@@ -3204,25 +3229,44 @@ async function runSuite() {
               const hero = document.querySelector(".home-hero");
               const letter = document.querySelector("#fr-nicholas");
               const gallery = document.querySelector(".photo-scroller, #home-gallery");
-              const map = document.querySelector("#overview-map");
+              const map = document.querySelector("#overview-map, #home-map");
               const stats = document.querySelector(".stats");
               const history = document.querySelector("#history");
-              if (!hero || !letter || !gallery || !map || !stats || !history) return null;
+              const heroMap = document.querySelector(".home-hero__map img");
+              if (!hero || !letter || !gallery || !stats || !history) return null;
               const y = (el) => el.getBoundingClientRect().top + window.scrollY;
-              const order = [y(hero), y(gallery), y(map), y(letter), y(stats), y(history)];
+              const order = [y(hero), y(gallery), y(letter), y(stats), y(history)];
               return {
                 orderOk: order.every((n, i) => i === 0 || n > order[i - 1] - 1),
-                letterUnderMap: y(letter) > y(map) && y(letter) < y(stats),
+                letterUnderGallery: y(letter) > y(gallery) && y(letter) < y(stats),
+                noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
+                heroRouteSrc: heroMap?.getAttribute("src") || "",
+                heroRouteAlt: heroMap?.getAttribute("alt") || "",
+                heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
                 tops: order.map((n) => Math.round(n)),
               };
             });
             check(
-              `${label} Fr Nicholas under map, before stats/history`,
-              Boolean(letterTop?.orderOk && letterTop?.letterUnderMap),
+              `${label} Fr Nicholas under gallery, before stats/history`,
+              Boolean(letterTop?.orderOk && letterTop?.letterUnderGallery && letterTop?.noOverviewMap),
               JSON.stringify(letterTop),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
+            check(
+              `${label} hero static route image`,
+              Boolean(
+                letterTop &&
+                  /hero-route\.svg/i.test(letterTop.heroRouteSrc) &&
+                  /Aigle|Rome|route/i.test(letterTop.heroRouteAlt) &&
+                  /route\.html/i.test(letterTop.heroLink),
+              ),
+              JSON.stringify({
+                src: letterTop?.heroRouteSrc,
+                alt: letterTop?.heroRouteAlt,
+                href: letterTop?.heroLink,
+              }),
+            );
 
             const letterHeading = await page.evaluate(() => {
               const h2 = document.querySelector("#fr-nicholas > h2#letter-title");
@@ -3276,27 +3320,6 @@ async function runSuite() {
               JSON.stringify(newman),
             );
 
-            // Home overview map: wait briefly for lazy map, then assert only Aigle + Rome.
-            await page.waitForTimeout(CI ? 600 : 1200);
-            const homePins = await page.evaluate(() => {
-              const pins = [...document.querySelectorAll("#home-map .vf-milestone")].map((el) => ({
-                label: el.getAttribute("aria-label") || "",
-                home: el.classList.contains("vf-milestone--home"),
-                start: el.classList.contains("vf-milestone--start"),
-                end: el.classList.contains("vf-milestone--end"),
-              }));
-              return pins;
-            });
-            if (homePins.length) {
-              check(
-                `${label} overview pins Aigle+Rome only`,
-                homePins.length === 2 &&
-                  homePins.some((p) => p.start && /Aigle/i.test(p.label)) &&
-                  homePins.some((p) => p.end && /Rome/i.test(p.label)),
-                JSON.stringify(homePins),
-              );
-            }
-
             await page.waitForSelector("#hero-gallery img", { timeout: SELECTOR_MS });
             // Nudge the scroller so a couple of lazy images enter the viewport.
             await page.locator("#hero-gallery").evaluate((el) => {
@@ -3325,22 +3348,22 @@ async function runSuite() {
             );
 
             const letterGaps = await page.evaluate(() => {
-              const map = document.querySelector("#overview-map");
+              const gallery = document.querySelector(".photo-scroller, #home-gallery");
               const stats = document.querySelector(".stats");
               const letter = document.querySelector("#fr-nicholas");
-              if (!map || !stats || !letter) return null;
-              const mr = map.getBoundingClientRect();
+              if (!gallery || !stats || !letter) return null;
+              const gr = gallery.getBoundingClientRect();
               const sr = stats.getBoundingClientRect();
               const lr = letter.getBoundingClientRect();
               return {
-                mapToLetter: lr.top - mr.bottom,
+                galleryToLetter: lr.top - gr.bottom,
                 letterToStats: sr.top - lr.bottom,
                 hasRule: getComputedStyle(stats).borderTopWidth !== "0px",
               };
             });
             check(
-              `${label} map/letter gap ≥ 24px`,
-              Boolean(letterGaps && letterGaps.mapToLetter >= 24),
+              `${label} gallery/letter gap ≥ 24px`,
+              Boolean(letterGaps && letterGaps.galleryToLetter >= 24),
               JSON.stringify(letterGaps),
             );
             check(
@@ -3736,10 +3759,9 @@ async function runSuite() {
       }
     }
 
-    // v3.17.1: Home order is gallery → map → Fr Nicholas → stats → history.
-    // Map still sits under the image row — protect critical path, then allow near-top load.
+    // Home order is gallery → Fr Nicholas → stats → history (no MapLibre overview).
     {
-      logStep("v3.17.1 home section order + map after first paint");
+      logStep("home section order + no map-app on home");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3748,29 +3770,24 @@ async function runSuite() {
         const page = await context.newPage();
         await installRouteGuards(page);
         const requested = [];
-        const stamped = [];
         page.on("request", (req) => {
-          const url = req.url();
-          requested.push(url);
-          if (/map-app-|maplibre-gl-csp-worker/i.test(url)) {
-            stamped.push({ t: Date.now(), url });
-          }
+          requested.push(req.url());
         });
-        const t0 = Date.now();
         await page.goto(`${BASE}/index.html`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
         await page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS });
+        await page.waitForSelector(".home-hero__map img", { timeout: SELECTOR_MS });
 
         const order = await page.evaluate(() => {
           const nodes = [
             { id: "home-hero", el: document.querySelector(".home-hero") },
             { id: "home-gallery", el: document.getElementById("home-gallery") },
-            { id: "overview-map", el: document.getElementById("overview-map") },
             { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
             { id: "stats", el: document.querySelector("section.stats") },
             { id: "history", el: document.getElementById("history") },
+            { id: "overview-map", el: document.getElementById("overview-map") },
           ];
           return nodes.map(({ id, el }) => {
             if (!el) return { id, top: null };
@@ -3780,68 +3797,32 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "v3.17.1 home vertical order: hero → gallery → map → Fr Nicholas → stats → history",
-          tops.every((t) => t != null) &&
+          "home vertical order: hero → gallery → Fr Nicholas → stats → history",
+          tops[0] != null &&
+            tops[1] != null &&
+            tops[2] != null &&
+            tops[3] != null &&
+            tops[4] != null &&
             tops[1] > tops[0] &&
             tops[2] > tops[1] &&
             tops[3] > tops[2] &&
             tops[4] > tops[3] &&
-            tops[5] > tops[4],
+            tops[5] == null,
           JSON.stringify(order),
         );
-        // Map should be near the top now (not ~2100px deep).
         check(
-          "v3.17 home map near top (under gallery, not deep footer)",
+          "home Fr Nicholas near top (under gallery, not deep footer)",
           tops[2] != null && tops[2] < 1200,
-          `mapTop=${tops[2]}`,
+          `letterTop=${tops[2]}`,
         );
 
-        // Critical path: no map-app until the gallery hero has had time to paint.
-        await page.waitForTimeout(450);
-        const earlyMap = stamped.filter((e) => e.t - t0 < 450);
+        await page.waitForTimeout(1200);
+        const mapReqs = requested.filter((u) => /map-app-|maplibre-gl-csp-worker|stages-overview\.geojson/i.test(u));
         check(
-          "v3.17 home critical path (<450ms) has 0 map-app",
-          earlyMap.length === 0,
-          earlyMap.map((e) => e.url).slice(0, 2).join(" | "),
+          "home never loads map-app or stages-overview GeoJSON",
+          mapReqs.length === 0,
+          mapReqs.slice(0, 3).join(" | "),
         );
-
-        // Near-top map may load without scrolling once gallery has painted.
-        await page.waitForTimeout(3500);
-        const mapReqs = requested.filter((u) => /map-app-/i.test(u));
-        if (mapReqs.length === 0) {
-          await page.locator("#home-map").scrollIntoViewIfNeeded();
-          await page.waitForTimeout(2000);
-        }
-        const finalMap = requested.filter((u) => /map-app-/i.test(u));
-        check(
-          "v3.17 home map-app loads after first paint (near-top or on scroll)",
-          finalMap.length > 0,
-          `mapReqs=${finalMap.length}`,
-        );
-
-        // Resource timing: map-app must not start before the gallery image finishes.
-        const timing = await page.evaluate(() => {
-          const resources = performance.getEntriesByType("resource");
-          const hero = resources.find((e) => /\/images\/hero\//i.test(e.name));
-          const map = resources.find((e) => /map-app-[^/]+\.js/i.test(e.name));
-          return {
-            heroEnd: hero ? hero.responseEnd : null,
-            mapStart: map ? map.startTime : null,
-          };
-        });
-        if (timing.mapStart != null && timing.heroEnd != null) {
-          check(
-            "v3.17 home map-app starts after gallery hero responseEnd",
-            timing.mapStart + 5 >= timing.heroEnd - 20,
-            `mapStart=${Math.round(timing.mapStart)} heroEnd=${Math.round(timing.heroEnd)}`,
-          );
-        } else if (timing.mapStart != null) {
-          check(
-            "v3.17 home map-app deferred past early paint (hero cached)",
-            timing.mapStart > 400,
-            `mapStart=${Math.round(timing.mapStart)}`,
-          );
-        }
       } finally {
         await context.close();
       }
@@ -4844,23 +4825,24 @@ async function runSuite() {
           if (pageDef.id === "home") {
             const mapVsLcp = await page.evaluate(() => {
               const resources = performance.getEntriesByType("resource");
-              const map = resources.find((e) => /map-app-[^/]+\.js/i.test(e.name));
+              const map = resources.find(
+                (e) => /map-app-[^/]+\.js|maplibre-gl-csp-worker|stages-overview\.geojson/i.test(e.name),
+              );
+              const heroRoute = resources.find((e) => /hero-route\.svg/i.test(e.name));
               const perf = window.__vfPerf || {};
               return {
                 mapStart: map ? map.startTime : null,
+                heroRoute: Boolean(heroRoute),
                 lcp: Number(perf.lcp || 0),
                 fcp: Number(perf.fcp || 0),
               };
             });
-            if (mapVsLcp.mapStart == null) {
-              check("Slow4G home cold AOTF map deferred past settle", true);
-            } else {
-              check(
-                "Slow4G home map-app starts after LCP (AOTF protected)",
-                mapVsLcp.lcp > 0 && mapVsLcp.mapStart + 10 >= mapVsLcp.lcp - 80,
-                JSON.stringify(mapVsLcp),
-              );
-            }
+            check(
+              "Slow4G home never loads map-app (static hero route)",
+              mapVsLcp.mapStart == null,
+              JSON.stringify(mapVsLcp),
+            );
+            check("Slow4G home loads hero-route.svg", mapVsLcp.heroRoute, JSON.stringify(mapVsLcp));
           }
           page.off("request", onReq);
         }
