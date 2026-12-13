@@ -1612,9 +1612,9 @@ async function runSuite() {
           );
           check(
             `${vp.name} home history intro (Brendan copy)`,
-            hist.lede.startsWith("English pilgrims have been walking to Rome for more than a thousand years.") &&
-              /Fr Nicholas joins their road at Aigle/.test(hist.lede) &&
-              /about 1,100 km to St Peter's/.test(hist.lede),
+            hist.lede === "English pilgrims have been walking to Rome for more than a thousand years." &&
+              !/joins their road at Aigle/i.test(hist.lede) &&
+              !/about 1,100 km to St Peter's/.test(hist.lede),
             hist.lede.slice(0, 120),
           );
           check(`${vp.name} home history has 3 beats`, hist.beats === 3, String(hist.beats));
