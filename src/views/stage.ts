@@ -95,7 +95,6 @@ function renderActions(stage: Stage): void {
     ${stage.rest ? "" : `<a class="btn btn-primary" href="${gpx}" download>Download GPX →</a>`}
     <a class="btn btn-secondary" href="${googleMapsUrl(destLat, destLon)}" target="_blank" rel="noopener noreferrer">Google Maps →</a>
     <a class="btn btn-ghost" href="${appleMapsUrl(destLat, destLon, label)}" target="_blank" rel="noopener noreferrer">Apple Maps →</a>
-    <button type="button" class="btn btn-ghost" onclick="window.print()">Print →</button>
   `;
 }
 
@@ -412,6 +411,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   renderNotes(stage);
   renderWayfind(stages, stage);
   renderPager(stages, stage);
+
+  // Rest days have no GPX / elevation — hide the panel before map boot so the
+  // desktop map spans the full content width (no empty second column).
+  const elevPanel = document.querySelector<HTMLElement>(".elev-panel");
+  const mapToolsPanel = document.querySelector<HTMLElement>(".stage-map-tools");
+  if (stage.rest) {
+    elevPanel?.setAttribute("hidden", "");
+    mapToolsPanel?.setAttribute("hidden", "");
+  } else {
+    elevPanel?.removeAttribute("hidden");
+    mapToolsPanel?.removeAttribute("hidden");
+  }
 
   // Hero JPEG from known local path — paints before any bundle / map.
   renderStageHeroImmediate(stage);

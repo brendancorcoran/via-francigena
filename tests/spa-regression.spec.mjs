@@ -2126,6 +2126,134 @@ async function runAuditBugFixes(browser) {
   );
 }
 
+/** Stage map + elevation sit side-by-side on desktop; stack on mobile. */
+async function runStageMapElevLayout(browser) {
+  console.log("\n=== Stage map + elevation layout (desktop + mobile) ===");
+
+  async function measureLayout(page) {
+    return page.evaluate(() => {
+      const map = document.querySelector("#stage-map-wrap")?.getBoundingClientRect();
+      const elev = document.querySelector(".elev-panel:not([hidden])")?.getBoundingClientRect();
+      const wrap = document.querySelector("main.wrap")?.getBoundingClientRect();
+      const overflowX = Math.max(
+        document.documentElement.scrollWidth - window.innerWidth,
+        document.body.scrollWidth - window.innerWidth,
+        0,
+      );
+      const actions = [...document.querySelectorAll("#stage-actions .btn, #stage-actions button")].map(
+        (el) => (el.textContent || "").trim(),
+      );
+      return {
+        map: map ? { left: map.left, right: map.right, top: map.top, bottom: map.bottom, width: map.width } : null,
+        elev: elev
+          ? { left: elev.left, right: elev.right, top: elev.top, bottom: elev.bottom, width: elev.width }
+          : null,
+        wrapWidth: wrap?.width || 0,
+        overflowX,
+        actions,
+        hasPrint: actions.some((t) => /print/i.test(t)),
+      };
+    });
+  }
+
+  // Desktop / laptop wide — map | elevation side by side
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+    await page.waitForSelector(".elev-panel:not([hidden])", { timeout: SELECTOR_MS });
+    await page.waitForSelector("#stage-elev-chart", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(200);
+    const desk = await measureLayout(page);
+    check("Desktop stage: no Print button", !desk.hasPrint, desk.actions.join(" | "));
+    check("Desktop stage: map + elevation present", Boolean(desk.map && desk.elev), JSON.stringify(desk));
+    if (desk.map && desk.elev) {
+      const sideBySide = desk.elev.left >= desk.map.right - 2;
+      const overlapY =
+        desk.elev.top < desk.map.bottom - 2 && desk.elev.bottom > desk.map.top + 2;
+      check(
+        "Desktop 1440×900: elevation beside map (left ≥ map.right)",
+        sideBySide,
+        JSON.stringify({ mapRight: desk.map.right, elevLeft: desk.elev.left }),
+      );
+      check(
+        "Desktop 1440×900: map + elevation overlap vertically",
+        overlapY,
+        JSON.stringify({
+          mapTop: desk.map.top,
+          mapBottom: desk.map.bottom,
+          elevTop: desk.elev.top,
+          elevBottom: desk.elev.bottom,
+        }),
+      );
+      check(
+        "Desktop 1440×900: zero horizontal overflow",
+        desk.overflowX <= 1,
+        `overflowX=${desk.overflowX}`,
+      );
+    }
+
+    // Rest day — elevation hidden; map spans content width (no half-width gap)
+    await page.goto(`${BASE}/stage.html?id=A`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(150);
+    const rest = await page.evaluate(() => {
+      const map = document.querySelector("#stage-map-wrap")?.getBoundingClientRect();
+      const elevHidden = document.querySelector(".elev-panel")?.hasAttribute("hidden") === true;
+      const wrap = document.querySelector("main.wrap")?.getBoundingClientRect();
+      return {
+        elevHidden,
+        mapWidth: map?.width || 0,
+        wrapWidth: wrap?.width || 0,
+      };
+    });
+    check("Rest day A: elevation panel hidden", rest.elevHidden);
+    check(
+      "Rest day A: map spans content width (not half-column)",
+      rest.mapWidth > 0 && rest.wrapWidth > 0 && rest.mapWidth >= rest.wrapWidth * 0.85,
+      JSON.stringify(rest),
+    );
+    await context.close();
+  }
+
+  // Mobile / narrow — stacked map then elevation, no overflow at 390px
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+    await page.waitForSelector(".elev-panel:not([hidden])", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(200);
+    const mob = await measureLayout(page);
+    check("Mobile stage: no Print button", !mob.hasPrint, mob.actions.join(" | "));
+    check("Mobile stage: map + elevation present", Boolean(mob.map && mob.elev), JSON.stringify(mob));
+    if (mob.map && mob.elev) {
+      check(
+        "Mobile 390×844: elevation stacks below map",
+        mob.elev.top >= mob.map.bottom - 2,
+        JSON.stringify({ mapBottom: mob.map.bottom, elevTop: mob.elev.top }),
+      );
+      check(
+        "Mobile 390×844: zero horizontal overflow",
+        mob.overflowX <= 1,
+        `overflowX=${mob.overflowX}`,
+      );
+    }
+    await context.close();
+  }
+}
+
 async function main() {
   console.log("Via Francigena SPA regression\n");
   await ensureBuild();
@@ -2140,6 +2268,8 @@ async function main() {
   }
   const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
   check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+  const stageViewSrc = readFileSync(join(root, "src/views/stage.ts"), "utf8");
+  check("stage actions omit Print button", !/window\.print\(\)|Print\s*→/i.test(stageViewSrc));
 
   const server = await startStaticServer();
   let browser;
@@ -2147,6 +2277,7 @@ async function main() {
     browser = await chromium.launch({ headless: true });
     await runAuditBugFixes(browser);
     await runDesktop(browser);
+    await runStageMapElevLayout(browser);
     await runExhaustiveInteractions(browser);
     await runStayPopupNavAudit(browser);
     await runHistoryAudit(browser);

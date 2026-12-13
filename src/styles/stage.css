@@ -4,7 +4,9 @@
   padding: 0.35rem 0 0 !important;
 }
 
-#stage-content.is-loading .stage-grid,
+#stage-content.is-loading .stage-map-elev,
+#stage-content.is-loading .stage-actions,
+#stage-content.is-loading .stage-notes-panel,
 #stage-content.is-loading .stay-section,
 #stage-content.is-loading .pager {
   visibility: hidden;
@@ -147,16 +149,22 @@
   color: var(--color-primary);
 }
 
-.stage-grid {
+.stage-map-elev {
   display: grid;
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 0;
+  min-width: 0;
 }
 
 @media (min-width: 960px) {
-  .stage-grid {
-    grid-template-columns: 1.35fr 1fr;
-    align-items: start;
+  .stage-map-elev {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  /* Rest days hide the elevation card — map spans the full content width. */
+  .stage-map-elev:has(.elev-panel[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -168,11 +176,21 @@
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   background: var(--cream-deep);
+  min-width: 0;
 }
 
 @media (max-width: 959px) {
   .stage-map {
     height: min(42vh, 360px);
+  }
+}
+
+@media (min-width: 960px) {
+  .stage-map-elev:not(:has(.elev-panel[hidden])) .stage-map {
+    /* Stretch to the elev panel row height so both cards match. */
+    height: auto;
+    min-height: min(48vh, 420px);
+    align-self: stretch;
   }
 }
 
@@ -275,8 +293,39 @@
   left: calc(0.55rem + env(safe-area-inset-left, 0px));
 }
 
+.elev-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.elev-panel[hidden] {
+  display: none !important;
+}
+
 .elev-panel .chart-wrap {
+  position: relative;
   height: 160px;
+  min-height: 140px;
+  flex: 1 1 auto;
+}
+
+.elev-panel .chart-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@media (min-width: 960px) {
+  .stage-map-elev:not(:has(.elev-panel[hidden])) .elev-panel {
+    margin: 0;
+    min-height: min(48vh, 420px);
+  }
+
+  .stage-map-elev:not(:has(.elev-panel[hidden])) .elev-panel .chart-wrap {
+    height: auto;
+    min-height: 220px;
+  }
 }
 
 .stage-actions {
@@ -284,6 +333,14 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin: 0.75rem 0 1rem;
+}
+
+.stage-notes-panel {
+  margin-bottom: 1.5rem;
+}
+
+.stage-notes-panel[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 959px) {
