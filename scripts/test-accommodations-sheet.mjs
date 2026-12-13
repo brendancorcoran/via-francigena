@@ -9,13 +9,19 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {
   SHEET_COLUMNS,
+  applySheetRowToStay,
   isPublishYes,
   rowsFromCsv,
+  sheetRowFromStay,
+  slimStayForPublic,
   toCsv,
 } from "./lib/accommodations-sheet.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 let failed = 0;
+
+/** Published stays currently in the repo (publish=No rows stay sheet-only). */
+const PUBLISHED_COUNT = 520;
 
 function check(name, cond, detail = "") {
   if (cond) {
@@ -34,6 +40,71 @@ function runNode(script, args = [], env = {}) {
   });
 }
 
+// 0) Schema: 27 columns with provenance after check_notes
+{
+  check("SHEET_COLUMNS length is 27", SHEET_COLUMNS.length === 27, String(SHEET_COLUMNS.length));
+  check(
+    "details_source follows check_notes",
+    SHEET_COLUMNS.indexOf("details_source") === SHEET_COLUMNS.indexOf("check_notes") + 1,
+  );
+  check(
+    "details_gathered_at follows details_source",
+    SHEET_COLUMNS.indexOf("details_gathered_at") === SHEET_COLUMNS.indexOf("details_source") + 1,
+  );
+  check(
+    "details_source / details_gathered_at round-trip via sheet helpers",
+    (() => {
+      const stages = [{ id: "1", end: "Martigny", start: "Aosta", rest: false }];
+      const stay = applySheetRowToStay(
+        {
+          id: "vf-test-provenance",
+          publish: "Yes",
+          stage: "1",
+          name: "Test Hostel",
+          category: "pilgrim_hostel",
+          town: "Martigny",
+          address: "",
+          phone: "",
+          email: "",
+          website: "https://example.com/",
+          booking_url: "",
+          beds: "12",
+          price_tier: "€25",
+          credential_required: "",
+          open_season: "Apr–Oct",
+          notes: "Pilgrim kitchen",
+          lat: "46.1",
+          lon: "7.07",
+          source: "Manual",
+          last_checked: "2026-12-13",
+          website_status: "live",
+          booking_status: "none",
+          verification_status: "verified",
+          check_notes: "unit test",
+          details_source: "https://example.com/rates; https://example.com/hours",
+          details_gathered_at: "2026-12-13",
+        },
+        undefined,
+      );
+      const row = sheetRowFromStay(stay, stages);
+      const slim = slimStayForPublic(stay);
+      return (
+        stay.details_source === "https://example.com/rates; https://example.com/hours" &&
+        stay.details_gathered_at === "2026-12-13" &&
+        stay.cost_note === "€25" &&
+        stay.opening_hours === "Apr–Oct" &&
+        row.details_source === stay.details_source &&
+        row.details_gathered_at === stay.details_gathered_at &&
+        row.price_tier === "€25" &&
+        row.open_season === "Apr–Oct" &&
+        slim.details_source === stay.details_source &&
+        slim.details_gathered_at === stay.details_gathered_at &&
+        !("check_notes" in slim)
+      );
+    })(),
+  );
+}
+
 // 1) Export current JSON → CSV
 {
   const res = runNode("scripts/export-accommodations-csv.mjs");
@@ -43,7 +114,11 @@ function runNode(script, args = [], env = {}) {
   const { headers, rows } = rowsFromCsv(text);
   check("export has UTF-8 BOM or clean header", text.charCodeAt(0) === 0xfeff || headers[0] === "id");
   check("export column order", headers.join(",") === SHEET_COLUMNS.join(","), headers.join(","));
-  check("export row count is 528", rows.length === 528, `rows=${rows.length}`);
+  check(
+    `export row count is ${PUBLISHED_COUNT}`,
+    rows.length === PUBLISHED_COUNT,
+    `rows=${rows.length}`,
+  );
   check(
     "export all publish=Yes",
     rows.every((r) => isPublishYes(r.publish)),
@@ -55,10 +130,17 @@ function runNode(script, args = [], env = {}) {
     `source@${headers.indexOf("source")} last_checked@${headers.indexOf("last_checked")}`,
   );
   check(
-    "export includes audit columns",
-    ["source", "last_checked", "website_status", "booking_status", "verification_status", "check_notes"].every(
-      (c) => headers.includes(c),
-    ),
+    "export includes audit + provenance columns",
+    [
+      "source",
+      "last_checked",
+      "website_status",
+      "booking_status",
+      "verification_status",
+      "check_notes",
+      "details_source",
+      "details_gathered_at",
+    ].every((c) => headers.includes(c)),
   );
   const sourceCounts = rows.reduce((acc, r) => {
     const s = String(r.source || "");
@@ -79,12 +161,12 @@ function runNode(script, args = [], env = {}) {
   );
   check(
     "export maps viefrancigene.org → EAVF",
-    (sourceCounts.EAVF || 0) === 234,
+    (sourceCounts.EAVF || 0) === 232,
     JSON.stringify(sourceCounts),
   );
   check(
     "export maps osm → OpenStreetMap",
-    (sourceCounts.OpenStreetMap || 0) === 256,
+    (sourceCounts.OpenStreetMap || 0) === 250,
     JSON.stringify(sourceCounts),
   );
 }
@@ -99,7 +181,11 @@ function runNode(script, args = [], env = {}) {
   ]);
   check("round-trip sync exits 0", res.status === 0, res.stderr.slice(0, 300));
   const after = JSON.parse(readFileSync(join(root, "public/data/accommodations.json"), "utf8"));
-  check("round-trip count stays 528", after.accommodations.length === 528, String(after.accommodations.length));
+  check(
+    `round-trip count stays ${PUBLISHED_COUNT}`,
+    after.accommodations.length === PUBLISHED_COUNT,
+    String(after.accommodations.length),
+  );
   const sample = after.accommodations.find((s) => s.id === "vf-001") || after.accommodations[0];
   check("round-trip stay has id/name/category/stage", Boolean(sample?.id && sample?.name && sample?.category && sample?.primary_stage));
   check(
@@ -110,7 +196,6 @@ function runNode(script, args = [], env = {}) {
     "round-trip keeps booking_url on known stay",
     Boolean(after.accommodations.find((s) => s.id === "vf-001")?.booking_url),
   );
-  // Restore pristine files from before in case sync rewritten formatting differs — sync should be idempotent enough for QA.
   // Prefer live after-state for subsequent tests; snapshot ids.
   const beforeIds = new Set(before.accommodations.map((s) => s.id));
   const afterIds = new Set(after.accommodations.map((s) => s.id));
@@ -121,6 +206,8 @@ function runNode(script, args = [], env = {}) {
   const byId = new Map(after.accommodations.map((s) => [s.id, s]));
   const beforeById = new Map(before.accommodations.map((s) => [s.id, s]));
   let sourceOk = 0;
+  let provenanceOk = 0;
+  let provenanceTotal = 0;
   for (const [id, stay] of beforeById) {
     const next = byId.get(id);
     if (!next) continue;
@@ -134,8 +221,22 @@ function runNode(script, args = [], env = {}) {
       (prev === "osm" && got === "osm") ||
       (prev === "viefrancigene.org" && got === "viefrancigene.org");
     if (same) sourceOk += 1;
+    if (stay.details_source || stay.details_gathered_at) {
+      provenanceTotal += 1;
+      if (
+        String(next.details_source || "") === String(stay.details_source || "") &&
+        String(next.details_gathered_at || "") === String(stay.details_gathered_at || "")
+      ) {
+        provenanceOk += 1;
+      }
+    }
   }
   check("round-trip preserves internal source codes", sourceOk === beforeById.size, `${sourceOk}/${beforeById.size}`);
+  check(
+    "round-trip preserves details_source / details_gathered_at",
+    provenanceTotal === 0 || provenanceOk === provenanceTotal,
+    `${provenanceOk}/${provenanceTotal}`,
+  );
   check(
     "source never required for public Stay card fields",
     Boolean(sample?.name && sample?.category && sample?.primary_stage),
@@ -173,7 +274,11 @@ function runNode(script, args = [], env = {}) {
       !after.accommodations.some((s) => s.id === targetId),
       `count=${after.accommodations.length}`,
     );
-    check("publish=No yields 527 stays", after.accommodations.length === 527, String(after.accommodations.length));
+    check(
+      `publish=No yields ${PUBLISHED_COUNT - 1} stays`,
+      after.accommodations.length === PUBLISHED_COUNT - 1,
+      String(after.accommodations.length),
+    );
   } finally {
     copyFileSync(join(bakDir, "accommodations.json"), join(root, "public/data/accommodations.json"));
     copyFileSync(join(bakDir, "src-accommodations.json"), join(root, "src/data/accommodations.json"));

@@ -90,6 +90,8 @@ function writeJsonCsvMirrors(doc, accommodations) {
       "booking_status",
       "verification_status",
       "check_notes",
+      "details_source",
+      "details_gathered_at",
     ]),
   );
 
