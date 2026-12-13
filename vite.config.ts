@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -26,13 +26,15 @@ function injectCreditsFragment(): Plugin {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
       spawnSync("node", ["scripts/split-accommodations.mjs"], { cwd: root, stdio: "inherit" });
       writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
+      ensureFragment();
     },
-    transformIndexHtml: {
-      order: "pre",
-      handler(html, ctx) {
-        if (!ctx.filename?.endsWith("credits.html")) return html;
-        return html.replace("<!--CREDITS_FRAGMENT-->", ensureFragment());
-      },
+    closeBundle() {
+      // GitHub Pages SPA fallback: unknown paths boot the same shell as index.
+      const indexPath = join(root, "dist/index.html");
+      const notFoundPath = join(root, "dist/404.html");
+      if (existsSync(indexPath)) {
+        copyFileSync(indexPath, notFoundPath);
+      }
     },
   };
 }

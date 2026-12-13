@@ -1,46 +1,40 @@
 /**
- * Page lifetime — one AbortController for the document, torn down on pagehide.
- * All data fetches and deferred map boots should honour pageSignal().
+ * Document-level lifetime (true pagehide) + helpers.
+ * SPA views use their own AbortController from the router; this remains for
+ * rare full-document unloads (tab close / hard refresh).
  */
 
 let controller = new AbortController();
-const teardownHooks = new Set<() => void>();
+let armed = false;
+const teardownHooks: Array<() => void> = [];
 
 export function pageSignal(): AbortSignal {
   return controller.signal;
 }
 
-export function onPageTeardown(hook: () => void): () => void {
-  teardownHooks.add(hook);
-  return () => teardownHooks.delete(hook);
-}
-
-export function isPageAlive(): boolean {
-  return !controller.signal.aborted;
+export function onPageTeardown(fn: () => void): void {
+  teardownHooks.push(fn);
 }
 
 function runTeardown(): void {
-  if (controller.signal.aborted) return;
-  controller.abort();
-  for (const hook of [...teardownHooks]) {
+  for (const fn of teardownHooks.splice(0)) {
     try {
-      hook();
+      fn();
     } catch {
       /* ignore */
     }
   }
-  teardownHooks.clear();
-  controller = new AbortController();
+  try {
+    controller.abort();
+  } catch {
+    /* ignore */
+  }
 }
 
-let armed = false;
-
-/** Call once from chrome bootstrap. Safe to call repeatedly. */
 export function armPageLifetime(): void {
   if (armed) return;
   armed = true;
   window.addEventListener("pagehide", runTeardown, { capture: true });
-  // iOS/Android bfcache restore — reset so a new visit gets a fresh signal.
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) {
       controller = new AbortController();

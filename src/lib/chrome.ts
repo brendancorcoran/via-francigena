@@ -1,43 +1,70 @@
 import { armPageLifetime } from "../runtime/lifetime";
-import { armMapNavigationTeardown } from "../runtime/map-registry";
 import { purgeServiceWorkers } from "../runtime/sw-purge";
 
 export type PageId = "home" | "route" | "planner" | "stage" | "join" | "credits";
+
+let chromeWired = false;
 
 function brandAsset(file: string): string {
   return new URL(`./assets/branding/${file}`, location.href).href;
 }
 
-export function initChrome(current: PageId): void {
-  // Content-shell bootstrap: page AbortSignal + map destroy-on-navigate + SW purge.
+/** Close hamburger + regions submenu (called on every SPA navigation). */
+export function closeChromeNav(): void {
+  const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
+  const drawer = document.querySelector<HTMLElement>("#site-nav");
+  const regionsBtn = document.querySelector<HTMLButtonElement>("#nav-regions-toggle");
+  const regionsPanel = document.querySelector<HTMLElement>("#nav-regions");
+  drawer?.classList.remove("is-open");
+  toggle?.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("nav-open");
+  regionsPanel?.classList.remove("is-open");
+  regionsPanel?.setAttribute("hidden", "");
+  regionsBtn?.setAttribute("aria-expanded", "false");
+}
+
+export function setActiveNav(current: PageId): void {
+  document.querySelectorAll("#site-nav a[data-page]").forEach((a) => {
+    a.removeAttribute("aria-current");
+    if (a.getAttribute("data-page") === current) a.setAttribute("aria-current", "page");
+  });
+}
+
+/**
+ * Inject header/footer once and wire hamburger / regions (once).
+ * SPA navigations only update aria-current via setActiveNav.
+ */
+export function ensureChrome(): void {
   armPageLifetime();
-  armMapNavigationTeardown();
   purgeServiceWorkers();
+
+  const headerHost = document.querySelector<HTMLElement>("#app-chrome-header");
+  const footerHost = document.querySelector<HTMLElement>("#app-chrome-footer");
+  if (headerHost && !headerHost.dataset.ready) {
+    headerHost.innerHTML = headerHTML();
+    headerHost.dataset.ready = "1";
+  }
+  if (footerHost && !footerHost.dataset.ready) {
+    footerHost.innerHTML = footerHTML();
+    footerHost.dataset.ready = "1";
+  }
+
+  if (chromeWired) return;
+  chromeWired = true;
 
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   const regionsBtn = document.querySelector<HTMLButtonElement>("#nav-regions-toggle");
   const regionsPanel = document.querySelector<HTMLElement>("#nav-regions");
 
-  const closeNav = () => {
-    drawer?.classList.remove("is-open");
-    toggle?.setAttribute("aria-expanded", "false");
-    document.body.classList.remove("nav-open");
-    regionsPanel?.classList.remove("is-open");
-    regionsPanel?.setAttribute("hidden", "");
-    regionsBtn?.setAttribute("aria-expanded", "false");
-  };
-
-  const openNav = () => {
-    drawer?.classList.add("is-open");
-    toggle?.setAttribute("aria-expanded", "true");
-    document.body.classList.add("nav-open");
-  };
-
   if (toggle && drawer) {
     toggle.addEventListener("click", () => {
-      if (drawer.classList.contains("is-open")) closeNav();
-      else openNav();
+      if (drawer.classList.contains("is-open")) closeChromeNav();
+      else {
+        drawer.classList.add("is-open");
+        toggle.setAttribute("aria-expanded", "true");
+        document.body.classList.add("nav-open");
+      }
     });
   }
 
@@ -65,7 +92,7 @@ export function initChrome(current: PageId): void {
         return;
       }
       if (drawer?.classList.contains("is-open")) {
-        closeNav();
+        closeChromeNav();
         toggle?.focus();
       }
     }
@@ -75,20 +102,20 @@ export function initChrome(current: PageId): void {
     const t = e.target as Node | null;
     if (!drawer?.classList.contains("is-open")) return;
     if (drawer.contains(t) || toggle?.contains(t)) return;
-    closeNav();
+    closeChromeNav();
   });
 
-  drawer?.querySelectorAll("a[data-page]").forEach((a) => {
-    a.removeAttribute("aria-current");
-    if (a.getAttribute("data-page") === current) a.setAttribute("aria-current", "page");
-  });
-
-  // Desktop footer: keep Regions / Pilgrimage Info expanded
   if (window.matchMedia("(min-width: 768px)").matches) {
     document.querySelectorAll<HTMLDetailsElement>(".footer-col--regions, .footer-col--info").forEach((el) => {
       el.open = true;
     });
   }
+}
+
+/** @deprecated Use ensureChrome + setActiveNav in SPA. */
+export function initChrome(current: PageId): void {
+  ensureChrome();
+  setActiveNav(current);
 }
 
 export function headerHTML(): string {

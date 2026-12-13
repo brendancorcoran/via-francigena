@@ -124,24 +124,30 @@ function assertServiceWorkerBuildStamp() {
     !/stages-overview\.geojson/i.test(routeHtml) ||
       !/rel=["']preload["'][^>]*stages-overview/i.test(routeHtml),
   );
-  check(
-    "route.html ships #map-loading spinner in initial HTML",
-    /id=["']map-loading["']/.test(routeHtml) &&
-      /role=["']status["']/.test(routeHtml) &&
-      /aria-live=["']polite["']/.test(routeHtml) &&
-      /map-loading__spinner/.test(routeHtml),
-  );
-  const stageHtmlSpinner = readFileSync(join(root, "dist/stage.html"), "utf8");
-  check(
-    "stage.html ships #stage-map-loading spinner in initial HTML",
-    /id=["']stage-map-loading["']/.test(stageHtmlSpinner) &&
-      /map-loading__spinner/.test(stageHtmlSpinner),
-  );
-  const homeHtml = readFileSync(join(root, "dist/index.html"), "utf8");
-  check(
-    "index.html ships #home-map-loading spinner in initial HTML",
-    /id=["']home-map-loading["']/.test(homeHtml) && /map-loading__spinner/.test(homeHtml),
-  );
+  // v4.0 SPA: shells mount views into #app-view; map spinners live in view templates (JS).
+  for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
+    const html = readFileSync(join(root, "dist", page), "utf8");
+    check(`${page} is SPA shell (#app-view)`, /id=["']app-view["']/.test(html));
+  }
+  check("dist/404.html SPA fallback present", existsSync(join(root, "dist/404.html")));
+  let spinnerInBundle = false;
+  try {
+    const assets = join(root, "dist/assets");
+    for (const f of readdirSync(assets)) {
+      if (!f.endsWith(".js")) continue;
+      const body = readFileSync(join(assets, f), "utf8");
+      if (
+        body.includes("map-loading") &&
+        (body.includes("stage-map-loading") || body.includes("home-map-loading") || body.includes('id="map-loading"') || body.includes("id:\"map-loading\"") || body.includes("map-loading__spinner"))
+      ) {
+        spinnerInBundle = true;
+        break;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  check("SPA JS bundles include map-loading spinner markup", spinnerInBundle);
 
   // v3.14 sitewide payload / image / SW budgets
   assertSitewidePerfStaticBudgets();

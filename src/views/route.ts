@@ -1,17 +1,20 @@
-import "./styles/base.css";
-import "./styles/map.css";
-import "./styles/accommodations.css";
-import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
-import { breadcrumbHTML, type Crumb } from "./lib/breadcrumbs";
-import { formatShortDate, getStages } from "./lib/stages";
-import { REGIONS, regionForStage, regionView } from "./lib/regions";
-import { dataUrl } from "./lib/paths";
-import type { Stage } from "./lib/types";
+import "../styles/base.css";
+import "../styles/map.css";
+import "../styles/accommodations.css";
+import { breadcrumbHTML, type Crumb } from "../lib/breadcrumbs";
+import { destroyAllMaps } from "../runtime/map-registry";
+import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
+import type { ViewModule, ViewContext } from "../spa/types";
+import { routeTemplate } from "./templates/route";
+import { formatShortDate, getStages } from "../lib/stages";
+import { REGIONS, regionForStage, regionView } from "../lib/regions";
+import { dataUrl } from "../lib/paths";
+import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import type { BasemapId } from "./lib/map-app";
-import type { Stay } from "./lib/accommodations";
-import { fetchJsonOrNull } from "./runtime/fetch";
+import type { BasemapId } from "../lib/map-app";
+import type { Stay } from "../lib/accommodations";
+import { fetchJsonOrNull } from "../runtime/fetch";
 
 /** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
 function websiteHref(raw: string | undefined | null): string {
@@ -22,21 +25,37 @@ function websiteHref(raw: string | undefined | null): string {
   return `https://${url}`;
 }
 
-document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
-document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
-initChrome("route");
+let listEl!: HTMLUListElement;
+let layoutEl!: HTMLElement;
+let elevDock!: HTMLElement;
+let elevTitle!: HTMLElement;
+let elevCanvas!: HTMLCanvasElement;
+let elevLive: HTMLElement | null = null;
+let slopeLegend: HTMLElement | null = null;
+let qInput!: HTMLInputElement;
+let typeSelect!: HTMLSelectElement;
+let diffSelect!: HTMLSelectElement;
+let regionPills!: HTMLElement;
+let mapLoadingEl: HTMLElement | null = null;
+let resizeHandler: (() => void) | null = null;
+let viewAbort: AbortController | null = null;
+let goFn: ViewContext["go"] | null = null;
+let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 
-const listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
-const layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
-const elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
-const elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
-const elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
-const elevLive = document.querySelector<HTMLElement>("#elev-live");
-const slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
-const qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
-const typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
-const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
-const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
+function bindDom(): void {
+  listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
+  layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
+  elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
+  elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
+  elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
+  elevLive = document.querySelector<HTMLElement>("#elev-live");
+  slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
+  qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
+  typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
+  diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
+  regionPills = document.querySelector<HTMLElement>("#region-pills")!;
+  mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
+}
 
 /** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash.
  *  Never apply fixed heights on narrow/mobile — the stage list must flow above <footer>. */
@@ -76,7 +95,6 @@ let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
-const mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
 
 function showMapLoading(label = "Loading map…"): void {
   if (!mapLoadingEl) return;
@@ -92,7 +110,7 @@ function hideMapLoading(): void {
   mapLoadingEl.classList.add("is-done");
   mapLoadingEl.setAttribute("aria-busy", "false");
   window.setTimeout(() => {
-    if (mapLoadingEl.classList.contains("is-done")) mapLoadingEl.hidden = true;
+    if (mapLoadingEl?.classList.contains("is-done")) mapLoadingEl.hidden = true;
   }, 320);
 }
 
@@ -104,7 +122,7 @@ function closeAllMapPopups(): void {
   stayPopup = null;
 }
 
-type MapApp = typeof import("./lib/map-app");
+type MapApp = typeof import("../lib/map-app");
 let mapApp: MapApp | null = null;
 
 function escapeHtml(s: string): string {
@@ -317,13 +335,13 @@ function featureHasElevation(feature: GeoJSON.Feature | null | undefined): boole
 }
 
 async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
+  // Rest days have no track files (stage-A.geojson etc.) — never 404.
+  if (stage.rest) return null;
   const id = String(stage.id);
   const cached = stageFeatures.get(id);
   if (featureHasElevation(cached)) return cached!;
 
-  const feature = await fetchJsonOrNull<GeoJSON.Feature>(
-    dataUrl(`data/geojson/stage-${stage.id}.geojson`),
-  );
+  const feature = await storeLoadStageFeature(stage);
   if (feature) stageFeatures.set(id, feature);
   return feature;
 }
@@ -380,7 +398,7 @@ function clearElevationDock(): void {
 
 async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
   if (!map || !mapApp || !MarkerCtor) return;
-  const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
+  const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
   const props = feature.properties || {};
   const points = buildElevationPoints(
     (props.distances_m as number[]) || [],
@@ -459,7 +477,7 @@ async function openStayPopup(
   const { fly = true, jump = false } = opts;
   if (!map || !PopupCtor || stay.lat == null || stay.lon == null) return;
   const { categoryLabel, distanceLabel, bookingUrlWithDates, stageBookingDates } = await import(
-    "./lib/accommodations"
+    "../lib/accommodations"
   );
   const stageId = stay.primary_stage || stay.stage_ids[0] || "";
   const dates = stageId ? stageBookingDates(stages, String(stageId)) : null;
@@ -488,7 +506,7 @@ async function openStayPopup(
 async function renderStayMarkers(): Promise<void> {
   clearStayMarkers();
   if (!staysVisible || !staysLoaded || !map || !MarkerCtor || !PopupCtor) return;
-  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("./lib/accommodations");
+  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("../lib/accommodations");
   for (const stay of geocodedStays(stays)) {
     if (stay.lat == null || stay.lon == null) continue;
     const el = document.createElement("button");
@@ -510,7 +528,7 @@ async function renderStayMarkers(): Promise<void> {
 async function ensureStaysLoaded(): Promise<void> {
   if (staysLoaded) return;
   if (!staysLoading) {
-    staysLoading = import("./lib/accommodations")
+    staysLoading = import("../lib/accommodations")
       .then((mod) => mod.getAccommodations())
       .then((data) => {
         stays = data;
@@ -617,7 +635,7 @@ async function reapplyLayers(): Promise<void> {
   if (alpineMode) {
     const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
     if (full) await mapApp.addSlopeRoute(map, full);
-    const { enableTerrain } = await import("./lib/terrain");
+    const { enableTerrain } = await import("../lib/terrain");
     enableTerrain(map);
     slopeLegend!.hidden = false;
   } else if (activeId) {
@@ -640,70 +658,6 @@ async function reapplyLayers(): Promise<void> {
     if (region) mapApp.highlightRegionStages(map, region.stageIds);
   }
   if (staysVisible) await renderStayMarkers();
-}
-
-function wireRegionLinks(): void {
-  document.addEventListener(
-    "click",
-    (e) => {
-      const target = e.target as Element | null;
-      const anchor = target?.closest?.("a") as HTMLAnchorElement | null;
-      if (!anchor || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-
-      let url: URL;
-      try {
-        url = new URL(anchor.href, location.href);
-      } catch {
-        return;
-      }
-      if (url.origin !== location.origin) return;
-      if (!/\/route\.html$/i.test(url.pathname)) return;
-
-      // Soft-nav stay deep links when already on the Route map (instant focus).
-      const stayId = url.searchParams.get("stay");
-      if (stayId) {
-        e.preventDefault();
-        document.body.classList.remove("nav-open");
-        showMapLoading("Finding stay…");
-        const next = `${url.pathname}${url.search}${url.hash}`;
-        if (`${location.pathname}${location.search}${location.hash}` !== next) {
-          history.pushState({}, "", next);
-        }
-        void (async () => {
-          try {
-            if (!mapReady) await initMap();
-            else await focusStayDeepLink(stayId, { alreadyCentered: false, deferMarkers: true });
-            layoutEl.scrollIntoView({ behavior: "smooth", block: "start" });
-          } finally {
-            hideMapLoading();
-          }
-        })();
-        return;
-      }
-
-      // Stage deep links still need a full navigation.
-      if (url.searchParams.has("id")) return;
-
-      const region = url.searchParams.get("region");
-      e.preventDefault();
-      document.body.classList.remove("nav-open");
-      document.querySelector("#site-nav")?.classList.remove("is-open");
-      document.querySelector("#nav-toggle")?.setAttribute("aria-expanded", "false");
-      const panel = document.querySelector<HTMLElement>("#nav-regions");
-      panel?.setAttribute("hidden", "");
-      panel?.classList.remove("is-open");
-      document.querySelector("#nav-regions-toggle")?.setAttribute("aria-expanded", "false");
-
-      if (region && REGIONS.some((r) => r.id === region)) {
-        applyRegion(region, { updateUrl: true, animate: true });
-      } else {
-        applyRegion(null, { updateUrl: true, animate: true });
-      }
-      layoutEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-    true,
-  );
 }
 
 function stayIdFromUrl(): string | null {
@@ -733,7 +687,7 @@ async function doInitMap(): Promise<void> {
 
   // Parallelize MapLibre + stay data so ?stay= can open centered on the pin
   // (avoids Europe overview tiles + a long flyTo).
-  const mapAppP = earlyMapApp || import("./lib/map-app");
+  const mapAppP = earlyMapApp || import("../lib/map-app");
   earlyMapApp = null;
   const staysP =
     stayFocus || wantsStaysFromUrl() ? ensureStaysLoaded() : Promise.resolve();
@@ -769,7 +723,7 @@ async function doInitMap(): Promise<void> {
     try {
       await reapplyLayers();
 
-      const { resolveMilestones } = await import("./lib/milestones");
+      const { resolveMilestones } = await import("../lib/milestones");
       const milestones = resolveMilestones(stages).map((m) => ({
         label: m.label,
         lat: m.lat,
@@ -829,7 +783,7 @@ async function doInitMap(): Promise<void> {
     map.once("style.load", async () => {
       await reapplyLayers();
       progressive?.destroy();
-      const { resolveMilestones } = await import("./lib/milestones");
+      const { resolveMilestones } = await import("../lib/milestones");
       const milestones = resolveMilestones(stages).map((m) => ({
         label: m.label,
         lat: m.lat,
@@ -840,7 +794,7 @@ async function doInitMap(): Promise<void> {
         },
       }));
       progressive = new mapApp!.ProgressiveMarkers(map!, stages, milestones, (s) => void selectStage(s, true));
-      const { setTerrainMode } = await import("./lib/terrain");
+      const { setTerrainMode } = await import("../lib/terrain");
       await setTerrainMode(map!, alpineMode);
       if (staysVisible) await renderStayMarkers();
       if (activeId) {
@@ -858,24 +812,57 @@ async function doInitMap(): Promise<void> {
 
 let earlyMapApp: Promise<MapApp> | null = null;
 
-async function boot(): Promise<void> {
-  wireRegionLinks();
 
-  const params = new URLSearchParams(location.search);
+function resetRouteState(): void {
+  stages = [];
+  map = null;
+  progressive = null;
+  activeId = null;
+  activeRegion = null;
+  elevChart = null;
+  scrubMarker = null;
+  stageFeatures = new Map();
+  overviewFc = null;
+  alpineMode = false;
+  stays = [];
+  staysLoaded = false;
+  stayMarkers = [];
+  staysVisible = false;
+  stayPopup = null;
+  stagePopup = null;
+  staysLoading = null;
+  activeStayId = null;
+  staysToggleBtn = null;
+  mapReady = false;
+  mapInitPromise = null;
+  MarkerCtor = null;
+  PopupCtor = null;
+  mapApp = null;
+  earlyMapApp = null;
+}
+
+async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
+  resetRouteState();
+  viewAbort = new AbortController();
+  ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
+  goFn = ctx.go;
+  replaceUrlFn = ctx.replaceUrl;
+  bindDom();
+
+  const params = ctx.params;
   const region = params.get("region");
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
   }
 
-  const stayFocusEarly = stayIdFromUrl();
-  // Kick off stay data + MapLibre as early as possible for ?stay= deep links.
+  const stayFocusEarly = params.get("stay");
   if (stayFocusEarly) {
     void ensureStaysLoaded();
-    earlyMapApp = import("./lib/map-app");
+    earlyMapApp = import("../lib/map-app");
   }
 
-  // Content first — never wait for MapLibre (stay deep links already started it).
   stages = await getStages();
+  if (viewAbort.signal.aborted) return;
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
@@ -910,17 +897,15 @@ async function boot(): Promise<void> {
   });
 
   fitMapLayoutToViewport();
-  window.addEventListener("resize", fitMapLayoutToViewport);
-  // Fonts / chrome can shift splash height after first paint.
+  resizeHandler = () => fitMapLayoutToViewport();
+  window.addEventListener("resize", resizeHandler);
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
-  // Stay deep links: start the map immediately (and stay-first camera).
-  // Otherwise defer MapLibre (~289 KB gz) so the stage list stays interactive.
   const startMap = () => {
     void initMap();
   };
-  if (stayIdFromUrl()) {
+  if (stayFocusEarly) {
     startMap();
   } else {
     const ric = (
@@ -931,12 +916,66 @@ async function boot(): Promise<void> {
     if (typeof ric === "function") ric(startMap, { timeout: 1800 });
     else setTimeout(startMap, 150);
   }
-
-  window.addEventListener("popstate", () => {
-    const stay = stayIdFromUrl();
-    if (!stay || !mapReady) return;
-    void focusStayDeepLink(stay, { alreadyCentered: false, deferMarkers: true });
-  });
 }
 
-boot().catch(console.error);
+async function updateRoute(ctx: ViewContext): Promise<boolean> {
+  goFn = ctx.go;
+  replaceUrlFn = ctx.replaceUrl;
+  const stayId = ctx.params.get("stay");
+  const region = ctx.params.get("region");
+  const focusId = ctx.params.get("id");
+
+  showMapLoading(stayId ? "Finding stay…" : "Loading map…");
+  try {
+    if (!mapReady) await initMap();
+    if (stayId) {
+      await focusStayDeepLink(stayId, { alreadyCentered: false, deferMarkers: true });
+      layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    }
+    if (focusId) {
+      const stage = stages.find((s) => String(s.id) === focusId);
+      if (stage) await selectStage(stage, true);
+      return true;
+    }
+    if (region && REGIONS.some((r) => r.id === region)) {
+      applyRegion(region, { updateUrl: false, animate: true });
+    } else if (!region) {
+      applyRegion(null, { updateUrl: false, animate: true });
+    }
+    if (ctx.params.get("accommodations") === "1") {
+      await setAccommodationsVisible(true);
+    }
+    layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  } finally {
+    hideMapLoading();
+  }
+}
+
+function unmountRoute(): void {
+  viewAbort?.abort();
+  viewAbort = null;
+  if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+  resizeHandler = null;
+  elevChart?.destroy();
+  elevChart = null;
+  scrubMarker?.remove();
+  scrubMarker = null;
+  closeAllMapPopups();
+  clearStayMarkers();
+  progressive?.destroy();
+  progressive = null;
+  destroyAllMaps();
+  resetRouteState();
+}
+
+export const routeView: ViewModule = {
+  id: "route",
+  title: "Route map | Via Francigena 2027",
+  bodyClass: "map-page",
+  template: routeTemplate,
+  mount: mountRoute,
+  unmount: unmountRoute,
+  update: updateRoute,
+};
