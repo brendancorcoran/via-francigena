@@ -3026,11 +3026,18 @@ async function runSuite() {
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
             );
             await page.locator("#region-pills button.region-pills__all").click();
-            await page.waitForTimeout(100);
-            check(
-              `${label} All collapses all regions`,
-              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
-            );
+            const allCollapsed = await page
+              .waitForFunction(
+                () =>
+                  document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") ===
+                    "true" &&
+                  document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
+                undefined,
+                { timeout: SELECTOR_MS },
+              )
+              .then(() => true)
+              .catch(() => false);
+            check(`${label} All collapses all regions`, allCollapsed);
             await page.locator("#zoom-in").click().catch(() => null);
             const hasRegionLayers = await page
               .waitForFunction(

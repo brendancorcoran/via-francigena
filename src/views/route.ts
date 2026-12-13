@@ -449,8 +449,10 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
     btn?.setAttribute("aria-busy", "true");
     void (async () => {
       try {
-        showMapLoading("Loading map…");
-        if (!mapReady) await initMap();
+        if (!mapReady) {
+          showMapLoading("Loading map…");
+          await initMap();
+        }
         await selectStage(stage, true);
       } finally {
         btn?.classList.remove("is-busy");
@@ -594,6 +596,21 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   // Always dismiss any open stage/stay popup before focusing a new stage.
   closeAllMapPopups();
 
+  // Pin the popup before the track/slope fetch so "On map" is not gated on
+  // GeoJSON + Chart.js work (that path can exceed SPA's 15s selector budget on CI).
+  if (openPopup) {
+    stagePopup = new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
+      .setLngLat([stage.lon, stage.lat])
+      .setHTML(
+        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
+         <div style="font-size:0.9rem;margin:0.35rem 0;color:#6c757d">${formatShortDate(stage.date)}${
+           stage.rest ? " · Rest" : ` · ${stage.distance.toFixed(1)} km`
+         }</div>
+         <a class="vf-popup-cta" href="./stage.html?id=${encodeURIComponent(stage.id)}">Open Stage ${escapeHtml(String(stage.id))} →</a>`,
+      )
+      .addTo(map);
+  }
+
   const feature = await loadStageFeature(stage);
 
   if (feature) {
@@ -620,19 +637,6 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     }
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     clearElevationDock();
-  }
-
-  if (openPopup) {
-    stagePopup = new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
-      .setLngLat([stage.lon, stage.lat])
-      .setHTML(
-        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
-         <div style="font-size:0.9rem;margin:0.35rem 0;color:#6c757d">${formatShortDate(stage.date)}${
-           stage.rest ? " · Rest" : ` · ${stage.distance.toFixed(1)} km`
-         }</div>
-         <a class="vf-popup-cta" href="./stage.html?id=${encodeURIComponent(stage.id)}">Open Stage ${escapeHtml(String(stage.id))} →</a>`,
-      )
-      .addTo(map);
   }
 }
 
