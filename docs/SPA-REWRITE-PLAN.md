@@ -326,8 +326,9 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 
 ### Iteration 10 → 11: First Route → Planner hop under 4× CPU
 
-**Critique:** SPA stress: first `route→planner hamburger ×1` hit 1102ms (budget 1000) while ×2…×8 all passed. Views are already eager — the cold cost was sync `map.remove()` in Route `unmount()` before the planner template (`#start-stage`) could paint. First hop tears down a fully-booted Route WebGL map; repeat hops often destroy a lighter/partial map.  
-**Resolution:** `destroyAllMaps()` defers WebGL teardown to double-`rAF` (after incoming view paint). `createMap()` calls `flushMapDestroys()` first so contexts never stack on fast hops. Still never destroy on nav `pointerdown`.
+**Critique:** SPA stress: first `route→planner hamburger ×1` hit 1102ms (budget 1000) while ×2…×8 all passed. Deferred `map.remove()` did not fix CI (still 1141ms).  
+**Profile (4× CPU, stalled tiles):** hop wait for `#start-stage` was ~18ms; **hamburger toggle tap alone was ~407ms on ×1** vs ~70–240ms later. Cause: Route `requestIdleCallback(initMap)` fired as soon as the stage list painted and began parsing/booting MapLibre (~1MB) on the main thread, so the first nav gesture janked. ×2+ were warm. Secondary: Stays tap started `ensureStaysLoaded()` (parse **~444KB** `accommodations.json`) and/or MapLibre, blocking `stays toggle ×2`; Planner IO also cold-started MapLibre during rapid hops.  
+**Resolution:** Defer Route **and** Planner auto map boot by a fixed **1600ms** settle (cancel on unmount). Wire 2D▾ tools UI without MapLibre (`map-tools-ui.ts`). Stays toggle only flips `aria-pressed` / `staysVisible` synchronously — markers apply after deferred boot. Eager map still for `?stay=`, On map, zoom/locate/tools/`pointerdown`. Hide route `map-loading` until boot starts (axe contrast).
 
 ---
 

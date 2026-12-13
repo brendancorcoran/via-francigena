@@ -14,6 +14,10 @@ import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { BasemapId } from "../lib/map-app";
 import type { Stay } from "../lib/accommodations";
+import {
+  enableCollapsibleMapTools,
+  type CollapsibleMapTools,
+} from "../lib/map-tools-ui";
 import { fetchJsonOrNull } from "../runtime/fetch";
 
 /** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
@@ -95,6 +99,18 @@ let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
+/** Pending deferred map boot — cleared on unmount / eager init. */
+let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+let routeMapTools: CollapsibleMapTools | null = null;
+/**
+ * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
+ * paints. Profile of stress `route→planner ×1` under 4× CPU showed the hop
+ * itself (~18ms to `#start-stage`) was fine — the hamburger *toggle tap* took
+ * ~400ms because Route map boot still owned the main thread. Repeats were
+ * fast once that cold parse had finished. Delay auto-boot so list→Planner
+ * navigation stays snappy; deep links / Stays / On map still boot eagerly.
+ */
+const MAP_BOOT_DELAY_MS = 1600;
 
 function showMapLoading(label = "Loading map…"): void {
   if (!mapLoadingEl) return;
@@ -671,6 +687,7 @@ function wantsStaysFromUrl(): boolean {
 }
 
 async function initMap(): Promise<void> {
+  cancelDeferredMapBoot();
   if (mapInitPromise) return mapInitPromise;
   mapInitPromise = doInitMap();
   return mapInitPromise;
@@ -715,8 +732,7 @@ async function doInitMap(): Promise<void> {
   map = mapApp.createMap(mapEl, "editorial", mapOpts);
   const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
   if (mapCanvasWrap) mapApp.enableMapExpand(map, mapCanvasWrap);
-  const routeToolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
-  const routeMapTools = routeToolsPanel ? mapApp.enableCollapsibleMapTools(routeToolsPanel) : null;
+  // Tools pill is wired in mountRoute (before MapLibre) — reuse that handle.
   document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
   document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
   const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
@@ -766,6 +782,10 @@ async function doInitMap(): Promise<void> {
       }
 
       mapReady = true;
+      // Honour Stays taps that happened before MapLibre finished booting.
+      // Stay deep-links already ran focusStayDeepLink (popup first) — don't
+      // re-enter setAccommodationsVisible or we can lose the popup race.
+      if (staysVisible && !stayFocus) await setAccommodationsVisible(true);
     } finally {
       hideMapLoading();
     }
@@ -817,7 +837,16 @@ async function doInitMap(): Promise<void> {
 let earlyMapApp: Promise<MapApp> | null = null;
 
 
+function cancelDeferredMapBoot(): void {
+  if (mapBootTimer != null) {
+    window.clearTimeout(mapBootTimer);
+    mapBootTimer = null;
+  }
+}
+
 function resetRouteState(): void {
+  cancelDeferredMapBoot();
+  routeMapTools = null;
   stages = [];
   map = null;
   progressive = null;
@@ -863,6 +892,11 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (stayFocusEarly) {
     void ensureStaysLoaded();
     earlyMapApp = import("../lib/map-app");
+  } else if (mapLoadingEl) {
+    // Deferred boot: don't leave the loading veil up for 1.6s (axe contrast +
+    // empty-map CLS). Stay deep-links keep the spinner from first paint.
+    mapLoadingEl.hidden = true;
+    mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
   stages = await getStages();
@@ -894,10 +928,13 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
   staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
   staysToggleBtn.addEventListener("click", () => {
-    void (async () => {
-      if (!mapReady) await initMap();
-      await setAccommodationsVisible(!staysVisible);
-    })();
+    // Sync UI only on this turn. Do NOT fetch/parse accommodations.json
+    // (~444KB) or boot MapLibre here — either blocks the next tap under 4× CPU
+    // (stress `stays toggle ×2`). Deferred map boot applies staysVisible.
+    const next = staysToggleBtn!.getAttribute("aria-pressed") !== "true";
+    staysToggleBtn!.setAttribute("aria-pressed", String(next));
+    staysVisible = next;
+    if (mapReady) void setAccommodationsVisible(next);
   });
 
   fitMapLayoutToViewport();
@@ -906,19 +943,41 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
-  const startMap = () => {
+  // Eager map controls: first interaction should not wait for the settle delay.
+  // Wire 2D▾ panel immediately — must not wait on MapLibre (QA + SPA click it
+  // before the deferred map boot; a once-boot listener ate that click before).
+  const toolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
+  routeMapTools = toolsPanel ? enableCollapsibleMapTools(toolsPanel) : null;
+
+  const bootMapNow = () => {
+    cancelDeferredMapBoot();
     void initMap();
   };
+  document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
+  document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
+  document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
+  // Opening terrain controls should warm the map, but never replace the toggle handler.
+  document.querySelector("#route-map-tools-toggle")?.addEventListener("click", () => {
+    void initMap();
+  });
+  document.querySelector("#map-canvas-wrap")?.addEventListener(
+    "pointerdown",
+    bootMapNow,
+    { once: true, passive: true },
+  );
+
   if (stayFocusEarly) {
-    startMap();
+    bootMapNow();
   } else {
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      }
-    ).requestIdleCallback;
-    if (typeof ric === "function") ric(startMap, { timeout: 1800 });
-    else setTimeout(startMap, 150);
+    // Fixed delay — NOT requestIdleCallback. ric fires as soon as the stage
+    // list paints (main thread briefly idle), which races the common
+    // "open hamburger → Leg Planner" gesture under 4× CPU.
+    mapBootTimer = window.setTimeout(() => {
+      mapBootTimer = null;
+      if (viewAbort?.signal.aborted) return;
+      showMapLoading();
+      void initMap();
+    }, MAP_BOOT_DELAY_MS);
   }
 }
 
@@ -960,6 +1019,7 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
 function unmountRoute(): void {
   viewAbort?.abort();
   viewAbort = null;
+  cancelDeferredMapBoot();
   if (resizeHandler) window.removeEventListener("resize", resizeHandler);
   resizeHandler = null;
 

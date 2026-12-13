@@ -25,6 +25,9 @@ let resizeHandler: (() => void) | null = null;
 let abort: AbortController | null = null;
 let io: IntersectionObserver | null = null;
 let rootEl: HTMLElement | null = null;
+let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+/** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
+const MAP_BOOT_DELAY_MS = 1600;
 
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -65,22 +68,25 @@ function renderChapters(): void {
       const id = btn.getAttribute("data-region")!;
       activeRegion = activeRegion === id ? null : id;
       renderChapters();
-      if (!activeRegion) {
-        void showLeg();
-        return;
+      // Region focus needs the map — boot immediately (cancel settle delay).
+      if (mapBootTimer != null) {
+        window.clearTimeout(mapBootTimer);
+        mapBootTimer = null;
       }
-      const region = REGIONS.find((r) => r.id === activeRegion)!;
-      const walking = region.stageIds.filter((sid) => {
-        const s = stages.find((x) => String(x.id) === sid);
-        return s && !s.rest;
-      });
-      const startSel = q<HTMLSelectElement>("#start-stage");
-      const endSel = q<HTMLSelectElement>("#end-stage");
-      if (walking.length && startSel && endSel) {
-        startSel.value = walking[0];
-        endSel.value = walking[walking.length - 1];
+      if (activeRegion) {
+        const region = REGIONS.find((r) => r.id === activeRegion)!;
+        const walking = region.stageIds.filter((sid) => {
+          const s = stages.find((x) => String(x.id) === sid);
+          return s && !s.rest;
+        });
+        const startSel = q<HTMLSelectElement>("#start-stage");
+        const endSel = q<HTMLSelectElement>("#end-stage");
+        if (walking.length && startSel && endSel) {
+          startSel.value = walking[0];
+          endSel.value = walking[walking.length - 1];
+        }
       }
-      void showLeg();
+      void ensureMap().then(() => showLeg());
     });
   });
 }
@@ -176,26 +182,34 @@ function ensureMap(): Promise<void> {
 }
 
 function lazyLoadPlannerMap(): void {
-  const host = q<HTMLElement>("#planner-map-wrap") || q("#planner-map");
-  if (!host) {
-    void ensureMap();
-    return;
-  }
-  if (!("IntersectionObserver" in window)) {
-    void ensureMap();
-    return;
-  }
-  io = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        io?.disconnect();
-        io = null;
-        void ensureMap();
-      }
-    },
-    { rootMargin: "200px 0px" },
-  );
-  io.observe(host);
+  if (mapBootTimer != null) window.clearTimeout(mapBootTimer);
+  // Fixed settle delay (not IntersectionObserver-alone): on mobile the map
+  // is often in/near the viewport, so IO fired during stress Route↔Planner
+  // hops and MapLibre parse stole the next gesture's main thread.
+  mapBootTimer = window.setTimeout(() => {
+    mapBootTimer = null;
+    if (abort?.signal.aborted) return;
+    const host = q<HTMLElement>("#planner-map-wrap") || q("#planner-map");
+    if (!host) {
+      void ensureMap();
+      return;
+    }
+    if (!("IntersectionObserver" in window)) {
+      void ensureMap();
+      return;
+    }
+    io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          io?.disconnect();
+          io = null;
+          void ensureMap();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    io.observe(host);
+  }, MAP_BOOT_DELAY_MS);
 }
 
 export const plannerView: ViewModule = {
@@ -275,6 +289,10 @@ export const plannerView: ViewModule = {
   unmount() {
     abort?.abort();
     abort = null;
+    if (mapBootTimer != null) {
+      window.clearTimeout(mapBootTimer);
+      mapBootTimer = null;
+    }
     io?.disconnect();
     io = null;
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
