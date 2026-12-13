@@ -1396,7 +1396,15 @@ async function runExhaustiveInteractions(browser) {
   const restOnly = await page.locator("#stage-list .stage-list__card").count();
   check("Rest filter narrows list", restOnly > 0 && restOnly < 30, String(restOnly));
   await page.selectOption("#filter-type", "all");
-  await page.fill("#filter-q", "Aosta");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#filter-type")?.value === "all" &&
+      document.querySelectorAll("#stage-list .stage-region-group").length === 8 &&
+      document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
+    { timeout: SELECTOR_MS },
+  );
+  await page.locator("#filter-q").fill("Aosta");
+  await page.locator("#filter-q").dispatchEvent("input");
   await page.waitForTimeout(100);
   check("Search filters stages", (await page.locator("#stage-list .stage-list__card").count()) > 0);
   const searchGroups = await page.locator("#stage-list .stage-region-group").count();
@@ -1405,12 +1413,20 @@ async function runExhaustiveInteractions(browser) {
     "Search keeps matching groups expanded",
     (await page.locator("#stage-list .stage-region-header[aria-expanded='false']").count()) === 0,
   );
-  await page.fill("#filter-q", "");
-  await page.waitForTimeout(80);
-  check(
-    "Clearing search restores collapsed All state",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
-  );
+  await page.locator("#filter-q").fill("");
+  await page.locator("#filter-q").dispatchEvent("input");
+  await page.locator("#filter-q").dispatchEvent("search");
+  const restored = await page
+    .waitForFunction(
+      () =>
+        document.querySelector("#filter-q")?.value === "" &&
+        document.querySelectorAll("#stage-list .stage-region-group").length === 8 &&
+        document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Clearing search restores collapsed All state", restored);
   await expandRouteRegion(page, "piedmont");
 
   // Stage marker / On map → popup close × and Open Stage

@@ -1282,6 +1282,8 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     el.addEventListener("input", onFilterChange);
     el.addEventListener("change", onFilterChange);
   }
+  // type=search fires `search` when cleared (native × / Esc); do not rely on input alone.
+  qInput.addEventListener("search", onFilterChange);
 
   document.querySelector<HTMLButtonElement>("#expand-all-regions")?.addEventListener("click", () => {
     setAllVisibleRegionsExpanded(true);
