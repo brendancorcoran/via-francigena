@@ -62,7 +62,7 @@ npm run test:stay-quality
 npm run validate:accommodations
 ```
 
-`validate:accommodations` is part of `npm test` and PR CI. It fails on bad type tags, raw `stars: N` notes, nullish display fields, out-of-corridor coordinates, malformed URLs, and map-pin vs stay-list count mismatches (every walking stage and rest day A–J). Rest days B–J have no `stage-B.json` files; they list the inbound walking stage that ends in that town (Lucca rest day G uses stage 32). Arrival A keeps its own sheet.
+`validate:accommodations` is part of `npm test` and PR CI. It fails on bad type tags, raw `stars: N` notes, nullish display fields, out-of-corridor coordinates, malformed URLs, any stay without lat/lon, and map-pin vs stay-list count mismatches (every walking stage and rest day A–J). Rest days B–J have no `stage-B.json` files; they list the inbound walking stage that ends in that town (Lucca rest day G uses stage 32). Arrival A keeps its own sheet. `vf-116` (Agriturismo Pescarolo, Robbio) is pinned from OpenStreetMap node 8261913389 via `data/accommodation-overrides.json`.
 
 ## Tips
 

@@ -6,6 +6,7 @@ import {
   EXPECTED_REST_STAY_SOURCE,
   extractStars,
   formatStarLabel,
+  improveStay,
   inferStayCategory,
   looksLikeRawKv,
   normalizeSheetCategory,
@@ -125,6 +126,20 @@ for (const [restId, expected] of Object.entries(EXPECTED_REST_STAY_SOURCE)) {
 check(
   "staySourceStageId walking day is itself",
   staySourceStageId({ id: "32", rest: false }, stages) === "32",
+);
+const pinned = improveStay(
+  { id: "vf-116", name: "Agriturismo Pescarolo Molino Miradolo", category: "agriturismo", lat: null, lon: null },
+  {
+    overrides: {
+      "vf-116": { lat: 45.2825888, lon: 8.5920972, osm_url: "https://www.openstreetmap.org/node/8261913389" },
+    },
+  },
+);
+check(
+  "vf-116 override pins Cascina Miradolo over a blank sheet",
+  pinned.lat === 45.2825888 &&
+    pinned.lon === 8.5920972 &&
+    pinned.osm_url.endsWith("/node/8261913389"),
 );
 
 if (failed) {

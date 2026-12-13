@@ -89,7 +89,7 @@ Triggering example — **Hostellerie du Cheval Blanc**, Aosta, Via Clavalité 20
 
 Cause: the list loaded `stage-G.json` (there is no such sheet, so `[]`). The map then added overnight stays from the previous walking stage within 250 m of the rest-day pin — a second, map-only source. “View details ↓” hashed to `#stay-vf-216` with no card to scroll to.
 
-Fix: rest-day pages B–J list the inbound walking stage that ends in that town (G → 32, B → 7, …). Arrival A keeps `stage-A.json`. Walking-day maps no longer inject previous-stage start-town pins. List and map always use the same stay array; pins are the geocoded subset. CI (`validate:accommodations`) asserts pin count == list count for every stage and rest day A–J (stage 15 is the documented exception: `vf-116` has no coordinates).
+Fix: rest-day pages B–J list the inbound walking stage that ends in that town (G → 32, B → 7, …). Arrival A keeps `stage-A.json`. Walking-day maps no longer inject previous-stage start-town pins. List and map always use the same stay array. CI (`validate:accommodations`) asserts pin count == list count for every stage and rest day A–J.
 
 ## Advisory (not auto-changed)
 
@@ -97,7 +97,7 @@ These are real, but they are **not** the same class of error as Hostellerie-as-h
 
 | Topic | What we found |
 | --- | --- |
-| Missing coordinates | `vf-116` Agriturismo Pescarolo Molino Miradolo (Robbio, stage 15) has no lat/lon. Nominatim did not return a pin from the listed address. Add coords in the sheet or `data/accommodation-overrides.json`. |
+| Coordinates | `vf-116` Agriturismo Pescarolo Molino Miradolo (Robbio, stage 15) had no lat/lon. Nominatim had no hit for the street address. Pinned to OpenStreetMap node [8261913389](https://www.openstreetmap.org/node/8261913389) “Cascina Miradolo” (45.2825888, 8.5920972), the isolated dwelling on Via Circonvallazione that matches the published directory coordinates for this agriturismo (~20 m). Stored in `data/accommodation-overrides.json` so a blank sheet cell cannot drop the pin. |
 | Shared names, different places | Several *Casa del Pellegrino* / *Ospitale del Pellegrino* / *Hotel Italia* rows are **different buildings** in different towns (Garlasco vs Proceno vs Acquapendente; Grand-Saint-Bernard vs Siena). Not duplicates. |
 | Nearby pins | Hospice du Grand-Saint-Bernard (`vf-352`) and Auberge de l’Hospice (`vf-039`) sit ~15 m apart — two official properties on the pass, both kept. |
 | Dead-link crawl | Optional `npm run audit:accommodations` (network). CI validation is hermetic: it fails on malformed URLs, not on transient HTTP. Cheval Blanc Booking.com and Hotel Le Verger’s website responded 202/200 in this audit. |

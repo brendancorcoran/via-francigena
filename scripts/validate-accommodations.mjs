@@ -252,11 +252,9 @@ for (const stage of stages) {
     pinListMismatches += 1;
     mismatchDetails.push(`${pageId}: rest-day list is empty (source ${sourceId})`);
   }
-  // Pin count == list count: map markers are the geocoded subset of the same
-  // array as the cards. Stage 15 is the only allowed exception (vf-116 has no
-  // coords, so it is listed but cannot be pinned).
-  const allowedUngeocoded = pageId === "15" && listCount - pinCount === 1;
-  if (pinCount !== listCount && !allowedUngeocoded) {
+  // Pin count == list count: every listed stay is geocoded, so the map and
+  // the list are the same set.
+  if (pinCount !== listCount) {
     pinListMismatches += 1;
     mismatchDetails.push(`${pageId}: pins=${pinCount} list=${listCount} source=${sourceId}`);
   }
@@ -284,13 +282,34 @@ if (
   failed += 1;
 }
 
-const stage15 = loadStageSheet("15");
-const ungeocoded15 = (stage15?.accommodations || []).filter((s) => !stayHasCoords(s));
+const ungeocoded = [];
+for (const stage of stages) {
+  const sourceId = staySourceStageId(stage, stages);
+  if (String(stage.id) !== sourceId && stage.rest) continue;
+  const sheet = loadStageSheet(sourceId);
+  for (const stay of sheet?.accommodations || []) {
+    if (!stayHasCoords(stay)) ungeocoded.push(`${sourceId}:${stay.id}`);
+  }
+}
 if (
   !check(
-    "stage 15 has at most the known ungeocoded stay (vf-116)",
-    ungeocoded15.length === 1 && ungeocoded15[0]?.id === "vf-116",
-    ungeocoded15.map((s) => s.id).join(" | "),
+    "every published stay has coordinates (including vf-116)",
+    ungeocoded.length === 0,
+    ungeocoded.join(" | "),
+  )
+) {
+  failed += 1;
+}
+
+const stage15 = loadStageSheet("15");
+const pescarolo = (stage15?.accommodations || []).find((s) => s.id === "vf-116");
+if (
+  !check(
+    "vf-116 Agriturismo Pescarolo is pinned at Cascina Miradolo",
+    stayHasCoords(pescarolo) &&
+      Math.abs(pescarolo.lat - 45.2825888) < 0.0002 &&
+      Math.abs(pescarolo.lon - 8.5920972) < 0.0002,
+    pescarolo ? `${pescarolo.lat},${pescarolo.lon}` : "missing",
   )
 ) {
   failed += 1;

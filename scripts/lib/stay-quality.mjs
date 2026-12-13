@@ -421,6 +421,9 @@ export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
   if (ov.booking_url != null) next.booking_url = ov.booking_url;
   if (ov.lat != null) next.lat = Number(ov.lat);
   if (ov.lon != null) next.lon = Number(ov.lon);
+  if (ov.osm_url) next.osm_url = String(ov.osm_url);
+  if (ov.geocode_method) next.geocode_method = String(ov.geocode_method);
+  if (ov.coord_precision) next.coord_precision = String(ov.coord_precision);
   if (ov.stars != null) next.stars = Number(ov.stars);
 
   next.name = titleCaseName(next.name);
