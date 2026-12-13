@@ -68,7 +68,7 @@ export function dedupePhotoCredits(images: StageImage[]): StageImage[] {
 }
 
 function isLocalImagePath(url: string): boolean {
-  return /^(\.\/)?images\//i.test(url) || /^\/via-francigena\/images\//i.test(url);
+  return /^(\.\/)?images\//i.test(url) || /^\/images\//i.test(url);
 }
 
 /** Resolve a display URL — local repo paths preferred; Wikimedia thumbs only as fallback. */
