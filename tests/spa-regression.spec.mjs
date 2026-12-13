@@ -674,7 +674,7 @@ async function runMobile(browser) {
     () => waitRouteReady(page),
   );
 
-  // Critical: Route → Leg Planner via hamburger (the Fairphone failure mode)
+  // Critical: Route → Pilgrimage Planner via hamburger (the Fairphone failure mode)
   for (let i = 0; i < 8; i++) {
     await hop(
       `route→planner hamburger ×${i + 1}`,

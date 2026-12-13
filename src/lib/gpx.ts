@@ -56,7 +56,7 @@ export async function buildLegGpx(leg: LegStats): Promise<Blob> {
   }
   const name = `Via Francigena ${leg.start.title} → ${leg.end.title}`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Via Francigena 2027 Leg Planner" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Via Francigena 2027 Pilgrimage Planner" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>${escapeXml(name)}</name></metadata>
 ${parts.join("\n")}
 </gpx>`;
