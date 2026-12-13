@@ -3,7 +3,7 @@
  *
  * Maps are tracked and destroyed only from view `unmount()` (or explicit
  * destroyAllMaps). Never tear down WebGL inside nav pointerdown — that raced
- * Android Chrome tap→navigation and caused Leg Planner stalls on Fairphone.
+ * Android Chrome tap→navigation and caused Pilgrimage Planner stalls on Fairphone.
  *
  * Teardown is deferred to after the next paint so Route → Planner transitions
  * are not blocked by sync `map.remove()` under 4× CPU (first cold hop was

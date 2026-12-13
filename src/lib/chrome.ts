@@ -197,7 +197,7 @@ export function footerHTML(): string {
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
         <a href="./route.html">Explore the map</a>
-        <a href="./planner.html">Plan a leg</a>
+        <a href="./planner.html">Pilgrimage Planner</a>
         <a href="./join.html">How to join</a>
         <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
       </div>
