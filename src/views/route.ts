@@ -1,17 +1,24 @@
-import "./styles/base.css";
-import "./styles/map.css";
-import "./styles/accommodations.css";
-import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
-import { breadcrumbHTML, type Crumb } from "./lib/breadcrumbs";
-import { formatShortDate, getStages } from "./lib/stages";
-import { REGIONS, regionForStage, regionView } from "./lib/regions";
-import { dataUrl } from "./lib/paths";
-import type { Stage } from "./lib/types";
+import "../styles/base.css";
+import "../styles/map.css";
+import "../styles/accommodations.css";
+import { breadcrumbHTML, type Crumb } from "../lib/breadcrumbs";
+import { destroyAllMaps } from "../runtime/map-registry";
+import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
+import type { ViewModule, ViewContext } from "../spa/types";
+import { routeTemplate } from "./templates/route";
+import { formatShortDate, getStages } from "../lib/stages";
+import { REGIONS, regionForStage, regionView } from "../lib/regions";
+import { dataUrl } from "../lib/paths";
+import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import type { BasemapId } from "./lib/map-app";
-import type { Stay } from "./lib/accommodations";
-import { fetchJsonOrNull } from "./runtime/fetch";
+import type { BasemapId } from "../lib/map-app";
+import type { Stay } from "../lib/accommodations";
+import {
+  enableCollapsibleMapTools,
+  type CollapsibleMapTools,
+} from "../lib/map-tools-ui";
+import { fetchJsonOrNull } from "../runtime/fetch";
 
 /** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
 function websiteHref(raw: string | undefined | null): string {
@@ -22,21 +29,37 @@ function websiteHref(raw: string | undefined | null): string {
   return `https://${url}`;
 }
 
-document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
-document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
-initChrome("route");
+let listEl!: HTMLUListElement;
+let layoutEl!: HTMLElement;
+let elevDock!: HTMLElement;
+let elevTitle!: HTMLElement;
+let elevCanvas!: HTMLCanvasElement;
+let elevLive: HTMLElement | null = null;
+let slopeLegend: HTMLElement | null = null;
+let qInput!: HTMLInputElement;
+let typeSelect!: HTMLSelectElement;
+let diffSelect!: HTMLSelectElement;
+let regionPills!: HTMLElement;
+let mapLoadingEl: HTMLElement | null = null;
+let resizeHandler: (() => void) | null = null;
+let viewAbort: AbortController | null = null;
+let goFn: ViewContext["go"] | null = null;
+let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 
-const listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
-const layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
-const elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
-const elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
-const elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
-const elevLive = document.querySelector<HTMLElement>("#elev-live");
-const slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
-const qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
-const typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
-const diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
-const regionPills = document.querySelector<HTMLElement>("#region-pills")!;
+function bindDom(): void {
+  listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
+  layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
+  elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
+  elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
+  elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
+  elevLive = document.querySelector<HTMLElement>("#elev-live");
+  slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
+  qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
+  typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
+  diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
+  regionPills = document.querySelector<HTMLElement>("#region-pills")!;
+  mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
+}
 
 /** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash.
  *  Never apply fixed heights on narrow/mobile — the stage list must flow above <footer>. */
@@ -76,7 +99,18 @@ let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
-const mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
+/** Pending deferred map boot — cleared on unmount / eager init. */
+let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+let routeMapTools: CollapsibleMapTools | null = null;
+/**
+ * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
+ * paints. Profile of stress `route→planner ×1` under 4× CPU showed the hop
+ * itself (~18ms to `#start-stage`) was fine — the hamburger *toggle tap* took
+ * ~400ms because Route map boot still owned the main thread. Repeats were
+ * fast once that cold parse had finished. Delay auto-boot so list→Planner
+ * navigation stays snappy; deep links / Stays / On map still boot eagerly.
+ */
+const MAP_BOOT_DELAY_MS = 1600;
 
 function showMapLoading(label = "Loading map…"): void {
   if (!mapLoadingEl) return;
@@ -92,7 +126,7 @@ function hideMapLoading(): void {
   mapLoadingEl.classList.add("is-done");
   mapLoadingEl.setAttribute("aria-busy", "false");
   window.setTimeout(() => {
-    if (mapLoadingEl.classList.contains("is-done")) mapLoadingEl.hidden = true;
+    if (mapLoadingEl?.classList.contains("is-done")) mapLoadingEl.hidden = true;
   }, 320);
 }
 
@@ -104,7 +138,7 @@ function closeAllMapPopups(): void {
   stayPopup = null;
 }
 
-type MapApp = typeof import("./lib/map-app");
+type MapApp = typeof import("../lib/map-app");
 let mapApp: MapApp | null = null;
 
 function escapeHtml(s: string): string {
@@ -317,13 +351,13 @@ function featureHasElevation(feature: GeoJSON.Feature | null | undefined): boole
 }
 
 async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
+  // Rest days have no track files (stage-A.geojson etc.) — never 404.
+  if (stage.rest) return null;
   const id = String(stage.id);
   const cached = stageFeatures.get(id);
   if (featureHasElevation(cached)) return cached!;
 
-  const feature = await fetchJsonOrNull<GeoJSON.Feature>(
-    dataUrl(`data/geojson/stage-${stage.id}.geojson`),
-  );
+  const feature = await storeLoadStageFeature(stage);
   if (feature) stageFeatures.set(id, feature);
   return feature;
 }
@@ -380,7 +414,7 @@ function clearElevationDock(): void {
 
 async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
   if (!map || !mapApp || !MarkerCtor) return;
-  const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
+  const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
   const props = feature.properties || {};
   const points = buildElevationPoints(
     (props.distances_m as number[]) || [],
@@ -459,7 +493,7 @@ async function openStayPopup(
   const { fly = true, jump = false } = opts;
   if (!map || !PopupCtor || stay.lat == null || stay.lon == null) return;
   const { categoryLabel, distanceLabel, bookingUrlWithDates, stageBookingDates } = await import(
-    "./lib/accommodations"
+    "../lib/accommodations"
   );
   const stageId = stay.primary_stage || stay.stage_ids[0] || "";
   const dates = stageId ? stageBookingDates(stages, String(stageId)) : null;
@@ -488,7 +522,7 @@ async function openStayPopup(
 async function renderStayMarkers(): Promise<void> {
   clearStayMarkers();
   if (!staysVisible || !staysLoaded || !map || !MarkerCtor || !PopupCtor) return;
-  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("./lib/accommodations");
+  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("../lib/accommodations");
   for (const stay of geocodedStays(stays)) {
     if (stay.lat == null || stay.lon == null) continue;
     const el = document.createElement("button");
@@ -510,7 +544,7 @@ async function renderStayMarkers(): Promise<void> {
 async function ensureStaysLoaded(): Promise<void> {
   if (staysLoaded) return;
   if (!staysLoading) {
-    staysLoading = import("./lib/accommodations")
+    staysLoading = import("../lib/accommodations")
       .then((mod) => mod.getAccommodations())
       .then((data) => {
         stays = data;
@@ -617,7 +651,7 @@ async function reapplyLayers(): Promise<void> {
   if (alpineMode) {
     const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
     if (full) await mapApp.addSlopeRoute(map, full);
-    const { enableTerrain } = await import("./lib/terrain");
+    const { enableTerrain } = await import("../lib/terrain");
     enableTerrain(map);
     slopeLegend!.hidden = false;
   } else if (activeId) {
@@ -642,70 +676,6 @@ async function reapplyLayers(): Promise<void> {
   if (staysVisible) await renderStayMarkers();
 }
 
-function wireRegionLinks(): void {
-  document.addEventListener(
-    "click",
-    (e) => {
-      const target = e.target as Element | null;
-      const anchor = target?.closest?.("a") as HTMLAnchorElement | null;
-      if (!anchor || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-
-      let url: URL;
-      try {
-        url = new URL(anchor.href, location.href);
-      } catch {
-        return;
-      }
-      if (url.origin !== location.origin) return;
-      if (!/\/route\.html$/i.test(url.pathname)) return;
-
-      // Soft-nav stay deep links when already on the Route map (instant focus).
-      const stayId = url.searchParams.get("stay");
-      if (stayId) {
-        e.preventDefault();
-        document.body.classList.remove("nav-open");
-        showMapLoading("Finding stay…");
-        const next = `${url.pathname}${url.search}${url.hash}`;
-        if (`${location.pathname}${location.search}${location.hash}` !== next) {
-          history.pushState({}, "", next);
-        }
-        void (async () => {
-          try {
-            if (!mapReady) await initMap();
-            else await focusStayDeepLink(stayId, { alreadyCentered: false, deferMarkers: true });
-            layoutEl.scrollIntoView({ behavior: "smooth", block: "start" });
-          } finally {
-            hideMapLoading();
-          }
-        })();
-        return;
-      }
-
-      // Stage deep links still need a full navigation.
-      if (url.searchParams.has("id")) return;
-
-      const region = url.searchParams.get("region");
-      e.preventDefault();
-      document.body.classList.remove("nav-open");
-      document.querySelector("#site-nav")?.classList.remove("is-open");
-      document.querySelector("#nav-toggle")?.setAttribute("aria-expanded", "false");
-      const panel = document.querySelector<HTMLElement>("#nav-regions");
-      panel?.setAttribute("hidden", "");
-      panel?.classList.remove("is-open");
-      document.querySelector("#nav-regions-toggle")?.setAttribute("aria-expanded", "false");
-
-      if (region && REGIONS.some((r) => r.id === region)) {
-        applyRegion(region, { updateUrl: true, animate: true });
-      } else {
-        applyRegion(null, { updateUrl: true, animate: true });
-      }
-      layoutEl.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-    true,
-  );
-}
-
 function stayIdFromUrl(): string | null {
   const params = new URLSearchParams(location.search);
   return params.get("stay");
@@ -717,6 +687,7 @@ function wantsStaysFromUrl(): boolean {
 }
 
 async function initMap(): Promise<void> {
+  cancelDeferredMapBoot();
   if (mapInitPromise) return mapInitPromise;
   mapInitPromise = doInitMap();
   return mapInitPromise;
@@ -733,11 +704,12 @@ async function doInitMap(): Promise<void> {
 
   // Parallelize MapLibre + stay data so ?stay= can open centered on the pin
   // (avoids Europe overview tiles + a long flyTo).
-  const mapAppP = earlyMapApp || import("./lib/map-app");
+  const mapAppP = earlyMapApp || import("../lib/map-app");
   earlyMapApp = null;
   const staysP =
     stayFocus || wantsStaysFromUrl() ? ensureStaysLoaded() : Promise.resolve();
   const [mapMod] = await Promise.all([mapAppP, staysP]);
+  if (viewAbort?.signal.aborted) return;
   mapApp = mapMod;
   MarkerCtor = mapApp.Marker;
   PopupCtor = mapApp.Popup;
@@ -755,21 +727,23 @@ async function doInitMap(): Promise<void> {
         })()
       : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
 
-  map = mapApp.createMap(document.querySelector("#map")!, "editorial", mapOpts);
+  const mapEl = document.querySelector<HTMLElement>("#map");
+  if (!mapEl || viewAbort?.signal.aborted) return;
+  map = mapApp.createMap(mapEl, "editorial", mapOpts);
   const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
   if (mapCanvasWrap) mapApp.enableMapExpand(map, mapCanvasWrap);
-  const routeToolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
-  const routeMapTools = routeToolsPanel ? mapApp.enableCollapsibleMapTools(routeToolsPanel) : null;
-  document.querySelector("#zoom-in")!.addEventListener("click", () => map?.zoomIn());
-  document.querySelector("#zoom-out")!.addEventListener("click", () => map?.zoomOut());
-  mapApp.enableLocate(map, document.querySelector("#locate-me")!);
+  // Tools pill is wired in mountRoute (before MapLibre) — reuse that handle.
+  document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
+  document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
+  const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
+  if (locateBtn) mapApp.enableLocate(map, locateBtn);
 
   const onStyleReady = async () => {
     if (!map || !mapApp) return;
     try {
       await reapplyLayers();
 
-      const { resolveMilestones } = await import("./lib/milestones");
+      const { resolveMilestones } = await import("../lib/milestones");
       const milestones = resolveMilestones(stages).map((m) => ({
         label: m.label,
         lat: m.lat,
@@ -808,6 +782,10 @@ async function doInitMap(): Promise<void> {
       }
 
       mapReady = true;
+      // Honour Stays taps that happened before MapLibre finished booting.
+      // Stay deep-links already ran focusStayDeepLink (popup first) — don't
+      // re-enter setAccommodationsVisible or we can lose the popup race.
+      if (staysVisible && !stayFocus) await setAccommodationsVisible(true);
     } finally {
       hideMapLoading();
     }
@@ -829,7 +807,7 @@ async function doInitMap(): Promise<void> {
     map.once("style.load", async () => {
       await reapplyLayers();
       progressive?.destroy();
-      const { resolveMilestones } = await import("./lib/milestones");
+      const { resolveMilestones } = await import("../lib/milestones");
       const milestones = resolveMilestones(stages).map((m) => ({
         label: m.label,
         lat: m.lat,
@@ -840,7 +818,7 @@ async function doInitMap(): Promise<void> {
         },
       }));
       progressive = new mapApp!.ProgressiveMarkers(map!, stages, milestones, (s) => void selectStage(s, true));
-      const { setTerrainMode } = await import("./lib/terrain");
+      const { setTerrainMode } = await import("../lib/terrain");
       await setTerrainMode(map!, alpineMode);
       if (staysVisible) await renderStayMarkers();
       if (activeId) {
@@ -858,24 +836,71 @@ async function doInitMap(): Promise<void> {
 
 let earlyMapApp: Promise<MapApp> | null = null;
 
-async function boot(): Promise<void> {
-  wireRegionLinks();
 
-  const params = new URLSearchParams(location.search);
+function cancelDeferredMapBoot(): void {
+  if (mapBootTimer != null) {
+    window.clearTimeout(mapBootTimer);
+    mapBootTimer = null;
+  }
+}
+
+function resetRouteState(): void {
+  cancelDeferredMapBoot();
+  routeMapTools = null;
+  stages = [];
+  map = null;
+  progressive = null;
+  activeId = null;
+  activeRegion = null;
+  elevChart = null;
+  scrubMarker = null;
+  stageFeatures = new Map();
+  overviewFc = null;
+  alpineMode = false;
+  stays = [];
+  staysLoaded = false;
+  stayMarkers = [];
+  staysVisible = false;
+  stayPopup = null;
+  stagePopup = null;
+  staysLoading = null;
+  activeStayId = null;
+  staysToggleBtn = null;
+  mapReady = false;
+  mapInitPromise = null;
+  MarkerCtor = null;
+  PopupCtor = null;
+  mapApp = null;
+  earlyMapApp = null;
+}
+
+async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
+  resetRouteState();
+  viewAbort = new AbortController();
+  ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
+  goFn = ctx.go;
+  replaceUrlFn = ctx.replaceUrl;
+  bindDom();
+
+  const params = ctx.params;
   const region = params.get("region");
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
   }
 
-  const stayFocusEarly = stayIdFromUrl();
-  // Kick off stay data + MapLibre as early as possible for ?stay= deep links.
+  const stayFocusEarly = params.get("stay");
   if (stayFocusEarly) {
     void ensureStaysLoaded();
-    earlyMapApp = import("./lib/map-app");
+    earlyMapApp = import("../lib/map-app");
+  } else if (mapLoadingEl) {
+    // Deferred boot: don't leave the loading veil up for 1.6s (axe contrast +
+    // empty-map CLS). Stay deep-links keep the spinner from first paint.
+    mapLoadingEl.hidden = true;
+    mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
-  // Content first — never wait for MapLibre (stay deep links already started it).
   stages = await getStages();
+  if (viewAbort.signal.aborted) return;
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
@@ -903,40 +928,161 @@ async function boot(): Promise<void> {
 
   staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
   staysToggleBtn.addEventListener("click", () => {
-    void (async () => {
-      if (!mapReady) await initMap();
-      await setAccommodationsVisible(!staysVisible);
-    })();
+    // Sync UI only on this turn. Do NOT fetch/parse accommodations.json
+    // (~444KB) or boot MapLibre here — either blocks the next tap under 4× CPU
+    // (stress `stays toggle ×2`). Deferred map boot applies staysVisible.
+    const next = staysToggleBtn!.getAttribute("aria-pressed") !== "true";
+    staysToggleBtn!.setAttribute("aria-pressed", String(next));
+    staysVisible = next;
+    if (mapReady) void setAccommodationsVisible(next);
   });
 
   fitMapLayoutToViewport();
-  window.addEventListener("resize", fitMapLayoutToViewport);
-  // Fonts / chrome can shift splash height after first paint.
+  resizeHandler = () => fitMapLayoutToViewport();
+  window.addEventListener("resize", resizeHandler);
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
-  // Stay deep links: start the map immediately (and stay-first camera).
-  // Otherwise defer MapLibre (~289 KB gz) so the stage list stays interactive.
-  const startMap = () => {
+  // Eager map controls: first interaction should not wait for the settle delay.
+  // Wire 2D▾ panel immediately — must not wait on MapLibre (QA + SPA click it
+  // before the deferred map boot; a once-boot listener ate that click before).
+  const toolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
+  routeMapTools = toolsPanel ? enableCollapsibleMapTools(toolsPanel) : null;
+
+  const bootMapNow = () => {
+    cancelDeferredMapBoot();
     void initMap();
   };
-  if (stayIdFromUrl()) {
-    startMap();
-  } else {
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      }
-    ).requestIdleCallback;
-    if (typeof ric === "function") ric(startMap, { timeout: 1800 });
-    else setTimeout(startMap, 150);
-  }
-
-  window.addEventListener("popstate", () => {
-    const stay = stayIdFromUrl();
-    if (!stay || !mapReady) return;
-    void focusStayDeepLink(stay, { alreadyCentered: false, deferMarkers: true });
+  document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
+  document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
+  document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
+  // Opening terrain controls should warm the map, but never replace the toggle handler.
+  document.querySelector("#route-map-tools-toggle")?.addEventListener("click", () => {
+    void initMap();
   });
+  document.querySelector("#map-canvas-wrap")?.addEventListener(
+    "pointerdown",
+    bootMapNow,
+    { once: true, passive: true },
+  );
+
+  if (stayFocusEarly) {
+    bootMapNow();
+  } else {
+    // Fixed delay — NOT requestIdleCallback. ric fires as soon as the stage
+    // list paints (main thread briefly idle), which races the common
+    // "open hamburger → Leg Planner" gesture under 4× CPU.
+    mapBootTimer = window.setTimeout(() => {
+      mapBootTimer = null;
+      if (viewAbort?.signal.aborted) return;
+      showMapLoading();
+      void initMap();
+    }, MAP_BOOT_DELAY_MS);
+  }
 }
 
-boot().catch(console.error);
+async function updateRoute(ctx: ViewContext): Promise<boolean> {
+  goFn = ctx.go;
+  replaceUrlFn = ctx.replaceUrl;
+  const stayId = ctx.params.get("stay");
+  const region = ctx.params.get("region");
+  const focusId = ctx.params.get("id");
+
+  showMapLoading(stayId ? "Finding stay…" : "Loading map…");
+  try {
+    if (!mapReady) await initMap();
+    if (stayId) {
+      await focusStayDeepLink(stayId, { alreadyCentered: false, deferMarkers: true });
+      layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return true;
+    }
+    if (focusId) {
+      const stage = stages.find((s) => String(s.id) === focusId);
+      if (stage) await selectStage(stage, true);
+      return true;
+    }
+    if (region && REGIONS.some((r) => r.id === region)) {
+      applyRegion(region, { updateUrl: false, animate: true });
+    } else if (!region) {
+      applyRegion(null, { updateUrl: false, animate: true });
+    }
+    if (ctx.params.get("accommodations") === "1") {
+      await setAccommodationsVisible(true);
+    }
+    layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  } finally {
+    hideMapLoading();
+  }
+}
+
+function unmountRoute(): void {
+  viewAbort?.abort();
+  viewAbort = null;
+  cancelDeferredMapBoot();
+  if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+  resizeHandler = null;
+
+  // Capture handles then defer teardown so Route → Planner can paint
+  // `#start-stage` before Chart/Marker/WebGL cleanup burns the main thread
+  // (first cold hop was the only stress failure under 4× CPU in CI).
+  const chart = elevChart;
+  const scrub = scrubMarker;
+  const prog = progressive;
+  const markers = stayMarkers.slice();
+  const popups = [stayPopup, stagePopup];
+  elevChart = null;
+  scrubMarker = null;
+  progressive = null;
+  stayMarkers = [];
+  stayPopup = null;
+  stagePopup = null;
+
+  const deferredCleanup = () => {
+    try {
+      chart?.destroy();
+    } catch {
+      /* ignore */
+    }
+    try {
+      scrub?.remove();
+    } catch {
+      /* ignore */
+    }
+    for (const p of popups) {
+      try {
+        p?.remove();
+      } catch {
+        /* ignore */
+      }
+    }
+    for (const m of markers) {
+      try {
+        m.remove();
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      prog?.destroy();
+    } catch {
+      /* ignore */
+    }
+  };
+  requestAnimationFrame(() => {
+    requestAnimationFrame(deferredCleanup);
+  });
+
+  destroyAllMaps();
+  resetRouteState();
+}
+
+export const routeView: ViewModule = {
+  id: "route",
+  title: "Route map | Via Francigena 2027",
+  bodyClass: "map-page",
+  template: routeTemplate,
+  mount: mountRoute,
+  unmount: unmountRoute,
+  update: updateRoute,
+};

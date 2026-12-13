@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- v3.19: NEVER register a Service Worker. Purge any leftover Workbox/cleanup SW
+    <!-- v4.0 SPA: NEVER register a Service Worker. Purge any leftover Workbox/cleanup SW
          before modules run — returning Android Chrome users otherwise keep a stale
          NetworkFirst controller (intermittent ~10s HTML/JSON stalls). -->
     <script>
@@ -20,36 +20,17 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Photo Credits | Via Francigena 2027</title>
-    <meta
-      name="description"
-      content="Photo credits for Via Francigena 2027 landmark photographs sourced from Wikimedia Commons under Creative Commons licences."
-    />
+    <meta name="description" content="Photo credits for Via Francigena 2027 landmark photographs sourced from Wikimedia Commons under Creative Commons licences." />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
+    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    
   </head>
   <body>
     <div id="app-chrome-header"></div>
-    <section class="page-splash" aria-labelledby="credits-title">
-      <div class="hero-watermark" aria-hidden="true">
-        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
-      </div>
-      <div class="page-splash__inner">
-        <div id="credits-breadcrumb"></div>
-        <p class="eyebrow">Attribution</p>
-        <h1 id="credits-title">Photo Credits</h1>
-        <p class="lede">
-          Landmark photographs on this site are sourced from
-          <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer">Wikimedia Commons</a>
-          and used under Creative Commons licences. Authors and licence details for every image — including the Home
-          hero strip and all fifty stage photos — are listed below.
-        </p>
-      </div>
-    </section>
-    <main id="main" class="wrap credits-page">
-      <!--CREDITS_FRAGMENT-->
-    </main>
+    <div id="app-view"></div>
     <div id="app-chrome-footer"></div>
-    <script type="module" src="/src/credits-page.ts"></script>
+    <script type="module" src="/src/app.ts"></script>
   </body>
 </html>

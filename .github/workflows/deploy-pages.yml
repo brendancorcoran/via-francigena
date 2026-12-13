@@ -34,6 +34,10 @@ jobs:
         run: CI=true npm run test:qa
         env:
           CI: "true"
+      - name: SPA regression suite
+        run: CI=true VF_SKIP_BUILD=1 npm run test:spa
+        env:
+          CI: "true"
 
   build:
     needs: qa

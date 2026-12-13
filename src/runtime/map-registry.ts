@@ -1,18 +1,19 @@
 /**
- * MapLibre lifecycle registry.
+ * MapLibre lifecycle registry (SPA).
  *
- * Every live Map instance is tracked and destroyed on:
- *  - pagehide / teardown
- *  - pointerdown on same-origin HTML navigations (before the document unloads)
+ * Maps are tracked and destroyed only from view `unmount()` (or explicit
+ * destroyAllMaps). Never tear down WebGL inside nav pointerdown — that raced
+ * Android Chrome tap→navigation and caused Leg Planner stalls on Fairphone.
  *
- * Destroying the map aborts in-flight tile/glyph requests and frees the WebGL
- * context — critical on Android Chrome when leaving Route/Stage/Planner.
+ * Teardown is deferred to after the next paint so Route → Planner transitions
+ * are not blocked by sync `map.remove()` under 4× CPU (first cold hop was
+ * ~1100ms in CI while repeat hops were fine).
  */
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { onPageTeardown } from "./lifetime";
 
 const live = new Set<MapLibreMap>();
-let navArmed = false;
+let pendingDestroy: MapLibreMap[] = [];
+let destroyScheduled = false;
 let maplibreConfigured = false;
 
 export function trackMap(map: MapLibreMap): void {
@@ -20,8 +21,8 @@ export function trackMap(map: MapLibreMap): void {
   map.once("remove", () => live.delete(map));
 }
 
-export function destroyAllMaps(): void {
-  for (const map of [...live]) {
+function removeMaps(maps: MapLibreMap[]): void {
+  for (const map of maps) {
     try {
       map.remove();
     } catch {
@@ -31,8 +32,40 @@ export function destroyAllMaps(): void {
   }
 }
 
+/** Sync-flush any deferred teardowns (call before creating a new map). */
+export function flushMapDestroys(): void {
+  destroyScheduled = false;
+  const maps = pendingDestroy;
+  pendingDestroy = [];
+  if (maps.length) removeMaps(maps);
+  if (live.size) removeMaps([...live]);
+}
+
+/**
+ * Schedule MapLibre teardown after the next frame so SPA view swaps can paint
+ * (e.g. planner `#start-stage`) before WebGL teardown burns the main thread.
+ */
+export function destroyAllMaps(): void {
+  if (live.size) {
+    pendingDestroy.push(...live);
+    live.clear();
+  }
+  if (destroyScheduled || pendingDestroy.length === 0) return;
+  destroyScheduled = true;
+  const run = () => {
+    destroyScheduled = false;
+    const maps = pendingDestroy;
+    pendingDestroy = [];
+    removeMaps(maps);
+  };
+  // Double-rAF: after layout/paint of the incoming view.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(run);
+  });
+}
+
 export function liveMapCount(): number {
-  return live.size;
+  return live.size + pendingDestroy.length;
 }
 
 /** Cap concurrent tile/glyph image requests (MapLibre default is 16 — heavy on mobile). */
@@ -45,69 +78,14 @@ export async function configureMapLibreDefaults(): Promise<void> {
       ml.setMaxParallelImageRequests(6);
     }
   } catch {
-    /* maplibre not loaded yet — createMap will retry via track path */
+    /* maplibre not loaded yet */
   }
-}
-
-function isInternalHtmlNavigation(anchor: HTMLAnchorElement, event: Event): boolean {
-  if (event.defaultPrevented) return false;
-  const e = event as MouseEvent;
-  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
-  if (anchor.target === "_blank" || anchor.hasAttribute("download")) return false;
-  const href = anchor.getAttribute("href");
-  if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) {
-    return false;
-  }
-  let url: URL;
-  try {
-    url = new URL(anchor.href, location.href);
-  } catch {
-    return false;
-  }
-  if (url.origin !== location.origin) return false;
-  // Same-document hash / query soft-navs on route.html are handled elsewhere —
-  // still destroy if the path changes (real navigation).
-  const cur = location.pathname.replace(/\/$/, "") || "/";
-  const next = url.pathname.replace(/\/$/, "") || "/";
-  if (cur === next && url.search === location.search) return false;
-  return /\.html$/i.test(url.pathname) || /\/via-francigena\/?$/i.test(url.pathname) || next.endsWith("/");
 }
 
 /**
- * Arm once: destroy maps before leaving the document so Android Chrome does not
- * stall the next navigation behind WebGL/tile teardown.
+ * @deprecated No-op in SPA — maps are destroyed in view unmount only.
+ * Kept so any leftover imports do not reintroduce pointerdown teardown.
  */
 export function armMapNavigationTeardown(): void {
-  if (navArmed) return;
-  navArmed = true;
-
-  onPageTeardown(() => destroyAllMaps());
-
-  // pointerdown fires before click — tear down WebGL ASAP when the user commits
-  // to leaving (e.g. hamburger → Leg Planner while Route map is live).
-  document.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (live.size === 0) return;
-      const target = event.target as Element | null;
-      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
-      if (!isInternalHtmlNavigation(anchor, event)) return;
-      destroyAllMaps();
-    },
-    true,
-  );
-
-  document.addEventListener(
-    "click",
-    (event) => {
-      if (live.size === 0) return;
-      const target = event.target as Element | null;
-      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!anchor) return;
-      if (!isInternalHtmlNavigation(anchor, event)) return;
-      destroyAllMaps();
-    },
-    true,
-  );
+  /* intentionally empty */
 }

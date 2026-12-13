@@ -1,0 +1,270 @@
+/**
+ * History API router for GitHub Pages (/via-francigena/ base + *.html routes).
+ * Never full-document reloads for in-app navigations.
+ */
+import type { ViewId, ViewModule, ViewContext } from "./types";
+
+export type RouteState = {
+  viewId: ViewId;
+  params: URLSearchParams;
+  hash: string;
+  /** Full path+search+hash relative to origin, for history. */
+  href: string;
+};
+
+type RouterHooks = {
+  getView: (id: ViewId) => ViewModule | Promise<ViewModule>;
+  onBeforeNavigate?: () => void;
+  onViewChange?: (id: ViewId) => void;
+};
+
+let hooks: RouterHooks | null = null;
+let currentView: ViewModule | null = null;
+let currentAbort: AbortController | null = null;
+let viewRoot: HTMLElement | null = null;
+let navigating = false;
+let scrollPositions = new Map<string, number>();
+let historyKey = () => `${location.pathname}${location.search}${location.hash}`;
+
+const VIEW_FILE: Record<ViewId, string> = {
+  home: "index.html",
+  route: "route.html",
+  planner: "planner.html",
+  stage: "stage.html",
+  join: "join.html",
+  credits: "credits.html",
+};
+
+const TITLES: Record<ViewId, string> = {
+  home: "Via Francigena 2027 — Aigle to Rome pilgrimage",
+  route: "Route map | Via Francigena 2027",
+  planner: "Leg planner | Via Francigena 2027",
+  stage: "Stage details | Via Francigena 2027",
+  join: "How to join | Via Francigena 2027",
+  credits: "Photo Credits | Via Francigena 2027",
+};
+
+/** Strip Vite/GitHub Pages base prefix from a pathname. */
+export function stripBase(pathname: string): string {
+  const base = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  let path = pathname;
+  if (base && base !== "." && path.startsWith(base)) {
+    path = path.slice(base.length) || "/";
+  }
+  return path;
+}
+
+export function parseLocation(url: URL = new URL(location.href)): RouteState {
+  const path = stripBase(url.pathname).replace(/\/$/, "") || "/";
+  let viewId: ViewId = "home";
+
+  if (/\/route\.html$/i.test(path) || path.endsWith("/route")) viewId = "route";
+  else if (/\/planner\.html$/i.test(path) || path.endsWith("/planner")) viewId = "planner";
+  else if (/\/stage\.html$/i.test(path) || path.endsWith("/stage")) viewId = "stage";
+  else if (/\/join\.html$/i.test(path) || path.endsWith("/join")) viewId = "join";
+  else if (/\/credits\.html$/i.test(path) || path.endsWith("/credits")) viewId = "credits";
+  else viewId = "home";
+
+  return {
+    viewId,
+    params: url.searchParams,
+    hash: url.hash,
+    href: `${url.pathname}${url.search}${url.hash}`,
+  };
+}
+
+/** Build an in-app href from a view + query (respects Vite base). */
+export function hrefFor(
+  viewId: ViewId,
+  query?: Record<string, string | null | undefined> | URLSearchParams,
+  hash = "",
+): string {
+  const base = import.meta.env.BASE_URL || "./";
+  const file = VIEW_FILE[viewId];
+  const params = new URLSearchParams();
+  if (query instanceof URLSearchParams) {
+    query.forEach((v, k) => params.set(k, v));
+  } else if (query) {
+    for (const [k, v] of Object.entries(query)) {
+      if (v != null && v !== "") params.set(k, v);
+    }
+  }
+  const q = params.toString();
+  const prefix = base.endsWith("/") ? base : `${base}/`;
+  return `${prefix}${file}${q ? `?${q}` : ""}${hash || ""}`;
+}
+
+function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
+  if (event.defaultPrevented) return false;
+  const e = event as MouseEvent;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+  if (e.button != null && e.button !== 0) return false;
+  if (anchor.target === "_blank" || anchor.hasAttribute("download")) return false;
+  const raw = anchor.getAttribute("href");
+  if (!raw || raw.startsWith("mailto:") || raw.startsWith("tel:")) return false;
+  // Pure hash on same document — let the view handle or native scroll.
+  if (raw.startsWith("#")) return false;
+
+  let url: URL;
+  try {
+    url = new URL(anchor.href, location.href);
+  } catch {
+    return false;
+  }
+  if (url.origin !== location.origin) return false;
+
+  const path = stripBase(url.pathname);
+  const isApp =
+    /\/(index|route|planner|stage|join|credits)\.html$/i.test(path) ||
+    path === "/" ||
+    path === "" ||
+    /\/via-francigena\/?$/i.test(url.pathname);
+  return isApp;
+}
+
+function makeCtx(route: RouteState): ViewContext {
+  return {
+    signal: currentAbort!.signal,
+    params: route.params,
+    hash: route.hash,
+    go: (href, opts) => navigate(href, opts),
+    replaceUrl: (href) => {
+      history.replaceState({ spa: true }, "", href);
+    },
+  };
+}
+
+function setBodyClass(view: ViewModule): void {
+  document.body.className = view.bodyClass || "";
+}
+
+function saveScroll(): void {
+  scrollPositions.set(historyKey(), window.scrollY);
+}
+
+async function activate(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }): Promise<void> {
+  if (!hooks || !viewRoot) return;
+
+  const view = await hooks.getView(route.viewId);
+  const sameView = currentView?.id === view.id;
+
+  if (sameView && opts.soft && view.update) {
+    currentAbort?.abort();
+    currentAbort = new AbortController();
+    const ctx = makeCtx(route);
+    const handled = await view.update(ctx);
+    if (handled) {
+      document.title = view.title || TITLES[view.id];
+      hooks.onViewChange?.(view.id);
+      if (route.hash) {
+        const id = route.hash.slice(1);
+        document.getElementById(id)?.scrollIntoView({ block: "start" });
+      }
+      return;
+    }
+  }
+
+  hooks.onBeforeNavigate?.();
+  saveScroll();
+
+  // Abort in-flight work, then unmount (deferred WebGL/marker teardown — never
+  // on pointerdown). Incoming template swaps immediately so hop-ready nodes
+  // like planner `#start-stage` appear without waiting on map.remove().
+  currentAbort?.abort();
+  const previous = currentView;
+  currentView = null;
+  currentAbort = new AbortController();
+  previous?.unmount();
+
+  // Cold load: reuse build-time prerendered markup (data-spa-ssr) to avoid CLS.
+  // Client navigations always swap the template.
+  const ssrId = viewRoot.getAttribute("data-spa-ssr");
+  const reuseSsr = Boolean(ssrId && ssrId === view.id && viewRoot.childElementCount > 0);
+  if (!reuseSsr) {
+    viewRoot.innerHTML = view.template();
+    viewRoot.removeAttribute("data-spa-ssr");
+  } else {
+    // Consume SSR marker so a later remount of the same view refreshes cleanly.
+    viewRoot.removeAttribute("data-spa-ssr");
+  }
+  setBodyClass(view);
+  document.title = view.title || TITLES[view.id];
+  currentView = view;
+  hooks.onViewChange?.(view.id);
+
+  const ctx = makeCtx(route);
+  await view.mount(viewRoot, ctx);
+
+  if (opts.restoreScroll) {
+    const y = scrollPositions.get(historyKey());
+    if (typeof y === "number") {
+      window.scrollTo(0, y);
+      return;
+    }
+  }
+
+  if (route.hash) {
+    const id = route.hash.slice(1);
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+    });
+  } else if (!opts.restoreScroll) {
+    window.scrollTo(0, 0);
+  }
+}
+
+export async function navigate(
+  href: string,
+  opts: { replace?: boolean; soft?: boolean } = {},
+): Promise<void> {
+  if (navigating) {
+    // Queue latest — drop intermediate.
+  }
+  navigating = true;
+  try {
+    const url = new URL(href, location.href);
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const cur = `${location.pathname}${location.search}${location.hash}`;
+    if (opts.replace || next === cur) {
+      history.replaceState({ spa: true }, "", next);
+    } else {
+      history.pushState({ spa: true }, "", next);
+    }
+    const route = parseLocation(url);
+    const soft = opts.soft ?? currentView?.id === route.viewId;
+    await activate(route, { restoreScroll: false, soft });
+  } finally {
+    navigating = false;
+  }
+}
+
+export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): Promise<void> {
+  hooks = routerHooks;
+  viewRoot = root;
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const target = event.target as Element | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      if (!isInternalNavAnchor(anchor, event)) return;
+      event.preventDefault();
+      void navigate(anchor.href);
+    },
+    true,
+  );
+
+  window.addEventListener("popstate", () => {
+    const route = parseLocation();
+    void activate(route, { restoreScroll: true, soft: currentView?.id === route.viewId });
+  });
+
+  // Initial route from the HTML shell that was loaded (index/route/stage/…).
+  history.replaceState({ spa: true }, "", `${location.pathname}${location.search}${location.hash}`);
+  await activate(parseLocation(), { restoreScroll: false, soft: false });
+}
+
+export function currentViewId(): ViewId | null {
+  return currentView?.id ?? null;
+}

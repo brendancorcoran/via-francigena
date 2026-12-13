@@ -1,12 +1,15 @@
-import "./styles/base.css";
-import "./styles/stage.css";
-import "./styles/map.css";
-import "./styles/accommodations.css";
+import "../styles/base.css";
+import "../styles/stage.css";
+import "../styles/map.css";
+import "../styles/accommodations.css";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import { footerHTML, headerHTML, initChrome } from "./lib/chrome";
-import { breadcrumbHTML, stageCrumbLabel } from "./lib/breadcrumbs";
-import { regionForStage } from "./lib/regions";
-import { dataUrl } from "./lib/paths";
+import { breadcrumbHTML, stageCrumbLabel } from "../lib/breadcrumbs";
+import { destroyAllMaps } from "../runtime/map-registry";
+import { loadStageStays } from "../spa/store";
+import type { ViewModule, ViewContext } from "../spa/types";
+import { stageTemplate } from "./templates/stage";
+import { regionForStage } from "../lib/regions";
+import { dataUrl } from "../lib/paths";
 import {
   appleMapsUrl,
   calendarNeighbors,
@@ -17,7 +20,7 @@ import {
   googleMapsUrl,
   stageById,
   walkingNeighbors,
-} from "./lib/stages";
+} from "../lib/stages";
 import {
   bookingUrlWithDates,
   categoryLabel,
@@ -27,7 +30,6 @@ import {
   filterStays,
   formatBookingDateLabel,
   websiteHref,
-  getAccommodationsForStage,
   isPilgrimStyle,
   seasonalOpensAfterStage,
   sortStays,
@@ -40,15 +42,15 @@ import {
   type Stay,
   type StayFilter,
   type StaySortMode,
-} from "./lib/accommodations";
-import { getStageImages, imageForStage, imageUrl } from "./lib/stage-images";
-import type { Stage } from "./lib/types";
+} from "../lib/accommodations";
+import { getStageImages, imageForStage, imageUrl } from "../lib/stage-images";
+import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
-import { fetchJsonOrNull } from "./runtime/fetch";
+import { fetchJsonOrNull } from "../runtime/fetch";
 
-document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
-document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
-initChrome("stage");
+let stageCleanup: (() => void) | null = null;
+let stageGo: ViewContext["go"] | null = null;
+let stageMountedId: string | null = null;
 
 function escapeHtml(s: string): string {
   return s
@@ -152,7 +154,11 @@ function renderWayfind(stages: Stage[], stage: Stage): void {
     `;
     navHost.querySelector<HTMLSelectElement>("#stage-jump")?.addEventListener("change", (e) => {
       const id = (e.target as HTMLSelectElement).value;
-      if (id) location.href = `./stage.html?id=${encodeURIComponent(id)}`;
+      if (id) {
+        const href = `./stage.html?id=${encodeURIComponent(id)}`;
+        if (stageGo) void stageGo(href);
+        else location.assign(href);
+      }
     });
   }
   if (strip) strip.removeAttribute("hidden");
@@ -334,34 +340,42 @@ function stayCardHtml(
   `;
 }
 
-async function boot(): Promise<void> {
-  // Immediate tap feedback before navigating to route.html?stay=…
-  document.addEventListener(
-    "click",
-    (e) => {
-      const a = (e.target as Element | null)?.closest?.("a.stay-show-map") as HTMLAnchorElement | null;
-      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      a.classList.add("is-busy");
-      a.setAttribute("aria-busy", "true");
-    },
-    true,
-  );
-  const params = new URLSearchParams(location.search);
-  const id = params.get("id") || "1";
+async function mountStageInner(ctx: ViewContext): Promise<void> {
+  const abort = new AbortController();
+  ctx.signal.addEventListener("abort", () => abort.abort(), { once: true });
+  stageGo = ctx.go;
+
+  const onStayShowMap = (e: Event) => {
+    const a = (e.target as Element | null)?.closest?.("a.stay-show-map") as HTMLAnchorElement | null;
+    if (!a || (e as MouseEvent).metaKey || (e as MouseEvent).ctrlKey || (e as MouseEvent).shiftKey || (e as MouseEvent).altKey) return;
+    a.classList.add("is-busy");
+    a.setAttribute("aria-busy", "true");
+  };
+  document.addEventListener("click", onStayShowMap, true);
+
+  const id = ctx.params.get("id") || "1";
+  stageMountedId = id;
   const loading = document.querySelector("#stage-loading")!;
   const content = document.querySelector<HTMLElement>("#stage-content")!;
 
+  // Critical path: stages + stays only. Do NOT start stage-images-bundle (~50KB)
+  // or geojson until stay cards are painted — those competed on Slow4G.
   const stagesP = getStages();
-  // Image bundle is optional caption enrichment only — never on the critical path.
-  const imagesP = getStageImages().catch(() => null);
-  const staysP = getAccommodationsForStage(id);
-  const geoP = fetchJsonOrNull<GeoJSON.Feature>(dataUrl(`data/geojson/stage-${id}.geojson`));
+  const staysP = loadStageStays(id, abort.signal);
+  const [stages, stageStays] = await Promise.all([stagesP, staysP]);
+  if (abort.signal.aborted) return;
 
-  const stages = await stagesP;
   const found = stageById(stages, id);
 
   if (!found) {
     loading.textContent = "Stage not found.";
+    stageCleanup = () => {
+      abort.abort();
+      document.removeEventListener("click", onStayShowMap, true);
+      stageCleanup = null;
+      stageGo = null;
+      stageMountedId = null;
+    };
     return;
   }
   const stage = found;
@@ -387,30 +401,32 @@ async function boot(): Promise<void> {
   renderWayfind(stages, stage);
   renderPager(stages, stage);
 
-  // Hero JPEG from known local path — paints before any bundle / map / stays JSON.
+  // Hero JPEG from known local path — paints before any bundle / map.
   renderStageHeroImmediate(stage);
 
   loading.setAttribute("hidden", "");
   content.classList.remove("is-loading");
   content.hidden = false;
 
-  // Placeholder so #stage-stay is never a confusing blank while stage-N.json loads.
-  const stayHostEarly = document.querySelector("#stage-stay");
-  if (stayHostEarly && !stayHostEarly.querySelector(".stay-card, .stay-empty, .stay-loading")) {
-    stayHostEarly.innerHTML = `<div class="stay-loading muted" role="status" aria-live="polite">Loading stays…</div>`;
-  }
-
   const mapOpts = {
     center: [stage.lon, stage.lat] as [number, number],
     zoom: stage.rest ? 12 : 10.5,
   };
 
-  // Caption enrichment in the background (never blocks stays or map).
-  void imagesP.then((bundle) => {
-    if (bundle) enrichStagePhotoFromBundle(stage, bundle);
-  });
+  // Caption enrichment AFTER stays are ready to paint (never on critical path).
+  void getStageImages()
+    .then((bundle) => {
+      if (!abort.signal.aborted) enrichStagePhotoFromBundle(stage, bundle);
+    })
+    .catch(() => null);
 
-  const stageStays = await staysP;
+  // GeoJSON only after stay paint — rest days skip entirely (no 404s).
+  const geoP = stage.rest
+    ? Promise.resolve(null)
+    : fetchJsonOrNull<GeoJSON.Feature>(dataUrl(`data/geojson/stage-${id}.geojson`), {
+        signal: abort.signal,
+      });
+
   const allStays = stageStays;
   const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));
@@ -513,7 +529,7 @@ async function boot(): Promise<void> {
   wireStaySort();
   renderStayList();
 
-  type MapApp = typeof import("./lib/map-app");
+  type MapApp = typeof import("../lib/map-app");
   let mapApp: MapApp | null = null;
   let map: MapLibreMap | null = null;
   let mapExpand: ReturnType<MapApp["enableMapExpand"]> | null = null;
@@ -541,14 +557,18 @@ async function boot(): Promise<void> {
   }
 
   async function bootStageMap(): Promise<void> {
-    if (map) return;
+    if (map || abort.signal.aborted) return;
     // GeoJSON for the track — fetch in parallel with MapLibre, never block stay cards.
     if (!feature) {
       feature = await geoP;
     }
-    mapApp = await import("./lib/map-app");
-    const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap")!;
-    map = mapApp.createMap(document.querySelector("#stage-map")!, "editorial", mapOpts);
+    if (abort.signal.aborted) return;
+    mapApp = await import("../lib/map-app");
+    if (abort.signal.aborted) return;
+    const mapShell = document.querySelector<HTMLElement>("#stage-map-wrap");
+    const mapEl = document.querySelector<HTMLElement>("#stage-map");
+    if (!mapShell || !mapEl) return;
+    map = mapApp.createMap(mapEl, "editorial", mapOpts);
     mapExpand = mapApp.enableMapExpand(map, mapShell);
     const locateBtn = document.createElement("button");
     locateBtn.type = "button";
@@ -613,7 +633,7 @@ async function boot(): Promise<void> {
       btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
       btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
       mapTools?.setModeLabel(enabled ? "3D" : "2D");
-      const { setTerrainMode } = await import("./lib/terrain");
+      const { setTerrainMode } = await import("../lib/terrain");
       await setTerrainMode(map, enabled);
       if (feature) {
         await ensureSlopeColouring();
@@ -635,7 +655,7 @@ async function boot(): Promise<void> {
       if (!map) return;
       clearConnector();
       if (stay.lat == null || stay.lon == null || !feature) return;
-      const { lineCoordsFromFeature, nearestPointOnLine } = await import("./lib/geo");
+      const { lineCoordsFromFeature, nearestPointOnLine } = await import("../lib/geo");
       const coords = lineCoordsFromFeature(feature);
       const nearest = nearestPointOnLine(coords, [stay.lon, stay.lat]);
       if (!nearest) return;
@@ -768,7 +788,7 @@ async function boot(): Promise<void> {
         void (async () => {
           try {
             await ensureSlopeColouring();
-            const { buildElevationPoints, renderElevationChart } = await import("./lib/elevation");
+            const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
             const points = buildElevationPoints(
               (feature!.properties?.distances_m as number[]) || [],
               (feature!.properties?.elevations as number[]) || [],
@@ -837,7 +857,10 @@ async function boot(): Promise<void> {
   }
 
   function armStageMap(): void {
-    void afterContentPaint().then(() => void ensureStageMap());
+    void afterContentPaint().then(() => {
+      if (abort.signal.aborted) return;
+      void ensureStageMap();
+    });
   }
 
   const mapHost =
@@ -856,11 +879,70 @@ async function boot(): Promise<void> {
       { rootMargin: "150px 0px" },
     );
     io.observe(mapHost);
+    stageCleanup = () => {
+      abort.abort();
+      document.removeEventListener("click", onStayShowMap, true);
+      io.disconnect();
+      elevChart?.destroy();
+      scrub?.remove();
+      popup?.remove();
+      stayMarkers.forEach((m) => m.remove());
+      destroyAllMaps();
+      stageCleanup = null;
+      stageGo = null;
+      stageMountedId = null;
+    };
+    return;
   }
+
+  stageCleanup = () => {
+    abort.abort();
+    document.removeEventListener("click", onStayShowMap, true);
+    elevChart?.destroy();
+    scrub?.remove();
+    popup?.remove();
+    stayMarkers.forEach((m) => m.remove());
+    destroyAllMaps();
+    stageCleanup = null;
+    stageGo = null;
+    stageMountedId = null;
+  };
 }
 
-boot().catch((err) => {
-  console.error(err);
-  const loading = document.querySelector("#stage-loading");
-  if (loading) loading.textContent = "Could not load this stage.";
-});
+function highlightStayFromHash(hash: string): boolean {
+  const h = hash.replace(/^#/, "");
+  if (!h.startsWith("stay-")) return false;
+  const stayId = h.slice("stay-".length);
+  if (!stayId) return false;
+  const card = document.getElementById(`stay-${stayId}`);
+  if (!card) return false;
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+  card.classList.add("is-active");
+  return true;
+}
+
+export const stageView: ViewModule = {
+  id: "stage",
+  title: "Stage details | Via Francigena 2027",
+  template: stageTemplate,
+  async mount(_root, ctx) {
+    try {
+      await mountStageInner(ctx);
+    } catch (err) {
+      console.error(err);
+      const loading = document.querySelector("#stage-loading");
+      if (loading) loading.textContent = "Could not load this stage.";
+    }
+  },
+  unmount() {
+    stageCleanup?.();
+    stageCleanup = null;
+    destroyAllMaps();
+  },
+  update(ctx) {
+    const id = ctx.params.get("id") || "1";
+    if (id !== stageMountedId) return false;
+    if (ctx.hash) return highlightStayFromHash(ctx.hash);
+    return true;
+  },
+};

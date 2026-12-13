@@ -15,7 +15,7 @@ import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
-import { trackMap } from "../runtime/map-registry";
+import { flushMapDestroys, trackMap } from "../runtime/map-registry";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 
 export { Marker, Popup, LngLatBounds, MapLibreMap };
@@ -79,6 +79,12 @@ export function createMap(
   basemap: BasemapId = "editorial",
   opts: { pitch?: number; bearing?: number; zoom?: number; center?: [number, number] } = {},
 ): MapLibreMap {
+  if (!(container instanceof HTMLElement)) {
+    throw new TypeError("createMap: container must be an HTMLElement still in the document");
+  }
+  // Flush any deferred unmount teardowns before opening a new WebGL context
+  // (avoids stacking contexts on fast Route ↔ Planner hops).
+  flushMapDestroys();
   const map = new MapLibreMap({
     container,
     style: styleFor(basemap),
@@ -112,60 +118,8 @@ export type MapExpandControl = {
   collapse: () => void;
 };
 
-export type CollapsibleMapTools = {
-  setOpen: (open: boolean) => void;
-  isOpen: () => boolean;
-  setModeLabel: (label: string) => void;
-};
-
-/**
- * Collapse a map-glass tools panel (terrain + legend) to a compact mode pill by default.
- */
-export function enableCollapsibleMapTools(
-  panel: HTMLElement,
-  opts: { toggle?: HTMLButtonElement | null; modeLabel?: HTMLElement | null; body?: HTMLElement | null } = {},
-): CollapsibleMapTools {
-  const toggle =
-    opts.toggle ||
-    panel.querySelector<HTMLButtonElement>(".map-tools-toggle, [data-map-tools-toggle]");
-  const body =
-    opts.body ||
-    panel.querySelector<HTMLElement>(".map-tools-body, [data-map-tools-body]");
-  const modeLabel =
-    opts.modeLabel ||
-    panel.querySelector<HTMLElement>(".map-tools-toggle__mode, [data-map-tools-mode]");
-
-  let open = false;
-
-  const setOpen = (next: boolean): void => {
-    open = next;
-    panel.classList.toggle("is-collapsed", !next);
-    panel.classList.toggle("is-open", next);
-    if (body) body.hidden = !next;
-    if (toggle) {
-      toggle.setAttribute("aria-expanded", String(next));
-      const chev = toggle.querySelector(".map-tools-toggle__chevron");
-      if (chev) chev.textContent = next ? "▴" : "▾";
-    }
-  };
-
-  toggle?.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setOpen(!open);
-  });
-
-  // Start collapsed
-  setOpen(false);
-
-  return {
-    setOpen,
-    isOpen: () => open,
-    setModeLabel: (label: string) => {
-      if (modeLabel) modeLabel.textContent = label;
-    },
-  };
-}
+export type { CollapsibleMapTools } from "./map-tools-ui";
+export { enableCollapsibleMapTools } from "./map-tools-ui";
 
 /**
  * Full-viewport Expand / Close for Stage, Route, and Planner map shells.
@@ -530,46 +484,64 @@ export class ProgressiveMarkers {
   }
 }
 
-export function highlightStageLine(map: MapLibreMap, stageId: string | null): void {
-  if (!map.getLayer("vf-route-line")) return;
-  if (!stageId) {
-    map.setPaintProperty("vf-route-line", "line-opacity", 0.95);
-    map.setPaintProperty("vf-route-line", "line-width", 3.5);
-    if (map.getLayer("vf-route-halo")) map.setPaintProperty("vf-route-halo", "line-opacity", 0.55);
-    return;
+/** Safe layer probe — never throw when style was removed / map destroyed. */
+export function mapHasLayer(map: MapLibreMap, id: string): boolean {
+  try {
+    if (!map || !map.getStyle?.()) return false;
+    return Boolean(map.getLayer(id));
+  } catch {
+    return false;
   }
-  map.setPaintProperty("vf-route-line", "line-opacity", [
-    "case",
-    ["==", ["get", "id"], stageId],
-    1,
-    0.22,
-  ]);
-  map.setPaintProperty("vf-route-line", "line-width", [
-    "case",
-    ["==", ["get", "id"], stageId],
-    5.5,
-    2.2,
-  ]);
+}
+
+export function highlightStageLine(map: MapLibreMap, stageId: string | null): void {
+  if (!mapHasLayer(map, "vf-route-line")) return;
+  try {
+    if (!stageId) {
+      map.setPaintProperty("vf-route-line", "line-opacity", 0.95);
+      map.setPaintProperty("vf-route-line", "line-width", 3.5);
+      if (mapHasLayer(map, "vf-route-halo")) map.setPaintProperty("vf-route-halo", "line-opacity", 0.55);
+      return;
+    }
+    map.setPaintProperty("vf-route-line", "line-opacity", [
+      "case",
+      ["==", ["get", "id"], stageId],
+      1,
+      0.22,
+    ]);
+    map.setPaintProperty("vf-route-line", "line-width", [
+      "case",
+      ["==", ["get", "id"], stageId],
+      5.5,
+      2.2,
+    ]);
+  } catch {
+    /* style mid-switch or map removed */
+  }
 }
 
 export function highlightRegionStages(map: MapLibreMap, stageIds: string[]): void {
-  if (!map.getLayer("vf-route-line")) return;
-  if (!stageIds.length) {
-    highlightStageLine(map, null);
-    return;
+  if (!mapHasLayer(map, "vf-route-line")) return;
+  try {
+    if (!stageIds.length) {
+      highlightStageLine(map, null);
+      return;
+    }
+    map.setPaintProperty("vf-route-line", "line-opacity", [
+      "case",
+      ["in", ["get", "id"], ["literal", stageIds]],
+      1,
+      0.15,
+    ]);
+    map.setPaintProperty("vf-route-line", "line-width", [
+      "case",
+      ["in", ["get", "id"], ["literal", stageIds]],
+      5,
+      2,
+    ]);
+  } catch {
+    /* style mid-switch or map removed */
   }
-  map.setPaintProperty("vf-route-line", "line-opacity", [
-    "case",
-    ["in", ["get", "id"], ["literal", stageIds]],
-    1,
-    0.15,
-  ]);
-  map.setPaintProperty("vf-route-line", "line-width", [
-    "case",
-    ["in", ["get", "id"], ["literal", stageIds]],
-    5,
-    2,
-  ]);
 }
 
 export function pointAlongTrack(

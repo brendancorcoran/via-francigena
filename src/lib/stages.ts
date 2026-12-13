@@ -1,11 +1,21 @@
 import type { RouteStats, Stage } from "./types";
 import { dataUrl } from "./paths";
 import { fetchJson } from "../runtime/fetch";
+import { earlyStagesPromise } from "../spa/early-data";
 
 let cache: Stage[] | null = null;
 
 export async function getStages(): Promise<Stage[]> {
   if (cache) return cache;
+  const early = earlyStagesPromise();
+  if (early) {
+    try {
+      cache = await early;
+      return cache;
+    } catch {
+      /* fall through */
+    }
+  }
   cache = await fetchJson<Stage[]>(dataUrl("data/stages.json"));
   return cache;
 }

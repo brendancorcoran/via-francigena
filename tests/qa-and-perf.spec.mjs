@@ -124,24 +124,30 @@ function assertServiceWorkerBuildStamp() {
     !/stages-overview\.geojson/i.test(routeHtml) ||
       !/rel=["']preload["'][^>]*stages-overview/i.test(routeHtml),
   );
-  check(
-    "route.html ships #map-loading spinner in initial HTML",
-    /id=["']map-loading["']/.test(routeHtml) &&
-      /role=["']status["']/.test(routeHtml) &&
-      /aria-live=["']polite["']/.test(routeHtml) &&
-      /map-loading__spinner/.test(routeHtml),
-  );
-  const stageHtmlSpinner = readFileSync(join(root, "dist/stage.html"), "utf8");
-  check(
-    "stage.html ships #stage-map-loading spinner in initial HTML",
-    /id=["']stage-map-loading["']/.test(stageHtmlSpinner) &&
-      /map-loading__spinner/.test(stageHtmlSpinner),
-  );
-  const homeHtml = readFileSync(join(root, "dist/index.html"), "utf8");
-  check(
-    "index.html ships #home-map-loading spinner in initial HTML",
-    /id=["']home-map-loading["']/.test(homeHtml) && /map-loading__spinner/.test(homeHtml),
-  );
+  // v4.0 SPA: shells mount views into #app-view; map spinners live in view templates (JS).
+  for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
+    const html = readFileSync(join(root, "dist", page), "utf8");
+    check(`${page} is SPA shell (#app-view)`, /id=["']app-view["']/.test(html));
+  }
+  check("dist/404.html SPA fallback present", existsSync(join(root, "dist/404.html")));
+  let spinnerInBundle = false;
+  try {
+    const assets = join(root, "dist/assets");
+    for (const f of readdirSync(assets)) {
+      if (!f.endsWith(".js")) continue;
+      const body = readFileSync(join(assets, f), "utf8");
+      if (
+        body.includes("map-loading") &&
+        (body.includes("stage-map-loading") || body.includes("home-map-loading") || body.includes('id="map-loading"') || body.includes("id:\"map-loading\"") || body.includes("map-loading__spinner"))
+      ) {
+        spinnerInBundle = true;
+        break;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  check("SPA JS bundles include map-loading spinner markup", spinnerInBundle);
 
   // v3.14 sitewide payload / image / SW budgets
   assertSitewidePerfStaticBudgets();
@@ -330,19 +336,29 @@ function assertSitewidePerfStaticBudgets() {
   }
 
   // Home map: IO + after first paint / gallery image (no idleCallback).
-  const mainSrc = join(root, "src/main.ts");
-  if (existsSync(mainSrc)) {
-    const main = readFileSync(mainSrc, "utf8");
+  // v4.0 SPA: home lives in src/views/home.ts (legacy src/main.ts removed).
+  const homeSrc = existsSync(join(root, "src/views/home.ts"))
+    ? join(root, "src/views/home.ts")
+    : join(root, "src/main.ts");
+  if (existsSync(homeSrc)) {
+    const main = readFileSync(homeSrc, "utf8");
     check(
       "home map uses IntersectionObserver (no requestIdleCallback)",
       /IntersectionObserver/.test(main) && !/requestIdleCallback/.test(main),
     );
   }
 
-  // v3.17.1 Home section order in source HTML.
+  // v3.17.1 / v4.0 Home section order — SPA template HTML (or legacy index.html).
+  const homeTplHtml = join(root, "src/views/templates/home.html");
+  const homeTplTs = join(root, "src/views/templates/home.ts");
   const indexSrc = join(root, "index.html");
-  if (existsSync(indexSrc)) {
-    const html = readFileSync(indexSrc, "utf8");
+  const orderSrc = existsSync(homeTplHtml)
+    ? homeTplHtml
+    : existsSync(homeTplTs)
+      ? homeTplTs
+      : indexSrc;
+  if (existsSync(orderSrc)) {
+    const html = readFileSync(orderSrc, "utf8");
     const order = [
       html.indexOf('class="home-hero"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
