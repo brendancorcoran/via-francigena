@@ -2,6 +2,10 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>46. Viterbo – Vetralla</name></metadata>
 <trk><name>46. Viterbo – Vetralla</name><trkseg>
+<trkpt lat="42.418566" lon="12.103851"><ele>323.0</ele></trkpt>
+<trkpt lat="42.418359" lon="12.104359"><ele>325.0</ele></trkpt>
+<trkpt lat="42.417268" lon="12.104695"><ele>330.0</ele></trkpt>
+<trkpt lat="42.414966" lon="12.107481"><ele>348.0</ele></trkpt>
 <trkpt lat="42.414476" lon="12.110167"><ele>358.0</ele></trkpt>
 <trkpt lat="42.414193" lon="12.110134"><ele>356.2</ele></trkpt>
 <trkpt lat="42.412943" lon="12.111107"><ele>355.0</ele></trkpt>
@@ -167,4 +171,5 @@
 <trkpt lat="42.324647" lon="12.056213"><ele>285.0</ele></trkpt>
 <trkpt lat="42.323389" lon="12.055225"><ele>288.7</ele></trkpt>
 <trkpt lat="42.322673" lon="12.055152"><ele>302.0</ele></trkpt>
+<trkpt lat="42.322124" lon="12.055308"><ele>298.0</ele></trkpt>
 </trkseg></trk></gpx>

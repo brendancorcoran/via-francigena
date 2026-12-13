@@ -2,12 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>45. Montefiascone – Viterbo</name></metadata>
 <trk><name>45. Montefiascone – Viterbo</name><trkseg>
-<trkpt lat="42.538779" lon="12.031953"><ele>602.0</ele></trkpt>
-<trkpt lat="42.537984" lon="12.030970"><ele>602.0</ele></trkpt>
-<trkpt lat="42.537645" lon="12.030171"><ele>612.0</ele></trkpt>
-<trkpt lat="42.537224" lon="12.029946"><ele>622.0</ele></trkpt>
-<trkpt lat="42.537416" lon="12.029713"><ele>624.0</ele></trkpt>
-<trkpt lat="42.536787" lon="12.029565"><ele>626.0</ele></trkpt>
 <trkpt lat="42.537161" lon="12.028565"><ele>629.0</ele></trkpt>
 <trkpt lat="42.536855" lon="12.027616"><ele>625.0</ele></trkpt>
 <trkpt lat="42.536111" lon="12.027169"><ele>619.0</ele></trkpt>
@@ -90,8 +84,4 @@
 <trkpt lat="42.420643" lon="12.103670"><ele>343.0</ele></trkpt>
 <trkpt lat="42.418959" lon="12.104646"><ele>327.0</ele></trkpt>
 <trkpt lat="42.418566" lon="12.103851"><ele>323.0</ele></trkpt>
-<trkpt lat="42.418359" lon="12.104359"><ele>325.0</ele></trkpt>
-<trkpt lat="42.417268" lon="12.104695"><ele>330.0</ele></trkpt>
-<trkpt lat="42.414966" lon="12.107481"><ele>348.0</ele></trkpt>
-<trkpt lat="42.414476" lon="12.110167"><ele>358.0</ele></trkpt>
 </trkseg></trk></gpx>

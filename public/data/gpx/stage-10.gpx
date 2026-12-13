@@ -2,15 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>10. Verrès – Pont-Saint-Martin</name></metadata>
 <trk><name>10. Verrès – Pont-Saint-Martin</name><trkseg>
-<trkpt lat="45.668712" lon="7.691646"><ele>400.0</ele></trkpt>
-<trkpt lat="45.667942" lon="7.692793"><ele>396.4</ele></trkpt>
-<trkpt lat="45.666825" lon="7.693049"><ele>394.4</ele></trkpt>
-<trkpt lat="45.666668" lon="7.692413"><ele>392.6</ele></trkpt>
-<trkpt lat="45.666085" lon="7.692485"><ele>390.9</ele></trkpt>
-<trkpt lat="45.664994" lon="7.691693"><ele>384.0</ele></trkpt>
-<trkpt lat="45.663199" lon="7.691537"><ele>374.5</ele></trkpt>
-<trkpt lat="45.661346" lon="7.690826"><ele>369.3</ele></trkpt>
-<trkpt lat="45.660315" lon="7.690789"><ele>367.0</ele></trkpt>
 <trkpt lat="45.660008" lon="7.690277"><ele>367.0</ele></trkpt>
 <trkpt lat="45.659726" lon="7.691152"><ele>367.0</ele></trkpt>
 <trkpt lat="45.658051" lon="7.692551"><ele>363.8</ele></trkpt>
@@ -104,14 +95,4 @@
 <trkpt lat="45.601236" lon="7.795209"><ele>343.1</ele></trkpt>
 <trkpt lat="45.600107" lon="7.797014"><ele>348.0</ele></trkpt>
 <trkpt lat="45.599426" lon="7.799016"><ele>348.1</ele></trkpt>
-<trkpt lat="45.597803" lon="7.800476"><ele>349.0</ele></trkpt>
-<trkpt lat="45.597381" lon="7.800409"><ele>350.7</ele></trkpt>
-<trkpt lat="45.596145" lon="7.799174"><ele>341.9</ele></trkpt>
-<trkpt lat="45.595453" lon="7.799606"><ele>340.3</ele></trkpt>
-<trkpt lat="45.594750" lon="7.799528"><ele>333.4</ele></trkpt>
-<trkpt lat="45.593931" lon="7.798950"><ele>326.6</ele></trkpt>
-<trkpt lat="45.593119" lon="7.800635"><ele>323.7</ele></trkpt>
-<trkpt lat="45.590955" lon="7.800929"><ele>318.6</ele></trkpt>
-<trkpt lat="45.590183" lon="7.800484"><ele>316.8</ele></trkpt>
-<trkpt lat="45.589688" lon="7.800743"><ele>315.0</ele></trkpt>
 </trkseg></trk></gpx>

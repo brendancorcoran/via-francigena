@@ -2,6 +2,9 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>31. Massa – Camaiore</name></metadata>
 <trk><name>31. Massa – Camaiore</name><trkseg>
+<trkpt lat="44.037837" lon="10.143633"><ele>69.6</ele></trkpt>
+<trkpt lat="44.037350" lon="10.142440"><ele>69.1</ele></trkpt>
+<trkpt lat="44.036697" lon="10.143038"><ele>69.6</ele></trkpt>
 <trkpt lat="44.035471" lon="10.143523"><ele>70.0</ele></trkpt>
 <trkpt lat="44.035540" lon="10.143901"><ele>83.0</ele></trkpt>
 <trkpt lat="44.034400" lon="10.145093"><ele>94.8</ele></trkpt>
@@ -192,6 +195,4 @@
 <trkpt lat="43.938761" lon="10.300627"><ele>30.0</ele></trkpt>
 <trkpt lat="43.939026" lon="10.300969"><ele>32.2</ele></trkpt>
 <trkpt lat="43.936454" lon="10.306186"><ele>34.8</ele></trkpt>
-<trkpt lat="43.936756" lon="10.306514"><ele>35.0</ele></trkpt>
-<trkpt lat="43.936077" lon="10.307961"><ele>35.0</ele></trkpt>
 </trkseg></trk></gpx>

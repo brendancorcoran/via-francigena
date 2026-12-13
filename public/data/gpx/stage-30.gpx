@@ -2,11 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>30. Sarzana – Massa</name></metadata>
 <trk><name>30. Sarzana – Massa</name><trkseg>
-<trkpt lat="44.114720" lon="9.956954"><ele>25.0</ele></trkpt>
-<trkpt lat="44.113478" lon="9.958969"><ele>25.9</ele></trkpt>
-<trkpt lat="44.111216" lon="9.963358"><ele>26.7</ele></trkpt>
-<trkpt lat="44.111727" lon="9.963995"><ele>26.7</ele></trkpt>
-<trkpt lat="44.111941" lon="9.963541"><ele>26.3</ele></trkpt>
 <trkpt lat="44.112253" lon="9.963371"><ele>26.4</ele></trkpt>
 <trkpt lat="44.112499" lon="9.963513"><ele>27.2</ele></trkpt>
 <trkpt lat="44.112837" lon="9.962863"><ele>27.9</ele></trkpt>
@@ -227,7 +222,4 @@
 <trkpt lat="44.038647" lon="10.143849"><ele>69.2</ele></trkpt>
 <trkpt lat="44.038385" lon="10.143413"><ele>70.5</ele></trkpt>
 <trkpt lat="44.037837" lon="10.143633"><ele>69.6</ele></trkpt>
-<trkpt lat="44.037350" lon="10.142440"><ele>69.1</ele></trkpt>
-<trkpt lat="44.036697" lon="10.143038"><ele>69.6</ele></trkpt>
-<trkpt lat="44.035471" lon="10.143523"><ele>70.0</ele></trkpt>
 </trkseg></trk></gpx>

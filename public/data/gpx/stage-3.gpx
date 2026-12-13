@@ -2,6 +2,8 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>3. Martigny – Orsières</name></metadata>
 <trk><name>3. Martigny – Orsières</name><trkseg>
+<trkpt lat="46.100950" lon="7.072401"><ele>475.6</ele></trkpt>
+<trkpt lat="46.100294" lon="7.073444"><ele>477.0</ele></trkpt>
 <trkpt lat="46.100260" lon="7.074040"><ele>477.0</ele></trkpt>
 <trkpt lat="46.099933" lon="7.074283"><ele>476.4</ele></trkpt>
 <trkpt lat="46.099628" lon="7.073701"><ele>476.0</ele></trkpt>
@@ -181,5 +183,4 @@
 <trkpt lat="46.031841" lon="7.146170"><ele>883.7</ele></trkpt>
 <trkpt lat="46.031177" lon="7.146115"><ele>889.8</ele></trkpt>
 <trkpt lat="46.031199" lon="7.145874"><ele>889.7</ele></trkpt>
-<trkpt lat="46.030996" lon="7.145781"><ele>888.0</ele></trkpt>
 </trkseg></trk></gpx>

@@ -2,6 +2,8 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>14. Santhià – Vercelli</name></metadata>
 <trk><name>14. Santhià – Vercelli</name><trkseg>
+<trkpt lat="45.366816" lon="8.174176"><ele>188.1</ele></trkpt>
+<trkpt lat="45.366307" lon="8.173872"><ele>189.0</ele></trkpt>
 <trkpt lat="45.366140" lon="8.174595"><ele>190.0</ele></trkpt>
 <trkpt lat="45.364468" lon="8.181464"><ele>184.1</ele></trkpt>
 <trkpt lat="45.364655" lon="8.182011"><ele>183.0</ele></trkpt>

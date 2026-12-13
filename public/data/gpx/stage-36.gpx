@@ -2,11 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>36. Gambassi Terme – San Gimignano</name></metadata>
 <trk><name>36. Gambassi Terme – San Gimignano</name><trkseg>
-<trkpt lat="43.546665" lon="10.957431"><ele>263.0</ele></trkpt>
-<trkpt lat="43.546065" lon="10.957437"><ele>262.0</ele></trkpt>
-<trkpt lat="43.544874" lon="10.956920"><ele>264.0</ele></trkpt>
-<trkpt lat="43.542255" lon="10.954954"><ele>298.0</ele></trkpt>
-<trkpt lat="43.541245" lon="10.955452"><ele>308.0</ele></trkpt>
 <trkpt lat="43.540991" lon="10.954749"><ele>312.0</ele></trkpt>
 <trkpt lat="43.539981" lon="10.954602"><ele>326.0</ele></trkpt>
 <trkpt lat="43.539535" lon="10.954212"><ele>328.0</ele></trkpt>
@@ -97,4 +92,7 @@
 <trkpt lat="43.471170" lon="11.034595"><ele>271.0</ele></trkpt>
 <trkpt lat="43.471209" lon="11.038276"><ele>278.0</ele></trkpt>
 <trkpt lat="43.470229" lon="11.041108"><ele>308.0</ele></trkpt>
+<trkpt lat="43.469504" lon="11.041398"><ele>315.8</ele></trkpt>
+<trkpt lat="43.468378" lon="11.042975"><ele>323.5</ele></trkpt>
+<trkpt lat="43.467551" lon="11.043448"><ele>320.6</ele></trkpt>
 </trkseg></trk></gpx>

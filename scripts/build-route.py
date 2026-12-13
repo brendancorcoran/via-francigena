@@ -58,8 +58,9 @@ SKIP_ROLES = {
     "connection",
 }
 
-AIGLE = (46.3172, 6.9675)
-ROME = (41.90224, 12.45726)
+# EAVF official GPX endpoints (Aigle VFS-055 start; Roma Piazza San Pietro VFI-104 end)
+AIGLE = (46.31791, 6.97005)
+ROME = (41.90236, 12.45741)
 
 
 def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:

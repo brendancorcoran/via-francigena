@@ -2,6 +2,8 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>28. Pontremoli – Aulla</name></metadata>
 <trk><name>28. Pontremoli – Aulla</name><trkseg>
+<trkpt lat="44.377921" lon="9.882533"><ele>245.3</ele></trkpt>
+<trkpt lat="44.375579" lon="9.884007"><ele>242.2</ele></trkpt>
 <trkpt lat="44.375502" lon="9.885044"><ele>239.0</ele></trkpt>
 <trkpt lat="44.374182" lon="9.885902"><ele>234.6</ele></trkpt>
 <trkpt lat="44.371810" lon="9.886609"><ele>230.3</ele></trkpt>
