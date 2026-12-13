@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/generate-credits-html.mjs && node scripts/slim-public-accommodations.mjs",
+    "prebuild": "node scripts/generate-hero-route-svg.mjs && node scripts/generate-credits-html.mjs && node scripts/slim-public-accommodations.mjs",
+    "generate:hero-route": "node scripts/generate-hero-route-svg.mjs",
     "build": "tsc && vite build",
     "split:accommodations": "node scripts/split-accommodations.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",

@@ -3,8 +3,8 @@
         <div class="hero-watermark" aria-hidden="true">
           <img src="./assets/branding/watermark-crest-white.svg" alt="" width="280" height="270" loading="lazy" decoding="async" />
         </div>
-        <div class="wrap">
-          <div>
+        <div class="wrap home-hero__layout">
+          <div class="home-hero__copy">
             <p class="eyebrow">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
             <h1 id="hero-title">Via Francigena</h1>
             <p class="lede">
@@ -16,6 +16,20 @@
               <a class="btn btn-on-dark-outline" href="./join.html">How to join →</a>
             </div>
           </div>
+          <a
+            class="home-hero__map"
+            href="./route.html"
+            aria-label="View the full route map"
+          >
+            <img
+              src="./images/hero-route.svg"
+              width="640"
+              height="720"
+              alt="Via Francigena route from Aigle to Rome over Switzerland and Italy"
+              decoding="async"
+              fetchpriority="high"
+            />
+          </a>
         </div>
       </section>
 
@@ -30,28 +44,7 @@
         </div>
       </section>
 
-      <!-- 3. Interactive route map (loads after first paint / gallery image) -->
-      <section class="home-map-section" id="overview-map" aria-labelledby="overview-map-title">
-        <div class="wrap">
-          <h2 id="overview-map-title">Route overview</h2>
-          <p class="home-map-section__lede">Aigle to Rome at a glance — pan and zoom once the map loads.</p>
-          <div class="hero-map" role="region" aria-label="Route overview map">
-            <div id="home-map"></div>
-            <div
-              id="home-map-loading"
-              class="map-loading"
-              role="status"
-              aria-live="polite"
-              aria-busy="true"
-            >
-              <div class="map-loading__spinner" aria-hidden="true"></div>
-              <span class="map-loading__label">Loading map…</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 4. Fr Nicholas note (Newman portrait + verbatim letter) -->
+      <!-- 3. Fr Nicholas note (Newman portrait + verbatim letter) -->
       <article class="letter letter--featured" id="fr-nicholas" aria-labelledby="letter-title">
         <h2 id="letter-title">A word from Fr Nicholas Leviseur</h2>
         <div class="letter__mark" aria-hidden="true">“</div>
