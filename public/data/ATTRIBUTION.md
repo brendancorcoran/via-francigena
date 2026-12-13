@@ -18,4 +18,10 @@ Relations used (north → south):
 Elevation samples for profiles were retrieved at build time from
 [OpenTopoData](https://www.opentopodata.org/) (SRTM30m).
 
+Geographic region polygons on the Route map are simplified from
+[Eurostat GISCO NUTS 2021](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics)
+(Nuts2json 1:10M, EPSG:4326), © Eurostat, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Switzerland is Vaud + Valais (NUTS-3 CH011 / CH012); Italian fills are NUTS-2
+Valle d'Aosta, Piemonte, Lombardia, Emilia-Romagna, Liguria, Toscana, and Lazio.
+
 Basemap tiles: Esri World Light Gray Canvas; OpenTopoMap (CC-BY-SA).

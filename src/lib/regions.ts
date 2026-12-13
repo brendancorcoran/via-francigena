@@ -6,7 +6,7 @@ export interface RegionChapter {
   /** Compact label for sticky group headers (may omit destination suffixes). */
   groupLabel: string;
   short: string;
-  /** Muted editorial accent for pills + sticky headers (hex). */
+  /** Shared accent (pills, RHS bars, map polygons). Hex from the OKLCH recipe below. */
   accent: string;
   /** Inclusive stage id list (walking + rest day letter ids). */
   stageIds: string[];
@@ -15,14 +15,23 @@ export interface RegionChapter {
   zoom: number;
 }
 
-/** Eight Via Francigena regions aligned to the OSM country/region relations. */
+/**
+ * Shared Route region accents — map polygons, pill dots, and RHS group bars
+ * all read `RegionChapter.accent`.
+ *
+ * Recipe (OKLCH, perceptually uniform): L 0.46–0.52, C 0.068–0.092 so the
+ * set sits with the site navy (#062038, H≈250°) and gold/bronze (#c7ad73 /
+ * #7b6432, H≈86°) rather than a garish colour-wheel. Hues *alternate* cool
+ * navy-family and warm gold-family along Aigle→Rome so neighbouring regions
+ * stay ≳110° apart in hue (OKLab ΔE ≳ 0.12) at a glance.
+ */
 export const REGIONS: RegionChapter[] = [
   {
     id: "switzerland",
     name: "Switzerland",
     groupLabel: "Switzerland",
     short: "CH",
-    accent: "#5c6b7a",
+    accent: "#3c5e80", // oklch(0.47 0.068 250) slate-navy
     stageIds: ["A", "1", "2", "3", "4", "5"],
     blurb: "From Aigle through the Rhône valley to the Great St Bernard Pass.",
     center: [7.05, 46.05],
@@ -33,7 +42,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Aosta Valley",
     groupLabel: "Aosta Valley",
     short: "Aosta",
-    accent: "#3d6b55",
+    accent: "#7b642e", // oklch(0.515 0.078 86) brand bronze
     stageIds: ["6", "7", "B", "8", "9", "10"],
     blurb: "Descend into Italy and walk the Valle d’Aosta to Pont-Saint-Martin.",
     center: [7.45, 45.75],
@@ -44,7 +53,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Piedmont",
     groupLabel: "Piedmont",
     short: "Piedmont",
-    accent: "#9a7b4a",
+    accent: "#196a6e", // oklch(0.48 0.074 200) dusty teal
     stageIds: ["11", "12", "C", "13", "14", "15"],
     blurb: "Ivrea, the rice plains, and the approach toward the Po.",
     center: [8.05, 45.4],
@@ -55,7 +64,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Lombardy",
     groupLabel: "Lombardy",
     short: "Lombardy",
-    accent: "#6b7f68",
+    accent: "#93523e", // oklch(0.51 0.092 38) terracotta
     stageIds: ["16", "17", "18", "D", "19", "20"],
     blurb: "Mortara to Pavia and the Lombard lowlands beside the Po.",
     center: [9.0, 45.2],
@@ -66,7 +75,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Emilia-Romagna",
     groupLabel: "Emilia-Romagna",
     short: "Emilia",
-    accent: "#a66a52",
+    accent: "#266077", // oklch(0.46 0.070 228) steel blue
     stageIds: ["21", "22", "23", "E", "24", "25", "26"],
     blurb: "Piacenza to the Cisa Pass — the climb toward Tuscany.",
     center: [10.0, 44.75],
@@ -77,7 +86,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Liguria",
     groupLabel: "Liguria",
     short: "Liguria",
-    accent: "#4a6f8a",
+    accent: "#8e4d54", // oklch(0.50 0.088 14) brick-wine
     stageIds: ["27", "F", "28", "29", "30"],
     blurb: "Pontremoli, Aulla and Sarzana — the Lunigiana corridor.",
     center: [9.95, 44.25],
@@ -88,7 +97,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Tuscany",
     groupLabel: "Tuscany",
     short: "Tuscany",
-    accent: "#6f7a45",
+    accent: "#476c3f", // oklch(0.49 0.080 140) olive-sage
     stageIds: ["31", "32", "G", "33", "34", "35", "36", "37", "38", "H", "39", "40", "41", "I"],
     blurb: "Lucca, San Gimignano, Siena and the Val d’Orcia to Radicofani.",
     center: [11.2, 43.4],
@@ -99,7 +108,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Lazio / Rome",
     groupLabel: "Lazio",
     short: "Lazio",
-    accent: "#7a4555",
+    accent: "#7f4a66", // oklch(0.48 0.082 348) dusty burgundy
     stageIds: ["42", "43", "44", "45", "46", "47", "J", "48", "49", "50"],
     blurb: "From Radicofani into Lazio and the final approach to St Peter’s.",
     center: [12.2, 42.3],

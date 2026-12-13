@@ -68,10 +68,10 @@
           </div>
         </div>
 
-        <aside class="stage-panel" id="stage-panel" aria-label="Stage list and filters">
+        <aside class="stage-panel" id="stage-panel" aria-label="Regions and stage list">
           <div class="stage-panel__header">
             <div class="stage-panel__title-row">
-              <h2>Stages</h2>
+              <h2 id="region-pills-label">Regions</h2>
               <button
                 type="button"
                 class="filters-toggle"
@@ -84,7 +84,6 @@
               </button>
             </div>
             <div class="region-pills-wrap">
-              <p class="region-pills-label" id="region-pills-label">Regions</p>
               <div class="region-pills" id="region-pills" role="group" aria-labelledby="region-pills-label"></div>
             </div>
             <form class="filters" id="filters" role="search">
@@ -109,10 +108,10 @@
               </div>
             </form>
             <div class="stage-list-toolbar" id="stage-list-toolbar" role="toolbar" aria-label="Expand or collapse region groups">
-              <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions" disabled>
+              <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions">
                 Expand all
               </button>
-              <button type="button" class="stage-list-toolbar__btn" id="collapse-all-regions">
+              <button type="button" class="stage-list-toolbar__btn" id="collapse-all-regions" disabled>
                 Collapse all
               </button>
             </div>

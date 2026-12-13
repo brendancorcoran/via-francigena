@@ -13,6 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
 import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
+import { REGIONS } from "./regions";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
 import { flushMapDestroys, trackMap } from "../runtime/map-registry";
@@ -323,6 +324,117 @@ export async function addRouteLayers(
   if (host instanceof HTMLElement) {
     delete host.dataset.overviewAligned;
     delete host.dataset.overviewAlignedPts;
+  }
+  return data;
+}
+
+export const REGION_FILL_LAYER = "vf-regions-fill";
+export const REGION_LINE_LAYER = "vf-regions-outline";
+export const REGION_SOURCE = "vf-regions";
+
+function regionColorExpression(): unknown[] {
+  const expr: unknown[] = ["match", ["get", "id"]];
+  for (const region of REGIONS) {
+    expr.push(region.id, region.accent);
+  }
+  expr.push(REGIONS[0]?.accent ?? "#3c5e80");
+  return expr;
+}
+
+function regionFillOpacity(selectedId: string | null): unknown {
+  if (!selectedId) return 0.13;
+  return ["case", ["==", ["get", "id"], selectedId], 0.25, 0.06];
+}
+
+function regionLineOpacity(selectedId: string | null): unknown {
+  if (!selectedId) return 0.36;
+  return ["case", ["==", ["get", "id"], selectedId], 0.72, 0.16];
+}
+
+function regionLineWidth(selectedId: string | null): unknown {
+  if (!selectedId) return 1.15;
+  return ["case", ["==", ["get", "id"], selectedId], 1.7, 0.85];
+}
+
+/** Insert region fills under labels + the route so pins and the path stay sharp. */
+function regionLayerBeforeId(map: MapLibreMap): string | undefined {
+  const prefer = [
+    "esri-gray-ref",
+    "hillshade",
+    "vf-slope",
+    "vf-route-halo",
+    "vf-route-line",
+    "vf-stage-halo",
+  ];
+  for (const id of prefer) {
+    if (mapHasLayer(map, id)) return id;
+  }
+  return undefined;
+}
+
+export function setRegionEmphasis(map: MapLibreMap, selectedId: string | null): void {
+  if (!mapStyleAlive(map) || !mapHasLayer(map, REGION_FILL_LAYER)) return;
+  try {
+    map.setPaintProperty(REGION_FILL_LAYER, "fill-opacity", regionFillOpacity(selectedId));
+    if (mapHasLayer(map, REGION_LINE_LAYER)) {
+      map.setPaintProperty(REGION_LINE_LAYER, "line-opacity", regionLineOpacity(selectedId));
+      map.setPaintProperty(REGION_LINE_LAYER, "line-width", regionLineWidth(selectedId));
+    }
+  } catch {
+    /* style mid-switch or map removed */
+  }
+}
+
+export async function addRegionLayers(
+  map: MapLibreMap,
+  geojsonUrl = dataUrl("data/geojson/regions.geojson"),
+  selectedId: string | null = null,
+): Promise<GeoJSON.FeatureCollection | null> {
+  const data = await fetchJsonOrNull<GeoJSON.FeatureCollection>(geojsonUrl);
+  if (!data || !mapStyleAlive(map)) return data;
+  const fillColor = regionColorExpression();
+  const before = regionLayerBeforeId(map);
+  try {
+    if (map.getSource(REGION_SOURCE)) {
+      (map.getSource(REGION_SOURCE) as GeoJSONSource).setData(data);
+    } else {
+      map.addSource(REGION_SOURCE, { type: "geojson", data });
+    }
+    if (!map.getLayer(REGION_FILL_LAYER)) {
+      map.addLayer(
+        {
+          id: REGION_FILL_LAYER,
+          type: "fill",
+          source: REGION_SOURCE,
+          paint: {
+            "fill-color": fillColor as never,
+            "fill-opacity": regionFillOpacity(selectedId) as never,
+            "fill-antialias": true,
+          },
+        },
+        before,
+      );
+    }
+    if (!map.getLayer(REGION_LINE_LAYER)) {
+      map.addLayer(
+        {
+          id: REGION_LINE_LAYER,
+          type: "line",
+          source: REGION_SOURCE,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": fillColor as never,
+            "line-opacity": regionLineOpacity(selectedId) as never,
+            "line-width": regionLineWidth(selectedId) as never,
+          },
+        },
+        before,
+      );
+    } else {
+      setRegionEmphasis(map, selectedId);
+    }
+  } catch {
+    /* map torn down mid-apply */
   }
   return data;
 }
