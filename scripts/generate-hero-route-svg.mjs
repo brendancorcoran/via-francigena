@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * Build a static hero route SVG from stages-overview.geojson + CHE/ITA outlines.
+ * Build a static hero route SVG cropped to the Aigle→Rome track extent.
  * Output: public/images/hero-route.svg
+ *
+ * Labels are sized so they stay ~11px+ when the graphic is shown ~160–180px wide
+ * (mobile, beside the CTA column).
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,15 +13,15 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outPath = join(root, "public/images/hero-route.svg");
 
-const WIDTH = 640;
-const HEIGHT = 720;
-const PAD = { top: 40, right: 36, bottom: 44, left: 56 };
+const WIDTH = 520;
+const HEIGHT = 680;
+const PAD = { top: 40, right: 44, bottom: 52, left: 40 };
 
 const overview = JSON.parse(
   readFileSync(join(root, "public/data/geojson/stages-overview.geojson"), "utf8"),
 );
 const outlines = JSON.parse(
-  readFileSync(join(root, "public/data/geojson/che-ita-outline.geojson"), "utf8"),
+  readFileSync(join(root, "public/data/geojson/che-ita-fra-outline.geojson"), "utf8"),
 );
 
 /** @type {[number, number][]} */
@@ -29,18 +32,26 @@ for (const f of overview.features) {
   for (const c of coords) routePts.push([c[0], c[1]]);
 }
 
-const STRIDE = 4;
+const STRIDE = 3;
 const decimated = routePts.filter((_, i) => i % STRIDE === 0 || i === routePts.length - 1);
 
+/** @type {{id:string,lines:string[],lon:number,lat:number,anchor:"left"|"right",dx:number,dy:number}[]} */
 const markers = [
-  { id: "aigle", label: "Aigle", lon: 6.97005, lat: 46.31791, anchor: "left" },
-  { id: "gsb", label: "Great St Bernard", lon: 7.17063, lat: 45.86896, anchor: "left" },
-  { id: "lucca", label: "Lucca", lon: 10.50224, lat: 43.84282, anchor: "right" },
-  { id: "siena", label: "Siena", lon: 11.33201, lat: 43.31841, anchor: "right" },
-  { id: "rome", label: "Rome", lon: 12.45741, lat: 41.90236, anchor: "right" },
+  { id: "aigle", lines: ["Aigle"], lon: 6.97005, lat: 46.31791, anchor: "right", dx: 12, dy: -10 },
+  {
+    id: "gsb",
+    lines: ["Great St", "Bernard"],
+    lon: 7.17063,
+    lat: 45.86896,
+    anchor: "right",
+    dx: 12,
+    dy: 4,
+  },
+  { id: "siena", lines: ["Siena"], lon: 11.33201, lat: 43.31841, anchor: "left", dx: -14, dy: -8 },
+  { id: "rome", lines: ["Rome"], lon: 12.45741, lat: 41.90236, anchor: "left", dx: -14, dy: -4 },
 ];
 
-/** Keep mainland only — drop Sicily/Sardinia so the route fills the frame. */
+/** Keep mainland ring only (drop Sicily/Sardinia/Corsica islands). */
 function mainlandRing(geom) {
   if (geom.type === "Polygon") return geom.coordinates[0];
   if (geom.type !== "MultiPolygon") return null;
@@ -56,32 +67,37 @@ function mainlandRing(geom) {
   return best;
 }
 
-const landRings = outlines.features.map((f) => mainlandRing(f.geometry)).filter(Boolean);
+const landByName = new Map();
+for (const f of outlines.features) {
+  const name = f.properties?.name || f.properties?.NAME || "";
+  const ring = mainlandRing(f.geometry);
+  if (ring) landByName.set(name, ring);
+}
 
-/** @type {[number, number][]} */
-const allLonLat = [
-  ...decimated,
-  ...markers.map((m) => /** @type {[number, number]} */ ([m.lon, m.lat])),
-  ...landRings.flatMap((ring) => ring.map((c) => /** @type {[number, number]} */ ([c[0], c[1]]))),
-];
-
+// Crop tightly to the route corridor (Lake Geneva / Alps → just south of Rome).
 let minLon = Infinity;
 let maxLon = -Infinity;
 let minLat = Infinity;
 let maxLat = -Infinity;
-for (const [lon, lat] of allLonLat) {
+for (const [lon, lat] of decimated) {
   if (lon < minLon) minLon = lon;
   if (lon > maxLon) maxLon = lon;
   if (lat < minLat) minLat = lat;
   if (lat > maxLat) maxLat = lat;
 }
+for (const m of markers) {
+  minLon = Math.min(minLon, m.lon);
+  maxLon = Math.max(maxLon, m.lon);
+  minLat = Math.min(minLat, m.lat);
+  maxLat = Math.max(maxLat, m.lat);
+}
 
-const lonPad = (maxLon - minLon) * 0.05;
-const latPad = (maxLat - minLat) * 0.035;
+const lonPad = (maxLon - minLon) * 0.1;
+const latPad = (maxLat - minLat) * 0.055;
 minLon -= lonPad;
-maxLon += lonPad;
-minLat -= latPad;
-maxLat += latPad;
+maxLon += lonPad * 0.45;
+minLat -= latPad * 0.65;
+maxLat += latPad * 1.05;
 
 const midLatRad = ((minLat + maxLat) / 2) * (Math.PI / 180);
 const cosMid = Math.cos(midLatRad);
@@ -112,28 +128,46 @@ function pathFromLonLats(pts, close = true) {
   return d;
 }
 
-const landPaths = landRings.map((ring) => pathFromLonLats(ring, true)).filter(Boolean);
+function landPath(name) {
+  const ring = landByName.get(name);
+  return ring ? pathFromLonLats(ring, true) : "";
+}
+
+const francePath = landPath("France");
+const swissPath = landPath("Switzerland");
+const italyPath = landPath("Italy");
 const routePath = pathFromLonLats(decimated, false);
 
 function escapeXml(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+// ~11px at ~145px display width: font * 145/520 ≈ 11 → font ≈ 40
+const FONT = 40;
+const LINE_GAP = 42;
+
 const labelEls = markers
   .map((m) => {
     const [x, y] = project(m.lon, m.lat);
     const isEndpoint = m.id === "aigle" || m.id === "rome";
-    const r = isEndpoint ? 5.5 : 3.8;
-    const dx = m.anchor === "left" ? -(r + 8) : r + 8;
+    const r = isEndpoint ? 8 : 6.5;
     const anchor = m.anchor === "left" ? "end" : "start";
-    const labelY =
-      m.id === "gsb" ? y - 6 : m.id === "lucca" ? y - 2 : m.id === "siena" ? y + 10 : y + 1;
+    const tx = x + m.dx;
+    const startY = y + m.dy - ((m.lines.length - 1) * LINE_GAP) / 2;
+    const texts = m.lines
+      .map((line, i) => {
+        const ly = startY + i * LINE_GAP;
+        return `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle"
+        fill="#faf6ee" font-family="Georgia, 'Times New Roman', serif" font-size="${FONT}"
+        font-weight="${isEndpoint ? 700 : 600}"
+        stroke="#08131d" stroke-width="6" paint-order="stroke fill" stroke-linejoin="round">${escapeXml(line)}</text>`;
+      })
+      .join("\n      ");
     return `
     <g class="marker marker--${escapeXml(m.id)}">
-      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#c7ad73" stroke="#08131d" stroke-width="1.5"/>
-      <text x="${(x + dx).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle"
-        fill="#faf6ee" font-family="Georgia, 'Times New Roman', serif" font-size="${isEndpoint ? 15 : 12.5}"
-        font-weight="${isEndpoint ? 600 : 400}">${escapeXml(m.label)}</text>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 2.8}" fill="#08131d" opacity="0.55"/>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#e0c789" stroke="#08131d" stroke-width="2"/>
+      ${texts}
     </g>`;
   })
   .join("");
@@ -141,23 +175,42 @@ const labelEls = markers
 const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" role="img" aria-labelledby="hero-route-title hero-route-desc">
   <title id="hero-route-title">Via Francigena route from Aigle to Rome</title>
-  <desc id="hero-route-desc">Static map outline of Switzerland and Italy with the pilgrimage route line from Aigle through the Great St Bernard Pass, Lucca and Siena to Rome.</desc>
+  <desc id="hero-route-desc">Cropped map of the pilgrimage from Aigle through the Great St Bernard Pass and Siena to Rome, with Switzerland and nearby France for context.</desc>
   <defs>
     <linearGradient id="landGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2a4d66"/>
-      <stop offset="100%" stop-color="#1a3a52"/>
+      <stop offset="0%" stop-color="#3a617c"/>
+      <stop offset="100%" stop-color="#21465c"/>
     </linearGradient>
+    <clipPath id="frame">
+      <rect x="0" y="0" width="${WIDTH}" height="${HEIGHT}"/>
+    </clipPath>
   </defs>
-  <rect width="${WIDTH}" height="${HEIGHT}" fill="transparent"/>
-  <g fill="url(#landGrad)" fill-opacity="0.95" stroke="#3d6480" stroke-width="1.1" stroke-linejoin="round">
-    ${landPaths.map((d) => `<path d="${d}"/>`).join("\n    ")}
+  <g clip-path="url(#frame)">
+    <rect width="${WIDTH}" height="${HEIGHT}" fill="transparent"/>
+    ${
+      francePath
+        ? `<path d="${francePath}" fill="#243d50" fill-opacity="0.5" stroke="#3a5a70" stroke-width="1" stroke-linejoin="round"/>`
+        : ""
+    }
+    ${
+      swissPath
+        ? `<path d="${swissPath}" fill="url(#landGrad)" fill-opacity="0.9" stroke="#5a7f98" stroke-width="1.25" stroke-linejoin="round"/>`
+        : ""
+    }
+    ${
+      italyPath
+        ? `<path d="${italyPath}" fill="url(#landGrad)" fill-opacity="0.96" stroke="#5a7f98" stroke-width="1.25" stroke-linejoin="round"/>`
+        : ""
+    }
+    <path d="${routePath}" fill="none" stroke="#08131d" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+    <path d="${routePath}" fill="none" stroke="#e8d094" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    ${labelEls}
   </g>
-  <path d="${routePath}" fill="none" stroke="#08131d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
-  <path d="${routePath}" fill="none" stroke="#d4bc82" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
-  ${labelEls}
 </svg>
 `;
 
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, svg);
-console.log(`Wrote ${outPath} (${Buffer.byteLength(svg)} bytes, ${decimated.length} route pts)`);
+console.log(
+  `Wrote ${outPath} (${Buffer.byteLength(svg)} bytes, ${decimated.length} route pts, bbox ${minLon.toFixed(2)}..${maxLon.toFixed(2)}, ${minLat.toFixed(2)}..${maxLat.toFixed(2)})`,
+);

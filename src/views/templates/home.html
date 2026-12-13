@@ -4,31 +4,32 @@
           <img src="./assets/branding/watermark-crest-white.svg" alt="" width="280" height="270" loading="lazy" decoding="async" />
         </div>
         <div class="wrap home-hero__layout">
-          <div class="home-hero__copy">
+          <div class="home-hero__intro">
             <p class="eyebrow">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
             <h1 id="hero-title">Via Francigena</h1>
             <p class="lede">
               Aigle to Rome · <span id="hero-dates">29 May – 27 July 2027</span>
             </p>
-            <div class="hero-actions">
-              <a class="btn btn-on-dark" href="./route.html">Explore route map →</a>
-              <a class="btn btn-on-dark-outline" href="./planner.html">Pilgrimage Planner →</a>
-              <a class="btn btn-on-dark-outline" href="./join.html">How to join →</a>
-            </div>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-on-dark" href="./route.html">Explore route map →</a>
+            <a class="btn btn-on-dark-outline" href="./planner.html">Pilgrimage Planner →</a>
+            <a class="btn btn-on-dark-outline" href="./join.html">How to join →</a>
           </div>
           <a
             class="home-hero__map"
             href="./route.html"
-            aria-label="View the full route map"
+            aria-label="View the full route map — about 1,105 kilometres in 50 stages from Aigle to Rome"
           >
             <img
               src="./images/hero-route.svg"
-              width="640"
-              height="720"
+              width="520"
+              height="680"
               alt="Via Francigena route from Aigle to Rome over Switzerland and Italy"
               decoding="async"
               fetchpriority="high"
             />
+            <span class="home-hero__map-caption">The route · ~1,105 km in 50 stages · tap to explore</span>
           </a>
         </div>
       </section>
@@ -88,6 +89,33 @@
           </figure>
         </div>
       </article>
+
+      <!-- 4. Where in the world (static Western Europe locator) -->
+      <section class="home-locator" id="where" aria-labelledby="locator-heading">
+        <div class="wrap home-locator__inner">
+          <h2 id="locator-heading" class="sr-only">Where the Via Francigena sits in Europe</h2>
+          <a
+            class="home-locator__map"
+            href="./route.html"
+            aria-label="View the full route map from Aigle to Rome"
+          >
+            <img
+              src="./images/via-locator.svg"
+              width="720"
+              height="780"
+              alt="Western Europe map: historic Via Francigena from Canterbury to Rome, with Fr Nicholas walking from Aigle to Rome"
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+          <div class="home-locator__copy">
+            <p class="home-locator__caption">
+              Canterbury to Rome, the old English pilgrim road. Fr Nicholas walks from Aigle.
+            </p>
+            <a class="btn btn-secondary home-locator__cta" href="./route.html">View the full route →</a>
+          </div>
+        </div>
+      </section>
 
       <!-- 5. How to join / pilgrimage info -->
       <section class="stats" aria-label="Pilgrimage statistics">

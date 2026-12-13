@@ -601,13 +601,21 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('class="home-hero"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="fr-nicholas"'),
+      html.indexOf('id="where"'),
       html.indexOf('class="stats"'),
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → gallery → Fr Nicholas → stats → history",
+      "index.html section order: hero → gallery → Fr Nicholas → locator → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
+    );
+    check(
+      "home locator links via-locator.svg to route page",
+      /home-locator__map[\s\S]*href="\.\/route\.html"[\s\S]*via-locator\.svg/i.test(html) ||
+        (/class="home-locator__map"/.test(html) &&
+          /via-locator\.svg/.test(html) &&
+          /View the full route/i.test(html)),
     );
     check(
       "home template has no Route overview map section",
@@ -629,8 +637,32 @@ function assertSitewidePerfStaticBudgets() {
     const svg = readFileSync(heroRouteSvg, "utf8");
     check(
       "hero-route.svg has width/height and Aigle/Rome labels",
-      /width="640"/.test(svg) &&
-        /height="720"/.test(svg) &&
+      /width="520"/.test(svg) &&
+        /height="680"/.test(svg) &&
+        /Aigle/.test(svg) &&
+        /Rome/.test(svg) &&
+        /Great St/.test(svg) &&
+        /Bernard/.test(svg) &&
+        /Siena/.test(svg),
+    );
+  }
+  if (existsSync(orderSrc)) {
+    const html = readFileSync(orderSrc, "utf8");
+    check(
+      "home hero map caption names ~1,105 km and 50 stages",
+      /~1,105 km in 50 stages/i.test(html) && /home-hero__map-caption/.test(html),
+    );
+  }
+
+  const locatorSvg = join(root, "public/images/via-locator.svg");
+  check("public/images/via-locator.svg present", existsSync(locatorSvg));
+  if (existsSync(locatorSvg)) {
+    const svg = readFileSync(locatorSvg, "utf8");
+    check(
+      "via-locator.svg has Canterbury/Aigle/Rome labels",
+      /width="720"/.test(svg) &&
+        /height="780"/.test(svg) &&
+        /Canterbury/.test(svg) &&
         /Aigle/.test(svg) &&
         /Rome/.test(svg),
     );
@@ -3387,27 +3419,52 @@ async function runSuite() {
               const letter = document.querySelector("#fr-nicholas");
               const gallery = document.querySelector(".photo-scroller, #home-gallery");
               const map = document.querySelector("#overview-map, #home-map");
+              const locator = document.querySelector("#where");
               const stats = document.querySelector(".stats");
               const history = document.querySelector("#history");
               const heroMap = document.querySelector(".home-hero__map img");
-              if (!hero || !letter || !gallery || !stats || !history) return null;
+              const locImg = document.querySelector(".home-locator__map img");
+              if (!hero || !letter || !gallery || !locator || !stats || !history) return null;
               const y = (el) => el.getBoundingClientRect().top + window.scrollY;
-              const order = [y(hero), y(gallery), y(letter), y(stats), y(history)];
+              const order = [y(hero), y(gallery), y(letter), y(locator), y(stats), y(history)];
               return {
                 orderOk: order.every((n, i) => i === 0 || n > order[i - 1] - 1),
-                letterUnderGallery: y(letter) > y(gallery) && y(letter) < y(stats),
+                letterUnderGallery: y(letter) > y(gallery) && y(letter) < y(locator),
+                locatorBeforeStats: y(locator) < y(stats),
                 noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
+                locatorSrc: locImg?.getAttribute("src") || "",
+                locatorLazy: locImg?.getAttribute("loading") || "",
+                locatorHref: document.querySelector(".home-locator__map")?.getAttribute("href") || "",
                 tops: order.map((n) => Math.round(n)),
               };
             });
             check(
-              `${label} Fr Nicholas under gallery, before stats/history`,
-              Boolean(letterTop?.orderOk && letterTop?.letterUnderGallery && letterTop?.noOverviewMap),
+              `${label} Fr Nicholas under gallery, before locator/stats/history`,
+              Boolean(
+                letterTop?.orderOk &&
+                  letterTop?.letterUnderGallery &&
+                  letterTop?.locatorBeforeStats &&
+                  letterTop?.noOverviewMap,
+              ),
               JSON.stringify(letterTop),
+            );
+            check(
+              `${label} Europe locator static SVG`,
+              Boolean(
+                letterTop &&
+                  /via-locator\.svg/i.test(letterTop.locatorSrc) &&
+                  letterTop.locatorLazy === "lazy" &&
+                  /route\.html/i.test(letterTop.locatorHref),
+              ),
+              JSON.stringify({
+                src: letterTop?.locatorSrc,
+                lazy: letterTop?.locatorLazy,
+                href: letterTop?.locatorHref,
+              }),
             );
             check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
             check(
@@ -3508,13 +3565,16 @@ async function runSuite() {
               const gallery = document.querySelector(".photo-scroller, #home-gallery");
               const stats = document.querySelector(".stats");
               const letter = document.querySelector("#fr-nicholas");
-              if (!gallery || !stats || !letter) return null;
+              const locator = document.querySelector("#where");
+              if (!gallery || !stats || !letter || !locator) return null;
               const gr = gallery.getBoundingClientRect();
               const sr = stats.getBoundingClientRect();
               const lr = letter.getBoundingClientRect();
+              const wr = locator.getBoundingClientRect();
               return {
                 galleryToLetter: lr.top - gr.bottom,
-                letterToStats: sr.top - lr.bottom,
+                letterToLocator: wr.top - lr.bottom,
+                locatorToStats: sr.top - wr.bottom,
                 hasRule: getComputedStyle(stats).borderTopWidth !== "0px",
               };
             });
@@ -3524,8 +3584,13 @@ async function runSuite() {
               JSON.stringify(letterGaps),
             );
             check(
-              `${label} letter/stats gap ≥ 32px`,
-              Boolean(letterGaps && letterGaps.letterToStats >= 32),
+              `${label} letter/locator gap ≥ 24px`,
+              Boolean(letterGaps && letterGaps.letterToLocator >= 24),
+              JSON.stringify(letterGaps),
+            );
+            check(
+              `${label} locator/stats gap ≥ 32px`,
+              Boolean(letterGaps && letterGaps.locatorToStats >= 32),
               JSON.stringify(letterGaps),
             );
           }
@@ -3942,6 +4007,7 @@ async function runSuite() {
             { id: "home-hero", el: document.querySelector(".home-hero") },
             { id: "home-gallery", el: document.getElementById("home-gallery") },
             { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
+            { id: "where", el: document.getElementById("where") },
             { id: "stats", el: document.querySelector("section.stats") },
             { id: "history", el: document.getElementById("history") },
             { id: "overview-map", el: document.getElementById("overview-map") },
@@ -3954,17 +4020,19 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "home vertical order: hero → gallery → Fr Nicholas → stats → history",
+          "home vertical order: hero → gallery → Fr Nicholas → locator → stats → history",
           tops[0] != null &&
             tops[1] != null &&
             tops[2] != null &&
             tops[3] != null &&
             tops[4] != null &&
+            tops[5] != null &&
             tops[1] > tops[0] &&
             tops[2] > tops[1] &&
             tops[3] > tops[2] &&
             tops[4] > tops[3] &&
-            tops[5] == null,
+            tops[5] > tops[4] &&
+            tops[6] == null,
           JSON.stringify(order),
         );
         check(
