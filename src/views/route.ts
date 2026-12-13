@@ -962,14 +962,57 @@ function unmountRoute(): void {
   viewAbort = null;
   if (resizeHandler) window.removeEventListener("resize", resizeHandler);
   resizeHandler = null;
-  elevChart?.destroy();
+
+  // Capture handles then defer teardown so Route → Planner can paint
+  // `#start-stage` before Chart/Marker/WebGL cleanup burns the main thread
+  // (first cold hop was the only stress failure under 4× CPU in CI).
+  const chart = elevChart;
+  const scrub = scrubMarker;
+  const prog = progressive;
+  const markers = stayMarkers.slice();
+  const popups = [stayPopup, stagePopup];
   elevChart = null;
-  scrubMarker?.remove();
   scrubMarker = null;
-  closeAllMapPopups();
-  clearStayMarkers();
-  progressive?.destroy();
   progressive = null;
+  stayMarkers = [];
+  stayPopup = null;
+  stagePopup = null;
+
+  const deferredCleanup = () => {
+    try {
+      chart?.destroy();
+    } catch {
+      /* ignore */
+    }
+    try {
+      scrub?.remove();
+    } catch {
+      /* ignore */
+    }
+    for (const p of popups) {
+      try {
+        p?.remove();
+      } catch {
+        /* ignore */
+      }
+    }
+    for (const m of markers) {
+      try {
+        m.remove();
+      } catch {
+        /* ignore */
+      }
+    }
+    try {
+      prog?.destroy();
+    } catch {
+      /* ignore */
+    }
+  };
+  requestAnimationFrame(() => {
+    requestAnimationFrame(deferredCleanup);
+  });
+
   destroyAllMaps();
   resetRouteState();
 }

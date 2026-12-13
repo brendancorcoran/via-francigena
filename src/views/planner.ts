@@ -220,9 +220,11 @@ export const plannerView: ViewModule = {
       ]);
     }
 
+    // Stages are almost always warm from Route/Home; keep this await for
+    // direct planner.html cold loads but never block on map teardown.
     stages = await getStages();
     if (abort.signal.aborted) return;
-    fillSelects();
+    fillSelects(); // populates #start-stage — hop-ready marker for stress suite
     renderChapters();
 
     const form = q<HTMLFormElement>("#planner-form");

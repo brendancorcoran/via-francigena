@@ -15,7 +15,7 @@ import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
-import { trackMap } from "../runtime/map-registry";
+import { flushMapDestroys, trackMap } from "../runtime/map-registry";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 
 export { Marker, Popup, LngLatBounds, MapLibreMap };
@@ -82,6 +82,9 @@ export function createMap(
   if (!(container instanceof HTMLElement)) {
     throw new TypeError("createMap: container must be an HTMLElement still in the document");
   }
+  // Flush any deferred unmount teardowns before opening a new WebGL context
+  // (avoids stacking contexts on fast Route ↔ Planner hops).
+  flushMapDestroys();
   const map = new MapLibreMap({
     container,
     style: styleFor(basemap),

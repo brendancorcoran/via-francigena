@@ -167,13 +167,14 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
   hooks.onBeforeNavigate?.();
   saveScroll();
 
-  // Abort in-flight mount work BEFORE tearing down the DOM so async map boots
-  // (await import / geojson) can bail before createMap hits a detached host.
-  // Map destroy still happens in unmount — never on the navigation pointerdown.
+  // Abort in-flight work, then unmount (deferred WebGL/marker teardown — never
+  // on pointerdown). Incoming template swaps immediately so hop-ready nodes
+  // like planner `#start-stage` appear without waiting on map.remove().
   currentAbort?.abort();
-  currentView?.unmount();
+  const previous = currentView;
   currentView = null;
   currentAbort = new AbortController();
+  previous?.unmount();
 
   // Cold load: reuse build-time prerendered markup (data-spa-ssr) to avoid CLS.
   // Client navigations always swap the template.

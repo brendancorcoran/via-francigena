@@ -324,6 +324,11 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 **Critique:** CI (slightly slower than local) failed `Slow4G stage19/50 stay cards < 1500ms` at 1625–1698ms while local sat ~1.2–1.3s. Waterfall culprits: (1) ~100KB hero JPEG `preload` + `fetchPriority=high` competing with `app.js`/JSON; (2) `stage-images-bundle.json` (~50KB) and geojson kicked off before stay cards painted; (3) stages/stays fetched only after module parse.  
 **Resolution:** Inline `<head>` `fetch()` bootstrap for `stages.json` + `stage-N.json` into `window.__vfEarly` (consumed by store/`getStages`); drop high-priority hero preload; defer image-bundle + geojson until after stay cards render; `Promise.all` stages+stays on the critical path. Target &lt;1100ms local stays so CI stays under 1500ms without relaxing the budget.
 
+### Iteration 10 → 11: First Route → Planner hop under 4× CPU
+
+**Critique:** SPA stress: first `route→planner hamburger ×1` hit 1102ms (budget 1000) while ×2…×8 all passed. Views are already eager — the cold cost was sync `map.remove()` in Route `unmount()` before the planner template (`#start-stage`) could paint. First hop tears down a fully-booted Route WebGL map; repeat hops often destroy a lighter/partial map.  
+**Resolution:** `destroyAllMaps()` defers WebGL teardown to double-`rAF` (after incoming view paint). `createMap()` calls `flushMapDestroys()` first so contexts never stack on fast hops. Still never destroy on nav `pointerdown`.
+
 ---
 
 ## 8. Success criteria
