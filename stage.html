@@ -60,7 +60,10 @@
               return r.json();
             });
           }
-          if (!early.staysById[id]) {
+          /* Stay sheets exist for walking days (1–50) and Arrival (A) only.
+             Skip letter rest days B–J so hard loads never 404 stage-B.json etc. */
+          var mayHaveStays = /^\d+$/.test(id) || id.toUpperCase() === "A";
+          if (mayHaveStays && !early.staysById[id]) {
             early.staysById[id] = fetch("./data/accommodations/stage-" + id + ".json", fetchOpts)
               .then(function (r) {
                 if (!r.ok) return { accommodations: [] };

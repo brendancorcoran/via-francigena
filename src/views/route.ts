@@ -800,39 +800,44 @@ async function doInitMap(): Promise<void> {
   if (map.isStyleLoaded()) void onStyleReady();
   else map.once("style.load", () => void onStyleReady());
 
+  let modeGen = 0;
   const setMode = async (id: BasemapId) => {
     if (!map || !mapApp) return;
     // Route map exposes 2D | 3D Terrain only (same labels as Stage maps).
     const next: BasemapId = id === "alpine" ? "alpine" : "editorial";
+    const gen = ++modeGen;
     alpineMode = next === "alpine";
     document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", next === "editorial" ? "true" : "false");
     document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", next === "alpine" ? "true" : "false");
     routeMapTools?.setModeLabel(next === "alpine" ? "3D" : "2D");
-    mapApp.setBasemap(map, next);
-    map.once("style.load", async () => {
-      await reapplyLayers();
-      progressive?.destroy();
-      const { resolveMilestones } = await import("../lib/milestones");
-      const milestones = resolveMilestones(stages).map((m) => ({
-        label: m.label,
-        lat: m.lat,
-        lon: m.lon,
-        onClick: () => {
-          const stage = stages.find((s) => String(s.id) === m.stageId);
-          if (stage) void selectStage(stage, true);
-        },
-      }));
-      progressive = new mapApp!.ProgressiveMarkers(map!, stages, milestones, (s) => void selectStage(s, true));
-      const { setTerrainMode } = await import("../lib/terrain");
-      await setTerrainMode(map!, alpineMode);
-      if (staysVisible) await renderStayMarkers();
-      if (activeId) {
-        const stage = stages.find((s) => String(s.id) === activeId);
-        if (stage) void selectStage(stage, false);
-      } else if (activeRegion) {
-        applyRegion(activeRegion, { updateUrl: false, animate: false });
-      }
-    });
+    // Await setBasemap's whenStyleReady — do NOT attach a second style.load
+    // after setStyle (object styles can finish before once() is registered).
+    await mapApp.setBasemap(map, next);
+    if (gen !== modeGen || !map || !mapApp) return;
+    await reapplyLayers();
+    if (gen !== modeGen || !map || !mapApp) return;
+    progressive?.destroy();
+    const { resolveMilestones } = await import("../lib/milestones");
+    const milestones = resolveMilestones(stages).map((m) => ({
+      label: m.label,
+      lat: m.lat,
+      lon: m.lon,
+      onClick: () => {
+        const stage = stages.find((s) => String(s.id) === m.stageId);
+        if (stage) void selectStage(stage, true);
+      },
+    }));
+    progressive = new mapApp.ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
+    const { setTerrainMode } = await import("../lib/terrain");
+    await setTerrainMode(map, alpineMode);
+    if (gen !== modeGen || !map || !mapApp) return;
+    if (staysVisible) await renderStayMarkers();
+    if (activeId) {
+      const stage = stages.find((s) => String(s.id) === activeId);
+      if (stage) void selectStage(stage, false);
+    } else if (activeRegion) {
+      applyRegion(activeRegion, { updateUrl: false, animate: false });
+    }
   };
 
   document.querySelector("#basemap-editorial")!.addEventListener("click", () => void setMode("editorial"));
