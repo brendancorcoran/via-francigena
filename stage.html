@@ -24,8 +24,7 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
-    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
-        <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <style>
       .stage-map { position: relative; min-height: 16rem; }
       .map-loading {
@@ -45,22 +44,32 @@
       @keyframes vf-map-spin { to { transform: rotate(360deg); } }
     </style>
     <script>
+      /* Kick off critical JSON in parallel with app.js/CSS. Do NOT high-priority
+         preload the ~100KB hero JPEG here — that stole Slow4G bandwidth from
+         stages.json + stage-N.json and pushed stay cards over 1500ms in CI. */
       (function () {
         try {
           var id = new URLSearchParams(location.search).get("id") || "1";
           if (!/^[A-Za-z0-9_-]+$/.test(id)) id = "1";
-          var imgId = /^\d+$/.test(id) ? String(Number(id)).padStart(2, "0") : id;
-          var img = document.createElement("link");
-          img.rel = "preload"; img.as = "image";
-          img.href = "./images/stages/stage-" + imgId + ".jpg";
-          img.fetchPriority = "high";
-          document.head.appendChild(img);
-          // Preload hints only — do not fetch() here (steals Slow4G bandwidth from app.js).
-          var stays = document.createElement("link");
-          stays.rel = "preload"; stays.as = "fetch";
-          stays.href = "./data/accommodations/stage-" + id + ".json";
-          stays.crossOrigin = "anonymous";
-          document.head.appendChild(stays);
+          var early = (window.__vfEarly = window.__vfEarly || { staysById: {} });
+          early.staysById = early.staysById || {};
+          var fetchOpts = { credentials: "same-origin", priority: "high" };
+          if (!early.stages) {
+            early.stages = fetch("./data/stages.json", fetchOpts).then(function (r) {
+              if (!r.ok) throw new Error("stages " + r.status);
+              return r.json();
+            });
+          }
+          if (!early.staysById[id]) {
+            early.staysById[id] = fetch("./data/accommodations/stage-" + id + ".json", fetchOpts)
+              .then(function (r) {
+                if (!r.ok) return { accommodations: [] };
+                return r.json();
+              })
+              .catch(function () {
+                return { accommodations: [] };
+              });
+          }
         } catch (e) {}
       })();
     </script>

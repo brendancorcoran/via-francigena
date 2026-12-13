@@ -7,6 +7,7 @@ import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import type { Stay } from "../lib/accommodations";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
+import { earlyStagesPromise, earlyStaysPromise } from "./early-data";
 
 let stagesCache: Stage[] | null = null;
 let stagesPromise: Promise<Stage[]> | null = null;
@@ -32,7 +33,11 @@ let creditsPromise: Promise<string> | null = null;
 export async function loadStages(signal?: AbortSignal): Promise<Stage[]> {
   if (stagesCache) return stagesCache;
   if (!stagesPromise) {
-    stagesPromise = fetchJson<Stage[]>(dataUrl("data/stages.json"), { signal })
+    const early = earlyStagesPromise();
+    stagesPromise = (early
+      ? early.catch(() => fetchJson<Stage[]>(dataUrl("data/stages.json"), { signal }))
+      : fetchJson<Stage[]>(dataUrl("data/stages.json"), { signal })
+    )
       .then((s) => {
         stagesCache = s;
         return s;
@@ -122,9 +127,13 @@ export async function loadStageStays(
   const existing = stageStaysPromises.get(id);
   if (existing) return existing;
 
-  const p = fetchJsonOrNull<{ accommodations?: Stay[] }>(
-    dataUrl(`data/accommodations/stage-${id}.json`),
-    { signal },
+  const early = earlyStaysPromise(id);
+  const p = (early
+    ? early.catch(() => null)
+    : fetchJsonOrNull<{ accommodations?: Stay[] }>(
+        dataUrl(`data/accommodations/stage-${id}.json`),
+        { signal },
+      )
   ).then((data) => {
     stageStaysPromises.delete(id);
     const stays = Array.isArray(data?.accommodations) ? data!.accommodations! : [];

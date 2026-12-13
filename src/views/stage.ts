@@ -358,24 +358,19 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   const loading = document.querySelector("#stage-loading")!;
   const content = document.querySelector<HTMLElement>("#stage-content")!;
 
+  // Critical path: stages + stays only. Do NOT start stage-images-bundle (~50KB)
+  // or geojson until stay cards are painted — those competed on Slow4G.
   const stagesP = getStages();
-  // Image bundle is optional caption enrichment only — never on the critical path.
-  const imagesP = getStageImages().catch(() => null);
   const staysP = loadStageStays(id, abort.signal);
-  // Rest days have no geojson tracks — skip to avoid 404s.
-  const geoP = Promise.resolve().then(async () => {
-    const stagesEarly = await stagesP;
-    const st = stageById(stagesEarly, id);
-    if (!st || st.rest) return null;
-    return fetchJsonOrNull<GeoJSON.Feature>(dataUrl(`data/geojson/stage-${id}.geojson`), { signal: abort.signal });
-  });
+  const [stages, stageStays] = await Promise.all([stagesP, staysP]);
+  if (abort.signal.aborted) return;
 
-  const stages = await stagesP;
   const found = stageById(stages, id);
 
   if (!found) {
     loading.textContent = "Stage not found.";
     stageCleanup = () => {
+      abort.abort();
       document.removeEventListener("click", onStayShowMap, true);
       stageCleanup = null;
       stageGo = null;
@@ -406,30 +401,32 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   renderWayfind(stages, stage);
   renderPager(stages, stage);
 
-  // Hero JPEG from known local path — paints before any bundle / map / stays JSON.
+  // Hero JPEG from known local path — paints before any bundle / map.
   renderStageHeroImmediate(stage);
 
   loading.setAttribute("hidden", "");
   content.classList.remove("is-loading");
   content.hidden = false;
 
-  // Placeholder so #stage-stay is never a confusing blank while stage-N.json loads.
-  const stayHostEarly = document.querySelector("#stage-stay");
-  if (stayHostEarly && !stayHostEarly.querySelector(".stay-card, .stay-empty, .stay-loading")) {
-    stayHostEarly.innerHTML = `<div class="stay-loading muted" role="status" aria-live="polite">Loading stays…</div>`;
-  }
-
   const mapOpts = {
     center: [stage.lon, stage.lat] as [number, number],
     zoom: stage.rest ? 12 : 10.5,
   };
 
-  // Caption enrichment in the background (never blocks stays or map).
-  void imagesP.then((bundle) => {
-    if (bundle) enrichStagePhotoFromBundle(stage, bundle);
-  });
+  // Caption enrichment AFTER stays are ready to paint (never on critical path).
+  void getStageImages()
+    .then((bundle) => {
+      if (!abort.signal.aborted) enrichStagePhotoFromBundle(stage, bundle);
+    })
+    .catch(() => null);
 
-  const stageStays = await staysP;
+  // GeoJSON only after stay paint — rest days skip entirely (no 404s).
+  const geoP = stage.rest
+    ? Promise.resolve(null)
+    : fetchJsonOrNull<GeoJSON.Feature>(dataUrl(`data/geojson/stage-${id}.geojson`), {
+        signal: abort.signal,
+      });
+
   const allStays = stageStays;
   const destCoords = stageDestinationCoords(stage);
   const bookingDates = stageBookingDates(stages, String(stage.id));

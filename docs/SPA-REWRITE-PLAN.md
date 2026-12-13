@@ -316,8 +316,13 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 
 ### Iteration 8 → 9: Credits CLS vs stage Slow4G budgets
 
-**Critique:** Prerendering full chrome (header+footer) into every shell fixed desktop credits CLS (0.24→0.06) but pushed stage `readyMs` / stay cards over the 1500ms Slow4G+4×CPU budget (~1150→~1560). Early `fetch()` of stages/stays before the module also hurt by stealing bandwidth from `app.js`.  
-**Resolution:** Build-time prerender (1) view HTML into `#app-view` for all shells, (2) **header chrome only on `credits.html`**, (3) credits breadcrumb + fragment in the credits template. Footer stays runtime-injected (below fold). Abort in-flight map boots **before** DOM teardown; null-check map containers. Do not early-`fetch()` JSON in `<head>` — preload hints only.
+**Critique:** Prerendering full chrome (header+footer) into every shell fixed desktop credits CLS (0.24→0.06) but pushed stage `readyMs` / stay cards over the 1500ms Slow4G+4×CPU budget (~1150→~1560).  
+**Resolution:** Build-time prerender (1) view HTML into `#app-view` for all shells, (2) **header chrome only on `credits.html`**, (3) credits breadcrumb + fragment in the credits template. Footer stays runtime-injected (below fold). Abort in-flight map boots **before** DOM teardown; null-check map containers.
+
+### Iteration 9 → 10: Cold stage Slow4G waterfall (CI flake)
+
+**Critique:** CI (slightly slower than local) failed `Slow4G stage19/50 stay cards < 1500ms` at 1625–1698ms while local sat ~1.2–1.3s. Waterfall culprits: (1) ~100KB hero JPEG `preload` + `fetchPriority=high` competing with `app.js`/JSON; (2) `stage-images-bundle.json` (~50KB) and geojson kicked off before stay cards painted; (3) stages/stays fetched only after module parse.  
+**Resolution:** Inline `<head>` `fetch()` bootstrap for `stages.json` + `stage-N.json` into `window.__vfEarly` (consumed by store/`getStages`); drop high-priority hero preload; defer image-bundle + geojson until after stay cards render; `Promise.all` stages+stays on the critical path. Target &lt;1100ms local stays so CI stays under 1500ms without relaxing the budget.
 
 ---
 
