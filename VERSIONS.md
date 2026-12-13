@@ -47,6 +47,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.18.2 Remove SW + Instant Stage Stays** | `v3.18.2-remove-sw-and-instant-stage-stays` | `d78ddd5` | Kill Workbox; cleanup self-unregistering `sw.js` (no fetch); stage hero+stays paint before map-app / image-bundle; Slow 4G+4×CPU QA with 10s stalled tiles. |
 | **v3.19 Content-Shell Runtime Rewrite** | `v3.19-content-shell-runtime` | `d334828` | Clean runtime rewrite (not another SW band-aid): **never register** a Service Worker (early HTML purge + inert `sw.js` stub); **MapLibre destroy-on-navigate** (`pagehide` + `pointerdown` on in-app links) to stop Android Chrome WebGL/tile teardown stalls; **8s timed fetches** on all JSON; **self-hosted Lora/Nunito** (no Google Fonts CDN); cap parallel tile requests at 6. UI + separate accommodation sheets preserved. |
 | **v4.0.0 SPA Rewrite** | `v4.0.0-spa` | `f2aa494` | True single-page app: History API router on GitHub Pages (`/via-francigena/`, `404.html` fallback, thin `*.html` SPA shells); view `mount`/`unmount` with AbortController; shared in-memory store (`stages.json`, geojson, on-demand `data/accommodations/stage-N.json`); view-scoped MapLibre (destroy only in unmount — **never** on nav `pointerdown`); fixes rest-day On map 404s + Regions submenu `getLayer` crash; zero SW register; Playwright SPA regression suite. See `docs/SPA-REWRITE-PLAN.md`. |
+| **v3.19 Custom Domain** | `v3.19-custom-domain` | _(pending)_ | Serve the SPA at https://threescoreyearsandten.org/ (Vite base `/`, CNAME, sitemap/canonical). Inert `sw.js` stays fetch-free; pages purge leftover registrations and never register a worker. |
 
 ## Check out a version
 
@@ -97,6 +98,8 @@ git switch --detach v3.18-accommodations-enrichment
 git switch --detach v3.18.1-fast-stage-and-route-loads
 git switch --detach v3.18.2-remove-sw-and-instant-stage-stays
 git switch --detach v3.19-content-shell-runtime
+git switch --detach v4.0.0-spa
+git switch --detach v3.19-custom-domain
 
 # Return to main
 git switch main

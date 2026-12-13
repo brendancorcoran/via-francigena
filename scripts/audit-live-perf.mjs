@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Live-site performance audit for intermittent Android Chrome stalls.
- * Profiles https://brendancorcoran.github.io/via-francigena/ with Pixel 7
+ * Profiles https://threescoreyearsandten.org/ with Pixel 7
  * emulation, CPU throttle, and real third-party network (fonts/tiles/glyphs).
  */
 import { chromium, devices } from "playwright";
 import { writeFileSync, mkdirSync } from "node:fs";
 
-const BASE = process.env.VF_LIVE || "https://brendancorcoran.github.io/via-francigena";
+const BASE = process.env.VF_LIVE || "https://threescoreyearsandten.org";
 const OUT = "/opt/cursor/artifacts";
 mkdirSync(OUT, { recursive: true });
 

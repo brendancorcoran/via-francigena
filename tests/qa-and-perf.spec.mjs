@@ -68,6 +68,65 @@ const fail = [];
 const pass = [];
 const suiteStarted = Date.now();
 
+function assertCustomDomainBuild() {
+  const cnamePath = join(root, "dist/CNAME");
+  check("dist/CNAME present", existsSync(cnamePath));
+  if (existsSync(cnamePath)) {
+    const cname = readFileSync(cnamePath, "utf8").trim();
+    check("dist/CNAME is threescoreyearsandten.org", cname === "threescoreyearsandten.org", cname);
+  }
+  const sitemapPath = join(root, "dist/sitemap.xml");
+  if (existsSync(sitemapPath)) {
+    const xml = readFileSync(sitemapPath, "utf8");
+    check(
+      "sitemap uses https://threescoreyearsandten.org",
+      xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
+    );
+  }
+  const manifestPath = join(root, "dist/manifest.webmanifest");
+  if (existsSync(manifestPath)) {
+    const manifest = readFileSync(manifestPath, "utf8");
+    check(
+      "manifest start_url and scope are /",
+      /"start_url"\s*:\s*"\/"/.test(manifest) && /"scope"\s*:\s*"\/"/.test(manifest),
+    );
+  }
+  const indexPath = join(root, "dist/index.html");
+  if (existsSync(indexPath)) {
+    const index = readFileSync(indexPath, "utf8");
+    check(
+      "index.html module assets are root-absolute /assets/",
+      /src="\/assets\//.test(index) && !/\/via-francigena\//.test(index),
+    );
+    check(
+      "index.html canonical is the apex domain",
+      /rel="canonical" href="https:\/\/threescoreyearsandten\.org\/"/.test(index),
+    );
+  }
+  const hits = [];
+  const scanRoots = [
+    ...["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html", "404.html", "sw.js", "sitemap.xml", "robots.txt", "manifest.webmanifest"].map(
+      (f) => join(root, "dist", f),
+    ),
+  ];
+  const assetsDir = join(root, "dist/assets");
+  if (existsSync(assetsDir)) {
+    for (const name of readdirSync(assetsDir)) {
+      if (/\.(?:js|css)$/i.test(name)) scanRoots.push(join(assetsDir, name));
+    }
+  }
+  for (const file of scanRoots) {
+    if (!existsSync(file)) continue;
+    const body = readFileSync(file, "utf8");
+    if (body.includes("/via-francigena/")) hits.push(file.slice(root.length + 1));
+  }
+  check(
+    "no dist HTML/JS/CSS asset path contains /via-francigena/",
+    hits.length === 0,
+    hits.slice(0, 8).join(" | "),
+  );
+}
+
 function assertServiceWorkerBuildStamp() {
   const swPath = join(root, "dist/sw.js");
   const buildIdPath = join(root, "dist/build-id.txt");
@@ -996,6 +1055,7 @@ async function collectPage(context, page, path) {
 async function runSuite() {
   logStep(`Start (CI=${CI})`);
   await ensureBuild();
+  assertCustomDomainBuild();
   assertServiceWorkerBuildStamp();
   assertV38AccommodationsData();
   const server = await startStaticServer();
@@ -1407,7 +1467,7 @@ async function runSuite() {
           check(`${vp.name} home history has 4 photos`, hist.images.length === 4, String(hist.images.length));
           check(
             `${vp.name} home history photos are local`,
-            hist.images.every((i) => /^\.\/images\//.test(i.src)) && hist.externalImgs === 0,
+            hist.images.every((i) => /^(?:\.\/|\/)images\//.test(i.src)) && hist.externalImgs === 0,
             hist.images.map((i) => i.src).join(" | "),
           );
           check(
@@ -4244,6 +4304,20 @@ async function runSuite() {
           }
           await page.waitForTimeout(CI ? 500 : 700);
           const criticalRequests = [...requested];
+          const rootAssets = criticalRequests.filter((u) => /\/assets\/[^/?#]+\.(?:js|css)/i.test(u));
+          check(
+            `Slow4G ${pageDef.id} assets load from / (no /via-francigena/)`,
+            rootAssets.length > 0 &&
+              rootAssets.every((u) => {
+                try {
+                  const path = new URL(u).pathname;
+                  return path.startsWith("/assets/") && !path.includes("/via-francigena/");
+                } catch {
+                  return false;
+                }
+              }),
+            rootAssets.slice(0, 3).join(" | "),
+          );
 
           const metrics = await page.evaluate(() => window.__vfPerf || {});
           const fcp = Number(metrics.fcp || 0);
