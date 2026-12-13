@@ -20,62 +20,58 @@
       <article id="stage-content" class="is-loading">
         <div id="stage-photo" class="stage-photo stage-photo--reserve" aria-hidden="true"></div>
 
-        <div class="stage-grid">
-          <div>
-            <div class="stage-map" id="stage-map-wrap" role="region" aria-label="Stage route map">
-              <div id="stage-map"></div>
-              <div
-                id="stage-map-loading"
-                class="map-loading"
-                role="status"
-                aria-live="polite"
-                aria-busy="true"
+        <div class="stage-map-elev" id="stage-map-elev">
+          <div class="stage-map" id="stage-map-wrap" role="region" aria-label="Stage route map">
+            <div id="stage-map"></div>
+            <div
+              id="stage-map-loading"
+              class="map-loading"
+              role="status"
+              aria-live="polite"
+              aria-busy="true"
+            >
+              <div class="map-loading__spinner" aria-hidden="true"></div>
+              <span class="map-loading__label">Loading map…</span>
+            </div>
+            <div class="map-glass stage-map-tools is-collapsed" id="stage-map-tools">
+              <button
+                type="button"
+                class="map-tools-toggle"
+                id="stage-map-tools-toggle"
+                aria-expanded="false"
+                aria-controls="stage-map-tools-body"
+                aria-label="Map view and slope legend"
               >
-                <div class="map-loading__spinner" aria-hidden="true"></div>
-                <span class="map-loading__label">Loading map…</span>
-              </div>
-              <div class="map-glass stage-map-tools is-collapsed" id="stage-map-tools">
-                <button
-                  type="button"
-                  class="map-tools-toggle"
-                  id="stage-map-tools-toggle"
-                  aria-expanded="false"
-                  aria-controls="stage-map-tools-body"
-                  aria-label="Map view and slope legend"
-                >
-                  <span class="map-tools-toggle__mode" id="stage-map-tools-mode">2D</span>
-                  <span class="map-tools-toggle__chevron" aria-hidden="true">▾</span>
-                </button>
-                <div class="map-tools-body" id="stage-map-tools-body" hidden>
-                  <div class="segmented" role="group" aria-label="Terrain mode">
-                    <button type="button" id="terrain-2d" aria-pressed="true">2D</button>
-                    <button type="button" id="terrain-3d" aria-pressed="false">3D Terrain</button>
-                  </div>
-                  <div class="slope-legend" aria-label="Slope colour legend">
-                    <span><i style="background:#1b4332"></i>gentle</span>
-                    <span><i style="background:#f4a261"></i>moderate</span>
-                    <span><i style="background:#9b2226"></i>steep</span>
-                  </div>
+                <span class="map-tools-toggle__mode" id="stage-map-tools-mode">2D</span>
+                <span class="map-tools-toggle__chevron" aria-hidden="true">▾</span>
+              </button>
+              <div class="map-tools-body" id="stage-map-tools-body" hidden>
+                <div class="segmented" role="group" aria-label="Terrain mode">
+                  <button type="button" id="terrain-2d" aria-pressed="true">2D</button>
+                  <button type="button" id="terrain-3d" aria-pressed="false">3D Terrain</button>
+                </div>
+                <div class="slope-legend" aria-label="Slope colour legend">
+                  <span><i style="background:#1b4332"></i>gentle</span>
+                  <span><i style="background:#f4a261"></i>moderate</span>
+                  <span><i style="background:#9b2226"></i>steep</span>
                 </div>
               </div>
             </div>
-            <section class="panel elev-panel" style="margin-top: 0.85rem" aria-labelledby="elev-heading">
-              <h2 id="elev-heading">Elevation profile</h2>
-              <div class="elev-live" id="stage-elev-live" aria-live="polite"></div>
-              <div class="chart-wrap">
-                <canvas id="stage-elev-chart" aria-label="Elevation profile chart"></canvas>
-              </div>
-            </section>
-            <div class="stage-actions" id="stage-actions"></div>
           </div>
-
-          <div>
-            <section class="panel" id="notes-section" aria-labelledby="notes-heading">
-              <h2 id="notes-heading">Notes &amp; travel</h2>
-              <div id="stage-notes"></div>
-            </section>
-          </div>
+          <section class="panel elev-panel" aria-labelledby="elev-heading">
+            <h2 id="elev-heading">Elevation profile</h2>
+            <div class="elev-live" id="stage-elev-live" aria-live="polite"></div>
+            <div class="chart-wrap">
+              <canvas id="stage-elev-chart" aria-label="Elevation profile chart"></canvas>
+            </div>
+          </section>
         </div>
+        <div class="stage-actions" id="stage-actions"></div>
+
+        <section class="panel stage-notes-panel" id="notes-section" aria-labelledby="notes-heading">
+          <h2 id="notes-heading">Notes &amp; travel</h2>
+          <div id="stage-notes"></div>
+        </section>
 
         <section class="stay-section" aria-labelledby="stay-heading">
           <div class="stay-section__head">
