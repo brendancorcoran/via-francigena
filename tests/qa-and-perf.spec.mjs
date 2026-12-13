@@ -2857,6 +2857,11 @@ async function runSuite() {
               .locator("#stage-list .stage-region-header[aria-expanded='true']")
               .count();
             check(`${label} region groups expanded by default`, expandedHeaders === 8, String(expandedHeaders));
+            check(
+              `${label} Expand/Collapse all toolbar`,
+              (await page.locator("#expand-all-regions").count()) === 1 &&
+                (await page.locator("#collapse-all-regions").count()) === 1,
+            );
 
             // CSS side-effect helper may share an "accommodations-*.js" name; only the
             // lazy data module / JSON count as an early accommodations load.
@@ -2929,6 +2934,39 @@ async function runSuite() {
             serious.length === 0,
             serious.map((v) => v.id).join(", "),
           );
+
+          // Region pill + Expand/Collapse all interactions (after axe so deferred map
+          // boot veil cannot flake color-contrast on .map-loading__label).
+          if (pageDef.id === "route") {
+            await page.locator('#region-pills button[data-region="switzerland"]').click();
+            await page.waitForTimeout(120);
+            check(
+              `${label} region pill keeps 8 headers`,
+              (await page.locator("#stage-list .stage-region-group").count()) === 8,
+            );
+            check(
+              `${label} region pill expands only selected`,
+              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
+            );
+            await page.locator("#collapse-all-regions").click();
+            await page.waitForTimeout(80);
+            check(
+              `${label} Collapse all`,
+              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+            );
+            await page.locator("#expand-all-regions").click();
+            await page.waitForTimeout(80);
+            check(
+              `${label} Expand all`,
+              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+            );
+            await page.locator("#region-pills button.region-pills__all").click();
+            await page.waitForTimeout(100);
+            check(
+              `${label} All expands all regions`,
+              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+            );
+          }
 
           const cls = Number(result.metrics.cls || 0);
           // Planner: MapLibre canvas mount can intermittently score ~0.44 in headless CI

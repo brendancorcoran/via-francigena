@@ -1193,6 +1193,36 @@ async function runExhaustiveInteractions(browser) {
         (await page.locator(`#stage-region-stages-${firstRegion} .stage-list__card`).count()) > 0,
     );
 
+    check(
+      "Expand/Collapse all toolbar present",
+      (await page.locator("#expand-all-regions").count()) === 1 &&
+        (await page.locator("#collapse-all-regions").count()) === 1,
+    );
+    check(
+      "Expand all disabled when all expanded",
+      (await page.locator("#expand-all-regions").isDisabled()) === true,
+    );
+    check(
+      "Collapse all enabled when all expanded",
+      (await page.locator("#collapse-all-regions").isDisabled()) === false,
+    );
+    await page.click("#collapse-all-regions");
+    await page.waitForTimeout(80);
+    check(
+      "Collapse all collapses every region",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+    );
+    check(
+      "Expand all enabled after collapse",
+      (await page.locator("#expand-all-regions").isDisabled()) === false,
+    );
+    await page.click("#expand-all-regions");
+    await page.waitForTimeout(80);
+    check(
+      "Expand all expands every region",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    );
+
     await page.click('#region-pills button[data-region="tuscany"]');
     await page.waitForTimeout(150);
     check("Region pill sets ?region=tuscany", /region=tuscany/i.test(page.url()));
@@ -1204,8 +1234,45 @@ async function runExhaustiveInteractions(browser) {
       "All pill inactive when region selected",
       (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "false",
     );
+    const groupsAfterPill = await page.locator("#stage-list .stage-region-group").count();
+    check("Region pill keeps all 8 headers", groupsAfterPill === 8, String(groupsAfterPill));
+    check(
+      "Selected region expanded",
+      (await page.locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header').getAttribute("aria-expanded")) === "true",
+    );
+    check(
+      "Other regions collapsed when pill selected",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
+    );
     const tuscanyCards = await page.locator("#stage-list .stage-list__card").count();
     check("Tuscany filter shows stages", tuscanyCards > 0 && tuscanyCards < 40, String(tuscanyCards));
+
+    const tuscanyHeader = page.locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header');
+    await tuscanyHeader.click();
+    await page.waitForTimeout(80);
+    check(
+      "Selected region header can collapse",
+      (await tuscanyHeader.getAttribute("aria-expanded")) === "false",
+    );
+    await tuscanyHeader.click();
+    await page.waitForTimeout(80);
+    check(
+      "Selected region header can expand",
+      (await tuscanyHeader.getAttribute("aria-expanded")) === "true",
+    );
+
+    await page.click("#expand-all-regions");
+    await page.waitForTimeout(80);
+    check(
+      "Expand all works with region pill selected",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    );
+    await page.click("#collapse-all-regions");
+    await page.waitForTimeout(80);
+    check(
+      "Collapse all works with region pill selected",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+    );
 
     await page.click("#region-pills button.region-pills__all");
     await page.waitForTimeout(150);
@@ -1214,12 +1281,30 @@ async function runExhaustiveInteractions(browser) {
       "All pill pressed after clear",
       (await page.locator("#region-pills button.region-pills__all").getAttribute("aria-pressed")) === "true",
     );
+    check(
+      "All pill expands all regions",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    );
 
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(100);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#region-pills button[data-region="tuscany"]')?.getAttribute("aria-pressed") ===
+        "true",
+      { timeout: SELECTOR_MS },
+    );
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(150);
+    await page.waitForFunction(
+      () =>
+        !/region=/i.test(location.href) &&
+        document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 8,
+      { timeout: SELECTOR_MS },
+    );
     check("Re-click clears region (All)", !/region=/i.test(page.url()));
+    check(
+      "Re-click All expands all regions",
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    );
   }
 
   // Filters ▾
@@ -1933,6 +2018,50 @@ async function runMobileInteractions(browser) {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(80);
   check("Mobile Escape closes nav", !(await page.evaluate(() => document.body.classList.contains("nav-open"))));
+
+  // Region pill keeps all headers + Expand/Collapse all on mobile
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+  await page.locator("#collapse-all-regions").scrollIntoViewIfNeeded();
+  await page.locator("#collapse-all-regions").tap();
+  await page.waitForTimeout(80);
+  check(
+    "Mobile Collapse all",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+  );
+  await page.locator("#expand-all-regions").tap();
+  await page.waitForTimeout(80);
+  check(
+    "Mobile Expand all",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+  );
+  await page.locator('#region-pills button[data-region="switzerland"]').tap();
+  await page.waitForTimeout(150);
+  check(
+    "Mobile CH pill keeps 8 headers",
+    (await page.locator("#stage-list .stage-region-group").count()) === 8,
+  );
+  check(
+    "Mobile CH pill expands only Switzerland",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1 &&
+      (await page
+        .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+        .getAttribute("aria-expanded")) === "true",
+  );
+  await page.locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header').tap();
+  await page.waitForTimeout(80);
+  check(
+    "Mobile selected region header collapses",
+    (await page
+      .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+      .getAttribute("aria-expanded")) === "false",
+  );
+  await page.locator("#region-pills button.region-pills__all").tap();
+  await page.waitForTimeout(120);
+  check(
+    "Mobile All expands all regions",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+  );
 
   await page.goto(`${BASE}/stage.html?id=19`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });

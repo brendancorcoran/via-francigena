@@ -58,8 +58,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  background: color-mix(in srgb, var(--color-primary-dark, #0a1e2e) 52%, var(--color-surface, #f4efe4));
-  color: var(--color-primary, #062038);
+  background: color-mix(in srgb, var(--color-primary-dark, #0a1e2e) 72%, var(--color-surface, #f4efe4));
+  color: var(--paper, #fffaf2);
   pointer-events: none;
   transition: opacity 0.28s ease, visibility 0.28s ease;
 }
@@ -76,8 +76,8 @@
 .map-loading__spinner {
   width: 2.25rem;
   height: 2.25rem;
-  border: 3px solid color-mix(in srgb, var(--color-primary, #062038) 18%, transparent);
-  border-top-color: var(--color-primary, #0b3d5c);
+  border: 3px solid color-mix(in srgb, var(--paper, #fffaf2) 28%, transparent);
+  border-top-color: var(--color-accent, #c9a227);
   border-radius: 50%;
   animation: vf-map-spin 0.7s linear infinite;
 }
@@ -85,6 +85,7 @@
 .map-loading__label {
   font: 700 0.85rem/1.3 var(--font-body, Nunito, system-ui, sans-serif);
   letter-spacing: 0.02em;
+  color: var(--paper, #fffaf2);
 }
 
 @keyframes vf-map-spin {
@@ -582,6 +583,49 @@ button.map-corner-pill.route-stays-toggle {
 
 .filters-extra[hidden] {
   display: none !important;
+}
+
+.stage-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  min-width: 0;
+}
+
+.stage-list-toolbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--color-primary);
+  font: 650 0.68rem/1 var(--font-body);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.stage-list-toolbar__btn:hover:not(:disabled),
+.stage-list-toolbar__btn:focus-visible:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+}
+
+.stage-list-toolbar__btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.stage-list-toolbar__btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--paper) 80%, var(--color-surface-alt));
 }
 
 .stage-list {
