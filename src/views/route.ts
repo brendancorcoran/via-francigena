@@ -91,6 +91,8 @@ let activeId: string | null = null;
 let activeRegion: string | null = null;
 /** Region ids whose stage groups are collapsed in the All-stages list. */
 const collapsedRegions = new Set<string>();
+/** Canonical collapse set while search/type/difficulty filters are narrowing the list. */
+let collapseBeforeFilter: Set<string> | null = null;
 let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
@@ -181,13 +183,26 @@ function filtersNarrowStages(): boolean {
   );
 }
 
-/** Region-pill selection: expand the chosen region, collapse the other seven (or expand all for All). */
-function applyRegionCollapseState(regionId: string | null): void {
+function collapseEveryRegion(): void {
   collapsedRegions.clear();
-  if (!regionId) return;
-  for (const region of REGIONS) {
-    if (region.id !== regionId) collapsedRegions.add(region.id);
+  for (const region of REGIONS) collapsedRegions.add(region.id);
+}
+
+function syncCollapseSnapshot(): void {
+  if (collapseBeforeFilter) collapseBeforeFilter = new Set(collapsedRegions);
+}
+
+/** Region-pill selection: expand the chosen region, collapse the other seven (All collapses all 8). */
+function applyRegionCollapseState(regionId: string | null): void {
+  if (!regionId) {
+    collapseEveryRegion();
+  } else {
+    collapsedRegions.clear();
+    for (const region of REGIONS) {
+      if (region.id !== regionId) collapsedRegions.add(region.id);
+    }
   }
+  syncCollapseSnapshot();
 }
 
 function visibleRegionIds(visible: Stage[]): Set<string> {
@@ -203,7 +218,12 @@ function setAllVisibleRegionsExpanded(expanded: boolean): void {
   } else {
     for (const id of ids) collapsedRegions.add(id);
   }
+  syncCollapseSnapshot();
   renderList();
+}
+
+function anyRegionExpanded(): boolean {
+  return REGIONS.some((region) => !collapsedRegions.has(region.id));
 }
 
 /** On search / type / difficulty changes, expand every region that still has matches. */
@@ -293,9 +313,17 @@ function restoreOverviewGeometries(): void {
   mapApp.setRouteOverviewData(map, overviewFc);
 }
 
+function paintRegionEmphasis(): void {
+  if (!map || !mapApp) return;
+  mapApp.setRegionEmphasis(map, activeRegion);
+}
+
 /** Instant in-memory region focus — no network, no map teardown. */
-function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; animate?: boolean } = {}): void {
-  const { updateUrl = true, animate = true } = opts;
+function applyRegion(
+  regionId: string | null,
+  opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
+): void {
+  const { updateUrl = true, animate = true, collapseOthers = true } = opts;
   activeRegion = regionId;
   activeId = null;
   elevDock.hidden = true;
@@ -304,8 +332,10 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
   scrubMarker?.remove();
   scrubMarker = null;
 
-  // Pill selection drives group expand/collapse; search/filters may re-expand matches in renderList.
-  applyRegionCollapseState(regionId);
+  // Pill / All selection drives group expand/collapse; heading-to-All can leave other groups open.
+  if (collapseOthers) applyRegionCollapseState(regionId);
+  else if (!regionId) syncCollapseSnapshot();
+  if (filtersNarrowStages()) expandRegionsMatchingFilters();
 
   if (updateUrl) syncRegionUrl(regionId);
   renderRouteBreadcrumb();
@@ -346,6 +376,7 @@ function applyRegion(regionId: string | null, opts: { updateUrl?: boolean; anima
     mapApp.highlightStageLine(map, null);
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
   }
+  paintRegionEmphasis();
 }
 
 function renderRegionPills(): void {
@@ -503,9 +534,19 @@ function renderList(): void {
       <span class="stage-region-header__chevron" aria-hidden="true">${expanded ? "▾" : "▸"}</span>
       <span class="stage-region-header__name">${escapeHtml(region.groupLabel)}</span>
       <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(regionStages))}</span>`;
+    if (activeRegion === region.id) group.classList.add("is-selected");
     header.addEventListener("click", () => {
-      if (collapsedRegions.has(region.id)) collapsedRegions.delete(region.id);
-      else collapsedRegions.add(region.id);
+      if (collapsedRegions.has(region.id)) {
+        applyRegion(region.id, { updateUrl: true, animate: true });
+        return;
+      }
+      collapsedRegions.add(region.id);
+      const noneLeft = !anyRegionExpanded();
+      if (activeRegion === region.id || noneLeft) {
+        applyRegion(null, { updateUrl: true, animate: true, collapseOthers: noneLeft });
+        return;
+      }
+      syncCollapseSnapshot();
       renderList();
     });
 
@@ -832,6 +873,7 @@ async function focusStayDeepLink(
     const stage = stages.find((s) => String(s.id) === stageId);
     if (stage) {
       activeId = stageId;
+      ensureRegionExpanded(regionForStage(stage).id);
       progressive?.setForceDetail(true);
       mapApp.highlightStageLine(map, activeId);
       renderList();
@@ -862,11 +904,14 @@ async function focusStayDeepLink(
 
 async function reapplyLayers(): Promise<void> {
   if (!map || !mapApp) return;
-  const fc = await mapApp.addRouteLayers(
-    map,
-    dataUrl("data/geojson/stages-overview.geojson"),
-    alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
-  );
+  const [fc] = await Promise.all([
+    mapApp.addRouteLayers(
+      map,
+      dataUrl("data/geojson/stages-overview.geojson"),
+      alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
+    ),
+    mapApp.addRegionLayers(map, dataUrl("data/geojson/regions.geojson"), activeRegion),
+  ]);
   overviewFc = fc;
   for (const f of fc.features) {
     const id = String(f.properties?.id ?? "");
@@ -915,6 +960,7 @@ async function reapplyLayers(): Promise<void> {
   } else if (!alpineMode) {
     mapApp.highlightStageLine(map, null);
   }
+  paintRegionEmphasis();
   if (staysVisible) await renderStayMarkers();
 }
 
@@ -1157,7 +1203,8 @@ function resetRouteState(): void {
   stayOcclusion = null;
   activeId = null;
   activeRegion = null;
-  collapsedRegions.clear();
+  collapseEveryRegion();
+  collapseBeforeFilter = null;
   elevChart = null;
   scrubMarker = null;
   stageFeatures = new Map();
@@ -1193,6 +1240,8 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
     applyRegionCollapseState(region);
+  } else {
+    collapseEveryRegion();
   }
 
   const stayFocusEarly = params.get("stay");
@@ -1208,20 +1257,33 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
   stages = await getStages();
   if (viewAbort.signal.aborted) return;
+  const focusId = params.get("id");
+  if (focusId) {
+    const focused = stages.find((s) => String(s.id) === focusId);
+    if (focused) collapsedRegions.delete(regionForStage(focused).id);
+  }
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
 
+  const onFilterChange = (): void => {
+    const narrowing = filtersNarrowStages();
+    if (narrowing) {
+      if (!collapseBeforeFilter) collapseBeforeFilter = new Set(collapsedRegions);
+      expandRegionsMatchingFilters();
+    } else if (collapseBeforeFilter) {
+      collapsedRegions.clear();
+      for (const id of collapseBeforeFilter) collapsedRegions.add(id);
+      collapseBeforeFilter = null;
+    }
+    renderList();
+  };
   for (const el of [qInput, typeSelect, diffSelect]) {
-    el.addEventListener("input", () => {
-      expandRegionsMatchingFilters();
-      renderList();
-    });
-    el.addEventListener("change", () => {
-      expandRegionsMatchingFilters();
-      renderList();
-    });
+    el.addEventListener("input", onFilterChange);
+    el.addEventListener("change", onFilterChange);
   }
+  // type=search fires `search` when cleared (native × / Esc); do not rely on input alone.
+  qInput.addEventListener("search", onFilterChange);
 
   document.querySelector<HTMLButtonElement>("#expand-all-regions")?.addEventListener("click", () => {
     setAllVisibleRegionsExpanded(true);

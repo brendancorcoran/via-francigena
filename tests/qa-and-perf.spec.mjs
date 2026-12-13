@@ -23,6 +23,16 @@ const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
 const SETTLE_MS = Number(process.env.VF_QA_SETTLE_MS || (CI ? 350 : 900));
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 15000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 12000);
+const ROUTE_READY = "#stage-list[data-ready='1']";
+
+async function waitRouteReady(page) {
+  await page.waitForSelector(ROUTE_READY, { timeout: SELECTOR_MS });
+}
+
+async function expandRouteRegion(page, id = "switzerland") {
+  await page.locator(`#region-pills button[data-region="${id}"]`).click();
+  await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+}
 
 const fail = [];
 const pass = [];
@@ -337,6 +347,19 @@ function assertSitewidePerfStaticBudgets() {
       statSync(overview).size <= 150 * 1024,
       `${Math.round(statSync(overview).size / 1024)}KB`,
     );
+  }
+  const regionsGeo = join(root, "dist/data/geojson/regions.geojson");
+  if (existsSync(regionsGeo)) {
+    const n = statSync(regionsGeo).size;
+    check(
+      "regions.geojson ≤ 60KB",
+      n <= 60 * 1024,
+      `${Math.round(n / 1024)}KB`,
+    );
+    const fc = JSON.parse(readFileSync(regionsGeo, "utf8"));
+    check("regions.geojson has 8 features", fc.features?.length === 8, String(fc.features?.length));
+  } else {
+    check("regions.geojson present in dist", false);
   }
   assertOverviewDetailedAlignmentGuards();
   const stagesPath = join(root, "dist/data/stages.json");
@@ -1624,9 +1647,11 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+        await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
+        await page.locator("#expand-all-regions").click();
+        await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
         const assertFooterClear = async (label) => {
@@ -1889,10 +1914,23 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+        await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
         await page.waitForTimeout(SETTLE_MS);
+
+        const headersVisible = await page.locator("#stage-list .stage-region-header").count();
+        check(
+          "v3.10 route 8 region headers on load",
+          headersVisible === 8,
+          `headers=${headersVisible}`,
+        );
+        check(
+          "v3.10 route regions collapsed on load",
+          (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+        );
+        await page.locator("#expand-all-regions").click();
+        await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 
         const visibleBefore = await page.evaluate(() => {
           const list = document.querySelector("#stage-list");
@@ -2339,11 +2377,12 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+        await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
+        await expandRouteRegion(page, "switzerland");
 
         await page.locator('#stage-list .stage-list__card[data-id="3"]').click({
           position: { x: 40, y: 14 },
@@ -2412,10 +2451,11 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+        await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
         await page.waitForTimeout(SETTLE_MS);
+        await expandRouteRegion(page, "switzerland");
 
         const layout = await page.evaluate(() => {
           const card = document.querySelector("#stage-list .stage-list__card");
@@ -2818,7 +2858,8 @@ async function runSuite() {
             const hasAllPill = await page.locator('#region-pills button.region-pills__all').count();
             check(`${label} All region pill`, hasAllPill === 1);
             const regionsLabel = await page.locator("#region-pills-label").innerText().catch(() => "");
-            check(`${label} REGIONS micro-label`, /regions/i.test(regionsLabel));
+            check(`${label} Regions heading`, /regions/i.test(regionsLabel));
+            check(`${label} no REGIONS eyebrow`, (await page.locator(".region-pills-label").count()) === 0);
 
             const listVisible = await page.locator("#stage-list").evaluate((el) => {
               const r = el.getBoundingClientRect();
@@ -2856,7 +2897,7 @@ async function runSuite() {
             const expandedHeaders = await page
               .locator("#stage-list .stage-region-header[aria-expanded='true']")
               .count();
-            check(`${label} region groups expanded by default`, expandedHeaders === 8, String(expandedHeaders));
+            check(`${label} region groups collapsed by default`, expandedHeaders === 0, String(expandedHeaders));
             check(
               `${label} Expand/Collapse all toolbar`,
               (await page.locator("#expand-all-regions").count()) === 1 &&
@@ -2938,6 +2979,30 @@ async function runSuite() {
           // Region pill + Expand/Collapse all interactions (after axe so deferred map
           // boot veil cannot flake color-contrast on .map-loading__label).
           if (pageDef.id === "route") {
+            const toolbarClip = await page.evaluate(() => {
+              const vw = window.innerWidth;
+              return ["filters-toggle", "expand-all-regions", "collapse-all-regions"].map((id) => {
+                const r = document.getElementById(id)?.getBoundingClientRect();
+                return {
+                  id,
+                  clipped: !r || r.width < 8 || r.right > vw + 1 || r.left < -1,
+                  right: r ? Math.round(r.right) : null,
+                  vw,
+                };
+              });
+            });
+            check(
+              `${label} Filters/Expand/Collapse stay in viewport`,
+              toolbarClip.every((c) => !c.clipped),
+              JSON.stringify(toolbarClip),
+            );
+            await page.locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header').click();
+            await page.waitForTimeout(80);
+            check(
+              `${label} heading click selects Piedmont pill`,
+              (await page.locator('#region-pills button[data-region="piedmont"]').getAttribute("aria-pressed")) ===
+                "true",
+            );
             await page.locator('#region-pills button[data-region="switzerland"]').click();
             await page.waitForTimeout(120);
             check(
@@ -2963,9 +3028,23 @@ async function runSuite() {
             await page.locator("#region-pills button.region-pills__all").click();
             await page.waitForTimeout(100);
             check(
-              `${label} All expands all regions`,
-              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+              `${label} All collapses all regions`,
+              (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
             );
+            await page.locator("#zoom-in").click().catch(() => null);
+            const hasRegionLayers = await page
+              .waitForFunction(
+                () => {
+                  const map = document.querySelector("#map")?.__vfMap;
+                  return Boolean(
+                    map?.getLayer?.("vf-regions-fill") && map?.getLayer?.("vf-regions-outline"),
+                  );
+                },
+                { timeout: SELECTOR_MS },
+              )
+              .then(() => true)
+              .catch(() => false);
+            check(`${label} map region polygon layers`, hasRegionLayers);
           }
 
           const cls = Number(result.metrics.cls || 0);
@@ -3010,7 +3089,7 @@ async function runSuite() {
       logStep("v3.14 sitewide 5s third-party stall resilience");
       const pages = [
         { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
-        { id: "route", path: "/route.html", ready: "#stage-list[data-ready='1'] .stage-list__card" },
+        { id: "route", path: "/route.html", ready: "#stage-list[data-ready='1']" },
         { id: "stage1", path: "/stage.html?id=1", ready: "#stage-content:not(.is-loading) h1, #stage-title" },
         { id: "stage19", path: "/stage.html?id=19", ready: "#stage-content:not(.is-loading) h1, #stage-title" },
         { id: "planner", path: "/planner.html", ready: "h1" },
@@ -3244,7 +3323,7 @@ async function runSuite() {
           JSON.stringify(spinnerEarly),
         );
 
-        await page.waitForSelector("#stage-list[data-ready='1'] .stage-list__card", {
+        await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
 
@@ -3523,7 +3602,7 @@ async function runSuite() {
         await hop(
           "home→route hamburger",
           () => openHamburger("route"),
-          () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+          () => waitRouteReady(page),
         );
         await page
           .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
@@ -3547,7 +3626,7 @@ async function runSuite() {
           () => page.click('#region-pills button[data-region="lazio"]'),
           async () => {
             await page.waitForTimeout(120);
-            await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            await waitRouteReady(page);
           },
         );
 
@@ -3558,12 +3637,13 @@ async function runSuite() {
             () => page.click('#region-pills button[data-region="switzerland"]'),
             async () => {
               await page.waitForTimeout(80);
-              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+              await waitRouteReady(page);
             },
           );
         }
 
         // On-map: different cards, then the SAME first card many times
+        await expandRouteRegion(page, "tuscany");
         const mapBtns = page.locator("#stage-list .stage-list__card [data-map-focus]");
         const mapN = Math.min(6, await mapBtns.count());
         check("v3.19 journey has ≥5 On-map targets", mapN >= 5, String(mapN));
@@ -3721,7 +3801,7 @@ async function runSuite() {
           await hop(
             `same route←planner link ×${i + 1}a`,
             () => openHamburger("route"),
-            () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+            () => waitRouteReady(page),
           );
           await page
             .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
@@ -3773,11 +3853,14 @@ async function runSuite() {
         // Same View stage link from route, repeatedly
         await hop(
           "route for view-stage hammer",
-          () =>
-            page.goto(`${BASE}/route.html`, {
+          async () => {
+            await page.goto(`${BASE}/route.html`, {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
-            }),
+            });
+            await waitRouteReady(page);
+            await expandRouteRegion(page, "switzerland");
+          },
           () => page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
             timeout: SELECTOR_MS,
           }),
@@ -3795,10 +3878,10 @@ async function runSuite() {
             await hop(
               `back to route for View stage ×${i + 2}`,
               () => openHamburger("route"),
-              () =>
-                page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
-                  timeout: SELECTOR_MS,
-                }),
+              async () => {
+                await waitRouteReady(page);
+                await expandRouteRegion(page, "switzerland");
+              },
             );
           }
         }
@@ -3939,7 +4022,7 @@ async function runSuite() {
           {
             id: "routeStay",
             path: "/route.html?stay=vf-007",
-            ready: "#stage-list[data-ready='1'] .stage-list__card",
+            ready: "#stage-list[data-ready='1']",
             title: null,
           },
         ];

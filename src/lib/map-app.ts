@@ -13,6 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
 import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
+import { REGIONS } from "./regions";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
 import { flushMapDestroys, trackMap } from "../runtime/map-registry";
@@ -323,6 +324,144 @@ export async function addRouteLayers(
   if (host instanceof HTMLElement) {
     delete host.dataset.overviewAligned;
     delete host.dataset.overviewAlignedPts;
+  }
+  return data;
+}
+
+export const REGION_FILL_LAYER = "vf-regions-fill";
+export const REGION_LINE_LAYER = "vf-regions-outline";
+export const REGION_SOURCE = "vf-regions";
+
+function regionColorExpression(): unknown[] {
+  const expr: unknown[] = ["match", ["get", "id"]];
+  for (const region of REGIONS) {
+    expr.push(region.id, region.accent);
+  }
+  expr.push(REGIONS[0]?.accent ?? "#97b4d3");
+  return expr;
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return Number((a + (b - a) * t).toFixed(3));
+}
+
+/** t=0 Switzerland (light) → t=1 Lazio (dark). */
+function regionRampMatch(
+  selectedId: string | null,
+  allStart: number,
+  allEnd: number,
+  selectedStart: number,
+  selectedEnd: number,
+  otherStart: number,
+  otherEnd: number,
+): unknown {
+  const last = Math.max(1, REGIONS.length - 1);
+  const expr: unknown[] = ["match", ["get", "id"]];
+  for (let i = 0; i < REGIONS.length; i += 1) {
+    const t = i / last;
+    const value = selectedId
+      ? REGIONS[i].id === selectedId
+        ? lerp(selectedStart, selectedEnd, t)
+        : lerp(otherStart, otherEnd, t)
+      : lerp(allStart, allEnd, t);
+    expr.push(REGIONS[i].id, value);
+  }
+  expr.push(selectedId ? lerp(otherStart, otherEnd, 0) : lerp(allStart, allEnd, 0));
+  return expr;
+}
+
+/** Light fills need more ink on the gray canvas; dark fills stay lighter so they aren't blobs. */
+function regionFillOpacity(selectedId: string | null): unknown {
+  return regionRampMatch(selectedId, 0.28, 0.12, 0.42, 0.28, 0.1, 0.05);
+}
+
+function regionLineOpacity(selectedId: string | null): unknown {
+  return regionRampMatch(selectedId, 0.58, 0.32, 0.88, 0.7, 0.28, 0.12);
+}
+
+function regionLineWidth(selectedId: string | null): unknown {
+  return regionRampMatch(selectedId, 1.4, 1.1, 1.95, 1.7, 0.95, 0.8);
+}
+
+/** Insert region fills under labels + the route so pins and the path stay sharp. */
+function regionLayerBeforeId(map: MapLibreMap): string | undefined {
+  const prefer = [
+    "esri-gray-ref",
+    "hillshade",
+    "vf-slope",
+    "vf-route-halo",
+    "vf-route-line",
+    "vf-stage-halo",
+  ];
+  for (const id of prefer) {
+    if (mapHasLayer(map, id)) return id;
+  }
+  return undefined;
+}
+
+export function setRegionEmphasis(map: MapLibreMap, selectedId: string | null): void {
+  if (!mapStyleAlive(map) || !mapHasLayer(map, REGION_FILL_LAYER)) return;
+  try {
+    map.setPaintProperty(REGION_FILL_LAYER, "fill-opacity", regionFillOpacity(selectedId));
+    if (mapHasLayer(map, REGION_LINE_LAYER)) {
+      map.setPaintProperty(REGION_LINE_LAYER, "line-opacity", regionLineOpacity(selectedId));
+      map.setPaintProperty(REGION_LINE_LAYER, "line-width", regionLineWidth(selectedId));
+    }
+  } catch {
+    /* style mid-switch or map removed */
+  }
+}
+
+export async function addRegionLayers(
+  map: MapLibreMap,
+  geojsonUrl = dataUrl("data/geojson/regions.geojson"),
+  selectedId: string | null = null,
+): Promise<GeoJSON.FeatureCollection | null> {
+  const data = await fetchJsonOrNull<GeoJSON.FeatureCollection>(geojsonUrl);
+  if (!data || !mapStyleAlive(map)) return data;
+  const fillColor = regionColorExpression();
+  const before = regionLayerBeforeId(map);
+  try {
+    if (map.getSource(REGION_SOURCE)) {
+      (map.getSource(REGION_SOURCE) as GeoJSONSource).setData(data);
+    } else {
+      map.addSource(REGION_SOURCE, { type: "geojson", data });
+    }
+    if (!map.getLayer(REGION_FILL_LAYER)) {
+      map.addLayer(
+        {
+          id: REGION_FILL_LAYER,
+          type: "fill",
+          source: REGION_SOURCE,
+          paint: {
+            "fill-color": fillColor as never,
+            "fill-opacity": regionFillOpacity(selectedId) as never,
+            "fill-antialias": true,
+          },
+        },
+        before,
+      );
+    }
+    if (!map.getLayer(REGION_LINE_LAYER)) {
+      map.addLayer(
+        {
+          id: REGION_LINE_LAYER,
+          type: "line",
+          source: REGION_SOURCE,
+          layout: { "line-join": "round", "line-cap": "round" },
+          paint: {
+            "line-color": fillColor as never,
+            "line-opacity": regionLineOpacity(selectedId) as never,
+            "line-width": regionLineWidth(selectedId) as never,
+          },
+        },
+        before,
+      );
+    } else {
+      setRegionEmphasis(map, selectedId);
+    }
+  } catch {
+    /* map torn down mid-apply */
   }
   return data;
 }
@@ -700,24 +839,34 @@ export function setRouteOverviewData(
   replaceId: string | null = null,
   detailed: GeoJSON.Feature | null = null,
 ): void {
-  const src = map.getSource("vf-route") as GeoJSONSource | undefined;
+  if (!mapStyleAlive(map)) return;
+  let src: GeoJSONSource | undefined;
+  try {
+    src = map.getSource("vf-route") as GeoJSONSource | undefined;
+  } catch {
+    return;
+  }
   if (!src) return;
-  const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
-  src.setData(aligned);
-  const host =
-    map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
-    map.getContainer();
-  if (host instanceof HTMLElement) {
-    if (replaceId && detailed?.geometry?.type === "LineString") {
-      host.dataset.overviewAligned = replaceId;
-      const feat = aligned.features.find((f) => String(f.properties?.id ?? "") === replaceId);
-      const n =
-        feat?.geometry?.type === "LineString" ? feat.geometry.coordinates.length : 0;
-      host.dataset.overviewAlignedPts = String(n);
-    } else {
-      delete host.dataset.overviewAligned;
-      delete host.dataset.overviewAlignedPts;
+  try {
+    const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
+    src.setData(aligned);
+    const host =
+      map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
+      map.getContainer();
+    if (host instanceof HTMLElement) {
+      if (replaceId && detailed?.geometry?.type === "LineString") {
+        host.dataset.overviewAligned = replaceId;
+        const feat = aligned.features.find((f) => String(f.properties?.id ?? "") === replaceId);
+        const n =
+          feat?.geometry?.type === "LineString" ? feat.geometry.coordinates.length : 0;
+        host.dataset.overviewAlignedPts = String(n);
+      } else {
+        delete host.dataset.overviewAligned;
+        delete host.dataset.overviewAlignedPts;
+      }
     }
+  } catch {
+    /* style torn down mid-apply */
   }
 }
 

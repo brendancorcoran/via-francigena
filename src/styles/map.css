@@ -389,14 +389,6 @@ button.map-corner-pill.route-stays-toggle {
   padding: 0.05rem 0 0.1rem;
 }
 
-.region-pills-label {
-  margin: 0;
-  font: 700 0.6rem/1.2 var(--font-body);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
 .region-pills {
   display: flex;
   flex-wrap: wrap;
@@ -429,12 +421,13 @@ button.map-corner-pill.route-stays-toggle {
 
 .region-pills__dot {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--region-accent);
   flex: 0 0 auto;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 35%, transparent);
+  /* Mix with navy so the lightest (CH) swatches still read on parchment. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 42%, #062038);
 }
 
 .region-pills button[aria-pressed="true"] {
@@ -502,8 +495,11 @@ button.map-corner-pill.route-stays-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.5rem;
   margin-bottom: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sheet-handle {
@@ -518,11 +514,14 @@ button.map-corner-pill.route-stays-toggle {
   margin: 0;
   font-size: 1rem;
   line-height: 1.2;
+  min-width: 0;
 }
 
 .filters-toggle {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
+  margin-left: auto;
   gap: 0.28rem;
   min-height: 32px;
   padding: 0 0.55rem;
@@ -589,9 +588,11 @@ button.map-corner-pill.route-stays-toggle {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.35rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.35rem;
   margin-top: 0.35rem;
   min-width: 0;
+  max-width: 100%;
 }
 
 .stage-list-toolbar__btn {
@@ -668,12 +669,18 @@ button.map-corner-pill.route-stays-toggle {
   box-shadow: 0 1px 0 color-mix(in srgb, var(--cream-deep) 70%, transparent);
 }
 
+.stage-region-group.is-selected .stage-region-header {
+  border-color: color-mix(in srgb, var(--region-accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--region-accent) 12%, var(--color-surface-alt));
+}
+
 .stage-region-header__accent {
   width: 3px;
   align-self: stretch;
   min-height: 0.95rem;
   border-radius: 1px;
   background: var(--region-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 40%, #062038);
 }
 
 .stage-region-header__chevron {
@@ -1333,7 +1340,7 @@ body.map-expanded-lock {
 
 @media (min-width: 960px) {
   .map-layout {
-    grid-template-columns: minmax(0, 1fr) min(26rem, 34vw);
+    grid-template-columns: minmax(0, 1fr) minmax(17.5rem, min(26rem, 36vw));
     /* Desktop only: dock map + RHS inside the remaining viewport. */
     height: clamp(420px, calc(100dvh - 16.25rem), 760px);
     max-height: calc(100dvh - 16.25rem);
