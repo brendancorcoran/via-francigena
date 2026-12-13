@@ -178,8 +178,25 @@ export function createStayOcclusionController(
       return;
     }
 
+    // Style / container may already be gone during SPA unmount.
+    try {
+      if (!map.getStyle?.() || !map.getContainer?.()?.isConnected) {
+        clearAllBadges();
+        return;
+      }
+    } catch {
+      clearAllBadges();
+      return;
+    }
+
     const next = new Map<string, StayPinTarget[]>();
-    const canvas = map.getCanvas();
+    let canvas: HTMLCanvasElement | null = null;
+    try {
+      canvas = map.getCanvas();
+    } catch {
+      clearAllBadges();
+      return;
+    }
     const viewW = canvas?.clientWidth || 0;
     const viewH = canvas?.clientHeight || 0;
     // Pad so pins near the edge still get badges as they enter the frame.

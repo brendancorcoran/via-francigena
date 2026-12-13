@@ -1282,6 +1282,25 @@ function unmountRoute(): void {
   stayPopup = null;
   stagePopup = null;
 
+  // Detach map event listeners BEFORE destroyAllMaps — otherwise zoom/move
+  // handlers (occlusion + ProgressiveMarkers) can race the style teardown and
+  // surface "Cannot read properties of undefined (reading 'getSource')".
+  try {
+    prog?.setOnSync(null);
+  } catch {
+    /* ignore */
+  }
+  try {
+    occlusion?.destroy();
+  } catch {
+    /* ignore */
+  }
+  try {
+    prog?.destroy();
+  } catch {
+    /* ignore */
+  }
+
   const deferredCleanup = () => {
     try {
       chart?.destroy();
@@ -1306,16 +1325,6 @@ function unmountRoute(): void {
       } catch {
         /* ignore */
       }
-    }
-    try {
-      occlusion?.destroy();
-    } catch {
-      /* ignore */
-    }
-    try {
-      prog?.destroy();
-    } catch {
-      /* ignore */
     }
   };
   requestAnimationFrame(() => {
