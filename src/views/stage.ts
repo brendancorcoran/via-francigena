@@ -40,7 +40,9 @@ import {
   stageBookingDates,
   stageDestinationCoords,
   stayHasCoords,
+  staySortPrice,
   stayStars,
+  STAY_SORT_MODE_VALUES,
   telHref,
   townBookingBrowseUrl,
   waHref,
@@ -336,6 +338,7 @@ function stayCardHtml(
   }
   if (notes) meta.push(`<div>${escapeHtml(notes)}</div>`);
   const destM = distanceToDestinationM(stay, destCoords);
+  const sortPrice = staySortPrice(stay.cost_note);
   const destBadge =
     destM == null
       ? ""
@@ -345,7 +348,7 @@ function stayCardHtml(
     ? `<span class="stay-stars" aria-label="${stars}-star">${escapeHtml(formatStarLabel(stars))}</span>`
     : "";
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-geo="${stayHasCoords(stay) ? "1" : "0"}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-geo="${stayHasCoords(stay) ? "1" : "0"}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" data-sort-price="${sortPrice == null ? "" : String(sortPrice)}">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
         ${starsBadge}
@@ -528,7 +531,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     select.value = sortMode;
     select.addEventListener("change", () => {
       const next = select.value as StaySortMode;
-      if (!["recommended", "destination", "trail", "category", "name"].includes(next)) return;
+      if (!STAY_SORT_MODE_VALUES.includes(next)) return;
       sortMode = next;
       renderStayList();
     });
@@ -709,8 +712,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
     function clearConnector(): void {
       if (!map) return;
-      if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
-      if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+      try {
+        if (map.getLayer("vf-stay-connector")) map.removeLayer("vf-stay-connector");
+        if (map.getSource("vf-stay-connector")) map.removeSource("vf-stay-connector");
+      } catch {
+        /* map torn down */
+      }
       document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
     }
 

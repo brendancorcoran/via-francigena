@@ -550,25 +550,31 @@ export function addStageFeature(
   const fc: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [feature] };
   const line = colors.line ?? ROUTE_COLOR;
   const halo = colors.halo ?? ROUTE_HALO;
+  // Stage geojson can resolve after navigation destroyed the map.
+  if (!mapStyleAlive(map)) return;
 
-  if (map.getSource("vf-stage")) {
-    (map.getSource("vf-stage") as GeoJSONSource).setData(fc);
-  } else {
-    map.addSource("vf-stage", { type: "geojson", data: fc });
-    map.addLayer({
-      id: "vf-stage-halo",
-      type: "line",
-      source: "vf-stage",
-      paint: { "line-color": halo, "line-width": 8, "line-opacity": 0.55 },
-      layout: { "line-join": "round", "line-cap": "round" },
-    });
-    map.addLayer({
-      id: "vf-stage-line",
-      type: "line",
-      source: "vf-stage",
-      paint: { "line-color": line, "line-width": 4 },
-      layout: { "line-join": "round", "line-cap": "round" },
-    });
+  try {
+    if (map.getSource("vf-stage")) {
+      (map.getSource("vf-stage") as GeoJSONSource).setData(fc);
+    } else {
+      map.addSource("vf-stage", { type: "geojson", data: fc });
+      map.addLayer({
+        id: "vf-stage-halo",
+        type: "line",
+        source: "vf-stage",
+        paint: { "line-color": halo, "line-width": 8, "line-opacity": 0.55 },
+        layout: { "line-join": "round", "line-cap": "round" },
+      });
+      map.addLayer({
+        id: "vf-stage-line",
+        type: "line",
+        source: "vf-stage",
+        paint: { "line-color": line, "line-width": 4 },
+        layout: { "line-join": "round", "line-cap": "round" },
+      });
+    }
+  } catch {
+    /* style torn down mid-apply */
   }
 }
 

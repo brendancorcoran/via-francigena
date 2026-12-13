@@ -1613,7 +1613,16 @@ async function runExhaustiveInteractions(browser) {
     await page.locator('#stay-filters button[data-filter="all"], #stay-filters button').first().click();
   }
   await page.selectOption("#stay-sort", "name");
+  await page.waitForFunction(
+    () => document.querySelector("#stay-sort")?.value === "name",
+    undefined,
+    { timeout: SELECTOR_MS },
+  );
   check("Stay sort change", (await page.locator("#stay-sort").inputValue()) === "name");
+  check(
+    "pilgrim_price sort option present",
+    (await page.locator('#stay-sort option[value="pilgrim_price"]').count()) === 1,
+  );
 
   // Stay cards: only Show on map focuses the map; body click / text select do not.
   const firstStay = page.locator(".stay-card").first();
@@ -1741,9 +1750,88 @@ async function runExhaustiveInteractions(browser) {
   await page.locator(".wayfind__prev, a.wayfind__prev").first().click();
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
 
+  // Pilgrim first, then cheapest nearby (Stage 1 has pilgrim + nearby priced + >2 km stays)
+  await page.goto(`${BASE}/stage.html?id=1`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+  check(
+    "Stage 1 default sort is still recommended",
+    (await page.locator("#stay-sort").inputValue()) === "recommended",
+  );
+  await page.selectOption("#stay-sort", "pilgrim_price");
+  await page.waitForFunction(
+    () => {
+      if (document.querySelector("#stay-sort")?.value !== "pilgrim_price") return false;
+      const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+      if (cards.length < 4) return false;
+      const isPilgrim = (c) => {
+        const cat = c.getAttribute("data-category");
+        return cat === "pilgrim_hostel" || cat === "religious";
+      };
+      const isNearby = (c) => {
+        const dest = Number(c.getAttribute("data-dest-m") || "NaN");
+        return Number.isFinite(dest) && dest <= 2000;
+      };
+      const firstNon = cards.findIndex((c) => !isPilgrim(c));
+      if (firstNon < 1) return false;
+      const nearby = cards.slice(firstNon).filter((c) => !isPilgrim(c) && isNearby(c));
+      if (nearby.length < 2) return false;
+      const prices = nearby
+        .map((c) => Number(c.getAttribute("data-sort-price") || "NaN"))
+        .filter((n) => Number.isFinite(n));
+      return prices.length >= 2 && prices.every((p, i) => i === 0 || prices[i - 1] <= p);
+    },
+    undefined,
+    { timeout: SELECTOR_MS },
+  );
+  const priceOrder = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+    const isPilgrim = (c) => {
+      const cat = c.getAttribute("data-category");
+      return cat === "pilgrim_hostel" || cat === "religious";
+    };
+    const destM = (c) => Number(c.getAttribute("data-dest-m") || "NaN");
+    const firstNon = cards.findIndex((c) => !isPilgrim(c));
+    const ids = cards.map((c) => c.getAttribute("data-stay") || "");
+    const far = cards.filter((c) => !isPilgrim(c) && !(Number.isFinite(destM(c)) && destM(c) <= 2000));
+    const farDestOk = far.every((c, i, arr) => {
+      if (i === 0) return true;
+      const prev = destM(arr[i - 1]);
+      const cur = destM(c);
+      if (!Number.isFinite(prev) || !Number.isFinite(cur)) return true;
+      return prev <= cur + 0.5;
+    });
+    return {
+      ids,
+      firstIsPilgrim: firstNon > 0 && isPilgrim(cards[0]),
+      farCount: far.length,
+      farDestOk,
+      sort: document.querySelector("#stay-sort")?.value,
+      hasSortParam: new URL(location.href).searchParams.has("sort"),
+    };
+  });
+  check(
+    "Stage 1 pilgrim_price puts pilgrim stays first",
+    priceOrder.firstIsPilgrim,
+    priceOrder.ids.join(","),
+  );
+  check(
+    "Stage 1 pilgrim_price remaining beyond 2 km by distance",
+    priceOrder.farCount > 0 && priceOrder.farDestOk,
+    JSON.stringify(priceOrder),
+  );
+  check("Stage 1 pilgrim_price stays out of the URL", !priceOrder.hasSortParam, page.url());
+
   // Rest day stage map expand still works
   await page.goto(`${BASE}/stage.html?id=A`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS }).catch(() => null);
+  if (await page.locator("#stay-sort").count()) {
+    check(
+      "Rest-day page has pilgrim_price sort option",
+      (await page.locator('#stay-sort option[value="pilgrim_price"]').count()) === 1,
+    );
+  }
   await page.locator("#stage-map-wrap").click({ position: { x: 20, y: 20 } }).catch(() => null);
   await waitMapReady(page, "#stage-map");
 
