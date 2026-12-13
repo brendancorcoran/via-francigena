@@ -2,6 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- v3.19: NEVER register a Service Worker. Purge any leftover Workbox/cleanup SW
+         before modules run — returning Android Chrome users otherwise keep a stale
+         NetworkFirst controller (intermittent ~10s HTML/JSON stalls). -->
+    <script>
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) { reg.unregister(); });
+        });
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          });
+        }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Stage details | Via Francigena 2027</title>
     <meta
@@ -11,8 +27,6 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
     <!-- stage-images-bundle.json is optional caption enrichment only — do NOT preload. -->
@@ -39,18 +53,6 @@
         } catch (e) {}
       })();
     </script>
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Nunito:wght@400;700&display=swap"
-      />
-    </noscript>
     <style>
       .stage-map { position: relative; min-height: 16rem; }
       .map-loading {

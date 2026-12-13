@@ -4,6 +4,7 @@ import {
   LngLatBounds,
   Popup,
   setWorkerUrl,
+  setMaxParallelImageRequests,
   type GeoJSONSource,
   type LngLatBoundsLike,
   type StyleSpecification,
@@ -14,10 +15,14 @@ import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
+import { trackMap } from "../runtime/map-registry";
+import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 
 export { Marker, Popup, LngLatBounds, MapLibreMap };
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.url).href);
+// Default is 16 — dual Esri layers + glyphs saturate mobile Chrome. Cap hard.
+setMaxParallelImageRequests(6);
 
 export type BasemapId = "editorial" | "topo" | "alpine";
 
@@ -84,7 +89,10 @@ export function createMap(
     attributionControl: { compact: true },
     cooperativeGestures: true,
     maxPitch: 70,
+    // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
+    cancelPendingTileRequestsWhileZooming: true,
   });
+  trackMap(map);
   forceCollapsedAttribution(map);
   return map;
 }
@@ -229,8 +237,7 @@ export async function addRouteLayers(
   geojsonUrl = dataUrl("data/geojson/stages-overview.geojson"),
   colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.FeatureCollection> {
-  const res = await fetch(geojsonUrl);
-  const data = (await res.json()) as GeoJSON.FeatureCollection;
+  const data = await fetchJson<GeoJSON.FeatureCollection>(geojsonUrl);
   const line = colors.line ?? ROUTE_COLOR;
   const halo = colors.halo ?? ROUTE_HALO;
 
@@ -354,9 +361,8 @@ export async function addSingleStageTrack(
   colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.Feature | null> {
   const url = dataUrl(`data/geojson/stage-${stageId}.geojson`);
-  const res = await fetch(url);
-  if (!res.ok) return null;
-  const feature = (await res.json()) as GeoJSON.Feature;
+  const feature = await fetchJsonOrNull<GeoJSON.Feature>(url);
+  if (!feature) return null;
   addStageFeature(map, feature, colors);
   return feature;
 }

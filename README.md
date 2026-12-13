@@ -10,8 +10,8 @@ No backend. Deploys to GitHub Pages.
 - MapLibre route explorer with editorial + OpenTopoMap basemaps
 - Per-stage GeoJSON tracks, elevation profiles, and GPX downloads
 - Home letter, stage sheets (print-friendly), and joining info (email + WhatsApp)
-- PWA / offline caching of the app shell and route data
 - WCAG 2.1 AA-oriented UI (skip link, landmarks, ≥44px targets, AA contrast bronze)
+- Content-shell runtime: no Service Worker, self-hosted fonts, timed data fetches, MapLibre destroyed on navigate
 
 ## Develop
 

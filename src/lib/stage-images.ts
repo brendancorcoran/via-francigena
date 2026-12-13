@@ -1,4 +1,5 @@
 import { dataUrl } from "./paths";
+import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 
 export interface StageImage {
   stage_number: number;
@@ -27,9 +28,7 @@ let cache: StageImagesBundle | null = null;
 
 export async function getStageImages(): Promise<StageImagesBundle> {
   if (cache) return cache;
-  const res = await fetch(dataUrl("data/stage-images-bundle.json"));
-  if (!res.ok) throw new Error("Could not load stage-images-bundle.json");
-  cache = (await res.json()) as StageImagesBundle;
+  cache = await fetchJson<StageImagesBundle>(dataUrl("data/stage-images-bundle.json"));
   return cache;
 }
 
@@ -51,9 +50,7 @@ export function heroImages(bundle: StageImagesBundle): StageImage[] {
 
 /** Optional curated home-strip list (subset of stages). */
 export async function getHeroStrip(): Promise<StageImage[]> {
-  const res = await fetch(dataUrl("data/hero-strip-v2.json"));
-  if (!res.ok) return [];
-  const data = (await res.json()) as StageImage[];
+  const data = await fetchJsonOrNull<StageImage[]>(dataUrl("data/hero-strip-v2.json"));
   return Array.isArray(data) ? data : [];
 }
 

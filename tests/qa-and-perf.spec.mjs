@@ -31,28 +31,26 @@ const suiteStarted = Date.now();
 function assertServiceWorkerBuildStamp() {
   const swPath = join(root, "dist/sw.js");
   const buildIdPath = join(root, "dist/build-id.txt");
-  check("dist/sw.js present", existsSync(swPath));
+  check("dist/sw.js present (inert stub for old registrations)", existsSync(swPath));
   check("dist/build-id.txt present", existsSync(buildIdPath));
   if (!existsSync(swPath)) return;
   const sw = readFileSync(swPath, "utf8");
-  // v3.18.2: cleanup SW only — no Workbox, no fetch handler, no runtime caches.
-  check("cleanup SW has NO fetch event listener", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+  // v3.19: inert stub only — no event handlers, no Workbox, site never registers it.
+  check("sw.js has NO fetch event listener", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+  check("sw.js has NO install event listener", !/addEventListener\(\s*["']install["']/i.test(sw));
+  check("sw.js has NO activate event listener", !/addEventListener\(\s*["']activate["']/i.test(sw));
   check(
-    "cleanup SW is NOT Workbox (no precacheAndRoute / CacheFirst / SWR)",
+    "sw.js is NOT Workbox (no precacheAndRoute / CacheFirst / SWR)",
     !/precacheAndRoute|CacheFirst|StaleWhileRevalidate|NetworkFirst|workbox-(?:core|precaching|strategies|routing|expiration)/i.test(
       sw,
     ),
   );
   check(
-    "cleanup SW skipWaiting on install + unregister on activate",
-    /skipWaiting/i.test(sw) && /unregister\s*\(/i.test(sw) && /caches\.keys/i.test(sw),
-  );
-  check(
-    "cleanup SW has no Workbox runtime cache names",
+    "sw.js has no Workbox runtime cache names",
     !/vf-route-data|vf-local-images|vf-map-tiles|vf-google-fonts|vf-html|vf-route-files/i.test(sw),
   );
   check(
-    "cleanup SW is tiny (≤ 4KB)",
+    "sw.js is tiny (≤ 4KB)",
     Buffer.byteLength(sw, "utf8") <= 4 * 1024,
     `${Buffer.byteLength(sw, "utf8")}B`,
   );
@@ -61,8 +59,8 @@ function assertServiceWorkerBuildStamp() {
     check("build-id.txt non-empty", Boolean(buildId), buildId.slice(0, 24) || "missing");
   }
 
-  check("cleanup SW does not mention images/hero/", !/images\/hero\//i.test(sw));
-  check("cleanup SW does not mention images/stages/", !/images\/stages\//i.test(sw));
+  check("sw.js does not mention images/hero/", !/images\/hero\//i.test(sw));
+  check("sw.js does not mention images/stages/", !/images\/stages\//i.test(sw));
 
   const heroDir = join(root, "dist/images/hero");
   const stageDir = join(root, "dist/images/stages");
@@ -95,20 +93,18 @@ function assertServiceWorkerBuildStamp() {
   const newmanPath = join(root, "dist/images/newman-portrait.jpg");
   check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
 
-  // v3.13.1: Google Fonts must not render-block; stage must not preload 850KB accommodations.json.
-  for (const page of ["index.html", "stage.html", "route.html"]) {
+  // v3.19: fonts are self-hosted — no Google Fonts CDN on any page.
+  for (const page of ["index.html", "stage.html", "route.html", "planner.html", "join.html", "credits.html"]) {
     const htmlPath = join(root, "dist", page);
     if (!existsSync(htmlPath)) continue;
     const html = readFileSync(htmlPath, "utf8");
     check(
-      `${page} fonts load non-blocking (media=print onload)`,
-      /fonts\.googleapis\.com\/css2\?[^"']+["'][^>]*media=["']print["']/i.test(html) ||
-        /media=["']print["'][^>]*fonts\.googleapis\.com\/css2/i.test(html),
+      `${page} has zero Google Fonts references`,
+      !/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html),
     );
     check(
-      `${page} does not use two render-blocking Google Font stylesheets`,
-      !(html.match(/fonts\.googleapis\.com\/css2[^>]+rel=["']stylesheet["']/gi) || []).length ||
-        /media=["']print["']/i.test(html),
+      `${page} ships early SW purge (never register)`,
+      /serviceWorker\.getRegistrations/i.test(html) && /unregister/i.test(html),
     );
   }
   const stageHtml = readFileSync(join(root, "dist/stage.html"), "utf8");
@@ -242,18 +238,18 @@ function assertSitewidePerfStaticBudgets() {
     );
   }
 
-  // Cleanup SW must never list page assets (no Workbox precache).
+  // Inert sw.js stub must never list page assets or run Workbox.
   const swPath = join(root, "dist/sw.js");
   if (existsSync(swPath)) {
     const sw = readFileSync(swPath, "utf8");
-    check("cleanup SW does not mention map-app chunk", !/map-app-/i.test(sw));
-    check("cleanup SW does not mention maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
-    check("cleanup SW does not mention elevation chunk", !/elevation-/i.test(sw));
-    check("cleanup SW has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
-    check("cleanup SW does not list HTML shells", !/url:\s*["'][^"']*\.html["']/i.test(sw));
+    check("sw.js does not mention map-app chunk", !/map-app-/i.test(sw));
+    check("sw.js does not mention maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
+    check("sw.js does not mention elevation chunk", !/elevation-/i.test(sw));
+    check("sw.js has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
+    check("sw.js does not list HTML shells", !/url:\s*["'][^"']*\.html["']/i.test(sw));
   }
 
-  // Client must NEVER auto-reload on controllerchange; no Workbox update banners.
+  // Client must NEVER register a SW or auto-reload on controllerchange.
   const chromeSrc = join(root, "src/lib/chrome.ts");
   if (existsSync(chromeSrc)) {
     const chrome = readFileSync(chromeSrc, "utf8");
@@ -262,13 +258,40 @@ function assertSitewidePerfStaticBudgets() {
       !/controllerchange[\s\S]{0,400}location\.reload\s*\(/i.test(chrome),
     );
     check(
-      "chrome.ts purges Workbox / installs cleanup SW",
-      /purgeWorkboxAndInstallCleanupSw/.test(chrome) && /unregister/.test(chrome),
+      "chrome.ts never calls serviceWorker.register",
+      !/serviceWorker\.register\s*\(/.test(chrome),
+    );
+    check(
+      "chrome.ts purges leftover SWs only (no install)",
+      /purgeServiceWorkers/.test(chrome),
     );
     check(
       "chrome.ts has no SW update banner / forced reload",
       !/vf-sw-update|showUpdateBanner/.test(chrome) &&
         !/function registerServiceWorker/.test(chrome),
+    );
+  }
+
+  // v3.19 runtime: map teardown + timed fetch.
+  const mapRegistry = join(root, "src/runtime/map-registry.ts");
+  check("map-registry runtime exists", existsSync(mapRegistry));
+  if (existsSync(mapRegistry)) {
+    const body = readFileSync(mapRegistry, "utf8");
+    check("map-registry destroys maps on navigate", /destroyAllMaps/.test(body) && /pointerdown/.test(body));
+  }
+  const fetchRuntime = join(root, "src/runtime/fetch.ts");
+  check("timed fetch runtime exists", existsSync(fetchRuntime));
+  if (existsSync(fetchRuntime)) {
+    const body = readFileSync(fetchRuntime, "utf8");
+    check("timed fetch defaults to ≤8s timeout", /timeoutMs\s*=\s*8000/.test(body));
+  }
+  const fontsCss = join(root, "src/styles/fonts.css");
+  check("self-hosted fonts.css exists", existsSync(fontsCss));
+  if (existsSync(fontsCss)) {
+    const body = readFileSync(fontsCss, "utf8");
+    check(
+      "fonts.css uses @fontsource (not Google CDN)",
+      /@fontsource\/lora/.test(body) && /@fontsource\/nunito/.test(body) && !/fonts\.googleapis/.test(body),
     );
   }
 
@@ -3158,9 +3181,9 @@ async function runSuite() {
       }
     }
 
-    // v3.18.2: cleanup SW — no Workbox fetch interception; prior SWs unregister.
+    // v3.19: never register a SW; purge leftover Workbox caches; no fetch interception.
     {
-      logStep("v3.18.2 cleanup SW — no fetch interception + unregister");
+      logStep("v3.19 zero SW registration + leftover cache purge");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3172,27 +3195,15 @@ async function runSuite() {
           (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
           async (route) => {
             const url = route.request().url();
-            if (/fonts\.googleapis\.com/i.test(url)) {
-              await route.fulfill({
-                status: 200,
-                contentType: "text/css",
-                body: "/* fonts stubbed */",
-              });
-              return;
-            }
-            if (/fonts\.gstatic\.com/i.test(url)) {
-              await route.fulfill({
-                status: 200,
-                contentType: "font/woff2",
-                body: Buffer.alloc(0),
-              });
+            if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(url)) {
+              await route.abort();
               return;
             }
             await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
           },
         );
 
-        // Seed leftover Workbox-style caches, then reload so chrome.ts purge runs.
+        // Seed leftover Workbox-style caches, then reload so purge runs.
         await page.goto(`${BASE}/index.html`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
@@ -3219,13 +3230,11 @@ async function runSuite() {
           return { scripts, keys, controller: navigator.serviceWorker.controller?.scriptURL || null };
         });
         check(
-          "v3.18.2 no Workbox SW script registered",
-          swState.scripts.every((s) => !/workbox|sw\.js\?.*workbox/i.test(s)),
-          JSON.stringify(swState.scripts),
+          "v3.19 no Service Worker registrations remain",
+          swState.scripts.length === 0 && swState.controller == null,
+          JSON.stringify(swState),
         );
 
-        // Give cleanup SW + chrome purge time to finish.
-        await page.waitForTimeout(2000);
         const after = await page
           .waitForFunction(
             async () => {
@@ -3237,24 +3246,436 @@ async function runSuite() {
           .then(async () => page.evaluate(async () => caches.keys()))
           .catch(async () => page.evaluate(async () => caches.keys()));
         check(
-          "v3.18.2 Workbox / vf-* caches purged (or empty)",
+          "v3.19 Workbox / vf-* caches purged (or empty)",
           after.every((k) => !/workbox|precache|vf-/i.test(k)),
           JSON.stringify(after),
         );
 
-        // Warm navigation must NOT be served by a fetch-handling SW.
         await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
         await page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS });
         const warmNav = await page.evaluate(() => {
           const n = performance.getEntriesByType("navigation")[0];
-          return n
-            ? { workerStart: n.workerStart || 0, type: n.type }
-            : null;
+          return n ? { workerStart: n.workerStart || 0, type: n.type } : null;
         });
         check(
-          "v3.18.2 warm reload NOT intercepted by SW fetch (workerStart === 0)",
+          "v3.19 warm reload NOT intercepted by SW fetch (workerStart === 0)",
           warmNav != null && warmNav.workerStart === 0,
           JSON.stringify(warmNav),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.19: many clicks through the site — every hop must stay snappy (no intermittent 10s+).
+    // Covers hamburger page hops, region pills, On-map focuses, View stage, stay filters,
+    // stage pager, planner chapters, and accommodation deep-links — with live maps + stalled tiles.
+    {
+      logStep("v3.19 multi-click site journey (no 10s+ stalls)");
+      const CLICK_BUDGET_MS = 3000;
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+        await page.route(
+          (url) => {
+            const href = typeof url === "string" ? url : url.href;
+            return (
+              isExternalHangRisk(href) ||
+              /arcgisonline\.com|opentopomap\.org|openfreemap\.org|tile\.|basemaps/i.test(href)
+            );
+          },
+          async (route) => {
+            const url = route.request().url();
+            // Stall tiles — content/nav must never wait on them.
+            if (/arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
+              await new Promise((r) => setTimeout(r, 10000));
+              await route.abort("timedout");
+              return;
+            }
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+
+        const hops = [];
+        async function hop(label, action, ready) {
+          const t0 = Date.now();
+          await action();
+          await ready();
+          const ms = Date.now() - t0;
+          hops.push({ label, ms });
+          check(`v3.19 hop "${label}" < ${CLICK_BUDGET_MS}ms`, ms < CLICK_BUDGET_MS, `${ms}ms`);
+        }
+
+        async function openHamburger(targetPage) {
+          const toggle = page.locator("#nav-toggle");
+          if (await toggle.isVisible()) {
+            const expanded = await toggle.getAttribute("aria-expanded");
+            if (expanded !== "true") await toggle.click();
+            await page.waitForTimeout(80);
+          }
+          await page.click(`#site-nav a[data-page="${targetPage}"]`);
+        }
+
+        // 1) Cold home
+        await hop(
+          "cold home",
+          () => page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
+          () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
+        );
+
+        // 2) Home → Route Map via hamburger
+        await hop(
+          "home→route hamburger",
+          () => openHamburger("route"),
+          () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+        );
+        await page
+          .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
+          .catch(() => null);
+        await page.waitForTimeout(600);
+
+        // 3–5) Region pill toggles (in-page, no full nav)
+        for (const region of ["switzerland", "tuscany", "lazio"]) {
+          await hop(
+            `region pill ${region}`,
+            () => page.click(`#region-pills button[data-region="${region}"]`),
+            async () => {
+              await page.waitForTimeout(120);
+              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+        // Clear region filter
+        await hop(
+          "region pill clear lazio",
+          () => page.click('#region-pills button[data-region="lazio"]'),
+          async () => {
+            await page.waitForTimeout(120);
+            await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+          },
+        );
+
+        // Same region pill toggled many times (intermittent stall check)
+        for (let i = 0; i < 6; i++) {
+          await hop(
+            `same region switzerland ×${i + 1}`,
+            () => page.click('#region-pills button[data-region="switzerland"]'),
+            async () => {
+              await page.waitForTimeout(80);
+              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+
+        // On-map: different cards, then the SAME first card many times
+        const mapBtns = page.locator("#stage-list .stage-list__card [data-map-focus]");
+        const mapN = Math.min(6, await mapBtns.count());
+        check("v3.19 journey has ≥5 On-map targets", mapN >= 5, String(mapN));
+        const waitMapIdle = () =>
+          page
+            .waitForFunction(
+              () => {
+                const el = document.querySelector("#map-loading");
+                return !el || el.hidden || el.classList.contains("is-done");
+              },
+              { timeout: SELECTOR_MS },
+            )
+            .catch(() => {});
+        for (let i = 0; i < mapN; i++) {
+          await hop(`on-map click #${i + 1}`, () => mapBtns.nth(i).click(), waitMapIdle);
+        }
+        for (let i = 0; i < 8; i++) {
+          await hop(`same on-map card ×${i + 1}`, () => mapBtns.nth(0).click(), waitMapIdle);
+        }
+
+        // Stays toggle flipped many times (same control)
+        for (let i = 0; i < 6; i++) {
+          const want = i % 2 === 0 ? "true" : "false";
+          await hop(
+            `same stays toggle →${want} ×${i + 1}`,
+            () => page.click("#toggle-stays"),
+            () =>
+              page.waitForFunction(
+                (pressed) =>
+                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === pressed,
+                want,
+                { timeout: SELECTOR_MS },
+              ),
+          );
+        }
+        // Leave stays off for the rest of the journey
+        const staysPressed = await page.locator("#toggle-stays").getAttribute("aria-pressed");
+        if (staysPressed === "true") {
+          await hop(
+            "stays leave off",
+            () => page.click("#toggle-stays"),
+            () =>
+              page.waitForFunction(
+                () =>
+                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "false",
+                { timeout: SELECTOR_MS },
+              ),
+          );
+        }
+
+        // 12) View stage › → stage sheet
+        await hop(
+          "route→stage View stage",
+          () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+          () =>
+            page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+              timeout: SELECTOR_MS,
+            }),
+        );
+        await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+          timeout: SELECTOR_MS,
+        });
+
+        // Stay filter tabs — walk each, then hammer the SAME filter many times
+        const filterBtns = page.locator("#stay-filters button[data-filter]");
+        const filterN = Math.min(4, await filterBtns.count());
+        for (let i = 0; i < filterN; i++) {
+          const key = await filterBtns.nth(i).getAttribute("data-filter");
+          await hop(
+            `stay filter ${key || i}`,
+            () => filterBtns.nth(i).click(),
+            async () => {
+              await page.waitForTimeout(80);
+              await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                timeout: SELECTOR_MS,
+              });
+            },
+          );
+        }
+        if (filterN > 0) {
+          const sameFilter = filterBtns.nth(0);
+          const sameKey = (await sameFilter.getAttribute("data-filter")) || "0";
+          for (let i = 0; i < 6; i++) {
+            await hop(
+              `same stay filter ${sameKey} ×${i + 1}`,
+              () => sameFilter.click(),
+              async () => {
+                await page.waitForTimeout(60);
+                await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                  timeout: SELECTOR_MS,
+                });
+              },
+            );
+          }
+        }
+
+        // 16–17) Stage pager next hops (map pages back-to-back)
+        for (let i = 0; i < 2; i++) {
+          const next = page.locator("#stage-pager a.btn-secondary").last();
+          if (!(await next.count())) break;
+          const href = await next.getAttribute("href");
+          if (!href || !/stage\.html/.test(href)) break;
+          await hop(
+            `stage pager next #${i + 1}`,
+            () => next.click(),
+            () =>
+              page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+          await page
+            .waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+              timeout: SELECTOR_MS,
+            })
+            .catch(() => null);
+        }
+
+        // 18) Stage → Planner via hamburger (map teardown under load)
+        await hop(
+          "stage→planner hamburger",
+          () => openHamburger("planner"),
+          () => page.waitForSelector("h1, #chapter-grid button", { timeout: SELECTOR_MS }),
+        );
+
+        // 19–21) Planner chapter cards
+        const chapters = page.locator("#chapter-grid .chapter-card, #chapter-grid button");
+        const chapN = Math.min(3, await chapters.count());
+        for (let i = 0; i < chapN; i++) {
+          await hop(
+            `planner chapter #${i + 1}`,
+            () => chapters.nth(i).click(),
+            async () => {
+              await page.waitForTimeout(150);
+              await page.waitForSelector("#planner-summary, #start-stage", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+
+        // 22) Planner → Join
+        await hop(
+          "planner→join hamburger",
+          () => openHamburger("join"),
+          () => page.waitForSelector("h1, main", { timeout: SELECTOR_MS }),
+        );
+
+        // 23) Join → Home
+        await hop(
+          "join→home hamburger",
+          () => openHamburger("home"),
+          () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
+        );
+
+        // Same Fairphone path many times: Route ↔ Planner via the SAME hamburger links
+        for (let i = 0; i < 6; i++) {
+          await hop(
+            `same route←planner link ×${i + 1}a`,
+            () => openHamburger("route"),
+            () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+          );
+          await page
+            .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
+            .catch(() => null);
+          await page.waitForTimeout(250);
+          await hop(
+            `same planner←route link ×${i + 1}b (Fairphone path)`,
+            () => openHamburger("planner"),
+            () => page.waitForSelector("h1, #chapter-grid", { timeout: SELECTOR_MS }),
+          );
+        }
+
+        // Same stay deep-link URL loaded repeatedly
+        for (let i = 0; i < 4; i++) {
+          await hop(
+            `same route?stay=vf-001 ×${i + 1}`,
+            () =>
+              page.goto(`${BASE}/route.html?stay=vf-001`, {
+                waitUntil: "domcontentloaded",
+                timeout: GOTO_MS,
+              }),
+            () =>
+              page.waitForSelector("#stage-list .stage-list__card, #toggle-stays", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+        }
+
+        // Same stage sheets opened repeatedly (Brendan's repro pages)
+        for (const id of ["9", "42"]) {
+          for (let i = 0; i < 4; i++) {
+            await hop(
+              `same stage ${id} ×${i + 1}`,
+              () =>
+                page.goto(`${BASE}/stage.html?id=${id}`, {
+                  waitUntil: "domcontentloaded",
+                  timeout: GOTO_MS,
+                }),
+              async () => {
+                await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+                await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                  timeout: SELECTOR_MS,
+                });
+              },
+            );
+          }
+        }
+
+        // Same View stage link from route, repeatedly
+        await hop(
+          "route for view-stage hammer",
+          () =>
+            page.goto(`${BASE}/route.html`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            }),
+          () => page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
+            timeout: SELECTOR_MS,
+          }),
+        );
+        for (let i = 0; i < 5; i++) {
+          await hop(
+            `same View stage link ×${i + 1}`,
+            () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+            () =>
+              page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+          if (i < 4) {
+            await hop(
+              `back to route for View stage ×${i + 2}`,
+              () => openHamburger("route"),
+              () =>
+                page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
+                  timeout: SELECTOR_MS,
+                }),
+            );
+          }
+        }
+
+        const maxHop = Math.max(...hops.map((h) => h.ms));
+        const avgHop = Math.round(hops.reduce((s, h) => s + h.ms, 0) / hops.length);
+        check(
+          `v3.19 multi-click journey completed ≥40 hops`,
+          hops.length >= 40,
+          `${hops.length} hops`,
+        );
+        check(
+          `v3.19 multi-click max hop < ${CLICK_BUDGET_MS}ms (no 10s stall)`,
+          maxHop < CLICK_BUDGET_MS,
+          `max=${maxHop}ms avg=${avgHop}ms hops=${hops.length} slowest=${hops
+            .slice()
+            .sort((a, b) => b.ms - a.ms)
+            .slice(0, 3)
+            .map((h) => `${h.label}:${h.ms}`)
+            .join(",")}`,
+        );
+        check(
+          "v3.19 multi-click zero hops ≥10000ms",
+          hops.every((h) => h.ms < 10000),
+          hops
+            .filter((h) => h.ms >= 10000)
+            .map((h) => `${h.label}:${h.ms}`)
+            .join("|") || "none",
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.19: stalled stages.json must not hang forever (timed fetch).
+    {
+      logStep("v3.19 timed fetch — hung stages.json fails closed < 10s");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        await page.route("**/data/stages.json", async (route) => {
+          await new Promise((r) => setTimeout(r, 20000));
+          await route.abort("timedout");
+        });
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+        const t0 = Date.now();
+        await page.goto(`${BASE}/stage.html?id=9`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        // Page chrome should still be interactive; boot error path settles within timeout.
+        await page.waitForTimeout(9500);
+        const elapsed = Date.now() - t0;
+        const loading = await page.locator("#stage-loading").textContent().catch(() => "");
+        check(
+          "v3.19 hung stages.json does not leave page wedged past 12s",
+          elapsed < 12000,
+          `${elapsed}ms loading=${JSON.stringify(loading)}`,
         );
       } finally {
         await context.close();

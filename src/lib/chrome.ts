@@ -1,3 +1,7 @@
+import { armPageLifetime } from "../runtime/lifetime";
+import { armMapNavigationTeardown } from "../runtime/map-registry";
+import { purgeServiceWorkers } from "../runtime/sw-purge";
+
 export type PageId = "home" | "route" | "planner" | "stage" | "join" | "credits";
 
 function brandAsset(file: string): string {
@@ -5,6 +9,11 @@ function brandAsset(file: string): string {
 }
 
 export function initChrome(current: PageId): void {
+  // Content-shell bootstrap: page AbortSignal + map destroy-on-navigate + SW purge.
+  armPageLifetime();
+  armMapNavigationTeardown();
+  purgeServiceWorkers();
+
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   const regionsBtn = document.querySelector<HTMLButtonElement>("#nav-regions-toggle");
@@ -80,53 +89,6 @@ export function initChrome(current: PageId): void {
       el.open = true;
     });
   }
-
-  purgeWorkboxAndInstallCleanupSw();
-}
-
-/**
- * Shed Workbox permanently: register the tiny cleanup `sw.js` (no fetch handler)
- * which deletes all Cache Storage entries and unregisters itself on activate.
- * Also unregister any leftover non-cleanup registrations and wipe Workbox caches.
- */
-function purgeWorkboxAndInstallCleanupSw(): void {
-  if (!("serviceWorker" in navigator)) return;
-
-  const cleanupUrl = new URL("./sw.js", location.href).href;
-
-  void (async () => {
-    try {
-      await navigator.serviceWorker.register(cleanupUrl, { updateViaCache: "none" });
-    } catch {
-      /* preview / file:// */
-    }
-
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(
-        regs.map(async (reg) => {
-          const script =
-            reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || "";
-          // Leave the cleanup SW to self-unregister on activate.
-          if (/\/sw\.js(\?|$)/i.test(script)) return;
-          await reg.unregister();
-        }),
-      );
-    } catch {
-      /* ignore */
-    }
-
-    try {
-      if (typeof caches !== "undefined" && caches.keys) {
-        const keys = await caches.keys();
-        await Promise.all(
-          keys.filter((k) => /workbox|precache|vf-/i.test(k)).map((k) => caches.delete(k)),
-        );
-      }
-    } catch {
-      /* ignore */
-    }
-  })();
 }
 
 export function headerHTML(): string {

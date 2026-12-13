@@ -1,28 +1,7 @@
-/* Via Francigena — one-shot Workbox cleanup Service Worker.
+/* Via Francigena v3.19+ — no Service Worker.
  *
- * Replaces any prior Workbox SW: activates immediately, deletes every Cache
- * Storage entry for this origin, then unregisters itself. There is intentionally
- * NO fetch handler — native HTTP caching (GitHub Pages / Fastly) serves assets.
+ * This file exists only so any old registration pointing at ./sw.js stops
+ * intercepting fetches. It intentionally has NO install/activate/fetch
+ * handlers. The site never calls navigator.serviceWorker.register().
+ * Pages purge leftover registrations via an early inline script + runtime.
  */
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
-  event.waitUntil(Promise.resolve());
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    (async () => {
-      try {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
-      } catch (_) {
-        /* ignore */
-      }
-      try {
-        await self.registration.unregister();
-      } catch (_) {
-        /* ignore */
-      }
-    })(),
-  );
-});
