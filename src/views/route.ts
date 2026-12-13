@@ -78,7 +78,11 @@ function fitMapLayoutToViewport(): void {
 
 let stages: Stage[] = [];
 let map: MapLibreMap | null = null;
-let progressive: { setForceDetail: (v: boolean) => void; destroy: () => void } | null = null;
+let progressive: {
+  setForceDetail: (v: boolean) => void;
+  elevateDetailMarkers: () => void;
+  destroy: () => void;
+} | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
 let elevChart: Chart | null = null;
@@ -553,6 +557,8 @@ async function renderStayMarkers(): Promise<void> {
     });
     stayMarkers.push(new MarkerCtor({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
   }
+  // Stay pins are added after stage pins; re-stack stages so numbers stay on top.
+  progressive?.elevateDetailMarkers();
 }
 
 async function ensureStaysLoaded(): Promise<void> {

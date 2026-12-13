@@ -504,6 +504,12 @@ export class ProgressiveMarkers {
     this.sync();
   }
 
+  /** Re-append detail stage pins so they stack above later-added stay markers. */
+  elevateDetailMarkers(): void {
+    if (this.desired() !== "detail") return;
+    this.stageMarkers.forEach((m) => m.addTo(this.map));
+  }
+
   private desired(): MarkerMode {
     if (this.forceDetail) return "detail";
     return this.map.getZoom() >= 8.5 ? "detail" : "overview";

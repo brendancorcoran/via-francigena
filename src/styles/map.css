@@ -965,8 +965,10 @@ body.map-expanded-lock {
 }
 
 .vf-marker {
-  width: 44px;
-  height: 44px;
+  /* Sit above stay pins so stage numbers stay readable/tappable in clusters. */
+  z-index: 3;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -977,15 +979,19 @@ body.map-expanded-lock {
 }
 
 .vf-marker__pin {
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   background: var(--color-primary);
-  border: 2px solid var(--color-accent);
-  box-shadow: 0 2px 8px rgba(8, 19, 29, 0.35);
+  border: 3px solid var(--color-accent);
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.95),
+    0 4px 14px rgba(8, 19, 29, 0.5);
   color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
   display: grid;
   place-items: center;
 }
@@ -995,7 +1001,7 @@ body.map-expanded-lock {
 }
 
 .vf-marker.is-active .vf-marker__pin {
-  transform: scale(1.15);
+  transform: scale(1.12);
   background: #0a3a5c;
 }
 

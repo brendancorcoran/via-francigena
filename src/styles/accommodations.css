@@ -488,18 +488,21 @@ a.stay-show-map.is-busy::after {
   cursor: help;
 }
 
+/* Default = pilgrim (P): white fill + gold accent so it won't read as a stage number. */
 .vf-stay-marker {
+  z-index: 1;
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  border: 2px solid var(--color-accent);
-  background: var(--color-primary);
+  border: 3px solid var(--color-accent);
+  background: #fff;
   box-shadow: 0 2px 8px rgba(8, 19, 29, 0.35);
   display: grid;
   place-items: center;
-  color: #fff;
-  font-size: 0.65rem;
-  font-weight: 700;
+  color: var(--color-accent-dark);
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
   cursor: pointer;
   padding: 0;
 }
@@ -507,10 +510,12 @@ a.stay-show-map.is-busy::after {
 .vf-stay-marker.is-bnb {
   background: #fff;
   color: var(--color-primary);
-  border-color: var(--color-primary);
+  border: 2px solid var(--color-primary);
+  font-weight: 700;
 }
 
 .vf-stay-marker.is-active {
+  z-index: 2;
   transform: scale(1.2);
   background: var(--color-accent);
   color: var(--color-primary);
