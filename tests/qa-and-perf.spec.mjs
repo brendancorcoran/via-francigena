@@ -3267,9 +3267,12 @@ async function runSuite() {
       }
     }
 
-    // v3.19: leaving Route Map destroys MapLibre before planner navigation commits.
+    // v3.19: many clicks through the site — every hop must stay snappy (no intermittent 10s+).
+    // Covers hamburger page hops, region pills, On-map focuses, View stage, stay filters,
+    // stage pager, planner chapters, and accommodation deep-links — with live maps + stalled tiles.
     {
-      logStep("v3.19 map.destroy on hamburger navigate route→planner");
+      logStep("v3.19 multi-click site journey (no 10s+ stalls)");
+      const CLICK_BUDGET_MS = 3000;
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3277,41 +3280,364 @@ async function runSuite() {
       });
       try {
         const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
         await page.route(
-          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          (url) => {
+            const href = typeof url === "string" ? url : url.href;
+            return (
+              isExternalHangRisk(href) ||
+              /arcgisonline\.com|opentopomap\.org|openfreemap\.org|tile\.|basemaps/i.test(href)
+            );
+          },
           async (route) => {
+            const url = route.request().url();
+            // Stall tiles — content/nav must never wait on them.
+            if (/arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
+              await new Promise((r) => setTimeout(r, 10000));
+              await route.abort("timedout");
+              return;
+            }
             await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
           },
         );
-        await page.goto(`${BASE}/route.html`, {
-          waitUntil: "domcontentloaded",
-          timeout: GOTO_MS,
-        });
-        await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
-        // Wait until a map canvas exists (map idle-inits).
+
+        const hops = [];
+        async function hop(label, action, ready) {
+          const t0 = Date.now();
+          await action();
+          await ready();
+          const ms = Date.now() - t0;
+          hops.push({ label, ms });
+          check(`v3.19 hop "${label}" < ${CLICK_BUDGET_MS}ms`, ms < CLICK_BUDGET_MS, `${ms}ms`);
+        }
+
+        async function openHamburger(targetPage) {
+          const toggle = page.locator("#nav-toggle");
+          if (await toggle.isVisible()) {
+            const expanded = await toggle.getAttribute("aria-expanded");
+            if (expanded !== "true") await toggle.click();
+            await page.waitForTimeout(80);
+          }
+          await page.click(`#site-nav a[data-page="${targetPage}"]`);
+        }
+
+        // 1) Cold home
+        await hop(
+          "cold home",
+          () => page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
+          () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
+        );
+
+        // 2) Home → Route Map via hamburger
+        await hop(
+          "home→route hamburger",
+          () => openHamburger("route"),
+          () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+        );
         await page
           .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
           .catch(() => null);
-        await page.waitForTimeout(800);
+        await page.waitForTimeout(600);
 
-        const before = await page.evaluate(
-          () => document.querySelectorAll(".maplibregl-canvas").length,
+        // 3–5) Region pill toggles (in-page, no full nav)
+        for (const region of ["switzerland", "tuscany", "lazio"]) {
+          await hop(
+            `region pill ${region}`,
+            () => page.click(`#region-pills button[data-region="${region}"]`),
+            async () => {
+              await page.waitForTimeout(120);
+              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+        // Clear region filter
+        await hop(
+          "region pill clear lazio",
+          () => page.click('#region-pills button[data-region="lazio"]'),
+          async () => {
+            await page.waitForTimeout(120);
+            await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+          },
         );
-        check("v3.19 route map canvas present before nav", before >= 1, String(before));
 
-        await page.click("#nav-toggle");
-        const t0 = Date.now();
-        await Promise.all([
-          page.waitForURL(/planner\.html/, { timeout: GOTO_MS }),
-          page.click('#site-nav a[data-page="planner"]'),
-        ]);
-        const navMs = Date.now() - t0;
+        // Same region pill toggled many times (intermittent stall check)
+        for (let i = 0; i < 6; i++) {
+          await hop(
+            `same region switzerland ×${i + 1}`,
+            () => page.click('#region-pills button[data-region="switzerland"]'),
+            async () => {
+              await page.waitForTimeout(80);
+              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+
+        // On-map: different cards, then the SAME first card many times
+        const mapBtns = page.locator("#stage-list .stage-list__card [data-map-focus]");
+        const mapN = Math.min(6, await mapBtns.count());
+        check("v3.19 journey has ≥5 On-map targets", mapN >= 5, String(mapN));
+        const waitMapIdle = () =>
+          page
+            .waitForFunction(
+              () => {
+                const el = document.querySelector("#map-loading");
+                return !el || el.hidden || el.classList.contains("is-done");
+              },
+              { timeout: SELECTOR_MS },
+            )
+            .catch(() => {});
+        for (let i = 0; i < mapN; i++) {
+          await hop(`on-map click #${i + 1}`, () => mapBtns.nth(i).click(), waitMapIdle);
+        }
+        for (let i = 0; i < 8; i++) {
+          await hop(`same on-map card ×${i + 1}`, () => mapBtns.nth(0).click(), waitMapIdle);
+        }
+
+        // Stays toggle flipped many times (same control)
+        for (let i = 0; i < 6; i++) {
+          const want = i % 2 === 0 ? "true" : "false";
+          await hop(
+            `same stays toggle →${want} ×${i + 1}`,
+            () => page.click("#toggle-stays"),
+            () =>
+              page.waitForFunction(
+                (pressed) =>
+                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === pressed,
+                want,
+                { timeout: SELECTOR_MS },
+              ),
+          );
+        }
+        // Leave stays off for the rest of the journey
+        const staysPressed = await page.locator("#toggle-stays").getAttribute("aria-pressed");
+        if (staysPressed === "true") {
+          await hop(
+            "stays leave off",
+            () => page.click("#toggle-stays"),
+            () =>
+              page.waitForFunction(
+                () =>
+                  document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "false",
+                { timeout: SELECTOR_MS },
+              ),
+          );
+        }
+
+        // 12) View stage › → stage sheet
+        await hop(
+          "route→stage View stage",
+          () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+          () =>
+            page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+              timeout: SELECTOR_MS,
+            }),
+        );
+        await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+          timeout: SELECTOR_MS,
+        });
+
+        // Stay filter tabs — walk each, then hammer the SAME filter many times
+        const filterBtns = page.locator("#stay-filters button[data-filter]");
+        const filterN = Math.min(4, await filterBtns.count());
+        for (let i = 0; i < filterN; i++) {
+          const key = await filterBtns.nth(i).getAttribute("data-filter");
+          await hop(
+            `stay filter ${key || i}`,
+            () => filterBtns.nth(i).click(),
+            async () => {
+              await page.waitForTimeout(80);
+              await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                timeout: SELECTOR_MS,
+              });
+            },
+          );
+        }
+        if (filterN > 0) {
+          const sameFilter = filterBtns.nth(0);
+          const sameKey = (await sameFilter.getAttribute("data-filter")) || "0";
+          for (let i = 0; i < 6; i++) {
+            await hop(
+              `same stay filter ${sameKey} ×${i + 1}`,
+              () => sameFilter.click(),
+              async () => {
+                await page.waitForTimeout(60);
+                await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                  timeout: SELECTOR_MS,
+                });
+              },
+            );
+          }
+        }
+
+        // 16–17) Stage pager next hops (map pages back-to-back)
+        for (let i = 0; i < 2; i++) {
+          const next = page.locator("#stage-pager a.btn-secondary").last();
+          if (!(await next.count())) break;
+          const href = await next.getAttribute("href");
+          if (!href || !/stage\.html/.test(href)) break;
+          await hop(
+            `stage pager next #${i + 1}`,
+            () => next.click(),
+            () =>
+              page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+          await page
+            .waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+              timeout: SELECTOR_MS,
+            })
+            .catch(() => null);
+        }
+
+        // 18) Stage → Planner via hamburger (map teardown under load)
+        await hop(
+          "stage→planner hamburger",
+          () => openHamburger("planner"),
+          () => page.waitForSelector("h1, #chapter-grid button", { timeout: SELECTOR_MS }),
+        );
+
+        // 19–21) Planner chapter cards
+        const chapters = page.locator("#chapter-grid .chapter-card, #chapter-grid button");
+        const chapN = Math.min(3, await chapters.count());
+        for (let i = 0; i < chapN; i++) {
+          await hop(
+            `planner chapter #${i + 1}`,
+            () => chapters.nth(i).click(),
+            async () => {
+              await page.waitForTimeout(150);
+              await page.waitForSelector("#planner-summary, #start-stage", { timeout: SELECTOR_MS });
+            },
+          );
+        }
+
+        // 22) Planner → Join
+        await hop(
+          "planner→join hamburger",
+          () => openHamburger("join"),
+          () => page.waitForSelector("h1, main", { timeout: SELECTOR_MS }),
+        );
+
+        // 23) Join → Home
+        await hop(
+          "join→home hamburger",
+          () => openHamburger("home"),
+          () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
+        );
+
+        // Same Fairphone path many times: Route ↔ Planner via the SAME hamburger links
+        for (let i = 0; i < 6; i++) {
+          await hop(
+            `same route←planner link ×${i + 1}a`,
+            () => openHamburger("route"),
+            () => page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS }),
+          );
+          await page
+            .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
+            .catch(() => null);
+          await page.waitForTimeout(250);
+          await hop(
+            `same planner←route link ×${i + 1}b (Fairphone path)`,
+            () => openHamburger("planner"),
+            () => page.waitForSelector("h1, #chapter-grid", { timeout: SELECTOR_MS }),
+          );
+        }
+
+        // Same stay deep-link URL loaded repeatedly
+        for (let i = 0; i < 4; i++) {
+          await hop(
+            `same route?stay=vf-001 ×${i + 1}`,
+            () =>
+              page.goto(`${BASE}/route.html?stay=vf-001`, {
+                waitUntil: "domcontentloaded",
+                timeout: GOTO_MS,
+              }),
+            () =>
+              page.waitForSelector("#stage-list .stage-list__card, #toggle-stays", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+        }
+
+        // Same stage sheets opened repeatedly (Brendan's repro pages)
+        for (const id of ["9", "42"]) {
+          for (let i = 0; i < 4; i++) {
+            await hop(
+              `same stage ${id} ×${i + 1}`,
+              () =>
+                page.goto(`${BASE}/stage.html?id=${id}`, {
+                  waitUntil: "domcontentloaded",
+                  timeout: GOTO_MS,
+                }),
+              async () => {
+                await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+                await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty", {
+                  timeout: SELECTOR_MS,
+                });
+              },
+            );
+          }
+        }
+
+        // Same View stage link from route, repeatedly
+        await hop(
+          "route for view-stage hammer",
+          () =>
+            page.goto(`${BASE}/route.html`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            }),
+          () => page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
+            timeout: SELECTOR_MS,
+          }),
+        );
+        for (let i = 0; i < 5; i++) {
+          await hop(
+            `same View stage link ×${i + 1}`,
+            () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+            () =>
+              page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
+                timeout: SELECTOR_MS,
+              }),
+          );
+          if (i < 4) {
+            await hop(
+              `back to route for View stage ×${i + 2}`,
+              () => openHamburger("route"),
+              () =>
+                page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
+                  timeout: SELECTOR_MS,
+                }),
+            );
+          }
+        }
+
+        const maxHop = Math.max(...hops.map((h) => h.ms));
+        const avgHop = Math.round(hops.reduce((s, h) => s + h.ms, 0) / hops.length);
         check(
-          "v3.19 route→planner hamburger nav < 3s (map torn down)",
-          navMs < 3000,
-          `${navMs}ms`,
+          `v3.19 multi-click journey completed ≥40 hops`,
+          hops.length >= 40,
+          `${hops.length} hops`,
         );
-        await page.waitForSelector("h1, #chapter-grid", { timeout: SELECTOR_MS });
+        check(
+          `v3.19 multi-click max hop < ${CLICK_BUDGET_MS}ms (no 10s stall)`,
+          maxHop < CLICK_BUDGET_MS,
+          `max=${maxHop}ms avg=${avgHop}ms hops=${hops.length} slowest=${hops
+            .slice()
+            .sort((a, b) => b.ms - a.ms)
+            .slice(0, 3)
+            .map((h) => `${h.label}:${h.ms}`)
+            .join(",")}`,
+        );
+        check(
+          "v3.19 multi-click zero hops ≥10000ms",
+          hops.every((h) => h.ms < 10000),
+          hops
+            .filter((h) => h.ms >= 10000)
+            .map((h) => `${h.label}:${h.ms}`)
+            .join("|") || "none",
+        );
       } finally {
         await context.close();
       }

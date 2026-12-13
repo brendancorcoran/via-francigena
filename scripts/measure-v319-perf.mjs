@@ -97,42 +97,144 @@ await run("cold-route", async (page) => {
   return { cardsAt };
 });
 
-await run("nav-route-to-planner-with-live-map", async (page) => {
-  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#stage-list .stage-list__card");
-  await page.waitForSelector("#map .maplibregl-canvas", { timeout: 15000 }).catch(() => null);
-  await page.waitForTimeout(1200);
-  await page.click("#nav-toggle");
-  const t0 = Date.now();
-  await Promise.all([
-    page.waitForURL(/planner\.html/),
-    page.click('#site-nav a[data-page="planner"]'),
-  ]);
-  const navMs = Date.now() - t0;
-  await page.waitForSelector("h1, #chapter-grid");
-  return { navMs };
-});
-
-await run("repeat-on-map-clicks", async (page) => {
-  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#stage-list .stage-list__card [data-map-focus]");
-  await page.waitForTimeout(500);
-  const times = [];
-  const buttons = page.locator("#stage-list .stage-list__card [data-map-focus]");
-  const n = Math.min(5, await buttons.count());
-  for (let i = 0; i < n; i++) {
+await run("multi-click-site-journey", async (page) => {
+  const hops = [];
+  async function hop(label, action, ready) {
     const t0 = Date.now();
-    await buttons.nth(i).click();
-    await page
+    await action();
+    await ready();
+    hops.push({ label, ms: Date.now() - t0 });
+  }
+  async function openNav(pageId) {
+    const toggle = page.locator("#nav-toggle");
+    if (await toggle.isVisible()) {
+      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+      await page.waitForTimeout(60);
+    }
+    await page.click(`#site-nav a[data-page="${pageId}"]`);
+  }
+
+  await hop(
+    "cold-home",
+    () => page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded" }),
+    () => page.waitForSelector("h1"),
+  );
+  await hop(
+    "home→route",
+    () => openNav("route"),
+    () => page.waitForSelector("#stage-list .stage-list__card"),
+  );
+  await page.waitForSelector("#map .maplibregl-canvas", { timeout: 15000 }).catch(() => null);
+  await page.waitForTimeout(500);
+
+  for (const region of ["switzerland", "tuscany"]) {
+    await hop(
+      `region-${region}`,
+      () => page.click(`#region-pills button[data-region="${region}"]`),
+      () => page.waitForSelector("#stage-list .stage-list__card"),
+    );
+  }
+
+  // Same region pill ×6
+  for (let i = 0; i < 6; i++) {
+    await hop(
+      `same-region-ch-${i + 1}`,
+      () => page.click('#region-pills button[data-region="switzerland"]'),
+      () => page.waitForSelector("#stage-list .stage-list__card"),
+    );
+  }
+
+  const mapBtns = page.locator("#stage-list .stage-list__card [data-map-focus]");
+  const n = Math.min(6, await mapBtns.count());
+  const waitMapIdle = () =>
+    page
       .waitForFunction(() => {
         const el = document.querySelector("#map-loading");
         return !el || el.hidden || el.classList.contains("is-done");
       }, { timeout: 8000 })
       .catch(() => {});
-    times.push(Date.now() - t0);
+  for (let i = 0; i < n; i++) {
+    await hop(`on-map-${i + 1}`, () => mapBtns.nth(i).click(), waitMapIdle);
+  }
+  // Same On-map card ×8
+  for (let i = 0; i < 8; i++) {
+    await hop(`same-on-map-${i + 1}`, () => mapBtns.nth(0).click(), waitMapIdle);
+  }
+
+  // Same Fairphone hamburger path ×6
+  for (let i = 0; i < 6; i++) {
+    await hop(
+      `same-to-planner-${i + 1}`,
+      () => openNav("planner"),
+      () => page.waitForSelector("#chapter-grid, h1"),
+    );
+    await hop(
+      `same-to-route-${i + 1}`,
+      () => openNav("route"),
+      () => page.waitForSelector("#stage-list .stage-list__card"),
+    );
     await page.waitForTimeout(200);
   }
-  return { times, maxMs: Math.max(...times), avgMs: Math.round(times.reduce((a, b) => a + b, 0) / times.length) };
+
+  await hop(
+    "view-stage",
+    () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+    () => page.waitForSelector("#stage-title"),
+  );
+  await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty").catch(() => null);
+
+  const filters = page.locator("#stay-filters button[data-filter]");
+  const fN = Math.min(3, await filters.count());
+  for (let i = 0; i < fN; i++) {
+    await hop(`filter-${i}`, () => filters.nth(i).click(), async () => page.waitForTimeout(80));
+  }
+  if (fN > 0) {
+    for (let i = 0; i < 6; i++) {
+      await hop(`same-filter-${i + 1}`, () => filters.nth(0).click(), async () => page.waitForTimeout(60));
+    }
+  }
+
+  // Same stage URL ×4 each
+  for (const id of ["9", "42"]) {
+    for (let i = 0; i < 4; i++) {
+      await hop(
+        `same-stage-${id}-${i + 1}`,
+        () => page.goto(`${BASE}/stage.html?id=${id}`, { waitUntil: "domcontentloaded" }),
+        async () => {
+          await page.waitForSelector("#stage-title");
+          await page.waitForSelector("#stage-stay .stay-card, #stage-stay .stay-empty");
+        },
+      );
+    }
+  }
+
+  // Same View stage link ×5
+  for (let i = 0; i < 5; i++) {
+    await hop(
+      `same-view-stage-setup-${i + 1}`,
+      () => openNav("route"),
+      () => page.waitForSelector("#stage-list .stage-list__card a.stage-list__open"),
+    );
+    await hop(
+      `same-view-stage-${i + 1}`,
+      () => page.click("#stage-list .stage-list__card a.stage-list__open"),
+      () => page.waitForSelector("#stage-title"),
+    );
+  }
+
+  const maxMs = Math.max(...hops.map((h) => h.ms));
+  const avgMs = Math.round(hops.reduce((s, h) => s + h.ms, 0) / hops.length);
+  return {
+    hops: hops.length,
+    maxMs,
+    avgMs,
+    over3s: hops.filter((h) => h.ms >= 3000).map((h) => `${h.label}:${h.ms}`),
+    over10s: hops.filter((h) => h.ms >= 10000).map((h) => `${h.label}:${h.ms}`),
+    slowest: hops
+      .slice()
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 5),
+  };
 });
 
 await run("hostile-leftover-cache-purge", async (page) => {
