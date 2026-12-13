@@ -8,6 +8,7 @@ import { REGIONS } from "./lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob } from "./lib/gpx";
 import { dataUrl } from "./lib/paths";
 import type { Stage } from "./lib/types";
+import { fetchJsonOrNull } from "./runtime/fetch";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
@@ -86,10 +87,10 @@ function renderChapters(): void {
 
 async function loadFeature(stageId: string): Promise<GeoJSON.Feature | null> {
   if (geoCache.has(stageId)) return geoCache.get(stageId)!;
-  const res = await fetch(dataUrl(`data/geojson/stage-${stageId}.geojson`));
-  if (!res.ok) return null;
-  const feature = (await res.json()) as GeoJSON.Feature;
-  geoCache.set(stageId, feature);
+  const feature = await fetchJsonOrNull<GeoJSON.Feature>(
+    dataUrl(`data/geojson/stage-${stageId}.geojson`),
+  );
+  if (feature) geoCache.set(stageId, feature);
   return feature;
 }
 

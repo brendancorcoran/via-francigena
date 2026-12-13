@@ -25,6 +25,8 @@
     "test:qa:ci": "CI=true VF_SKIP_BUILD=0 node tests/qa-and-perf.spec.mjs"
   },
   "dependencies": {
+    "@fontsource/lora": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
     "chart.js": "^4.5.1",
     "maplibre-gl": "^5.15.0"
   },

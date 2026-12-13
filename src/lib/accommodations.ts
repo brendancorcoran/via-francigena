@@ -1,5 +1,6 @@
 import { dataUrl } from "./paths";
 import { haversineM } from "./geo";
+import { fetchJson, timedFetch } from "../runtime/fetch";
 
 export type StayCategory =
   | "pilgrim_hostel"
@@ -77,9 +78,7 @@ const stageCache = new Map<string, Stay[]>();
 
 export async function getAccommodations(): Promise<Stay[]> {
   if (cache) return cache;
-  const res = await fetch(dataUrl("data/accommodations.json"));
-  if (!res.ok) throw new Error("Could not load accommodations.json");
-  const data = (await res.json()) as { accommodations: Stay[] };
+  const data = await fetchJson<{ accommodations: Stay[] }>(dataUrl("data/accommodations.json"));
   cache = data.accommodations || [];
   return cache;
 }
@@ -87,16 +86,21 @@ export async function getAccommodations(): Promise<Stay[]> {
 /**
  * Load stays for one stage from the slim per-stage JSON (~2–5 KB).
  * Falls back to the full accommodations.json if the stage file is missing.
+ * Separate accommodation sheets are preserved — never merged away.
  */
 export async function getAccommodationsForStage(stageId: string): Promise<Stay[]> {
   const id = String(stageId);
   if (stageCache.has(id)) return stageCache.get(id)!;
-  const res = await fetch(dataUrl(`data/accommodations/stage-${id}.json`));
-  if (res.ok) {
-    const data = (await res.json()) as { accommodations: Stay[] };
-    const list = data.accommodations || [];
-    stageCache.set(id, list);
-    return list;
+  try {
+    const res = await timedFetch(dataUrl(`data/accommodations/stage-${id}.json`));
+    if (res.ok) {
+      const data = (await res.json()) as { accommodations: Stay[] };
+      const list = data.accommodations || [];
+      stageCache.set(id, list);
+      return list;
+    }
+  } catch {
+    /* fall through to full sheet */
   }
   const all = await getAccommodations();
   const list = staysForStage(all, id);

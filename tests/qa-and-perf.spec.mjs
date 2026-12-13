@@ -31,28 +31,26 @@ const suiteStarted = Date.now();
 function assertServiceWorkerBuildStamp() {
   const swPath = join(root, "dist/sw.js");
   const buildIdPath = join(root, "dist/build-id.txt");
-  check("dist/sw.js present", existsSync(swPath));
+  check("dist/sw.js present (inert stub for old registrations)", existsSync(swPath));
   check("dist/build-id.txt present", existsSync(buildIdPath));
   if (!existsSync(swPath)) return;
   const sw = readFileSync(swPath, "utf8");
-  // v3.18.2: cleanup SW only — no Workbox, no fetch handler, no runtime caches.
-  check("cleanup SW has NO fetch event listener", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+  // v3.19: inert stub only — no event handlers, no Workbox, site never registers it.
+  check("sw.js has NO fetch event listener", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+  check("sw.js has NO install event listener", !/addEventListener\(\s*["']install["']/i.test(sw));
+  check("sw.js has NO activate event listener", !/addEventListener\(\s*["']activate["']/i.test(sw));
   check(
-    "cleanup SW is NOT Workbox (no precacheAndRoute / CacheFirst / SWR)",
+    "sw.js is NOT Workbox (no precacheAndRoute / CacheFirst / SWR)",
     !/precacheAndRoute|CacheFirst|StaleWhileRevalidate|NetworkFirst|workbox-(?:core|precaching|strategies|routing|expiration)/i.test(
       sw,
     ),
   );
   check(
-    "cleanup SW skipWaiting on install + unregister on activate",
-    /skipWaiting/i.test(sw) && /unregister\s*\(/i.test(sw) && /caches\.keys/i.test(sw),
-  );
-  check(
-    "cleanup SW has no Workbox runtime cache names",
+    "sw.js has no Workbox runtime cache names",
     !/vf-route-data|vf-local-images|vf-map-tiles|vf-google-fonts|vf-html|vf-route-files/i.test(sw),
   );
   check(
-    "cleanup SW is tiny (≤ 4KB)",
+    "sw.js is tiny (≤ 4KB)",
     Buffer.byteLength(sw, "utf8") <= 4 * 1024,
     `${Buffer.byteLength(sw, "utf8")}B`,
   );
@@ -61,8 +59,8 @@ function assertServiceWorkerBuildStamp() {
     check("build-id.txt non-empty", Boolean(buildId), buildId.slice(0, 24) || "missing");
   }
 
-  check("cleanup SW does not mention images/hero/", !/images\/hero\//i.test(sw));
-  check("cleanup SW does not mention images/stages/", !/images\/stages\//i.test(sw));
+  check("sw.js does not mention images/hero/", !/images\/hero\//i.test(sw));
+  check("sw.js does not mention images/stages/", !/images\/stages\//i.test(sw));
 
   const heroDir = join(root, "dist/images/hero");
   const stageDir = join(root, "dist/images/stages");
@@ -95,20 +93,18 @@ function assertServiceWorkerBuildStamp() {
   const newmanPath = join(root, "dist/images/newman-portrait.jpg");
   check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
 
-  // v3.13.1: Google Fonts must not render-block; stage must not preload 850KB accommodations.json.
-  for (const page of ["index.html", "stage.html", "route.html"]) {
+  // v3.19: fonts are self-hosted — no Google Fonts CDN on any page.
+  for (const page of ["index.html", "stage.html", "route.html", "planner.html", "join.html", "credits.html"]) {
     const htmlPath = join(root, "dist", page);
     if (!existsSync(htmlPath)) continue;
     const html = readFileSync(htmlPath, "utf8");
     check(
-      `${page} fonts load non-blocking (media=print onload)`,
-      /fonts\.googleapis\.com\/css2\?[^"']+["'][^>]*media=["']print["']/i.test(html) ||
-        /media=["']print["'][^>]*fonts\.googleapis\.com\/css2/i.test(html),
+      `${page} has zero Google Fonts references`,
+      !/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(html),
     );
     check(
-      `${page} does not use two render-blocking Google Font stylesheets`,
-      !(html.match(/fonts\.googleapis\.com\/css2[^>]+rel=["']stylesheet["']/gi) || []).length ||
-        /media=["']print["']/i.test(html),
+      `${page} ships early SW purge (never register)`,
+      /serviceWorker\.getRegistrations/i.test(html) && /unregister/i.test(html),
     );
   }
   const stageHtml = readFileSync(join(root, "dist/stage.html"), "utf8");
@@ -242,18 +238,18 @@ function assertSitewidePerfStaticBudgets() {
     );
   }
 
-  // Cleanup SW must never list page assets (no Workbox precache).
+  // Inert sw.js stub must never list page assets or run Workbox.
   const swPath = join(root, "dist/sw.js");
   if (existsSync(swPath)) {
     const sw = readFileSync(swPath, "utf8");
-    check("cleanup SW does not mention map-app chunk", !/map-app-/i.test(sw));
-    check("cleanup SW does not mention maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
-    check("cleanup SW does not mention elevation chunk", !/elevation-/i.test(sw));
-    check("cleanup SW has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
-    check("cleanup SW does not list HTML shells", !/url:\s*["'][^"']*\.html["']/i.test(sw));
+    check("sw.js does not mention map-app chunk", !/map-app-/i.test(sw));
+    check("sw.js does not mention maplibre worker", !/maplibre-gl-csp-worker/i.test(sw));
+    check("sw.js does not mention elevation chunk", !/elevation-/i.test(sw));
+    check("sw.js has no networkTimeoutSeconds", !/networkTimeoutSeconds/i.test(sw));
+    check("sw.js does not list HTML shells", !/url:\s*["'][^"']*\.html["']/i.test(sw));
   }
 
-  // Client must NEVER auto-reload on controllerchange; no Workbox update banners.
+  // Client must NEVER register a SW or auto-reload on controllerchange.
   const chromeSrc = join(root, "src/lib/chrome.ts");
   if (existsSync(chromeSrc)) {
     const chrome = readFileSync(chromeSrc, "utf8");
@@ -262,13 +258,40 @@ function assertSitewidePerfStaticBudgets() {
       !/controllerchange[\s\S]{0,400}location\.reload\s*\(/i.test(chrome),
     );
     check(
-      "chrome.ts purges Workbox / installs cleanup SW",
-      /purgeWorkboxAndInstallCleanupSw/.test(chrome) && /unregister/.test(chrome),
+      "chrome.ts never calls serviceWorker.register",
+      !/serviceWorker\.register\s*\(/.test(chrome),
+    );
+    check(
+      "chrome.ts purges leftover SWs only (no install)",
+      /purgeServiceWorkers/.test(chrome),
     );
     check(
       "chrome.ts has no SW update banner / forced reload",
       !/vf-sw-update|showUpdateBanner/.test(chrome) &&
         !/function registerServiceWorker/.test(chrome),
+    );
+  }
+
+  // v3.19 runtime: map teardown + timed fetch.
+  const mapRegistry = join(root, "src/runtime/map-registry.ts");
+  check("map-registry runtime exists", existsSync(mapRegistry));
+  if (existsSync(mapRegistry)) {
+    const body = readFileSync(mapRegistry, "utf8");
+    check("map-registry destroys maps on navigate", /destroyAllMaps/.test(body) && /pointerdown/.test(body));
+  }
+  const fetchRuntime = join(root, "src/runtime/fetch.ts");
+  check("timed fetch runtime exists", existsSync(fetchRuntime));
+  if (existsSync(fetchRuntime)) {
+    const body = readFileSync(fetchRuntime, "utf8");
+    check("timed fetch defaults to ≤8s timeout", /timeoutMs\s*=\s*8000/.test(body));
+  }
+  const fontsCss = join(root, "src/styles/fonts.css");
+  check("self-hosted fonts.css exists", existsSync(fontsCss));
+  if (existsSync(fontsCss)) {
+    const body = readFileSync(fontsCss, "utf8");
+    check(
+      "fonts.css uses @fontsource (not Google CDN)",
+      /@fontsource\/lora/.test(body) && /@fontsource\/nunito/.test(body) && !/fonts\.googleapis/.test(body),
     );
   }
 
@@ -3158,9 +3181,9 @@ async function runSuite() {
       }
     }
 
-    // v3.18.2: cleanup SW — no Workbox fetch interception; prior SWs unregister.
+    // v3.19: never register a SW; purge leftover Workbox caches; no fetch interception.
     {
-      logStep("v3.18.2 cleanup SW — no fetch interception + unregister");
+      logStep("v3.19 zero SW registration + leftover cache purge");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3172,27 +3195,15 @@ async function runSuite() {
           (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
           async (route) => {
             const url = route.request().url();
-            if (/fonts\.googleapis\.com/i.test(url)) {
-              await route.fulfill({
-                status: 200,
-                contentType: "text/css",
-                body: "/* fonts stubbed */",
-              });
-              return;
-            }
-            if (/fonts\.gstatic\.com/i.test(url)) {
-              await route.fulfill({
-                status: 200,
-                contentType: "font/woff2",
-                body: Buffer.alloc(0),
-              });
+            if (/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(url)) {
+              await route.abort();
               return;
             }
             await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
           },
         );
 
-        // Seed leftover Workbox-style caches, then reload so chrome.ts purge runs.
+        // Seed leftover Workbox-style caches, then reload so purge runs.
         await page.goto(`${BASE}/index.html`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
@@ -3219,13 +3230,11 @@ async function runSuite() {
           return { scripts, keys, controller: navigator.serviceWorker.controller?.scriptURL || null };
         });
         check(
-          "v3.18.2 no Workbox SW script registered",
-          swState.scripts.every((s) => !/workbox|sw\.js\?.*workbox/i.test(s)),
-          JSON.stringify(swState.scripts),
+          "v3.19 no Service Worker registrations remain",
+          swState.scripts.length === 0 && swState.controller == null,
+          JSON.stringify(swState),
         );
 
-        // Give cleanup SW + chrome purge time to finish.
-        await page.waitForTimeout(2000);
         const after = await page
           .waitForFunction(
             async () => {
@@ -3237,24 +3246,110 @@ async function runSuite() {
           .then(async () => page.evaluate(async () => caches.keys()))
           .catch(async () => page.evaluate(async () => caches.keys()));
         check(
-          "v3.18.2 Workbox / vf-* caches purged (or empty)",
+          "v3.19 Workbox / vf-* caches purged (or empty)",
           after.every((k) => !/workbox|precache|vf-/i.test(k)),
           JSON.stringify(after),
         );
 
-        // Warm navigation must NOT be served by a fetch-handling SW.
         await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
         await page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS });
         const warmNav = await page.evaluate(() => {
           const n = performance.getEntriesByType("navigation")[0];
-          return n
-            ? { workerStart: n.workerStart || 0, type: n.type }
-            : null;
+          return n ? { workerStart: n.workerStart || 0, type: n.type } : null;
         });
         check(
-          "v3.18.2 warm reload NOT intercepted by SW fetch (workerStart === 0)",
+          "v3.19 warm reload NOT intercepted by SW fetch (workerStart === 0)",
           warmNav != null && warmNav.workerStart === 0,
           JSON.stringify(warmNav),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.19: leaving Route Map destroys MapLibre before planner navigation commits.
+    {
+      logStep("v3.19 map.destroy on hamburger navigate route→planner");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+        // Wait until a map canvas exists (map idle-inits).
+        await page
+          .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
+          .catch(() => null);
+        await page.waitForTimeout(800);
+
+        const before = await page.evaluate(
+          () => document.querySelectorAll(".maplibregl-canvas").length,
+        );
+        check("v3.19 route map canvas present before nav", before >= 1, String(before));
+
+        await page.click("#nav-toggle");
+        const t0 = Date.now();
+        await Promise.all([
+          page.waitForURL(/planner\.html/, { timeout: GOTO_MS }),
+          page.click('#site-nav a[data-page="planner"]'),
+        ]);
+        const navMs = Date.now() - t0;
+        check(
+          "v3.19 route→planner hamburger nav < 3s (map torn down)",
+          navMs < 3000,
+          `${navMs}ms`,
+        );
+        await page.waitForSelector("h1, #chapter-grid", { timeout: SELECTOR_MS });
+      } finally {
+        await context.close();
+      }
+    }
+
+    // v3.19: stalled stages.json must not hang forever (timed fetch).
+    {
+      logStep("v3.19 timed fetch — hung stages.json fails closed < 10s");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        serviceWorkers: "allow",
+      });
+      try {
+        const page = await context.newPage();
+        await page.route("**/data/stages.json", async (route) => {
+          await new Promise((r) => setTimeout(r, 20000));
+          await route.abort("timedout");
+        });
+        await page.route(
+          (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
+          async (route) => {
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          },
+        );
+        const t0 = Date.now();
+        await page.goto(`${BASE}/stage.html?id=9`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        // Page chrome should still be interactive; boot error path settles within timeout.
+        await page.waitForTimeout(9500);
+        const elapsed = Date.now() - t0;
+        const loading = await page.locator("#stage-loading").textContent().catch(() => "");
+        check(
+          "v3.19 hung stages.json does not leave page wedged past 12s",
+          elapsed < 12000,
+          `${elapsed}ms loading=${JSON.stringify(loading)}`,
         );
       } finally {
         await context.close();

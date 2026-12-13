@@ -11,6 +11,7 @@ import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { BasemapId } from "./lib/map-app";
 import type { Stay } from "./lib/accommodations";
+import { fetchJsonOrNull } from "./runtime/fetch";
 
 /** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
 function websiteHref(raw: string | undefined | null): string {
@@ -320,9 +321,9 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
   const cached = stageFeatures.get(id);
   if (featureHasElevation(cached)) return cached!;
 
-  const feature = await fetch(dataUrl(`data/geojson/stage-${stage.id}.geojson`))
-    .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
-    .catch(() => null);
+  const feature = await fetchJsonOrNull<GeoJSON.Feature>(
+    dataUrl(`data/geojson/stage-${stage.id}.geojson`),
+  );
   if (feature) stageFeatures.set(id, feature);
   return feature;
 }
@@ -614,9 +615,7 @@ async function reapplyLayers(): Promise<void> {
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
   if (alpineMode) {
-    const full = await fetch(dataUrl("data/geojson/full-route.geojson")).then((r) =>
-      r.ok ? r.json() : null,
-    );
+    const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
     if (full) await mapApp.addSlopeRoute(map, full);
     const { enableTerrain } = await import("./lib/terrain");
     enableTerrain(map);

@@ -1,0 +1,8 @@
+/**
+ * Self-hosted Latin subsets (Lora + Nunito via @fontsource).
+ * Keeps first paint independent of third-party font CDN availability on mobile.
+ */
+@import "@fontsource/lora/latin-400.css";
+@import "@fontsource/lora/latin-500.css";
+@import "@fontsource/nunito/latin-400.css";
+@import "@fontsource/nunito/latin-700.css";

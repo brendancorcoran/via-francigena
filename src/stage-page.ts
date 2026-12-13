@@ -44,6 +44,7 @@ import {
 import { getStageImages, imageForStage, imageUrl } from "./lib/stage-images";
 import type { Stage } from "./lib/types";
 import type { Chart } from "chart.js";
+import { fetchJsonOrNull } from "./runtime/fetch";
 
 document.querySelector("#app-chrome-header")!.innerHTML = headerHTML();
 document.querySelector("#app-chrome-footer")!.innerHTML = footerHTML();
@@ -354,9 +355,7 @@ async function boot(): Promise<void> {
   // Image bundle is optional caption enrichment only — never on the critical path.
   const imagesP = getStageImages().catch(() => null);
   const staysP = getAccommodationsForStage(id);
-  const geoP = fetch(dataUrl(`data/geojson/stage-${id}.geojson`))
-    .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.Feature>) : null))
-    .catch(() => null);
+  const geoP = fetchJsonOrNull<GeoJSON.Feature>(dataUrl(`data/geojson/stage-${id}.geojson`));
 
   const stages = await stagesP;
   const found = stageById(stages, id);
