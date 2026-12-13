@@ -23,6 +23,9 @@ let currentView: ViewModule | null = null;
 let currentAbort: AbortController | null = null;
 let viewRoot: HTMLElement | null = null;
 let navigating = false;
+/** Coalesce rapid Back/Forward / navigate so only the latest route wins. */
+let activateGen = 0;
+let activateLock: Promise<void> = Promise.resolve();
 let scrollPositions = new Map<string, number>();
 let historyKey = () => `${location.pathname}${location.search}${location.hash}`;
 
@@ -142,10 +145,14 @@ function saveScroll(): void {
   scrollPositions.set(historyKey(), window.scrollY);
 }
 
-async function activate(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }): Promise<void> {
+async function activateImpl(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }, gen: number): Promise<void> {
   if (!hooks || !viewRoot) return;
+  // Drop superseded work only before destructive DOM/map ops. Once unmount /
+  // template swap begins, finish mount so the next queued activation can remount cleanly.
+  if (gen !== activateGen) return;
 
   const view = await hooks.getView(route.viewId);
+  if (gen !== activateGen) return;
   const sameView = currentView?.id === view.id;
 
   if (sameView && opts.soft && view.update) {
@@ -153,7 +160,9 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
     currentAbort = new AbortController();
     const ctx = makeCtx(route);
     const handled = await view.update(ctx);
+    // Soft update is idempotent — if a newer activate is queued, let it re-apply.
     if (handled) {
+      if (gen !== activateGen) return;
       document.title = view.title || TITLES[view.id];
       hooks.onViewChange?.(view.id);
       if (route.hash) {
@@ -164,6 +173,7 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
     }
   }
 
+  if (gen !== activateGen) return;
   hooks.onBeforeNavigate?.();
   saveScroll();
 
@@ -194,6 +204,9 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
 
   const ctx = makeCtx(route);
   await view.mount(viewRoot, ctx);
+  // If a newer activation superseded us mid-mount, skip scroll only — the
+  // queued successor will unmount/remount with the latest route.
+  if (gen !== activateGen) return;
 
   if (opts.restoreScroll) {
     const y = scrollPositions.get(historyKey());
@@ -213,13 +226,18 @@ async function activate(route: RouteState, opts: { restoreScroll: boolean; soft:
   }
 }
 
+/** Serialize activations; stale generations no-op so rapid Back/Forward cannot interleave. */
+function activate(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }): Promise<void> {
+  const gen = ++activateGen;
+  const run = () => activateImpl(route, opts, gen);
+  activateLock = activateLock.then(run, run);
+  return activateLock;
+}
+
 export async function navigate(
   href: string,
   opts: { replace?: boolean; soft?: boolean } = {},
 ): Promise<void> {
-  if (navigating) {
-    // Queue latest — drop intermediate.
-  }
   navigating = true;
   try {
     const url = new URL(href, location.href);

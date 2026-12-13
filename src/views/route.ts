@@ -166,7 +166,15 @@ function syncRegionUrl(regionId: string | null): void {
   const url = new URL(location.href);
   if (regionId) url.searchParams.set("region", regionId);
   else url.searchParams.delete("region");
-  history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  // Drop unrelated deep-link params so Back/Forward region steps stay clean.
+  url.searchParams.delete("stay");
+  url.searchParams.delete("id");
+  url.searchParams.delete("accommodations");
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const cur = `${location.pathname}${location.search}${location.hash}`;
+  if (next === cur) return;
+  // pushState (not replace) so browser Back/Forward restores prior region filter.
+  history.pushState({ spa: true }, "", next);
 }
 
 function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
@@ -420,6 +428,7 @@ function clearElevationDock(): void {
 async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
   if (!map || !mapApp || !MarkerCtor) return;
   const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
+  if (!map || !elevCanvas?.isConnected) return;
   const props = feature.properties || {};
   const points = buildElevationPoints(
     (props.distances_m as number[]) || [],
@@ -879,6 +888,11 @@ function scheduleDeferredMapBoot(delayMs = MAP_BOOT_DELAY_MS): void {
 function resetRouteState(): void {
   cancelDeferredMapBoot();
   lastMapBootInteractionMs = 0;
+  try {
+    routeMapTools?.destroy();
+  } catch {
+    /* ignore */
+  }
   routeMapTools = null;
   stages = [];
   map = null;

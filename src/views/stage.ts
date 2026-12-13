@@ -539,6 +539,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   let mapApp: MapApp | null = null;
   let map: MapLibreMap | null = null;
   let mapExpand: ReturnType<MapApp["enableMapExpand"]> | null = null;
+  let mapTools: ReturnType<MapApp["enableCollapsibleMapTools"]> | null = null;
   let mapBootPromise: Promise<void> | null = null;
   let pendingFocusStay: Stay | null = null;
   let focusStayLive: ((stay: Stay) => void) | null = null;
@@ -627,7 +628,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
     const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
     const toolsPanel = document.querySelector<HTMLElement>("#stage-map-tools");
-    const mapTools = toolsPanel ? mapApp.enableCollapsibleMapTools(toolsPanel) : null;
+    mapTools = toolsPanel ? mapApp.enableCollapsibleMapTools(toolsPanel) : null;
 
     async function ensureSlopeColouring(): Promise<void> {
       if (!map || !mapApp || !feature || !mapApp.featureHasElevations(feature)) return;
@@ -643,7 +644,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       await setTerrainMode(map, enabled);
       if (feature) {
         await ensureSlopeColouring();
+        // fitBounds resets pitch to 0 — re-apply 3D camera after the fit.
         mapApp.fitToFeature(map, feature, 56, false);
+        if (enabled) {
+          map.jumpTo({ pitch: 60, bearing: map.getBearing() || -25 });
+        } else {
+          map.jumpTo({ pitch: 0, bearing: 0 });
+        }
       }
     }
 
@@ -793,18 +800,23 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       if (!stage.rest && feature) {
         void (async () => {
           try {
+            if (abort.signal.aborted) return;
             await ensureSlopeColouring();
+            if (abort.signal.aborted) return;
             const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
+            if (abort.signal.aborted) return;
             const points = buildElevationPoints(
               (feature!.properties?.distances_m as number[]) || [],
               (feature!.properties?.elevations as number[]) || [],
             );
+            const canvas = document.querySelector<HTMLCanvasElement>("#stage-elev-chart");
+            if (!canvas || !canvas.isConnected) return;
             const live = document.querySelector("#stage-elev-live");
             elevChart = renderElevationChart(
-              document.querySelector("#stage-elev-chart")!,
+              canvas,
               points,
               (detail) => {
-                if (!map || !mapApp) return;
+                if (abort.signal.aborted || !map || !mapApp) return;
                 if (live) {
                   live.innerHTML = detail
                     ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
@@ -889,6 +901,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       abort.abort();
       document.removeEventListener("click", onStayShowMap, true);
       io.disconnect();
+      try {
+        mapTools?.destroy();
+      } catch {
+        /* ignore */
+      }
+      mapTools = null;
       elevChart?.destroy();
       scrub?.remove();
       popup?.remove();
@@ -904,6 +922,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   stageCleanup = () => {
     abort.abort();
     document.removeEventListener("click", onStayShowMap, true);
+    try {
+      mapTools?.destroy();
+    } catch {
+      /* ignore */
+    }
+    mapTools = null;
     elevChart?.destroy();
     scrub?.remove();
     popup?.remove();
@@ -949,6 +973,8 @@ export const stageView: ViewModule = {
     const id = ctx.params.get("id") || "1";
     if (id !== stageMountedId) return false;
     if (ctx.hash) return highlightStayFromHash(ctx.hash);
+    // Hash cleared via Back — drop stay highlight without remounting.
+    document.querySelectorAll(".stay-card.is-active").forEach((el) => el.classList.remove("is-active"));
     return true;
   },
 };

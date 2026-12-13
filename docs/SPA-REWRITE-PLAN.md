@@ -263,6 +263,18 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 11. Legacy URLs: `route.html`, `planner.html`, `stage.html?id=9`, `stage.html?id=42#stay-…`, `route.html?stay=`, `route.html?region=switzerland`, `join.html`, `credits.html`.
 12. Fresh-context stress: 50+ mobile hops (Route↔Planner hamburger, regions, Stays, Stage 1/9/42, Back/Forward) under 4× CPU + 10s stalled external tiles — every in-SPA transition **&lt; 1s**, zero hops **≥ 3s**, 0 errors, 0 404s, 0 SW registrations.
 
+### Interaction matrix (exhaustive — `tests/spa-regression.spec.mjs`)
+
+| Surface | Interactions covered |
+| --- | --- |
+| **Global chrome** | Brand link; nav links + `aria-current`; hamburger open/close via toggle, backdrop, Escape, link tap (mobile+desktop); Regions submenu open/close + Escape + region links |
+| **Home** | Hero CTAs; gallery prev/next; region cards → Route `?region=` |
+| **Route map** | Expand/collapse (desktop+mobile) with height/`is-map-expanded`/`map-expanded-lock`; tools `2D▾` open + outside click + Escape; `2D`/`3D Terrain` layers+DEM+pitch+legend; Stays on→off→on; zoom +/−; locate (mocked GPS + denial); On map popup × + Open Stage; View stage ›; region pills URL `pushState` + re-click clear (All); Filters ▾ / search / type; rest-day On map 0 geo 404s |
+| **Stage** | Expand/collapse + Escape; 2D/3D; elev scrub (mousemove + pointer); stay filters/sort/`#stay-` highlight; pager prev/next; GPX `download` href; rest-day A/B clean loads |
+| **Planner** | Start/end selects (incl. start>end); chapter presets; GPX download event/status; map expand/collapse |
+| **Join / Credits** | Copy email status; mailto; credits breadcrumb → Home |
+| **History** | Multi-step Back/Forward across Home→Route→region→Stage→Next→Planner→Join→Credits; stage `?id=` + region `?region=` Back/Forward; On map→Open Stage→Back (Route still responsive); `#stay-` hash; rapid Back/Forward bursts (0 race errors, settled view) |
+
 ---
 
 ## 6. Implementation phases (execution order)
@@ -329,6 +341,11 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 **Critique:** SPA stress: first `route→planner hamburger ×1` hit 1102ms (budget 1000) while ×2…×8 all passed. Deferred `map.remove()` did not fix CI (still 1141ms).  
 **Profile (4× CPU, stalled tiles):** hop wait for `#start-stage` was ~18ms; **hamburger toggle tap alone was ~407ms on ×1** vs ~70–240ms later. Cause: Route `requestIdleCallback(initMap)` fired as soon as the stage list painted and began parsing/booting MapLibre (~1MB) on the main thread, so the first nav gesture janked. ×2+ were warm. Secondary: Stays tap started `ensureStaysLoaded()` (parse **~444KB** `accommodations.json`) and/or MapLibre, blocking `stays toggle ×2`; Planner IO also cold-started MapLibre during rapid hops.  
 **Resolution:** Defer Route **and** Planner auto map boot by a fixed **1600ms** settle (cancel on unmount). Wire 2D▾ tools UI without MapLibre (`map-tools-ui.ts`). Stays toggle only flips `aria-pressed` / `staysVisible` synchronously — markers apply after deferred boot. Eager map still for `?stay=`, On map, zoom/locate/tools/`pointerdown`. Hide route `map-loading` until boot starts (axe contrast).
+
+### Iteration 11 → 12: Exhaustive interaction + history audit
+
+**Critique:** Brendan asked for 100% interaction coverage including map expand/collapse, tools Escape/outside, locate GPS, elev scrub, and thorough Back/Forward. Gaps found in audit: (1) map tools panel ignored Escape/outside click; (2) region pills used `history.replaceState` so Back could not undo `?region=`; (3) rapid `popstate` could interleave `activate()`; (4) Stage 3D `fitToFeature` reset pitch to 0 after terrain enable; (5) Chart.js console.errored when elev canvas unmounted mid-import.  
+**Resolution:** Close tools on Escape/outside + `destroy()` on unmount; region URL `pushState` for Back/Forward; serialize/coalesce router activations; re-`jumpTo` pitch after Stage 3D fit; guard `renderElevationChart` when canvas detached. Expanded `tests/spa-regression.spec.mjs` with exhaustive + history + mobile interaction suites.
 
 ---
 
