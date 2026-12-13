@@ -167,7 +167,7 @@ export function headerHTML(): string {
       <div class="site-nav__inner">
         <a data-page="home" href="./index.html">Home</a>
         <a data-page="route" href="./route.html">Route Map</a>
-        <a data-page="planner" href="./planner.html">Leg Planner</a>
+        <a data-page="planner" href="./planner.html">Pilgrimage Planner</a>
         <div class="nav-submenu">
           <button type="button" id="nav-regions-toggle" aria-expanded="false" aria-controls="nav-regions">
             Regions
@@ -197,7 +197,7 @@ export function footerHTML(): string {
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
         <a href="./route.html">Explore the map</a>
-        <a href="./planner.html">Plan a leg</a>
+        <a href="./planner.html">Pilgrimage Planner</a>
         <a href="./join.html">How to join</a>
         <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
       </div>
@@ -226,7 +226,7 @@ export function footerHTML(): string {
           <ul>
             <li><a href="./index.html">Home</a></li>
             <li><a href="./route.html">Interactive Route Map</a></li>
-            <li><a href="./planner.html">Leg Planner</a></li>
+            <li><a href="./planner.html">Pilgrimage Planner</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX Downloads</a></li>
             <li><a class="footer-more" href="./route.html">— MORE IN THE ROUTE</a></li>
           </ul>

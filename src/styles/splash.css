@@ -107,6 +107,18 @@
   max-width: 22ch;
 }
 
+/* Planner uses the eyebrow as its only heading, so it keeps eyebrow type
+   instead of the display title above. */
+.page-splash h1.eyebrow {
+  font: var(--font-eyebrow);
+  letter-spacing: var(--letter-eyebrow);
+  text-transform: uppercase;
+  display: inline-block;
+  padding-bottom: 0.35rem;
+  border-bottom: var(--rule);
+  max-width: none;
+}
+
 .page-splash .lede,
 .page-splash .splash-sub {
   margin: 0;
