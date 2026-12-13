@@ -1287,9 +1287,19 @@ async function runExhaustiveInteractions(browser) {
     );
 
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(100);
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#region-pills button[data-region="tuscany"]')?.getAttribute("aria-pressed") ===
+        "true",
+      { timeout: SELECTOR_MS },
+    );
     await page.click('#region-pills button[data-region="tuscany"]');
-    await page.waitForTimeout(150);
+    await page.waitForFunction(
+      () =>
+        !/region=/i.test(location.href) &&
+        document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 8,
+      { timeout: SELECTOR_MS },
+    );
     check("Re-click clears region (All)", !/region=/i.test(page.url()));
     check(
       "Re-click All expands all regions",
