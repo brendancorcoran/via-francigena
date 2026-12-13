@@ -250,6 +250,7 @@ function assertServiceWorkerBuildStamp() {
 
   // v3.14 sitewide payload / image / SW budgets
   assertSitewidePerfStaticBudgets();
+  assertStageMarkerZoomScaleGuards();
 }
 
 /**
@@ -257,6 +258,26 @@ function assertServiceWorkerBuildStamp() {
  * Route map must align the focused overview feature to stage-*.geojson before
  * painting vf-slope — otherwise navy + green lines separate when zoomed in.
  */
+function assertStageMarkerZoomScaleGuards() {
+  const scaleSrc = join(root, "src/lib/stage-marker-scale.ts");
+  const mapAppSrc = join(root, "src/lib/map-app.ts");
+  const mapCss = join(root, "src/styles/map.css");
+  const routeSrc = join(root, "src/views/route.ts");
+  const scaleBody = existsSync(scaleSrc) ? readFileSync(scaleSrc, "utf8") : "";
+  const mapAppBody = existsSync(mapAppSrc) ? readFileSync(mapAppSrc, "utf8") : "";
+  const cssBody = existsSync(mapCss) ? readFileSync(mapCss, "utf8") : "";
+  const routeBody = existsSync(routeSrc) ? readFileSync(routeSrc, "utf8") : "";
+  check("stage-marker-scale exports stageMarkerScaleForZoom", /export function stageMarkerScaleForZoom/.test(scaleBody));
+  check("stage-marker-scale exports stageMarkerShowsLabel", /export function stageMarkerShowsLabel/.test(scaleBody));
+  check("ProgressiveMarkers applies --vf-marker-scale", /--vf-marker-scale/.test(mapAppBody) && /applyZoomStyle/.test(mapAppBody));
+  check(
+    "map.css scales marker btn with --vf-marker-scale",
+    /--vf-marker-scale/.test(cssBody) &&
+      /\.vf-marker__btn[\s\S]*?transform:\s*scale\(var\(--vf-marker-scale\)\)/.test(cssBody),
+  );
+  check("route view wires setActiveStageId", /setActiveStageId/.test(routeBody));
+}
+
 function assertOverviewDetailedAlignmentGuards() {
   const overviewPath = join(root, "dist/data/geojson/stages-overview.geojson");
   const geoDir = join(root, "dist/data/geojson");
@@ -1793,6 +1814,142 @@ async function runSuite() {
         );
       } finally {
         await context.close();
+      }
+    }
+
+    // Stage markers scale with zoom after region select (no full-size caterpillar at z≈5)
+    {
+      logStep("Route stage markers scale with zoom");
+      for (const vp of [
+        { name: "desktop", width: 1280, height: 800, dpr: 1 },
+        { name: "mobile", width: 390, height: 844, dpr: 2 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: vp.dpr,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/route.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await waitRouteReady(page);
+          await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+          await expandRouteRegion(page, "switzerland");
+          await page.waitForFunction(
+            () => document.querySelectorAll("#map .vf-marker").length > 5,
+            null,
+            { timeout: SELECTOR_MS },
+          );
+
+          await page.evaluate(() => {
+            const map = document.querySelector("#map")?.__vfMap;
+            if (!map) throw new Error("no __vfMap");
+            map.jumpTo({ center: [10.2, 44.2], zoom: 5 });
+          });
+          await page.waitForFunction(
+            () => {
+              const map = document.querySelector("#map")?.__vfMap;
+              if (!map || map.getZoom() > 5.2) return false;
+              const pins = [...document.querySelectorAll("#map .vf-marker .vf-marker__pin")];
+              if (pins.length < 5) return false;
+              const widths = pins.map((el) => el.getBoundingClientRect().width);
+              const maxW = Math.max(...widths);
+              const scaleAttr = document.querySelector("#map .vf-marker")?.dataset.markerScale;
+              return maxW <= 14 && Number(scaleAttr) > 0 && Number(scaleAttr) < 0.35;
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          const low = await page.evaluate(() => {
+            const pins = [...document.querySelectorAll("#map .vf-marker .vf-marker__pin")];
+            const widths = pins.map((el) => el.getBoundingClientRect().width);
+            const dots = document.querySelectorAll("#map .vf-marker.is-dot").length;
+            return {
+              count: pins.length,
+              maxW: Math.max(...widths),
+              minW: Math.min(...widths),
+              dots,
+              zoom: document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null,
+            };
+          });
+          check(
+            `Route markers ${vp.name} low-zoom max pin ≤14px`,
+            low.maxW <= 14,
+            JSON.stringify(low),
+          );
+          check(
+            `Route markers ${vp.name} low-zoom declutter dots`,
+            low.dots > 0 && low.dots < low.count,
+            JSON.stringify(low),
+          );
+
+          await page.evaluate(() => {
+            const map = document.querySelector("#map")?.__vfMap;
+            if (!map) throw new Error("no __vfMap");
+            map.jumpTo({ center: [7.0, 46.1], zoom: 9.5 });
+          });
+          await page.waitForFunction(
+            () => {
+              const map = document.querySelector("#map")?.__vfMap;
+              if (!map || map.getZoom() < 9) return false;
+              const pins = [...document.querySelectorAll("#map .vf-marker .vf-marker__pin")];
+              if (!pins.length) return false;
+              const widths = pins.map((el) => el.getBoundingClientRect().width);
+              const maxW = Math.max(...widths);
+              const dots = document.querySelectorAll("#map .vf-marker.is-dot").length;
+              return maxW >= 40 && dots === 0;
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          const high = await page.evaluate(() => {
+            const pins = [...document.querySelectorAll("#map .vf-marker .vf-marker__pin")];
+            const widths = pins.map((el) => el.getBoundingClientRect().width);
+            return {
+              count: pins.length,
+              maxW: Math.max(...widths),
+              minW: Math.min(...widths),
+              dots: document.querySelectorAll("#map .vf-marker.is-dot").length,
+              zoom: document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null,
+            };
+          });
+          check(
+            `Route markers ${vp.name} high-zoom pin ≥40px`,
+            high.maxW >= 40,
+            JSON.stringify(high),
+          );
+          check(
+            `Route markers ${vp.name} high-zoom shows numbers`,
+            high.dots === 0,
+            JSON.stringify(high),
+          );
+
+          // All + zoom-out: overview mode (no full-size detail pins)
+          await clickAllAndWaitCollapsed(page);
+          await page.evaluate(() => {
+            const map = document.querySelector("#map")?.__vfMap;
+            if (!map) throw new Error("no __vfMap");
+            map.jumpTo({ center: [10.2, 44.2], zoom: 5 });
+          });
+          await page.waitForFunction(
+            () => {
+              const map = document.querySelector("#map")?.__vfMap;
+              if (!map || map.getZoom() > 5.2) return false;
+              return document.querySelectorAll("#map .vf-marker").length === 0;
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          check(
+            `Route markers ${vp.name} All+low-zoom uses overview (no detail pins)`,
+            (await page.locator("#map .vf-marker").count()) === 0,
+          );
+        } finally {
+          await context.close();
+        }
       }
     }
 
