@@ -1057,7 +1057,19 @@ body.map-expanded-lock {
   box-shadow: 0 0 0 4px rgba(199, 173, 115, 0.25);
 }
 
-.maplibre-popup .maplibregl-popup-content {
+/* Contain marker/popup z-index inside the map so chrome controls
+   (.map-glass 3–5, .route-map-tr-controls 4, .map-loading 6) still win. */
+.maplibregl-map {
+  isolation: isolate;
+}
+
+/* Popups must stack above custom markers (.vf-marker z-index:3, .vf-stay-marker:1–2)
+   and above elevateDetailMarkers() re-appended pins, or "View details" is unclickable. */
+.maplibregl-popup {
+  z-index: 10;
+}
+
+.maplibregl-popup .maplibregl-popup-content {
   background: var(--paper);
   color: var(--ink);
   border-radius: var(--radius-sm);

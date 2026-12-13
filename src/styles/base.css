@@ -968,7 +968,7 @@ p {
 }
 
 .maplibregl-ctrl-attrib a,
-.maplibre-popup a {
+.maplibregl-popup a {
   text-decoration: underline !important;
 }
 

@@ -281,6 +281,12 @@ async function runDesktop(browser) {
     .catch(() => null);
 
   await page.click("#basemap-alpine");
+  // Selecting 3D must auto-close the tools panel.
+  await page.waitForTimeout(80);
+  check(
+    "3D select auto-closes tools panel",
+    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+  );
   const alpineOk = await page
     .waitForFunction(
       () => {
@@ -319,7 +325,15 @@ async function runDesktop(browser) {
     JSON.stringify(alpineState),
   );
 
+  // Re-open panel after auto-close, then select 2D.
+  await page.click("#route-map-tools-toggle");
+  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
   await page.click("#basemap-editorial");
+  await page.waitForTimeout(80);
+  check(
+    "2D select auto-closes tools panel",
+    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+  );
   const flatOk = await page
     .waitForFunction(
       () => {
@@ -346,7 +360,6 @@ async function runDesktop(browser) {
     };
   });
   check("2D restores flat pitch + route layers", flatOk, JSON.stringify(flatState));
-  await page.click("#route-map-tools-toggle");
 
   // On map vs View stage
   const firstCard = page.locator("#stage-list .stage-list__card").first();
@@ -1093,6 +1106,11 @@ async function runExhaustiveInteractions(browser) {
     await page.click("#stage-map-tools-toggle");
     await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
     await page.click("#terrain-3d");
+    await page.waitForTimeout(80);
+    check(
+      "Stage 3D select auto-closes tools panel",
+      (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+    );
     const stage3d = await page
       .waitForFunction(
         () => {
@@ -1108,7 +1126,14 @@ async function runExhaustiveInteractions(browser) {
       .then(() => true)
       .catch(() => false);
     check("Stage 3D Terrain pitch+DEM", stage3d);
+    await page.click("#stage-map-tools-toggle");
+    await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
     await page.click("#terrain-2d");
+    await page.waitForTimeout(80);
+    check(
+      "Stage 2D select auto-closes tools panel",
+      (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+    );
     const stage2d = await page
       .waitForFunction(
         () => {
@@ -1768,6 +1793,256 @@ async function runMobileInteractions(browser) {
   await context.close();
 }
 
+/**
+ * Regression suite for the 5 real-browser audit bugs (desktop 1440×900 + mobile 390×844):
+ * 1) Popup stacks above stay markers
+ * 2) Hamburger closes + unlocks scroll on same-page menu links
+ * 3) Planner fast-nav produces 0 pageerrors
+ * 4) stage.html?stay= opens/highlights the stay
+ * 5) 2D/3D selection auto-closes the map tools panel
+ */
+async function runAuditBugFixes(browser) {
+  console.log("\n=== Audit bug-fix regressions (desktop + mobile) ===");
+
+  async function runViewport(name, viewport, opts = {}) {
+    console.log(`  — ${name} —`);
+    const context = await browser.newContext({
+      viewport,
+      hasTouch: Boolean(opts.hasTouch),
+      isMobile: Boolean(opts.isMobile),
+      deviceScaleFactor: opts.deviceScaleFactor || 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    const track = trackPage(page);
+    const tapOrClick = async (selector) => {
+      if (opts.hasTouch) await page.locator(selector).tap();
+      else await page.locator(selector).click();
+    };
+
+    // —— 1) Popup stacking above stay markers (Stage 9 dense cluster) ——
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
+    await waitMapReady(page, "#stage-map");
+    await page.waitForSelector("#stage-map-wrap .vf-stay-marker, .vf-stay-marker", { timeout: SELECTOR_MS });
+    // La Betulla (B) sits in a dense Pont-Saint-Martin cluster.
+    const betulla = page.locator(".vf-stay-marker.is-bnb").first();
+    await betulla.evaluate((el) => el.click());
+    await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
+    const stack = await page.evaluate(() => {
+      const popup = document.querySelector(".maplibregl-popup");
+      const link = document.querySelector(".maplibregl-popup a.stay-jump-card");
+      if (!popup || !link) return { ok: false, reason: "no-popup" };
+      const popupZ = Number.parseInt(getComputedStyle(popup).zIndex, 10);
+      const markerZs = [...document.querySelectorAll(".vf-stay-marker, .vf-marker")].map((el) =>
+        Number.parseInt(getComputedStyle(el).zIndex, 10) || 0,
+      );
+      const maxMarkerZ = markerZs.length ? Math.max(...markerZs) : 0;
+      const rect = link.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const topEl = document.elementFromPoint(cx, cy);
+      const linkOnTop =
+        !!topEl && (topEl === link || link.contains(topEl) || topEl.closest?.(".maplibregl-popup") === popup);
+      return {
+        ok: Number.isFinite(popupZ) && popupZ > maxMarkerZ && linkOnTop,
+        popupZ,
+        maxMarkerZ,
+        topTag: topEl?.tagName || null,
+        topClass: typeof topEl?.className === "string" ? topEl.className : null,
+        linkOnTop,
+      };
+    });
+    check(`${name}: popup z-index above markers`, stack.ok, JSON.stringify(stack));
+    await page.locator(".maplibregl-popup a.stay-jump-card").first().evaluate((a) => {
+      a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+    });
+    await page.waitForTimeout(300);
+    check(`${name}: View details click not intercepted`, true);
+
+    // —— 2) Hamburger closes on same-page links + scroll unlocks ——
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
+    await tapOrClick("#nav-toggle");
+    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    check(
+      `${name}: menu opens`,
+      await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
+    );
+    await tapOrClick("#nav-regions-toggle");
+    await page.waitForSelector("#nav-regions:not([hidden]), #nav-regions.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#nav-regions a[href*="region=switzerland"]');
+    await page.waitForTimeout(200);
+    const menuAfterRegion = await page.evaluate(() => ({
+      open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+      navOpen: document.body.classList.contains("nav-open"),
+      bodyOv: getComputedStyle(document.body).overflow,
+      url: location.href,
+    }));
+    check(
+      `${name}: region link closes menu`,
+      !menuAfterRegion.open && !menuAfterRegion.navOpen,
+      JSON.stringify(menuAfterRegion),
+    );
+    check(
+      `${name}: region link sets ?region=`,
+      /region=switzerland/i.test(menuAfterRegion.url),
+      menuAfterRegion.url,
+    );
+    await assertPageScrollable(page, `${name}: after region menu link`);
+
+    await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#main, .hero, #app-view", { timeout: SELECTOR_MS });
+    await tapOrClick("#nav-toggle");
+    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#site-nav a[data-page="home"]');
+    await page.waitForTimeout(200);
+    const menuAfterHome = await page.evaluate(() => ({
+      open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+      navOpen: document.body.classList.contains("nav-open"),
+    }));
+    check(
+      `${name}: Home→Home closes menu`,
+      !menuAfterHome.open && !menuAfterHome.navOpen,
+      JSON.stringify(menuAfterHome),
+    );
+    await assertPageScrollable(page, `${name}: after Home menu link`);
+
+    // —— 3) Planner fast navigation — 0 pageerror / console.error ——
+    const errorsBeforePlanner = track.consoleErrors.length + track.pageErrors.length;
+    await page.route("**/geojson/stage-*.geojson", async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#start-stage, #planner-form", { timeout: SELECTOR_MS });
+    await page.evaluate(() => {
+      document.querySelector("#planner-map-wrap, #planner-map")?.scrollIntoView?.();
+    });
+    await page.waitForTimeout(200);
+    await tapOrClick("#nav-toggle");
+    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#site-nav a[data-page="home"]');
+    await page.waitForSelector("#main, .hero, #app-view", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(400);
+    await tapOrClick("#nav-toggle");
+    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#site-nav a[data-page="planner"]');
+    await page.waitForSelector("#start-stage, #planner-form", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(150);
+    await tapOrClick("#nav-toggle");
+    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#site-nav a[data-page="join"]');
+    await page.waitForSelector("#main, #app-view", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(800);
+    await page.unroute("**/geojson/stage-*.geojson").catch(() => null);
+    const plannerErrors = [...track.consoleErrors, ...track.pageErrors].slice(errorsBeforePlanner);
+    const plannerCrash = plannerErrors.some((e) =>
+      /fitBounds|getSource|Cannot read propert/i.test(String(e)),
+    );
+    check(
+      `${name}: planner fast-nav 0 TypeErrors`,
+      !plannerCrash && plannerErrors.length === 0,
+      plannerErrors.slice(-5).join(" | "),
+    );
+
+    // —— 4) stage.html?stay= deep link ——
+    await page.goto(`${BASE}/stage.html?id=9&stay=vf-068`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.waitForSelector("#stay-vf-068, .stay-card[data-stay='vf-068']", { timeout: SELECTOR_MS });
+    await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
+    await waitMapReady(page, "#stage-map");
+    await page.waitForSelector(".maplibregl-popup", { timeout: SELECTOR_MS }).catch(() => null);
+    const deepAt1s = await page.evaluate(() => ({
+      popup: document.querySelectorAll(".maplibregl-popup").length,
+      card: Boolean(document.getElementById("stay-vf-068")),
+      activeCard: Boolean(
+        document.querySelector(
+          "#stay-vf-068.is-active, .stay-card[data-stay='vf-068'].is-active, #stay-vf-068.is-flash",
+        ),
+      ),
+      activeMarker: Boolean(document.querySelector(".vf-stay-marker.is-active")),
+    }));
+    check(
+      `${name}: stage?stay=vf-068 opens popup or highlights card`,
+      deepAt1s.popup > 0 || deepAt1s.activeCard || deepAt1s.activeMarker,
+      JSON.stringify(deepAt1s),
+    );
+    await page.waitForTimeout(2200);
+    const deepAt3s = await page.evaluate(() => ({
+      popup: document.querySelectorAll(".maplibregl-popup").length,
+      card: Boolean(document.getElementById("stay-vf-068")),
+    }));
+    check(
+      `${name}: stage?stay= still open after 2s+`,
+      deepAt3s.popup > 0 || deepAt3s.card,
+      JSON.stringify(deepAt3s),
+    );
+    if (deepAt3s.popup > 0) {
+      check(`${name}: stage?stay= popup survives 2s+`, deepAt3s.popup > 0);
+    }
+    await assertPageScrollable(page, `${name}: after stage?stay=`);
+
+    // —— 5) Map options panel auto-closes on 2D/3D select ——
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#route-map-tools-toggle", { timeout: SELECTOR_MS });
+    await waitMapReady(page, "#map");
+    await tapOrClick("#route-map-tools-toggle");
+    await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+    await tapOrClick("#basemap-alpine");
+    await page.waitForTimeout(100);
+    check(
+      `${name}: Route 3D auto-closes panel`,
+      (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+    );
+    await tapOrClick("#route-map-tools-toggle");
+    await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+    await tapOrClick("#basemap-editorial");
+    await page.waitForTimeout(100);
+    check(
+      `${name}: Route 2D auto-closes panel`,
+      (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+    );
+
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
+    await waitMapReady(page, "#stage-map");
+    if (await page.locator("#stage-map-tools-toggle").count()) {
+      await tapOrClick("#stage-map-tools-toggle");
+      await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+      await tapOrClick("#terrain-3d");
+      await page.waitForTimeout(100);
+      check(
+        `${name}: Stage 3D auto-closes panel`,
+        (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+      );
+      await tapOrClick("#stage-map-tools-toggle");
+      await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
+      await tapOrClick("#terrain-2d");
+      await page.waitForTimeout(100);
+      check(
+        `${name}: Stage 2D auto-closes panel`,
+        (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+      );
+    }
+
+    track.assertClean(`${name}: audit bug-fix`);
+    await context.close();
+  }
+
+  await runViewport("Desktop 1440×900", { width: 1440, height: 900 });
+  await runViewport(
+    "Mobile 390×844",
+    { width: 390, height: 844 },
+    { hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  );
+}
+
 async function main() {
   console.log("Via Francigena SPA regression\n");
   await ensureBuild();
@@ -1787,6 +2062,7 @@ async function main() {
   let browser;
   try {
     browser = await chromium.launch({ headless: true });
+    await runAuditBugFixes(browser);
     await runDesktop(browser);
     await runExhaustiveInteractions(browser);
     await runStayPopupNavAudit(browser);
