@@ -1,0 +1,4 @@
+{
+  "comment": "Per-id field overrides applied on every Google Sheet sync. Use this for corrections that cannot be inferred from name/stars/notes. Nightly sync will not overwrite these. Do not put secrets here.",
+  "overrides": {}
+}

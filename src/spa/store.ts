@@ -5,7 +5,7 @@
  */
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
-import type { Stay } from "../lib/accommodations";
+import { staySourceStageId, type Stay } from "../lib/accommodations";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 import { earlyStagesPromise, earlyStaysPromise } from "./early-data";
 
@@ -119,11 +119,22 @@ export async function loadStageFeature(
 /**
  * Per-stage stay sheets exist for walking days (numeric ids) and Arrival (A).
  * Other rest-day letter ids (B–J) have no stage-<id>.json — never fetch them.
+ * Rest-day pages must call {@link loadStaysForStagePage} so they reuse the
+ * inbound walking-stage sheet instead of this empty skip.
  */
 export function stageMayHaveStaySheet(stageId: string): boolean {
   const id = String(stageId);
   if (/^\d+$/.test(id)) return true;
   return id.toUpperCase() === "A";
+}
+
+/** Stays shown on a stage or rest-day page — same array for the list and the map. */
+export async function loadStaysForStagePage(
+  stage: Stage,
+  stages: Stage[],
+  signal?: AbortSignal,
+): Promise<Stay[]> {
+  return loadStageStays(staySourceStageId(stage, stages), signal);
 }
 
 export async function loadStageStays(
