@@ -45,6 +45,7 @@ Tagged milestones so you can switch between iterated designs without losing work
 | **v3.18 Accommodations Enrichment** | `v3.18-accommodations-enrichment` | `b88f5c2` | Sync Google Sheet enrichments (websites/phones/emails/Booking); 528 published / 320 with website; vf-189 Locanda dei Limoni; Fr Nicholas letter title promoted to a proper H2. |
 | **v3.18.1 Fast Stage + Route Loads** | `v3.18.1-fast-stage-and-route-loads` | `843e779` | Defer SW install/update past `load`; slim precache (no elevation/branding); stay-first route + stage map spinners; sheet audit sync → 520 stays / 304 websites / 93 Booking. |
 | **v3.18.2 Remove SW + Instant Stage Stays** | `v3.18.2-remove-sw-and-instant-stage-stays` | `d78ddd5` | Kill Workbox; cleanup self-unregistering `sw.js` (no fetch); stage hero+stays paint before map-app / image-bundle; Slow 4G+4×CPU QA with 10s stalled tiles. |
+| **v3.19 Custom Domain** | `v3.19-custom-domain` | _(pending)_ | Serve the site at https://threescoreyearsandten.org/ (Vite base `/`, CNAME, sitemap/canonical). Cleanup SW stays origin-scoped with no fetch handler. |
 
 ## Check out a version
 
@@ -94,6 +95,7 @@ git switch --detach v3.17.1-fr-nicholas-under-map
 git switch --detach v3.18-accommodations-enrichment
 git switch --detach v3.18.1-fast-stage-and-route-loads
 git switch --detach v3.18.2-remove-sw-and-instant-stage-stays
+git switch --detach v3.19-custom-domain
 
 # Return to main
 git switch main

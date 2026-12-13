@@ -1,7 +1,7 @@
 export type PageId = "home" | "route" | "planner" | "stage" | "join" | "credits";
 
 function brandAsset(file: string): string {
-  return new URL(`./assets/branding/${file}`, location.href).href;
+  return `/assets/branding/${file}`;
 }
 
 export function initChrome(current: PageId): void {
@@ -96,7 +96,11 @@ function purgeWorkboxAndInstallCleanupSw(): void {
 
   void (async () => {
     try {
-      await navigator.serviceWorker.register(cleanupUrl, { updateViaCache: "none" });
+      // Scope `/` covers the apex origin (threescoreyearsandten.org). No project-path prefix.
+      await navigator.serviceWorker.register(cleanupUrl, {
+        updateViaCache: "none",
+        scope: "/",
+      });
     } catch {
       /* preview / file:// */
     }
@@ -223,7 +227,7 @@ export function footerHTML(): string {
             <li><a href="./index.html">Home</a></li>
             <li><a href="./route.html">Interactive Route Map</a></li>
             <li><a href="./planner.html">Leg Planner</a></li>
-            <li><a href="./data/gpx/full-route.gpx" download>GPX Downloads</a></li>
+            <li><a href="/data/gpx/full-route.gpx" download>GPX Downloads</a></li>
             <li><a class="footer-more" href="./route.html">— MORE IN THE ROUTE</a></li>
           </ul>
         </details>
@@ -287,7 +291,7 @@ export function footerHTML(): string {
         <p class="footer-muted" style="margin-top:0.35rem">
           Landmark photographs via Wikimedia Commons —
           <a href="./credits.html" style="color:var(--color-accent)!important">Photo Credits</a>.
-          <a href="./data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
+          <a href="/data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
         </p>
       </div>
     </div>

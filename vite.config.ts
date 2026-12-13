@@ -6,8 +6,8 @@ import { spawnSync } from "node:child_process";
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-/** GitHub Pages project site uses /via-francigena/; local preview keeps relative ./ */
-const base = process.env.VF_BASE || "./";
+/** Apex custom domain (threescoreyearsandten.org) is served at /. */
+const base = process.env.VF_BASE || "/";
 
 /** Unique per build (debug / cache-bust breadcrumbs). */
 const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

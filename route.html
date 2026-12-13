@@ -8,8 +8,8 @@
       name="description"
       content="Interactive Via Francigena map with 2D and 3D Terrain views, stay pins, stage filters, and GPX downloads."
     />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +18,7 @@
          so it does not compete with the stage-list critical path on Slow 4G.
          When ?stay= is present, also preload accommodations so stay focus can
          center the map before MapLibre finishes downloading. -->
-    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
     <script>
       (function () {
         if (!/[?&]stay=/.test(location.search)) return;
@@ -102,7 +102,7 @@
     <div id="app-chrome-header"></div>
     <section class="page-splash page-splash--compact" aria-labelledby="route-splash-title">
       <div class="hero-watermark" aria-hidden="true">
-        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
+        <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
       </div>
       <div class="page-splash__inner">
         <div id="route-breadcrumb"></div>

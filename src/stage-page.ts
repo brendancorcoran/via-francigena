@@ -181,7 +181,7 @@ function renderStageHeroImmediate(stage: Stage): void {
   if (!wrap) return;
   const id = String(stage.id);
   const imgId = /^\d+$/.test(id) ? String(Number(id)).padStart(2, "0") : id;
-  const src = `./images/stages/stage-${imgId}.jpg`;
+  const src = dataUrl(`images/stages/stage-${imgId}.jpg`);
   const label = stage.end || stage.start || stage.title;
   wrap.hidden = false;
   wrap.removeAttribute("aria-hidden");

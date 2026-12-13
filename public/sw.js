@@ -3,6 +3,7 @@
  * Replaces any prior Workbox SW: activates immediately, deletes every Cache
  * Storage entry for this origin, then unregisters itself. There is intentionally
  * NO fetch handler — native HTTP caching (GitHub Pages / Fastly) serves assets.
+ * Scope is the site origin (https://threescoreyearsandten.org/), not a project path.
  */
 self.addEventListener("install", (event) => {
   self.skipWaiting();

@@ -8,13 +8,13 @@
       name="description"
       content="Via Francigena stage details with real walking track, elevation profile, accommodation, and GPX download."
     />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#08131d" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
-    <link rel="preload" href="./data/stages.json" as="fetch" crossorigin />
+    <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
     <!-- stage-images-bundle.json is optional caption enrichment only — do NOT preload. -->
     <!-- Per-stage stays (~2–5 KB) — early discovery; full accommodations.json is NOT preloaded. -->
     <script>
@@ -27,13 +27,13 @@
           var img = document.createElement("link");
           img.rel = "preload";
           img.as = "image";
-          img.href = "./images/stages/stage-" + imgId + ".jpg";
+          img.href = "/images/stages/stage-" + imgId + ".jpg";
           img.fetchPriority = "high";
           document.head.appendChild(img);
           var stays = document.createElement("link");
           stays.rel = "preload";
           stays.as = "fetch";
-          stays.href = "./data/accommodations/stage-" + id + ".json";
+          stays.href = "/data/accommodations/stage-" + id + ".json";
           stays.crossOrigin = "anonymous";
           document.head.appendChild(stays);
         } catch (e) {}
@@ -74,7 +74,7 @@
     <div id="app-chrome-header"></div>
     <section class="page-splash page-splash--stage" id="stage-wayfind" aria-labelledby="stage-title">
       <div class="hero-watermark" aria-hidden="true">
-        <img src="./assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
+        <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
       </div>
       <div class="page-splash__inner">
         <div class="stage-splash-meta">
