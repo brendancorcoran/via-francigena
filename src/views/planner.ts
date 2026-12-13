@@ -7,6 +7,7 @@ import { REGIONS } from "../lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob } from "../lib/gpx";
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
+import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
@@ -14,10 +15,12 @@ import { plannerTemplate } from "./templates/planner";
 
 type MapApp = typeof import("../lib/map-app");
 type MapLibreMap = import("maplibre-gl").Map;
+type MapExpandControl = import("../lib/map-app").MapExpandControl;
 
 let stages: Stage[] = [];
 let mapApp: MapApp | null = null;
 let map: MapLibreMap | null = null;
+let plannerMapExpand: MapExpandControl | null = null;
 let activeRegion: string | null = null;
 let mapReady = false;
 let mapBootPromise: Promise<void> | null = null;
@@ -158,7 +161,10 @@ async function bootMap(): Promise<void> {
     zoom: 5.4,
   });
   const plannerShell = q<HTMLElement>("#planner-map-wrap");
-  if (plannerShell) mapApp.enableMapExpand(map, plannerShell);
+  if (plannerShell) {
+    plannerMapExpand?.dispose();
+    plannerMapExpand = mapApp.enableMapExpand(map, plannerShell);
+  }
 
   const onStyleReady = async () => {
     if (abort?.signal.aborted || !map || !mapApp) return;
@@ -297,6 +303,13 @@ export const plannerView: ViewModule = {
     io = null;
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
     resizeHandler = null;
+    try {
+      plannerMapExpand?.dispose();
+    } catch {
+      /* ignore */
+    }
+    plannerMapExpand = null;
+    clearMapExpandedLock();
     mapReady = false;
     mapBootPromise = null;
     map = null;

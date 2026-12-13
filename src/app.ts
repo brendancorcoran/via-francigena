@@ -8,6 +8,7 @@
  */
 import "./styles/base.css";
 import { closeChromeNav, ensureChrome, setActiveNav } from "./lib/chrome";
+import { clearMapExpandedScrollLock } from "./lib/map-expand-lock";
 import { purgeServiceWorkers } from "./runtime/sw-purge";
 import { startRouter } from "./spa/router";
 import type { ViewId, ViewModule } from "./spa/types";
@@ -40,6 +41,10 @@ async function boot(): Promise<void> {
     getView: (id) => views[id],
     onBeforeNavigate: () => {
       closeChromeNav();
+      // Popup "View details" / "Open stage" can leave html.map-expanded-lock
+      // stuck after the router replaces body.className (scroll lock + blank map).
+      // Only clear the document lock here — shell class goes away with unmount.
+      clearMapExpandedScrollLock();
     },
     onViewChange: (id) => {
       setActiveNav(id);
