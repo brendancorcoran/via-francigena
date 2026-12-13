@@ -11,6 +11,7 @@ import type { ViewModule, ViewContext } from "../spa/types";
 import { stageTemplate } from "./templates/stage";
 import { regionForStage } from "../lib/regions";
 import { dataUrl } from "../lib/paths";
+import { haversineM } from "../lib/geo";
 import {
   appleMapsUrl,
   calendarNeighbors,
@@ -463,6 +464,10 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   let elevChart: Chart | null = null;
   let stayMarkers = new Map<string, Marker>();
   let popup: Popup | null = null;
+  let stageStartMarker: Marker | null = null;
+  let stayOcclusion: import("../lib/map-occlusion").StayOcclusionController | null = null;
+  /** Overnight stays at the departure town (tagged to the previous stage) shown on the map only. */
+  let startTownMapStays: Stay[] = [];
 
   function renderBookingBrowse(): void {
     const el = document.querySelector("#stay-booking-browse");
@@ -782,15 +787,36 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       }
     };
 
+    function syncStageStayOcclusion(): void {
+      if (!stayOcclusion || !stageStartMarker) return;
+      const el = stageStartMarker.getElement();
+      stayOcclusion.setStagePins([
+        { id: String(stage.id), lon: stage.lon, lat: stage.lat, element: el },
+      ]);
+      const stays: { id: string; lon: number; lat: number }[] = [];
+      stayMarkers.forEach((m, sid) => {
+        const ll = m.getLngLat();
+        stays.push({ id: sid, lon: ll.lng, lat: ll.lat });
+      });
+      stayOcclusion.setStayPins(stays);
+      stayOcclusion.setEnabled(stays.length > 0);
+      stayOcclusion.refresh();
+    }
+
     function addStayMarkers(mapInst: MapLibreMap): void {
       if (!mapApp) return;
       stayMarkers.forEach((m) => m.remove());
       stayMarkers.clear();
-      for (const stay of allStays) {
+      const seen = new Set<string>();
+      const mapStays = [...allStays, ...startTownMapStays];
+      for (const stay of mapStays) {
         if (stay.lat == null || stay.lon == null) continue;
+        if (seen.has(stay.id)) continue;
+        seen.add(stay.id);
         const el = document.createElement("button");
         el.type = "button";
         el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}`;
+        el.setAttribute("data-stay", stay.id);
         el.setAttribute("aria-label", stay.name);
         el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
         el.addEventListener("click", (e) => {
@@ -802,13 +828,39 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
           .addTo(mapInst);
         stayMarkers.set(stay.id, marker);
       }
+      syncStageStayOcclusion();
     }
 
     const onStyleReady = async () => {
       if (!map || !mapApp) return;
       try {
         map.resize();
-        new mapApp.Marker({ color: "#062038" }).setLngLat([stage.lon, stage.lat]).addTo(map);
+        stayOcclusion?.destroy();
+        const { createStayOcclusionController } = await import("../lib/map-occlusion");
+        stayOcclusion = createStayOcclusionController(map);
+
+        // Numbered start pin (same visual as Route map) so stay occlusion badges apply.
+        stageStartMarker?.remove();
+        stageStartMarker = mapApp.createStageMarker(stage).addTo(map);
+
+        // Pull previous-stage overnight stays at the departure town onto the map
+        // (e.g. Ostello Grangia Benedettina under Stage 21 in Orio Litta).
+        startTownMapStays = [];
+        const { prev } = walkingNeighbors(stages, String(stage.id));
+        if (prev) {
+          try {
+            const prevStays = await loadStageStays(String(prev.id), abort.signal);
+            startTownMapStays = prevStays.filter(
+              (s) =>
+                s.lat != null &&
+                s.lon != null &&
+                haversineM([stage.lon, stage.lat], [s.lon, s.lat]) <= 250,
+            );
+          } catch {
+            startTownMapStays = [];
+          }
+        }
+
         if (!stage.rest) {
           new mapApp.Marker({ color: "#c7ad73" }).setLngLat([stage.endLon, stage.endLat]).addTo(map);
           if (!feature) {
@@ -978,6 +1030,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       elevChart?.destroy();
       scrub?.remove();
       popup?.remove();
+      try {
+        stayOcclusion?.destroy();
+      } catch {
+        /* ignore */
+      }
+      stayOcclusion = null;
+      try {
+        stageStartMarker?.remove();
+      } catch {
+        /* ignore */
+      }
+      stageStartMarker = null;
       stayMarkers.forEach((m) => m.remove());
       destroyAllMaps();
       stageCleanup = null;
@@ -1006,6 +1070,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     elevChart?.destroy();
     scrub?.remove();
     popup?.remove();
+    try {
+      stayOcclusion?.destroy();
+    } catch {
+      /* ignore */
+    }
+    stayOcclusion = null;
+    try {
+      stageStartMarker?.remove();
+    } catch {
+      /* ignore */
+    }
+    stageStartMarker = null;
     stayMarkers.forEach((m) => m.remove());
     destroyAllMaps();
     stageCleanup = null;

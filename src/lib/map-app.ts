@@ -507,15 +507,25 @@ export function createStageMarker(
   onClick?: (stage: Stage) => void,
   className = "",
 ): Marker {
-  const el = document.createElement("button");
-  el.type = "button";
+  // Root is a positioned group so the stay-occlusion badge can be a real <button>
+  // sibling (nested interactive content inside one <button> is invalid HTML).
+  const el = document.createElement("div");
   el.className = `vf-marker${stage.rest ? " is-rest" : ""}${className ? ` ${className}` : ""}`;
-  el.setAttribute("aria-label", `${stage.title}, ${stage.date}`);
-  el.innerHTML = `<span class="vf-marker__pin">${stage.rest ? "R" : stage.id}</span>`;
-  el.addEventListener("click", (e) => {
+  el.setAttribute("data-stage-id", String(stage.id));
+  el.setAttribute("role", "group");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "vf-marker__btn";
+  btn.setAttribute("aria-label", `${stage.title}, ${stage.date}`);
+  const pin = document.createElement("span");
+  pin.className = "vf-marker__pin";
+  pin.textContent = stage.rest ? "R" : String(stage.id);
+  btn.appendChild(pin);
+  btn.addEventListener("click", (e) => {
     e.stopPropagation();
     onClick?.(stage);
   });
+  el.appendChild(btn);
   return new Marker({ element: el, anchor: "center" }).setLngLat([stage.lon, stage.lat]);
 }
 
@@ -555,17 +565,22 @@ export type MarkerMode = "overview" | "detail";
 
 export class ProgressiveMarkers {
   private stageMarkers: Marker[] = [];
+  private stages: Stage[] = [];
   private milestoneMarkers: Marker[] = [];
   private stageDots: Marker[] = [];
   private mode: MarkerMode = "overview";
   private forceDetail = false;
+  private onSync: (() => void) | null = null;
 
   constructor(
     private map: MapLibreMap,
     stages: Stage[],
     milestones: { label: string; lat: number; lon: number; onClick?: () => void }[],
     onStageClick?: (stage: Stage) => void,
+    options?: { onSync?: () => void },
   ) {
+    this.stages = stages;
+    this.onSync = options?.onSync ?? null;
     this.stageMarkers = stages.map((s) => createStageMarker(s, onStageClick));
     this.stageDots = stages.filter((s) => !s.rest).map((s) => createStageDot(s));
     this.milestoneMarkers = milestones.map((m) =>
@@ -579,6 +594,21 @@ export class ProgressiveMarkers {
   setForceDetail(force: boolean): void {
     this.forceDetail = force;
     this.sync();
+  }
+
+  setOnSync(cb: (() => void) | null): void {
+    this.onSync = cb;
+  }
+
+  /** Visible numbered stage pins (detail mode only) for stay-occlusion checks. */
+  getVisibleStagePins(): { id: string; lon: number; lat: number; element: HTMLElement }[] {
+    if (this.desired() !== "detail") return [];
+    return this.stages.map((s, i) => ({
+      id: String(s.id),
+      lon: s.lon,
+      lat: s.lat,
+      element: this.stageMarkers[i].getElement(),
+    }));
   }
 
   /** Re-append detail stage pins so they stack above later-added stay markers. */
@@ -607,9 +637,11 @@ export class ProgressiveMarkers {
       this.stageDots.forEach((m) => m.remove());
       this.stageMarkers.forEach((m) => m.addTo(this.map));
     }
+    this.onSync?.();
   }
 
   destroy(): void {
+    this.onSync = null;
     [...this.stageMarkers, ...this.milestoneMarkers, ...this.stageDots].forEach((m) => m.remove());
   }
 }

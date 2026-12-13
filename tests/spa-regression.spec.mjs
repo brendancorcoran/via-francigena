@@ -2340,6 +2340,202 @@ async function runStageMapElevLayout(browser) {
   }
 }
 
+/** Stage 21 (Orio Litta) stay-occlusion badge — desktop + mobile, route + stage. */
+async function runStayOcclusionBadge(browser) {
+  console.log("\n=== Stay occlusion badge (Stage 21) ===");
+  const artifactDir = "/opt/cursor/artifacts";
+  try {
+    const { mkdirSync } = await import("node:fs");
+    mkdirSync(artifactDir, { recursive: true });
+  } catch {
+    /* optional */
+  }
+
+  async function assertStage21Occlusion(page, mapSel, label, { toggleStays = false, shotPrefix = null } = {}) {
+    await waitMapReady(page, mapSel);
+
+    // Centre on Orio Litta at a mid zoom where the stage pin covers the hostel.
+    await page.evaluate((sel) => {
+      const map = document.querySelector(sel)?.__vfMap;
+      if (!map) return;
+      map.jumpTo({ center: [9.5543, 45.1574], zoom: 13.2 });
+    }, mapSel);
+    await page.waitForTimeout(350);
+
+    const badgeSel = `${mapSel} .vf-marker[data-stage-id="21"] .vf-marker__stay-badge:not([hidden])`;
+    const badgeVisible = await page
+      .waitForSelector(badgeSel, { timeout: SELECTOR_MS })
+      .then(() => true)
+      .catch(() => false);
+    check(`${label}: Stage 21 occlusion badge visible`, badgeVisible);
+
+    if (badgeVisible && shotPrefix === "occluded") {
+      await page.locator(`.vf-marker[data-stage-id="21"]`).scrollIntoViewIfNeeded().catch(() => null);
+      await page.screenshot({
+        path: join(artifactDir, "stage-21-occluded-badge.png"),
+        fullPage: false,
+      });
+    }
+
+    if (!badgeVisible) return;
+
+    const beforeZoom = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? 0, mapSel);
+    await page.locator(badgeSel).click({ force: true });
+    const zoomed = await page
+      .waitForFunction(
+        ({ sel, z0 }) => {
+          const map = document.querySelector(sel)?.__vfMap;
+          const z = map?.getZoom?.() ?? 0;
+          const badge = document.querySelector(
+            `${sel} .vf-marker[data-stage-id="21"] .vf-marker__stay-badge:not([hidden])`,
+          );
+          const stay = document.querySelector(`${sel} .vf-stay-marker[data-stay="vf-359"]`);
+          return z > z0 + 0.4 && !badge && Boolean(stay);
+        },
+        { sel: mapSel, z0: beforeZoom },
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    const after = await page.evaluate(
+      (sel) => ({
+        zoom: document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null,
+        badge: Boolean(
+          document.querySelector(
+            `${sel} .vf-marker[data-stage-id="21"] .vf-marker__stay-badge:not([hidden])`,
+          ),
+        ),
+        stay: Boolean(document.querySelector(`${sel} .vf-stay-marker[data-stay="vf-359"]`)),
+      }),
+      mapSel,
+    );
+    check(`${label}: badge click zooms + reveals P stay + hides badge`, zoomed, JSON.stringify(after));
+
+    if (zoomed && shotPrefix === "occluded") {
+      await page.screenshot({
+        path: join(artifactDir, "stage-21-revealed.png"),
+        fullPage: false,
+      });
+    }
+
+    // Popup / overflow sanity after reveal
+    const layout = await page.evaluate((sel) => {
+      const wrap = document.querySelector(sel)?.closest(".map-shell, #map-canvas-wrap, #stage-map-wrap") ||
+        document.querySelector(sel);
+      return {
+        overflowX: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+        popupZ: (() => {
+          const p = document.querySelector(".maplibregl-popup");
+          if (!p) return null;
+          return Number.parseInt(getComputedStyle(p).zIndex || "0", 10) || 0;
+        })(),
+        wrapOverflow: wrap ? getComputedStyle(wrap).overflow : null,
+      };
+    }, mapSel);
+    check(
+      `${label}: no horizontal overflow after reveal`,
+      layout.overflowX <= 1,
+      `overflowX=${layout.overflowX}`,
+    );
+
+    if (toggleStays) {
+      // Re-occlude then toggle stays off — badges must vanish immediately.
+      await page.evaluate((sel) => {
+        const map = document.querySelector(sel)?.__vfMap;
+        if (!map) return;
+        map.jumpTo({ center: [9.5543, 45.1574], zoom: 13.2 });
+      }, mapSel);
+      await page.waitForSelector(badgeSel, { timeout: SELECTOR_MS }).catch(() => null);
+      await page.click("#toggle-stays");
+      await page.waitForTimeout(200);
+      const gone = await page.evaluate(
+        (sel) =>
+          document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "false" &&
+          !document.querySelector(`${sel} .vf-marker__stay-badge:not([hidden])`) &&
+          document.querySelectorAll(`${sel} .vf-stay-marker`).length === 0,
+        mapSel,
+      );
+      check(`${label}: toggling stays off hides occlusion badges`, gone);
+    }
+  }
+
+  // Desktop — Route map
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 900 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/route.html?id=21&accommodations=1`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+    await page.click("#zoom-in").catch(() => null);
+    await waitMapReady(page, "#map");
+    await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
+    await page.waitForSelector('.vf-marker[data-stage-id="21"]', { timeout: SELECTOR_MS });
+    await assertStage21Occlusion(page, "#map", "Route desktop", {
+      toggleStays: true,
+      shotPrefix: "occluded",
+    });
+    await context.close();
+  }
+
+  // Desktop — Stage map
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 900 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/stage.html?id=21`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+    await waitMapReady(page, "#stage-map");
+    await page.waitForSelector('#stage-map .vf-marker[data-stage-id="21"]', { timeout: SELECTOR_MS });
+    await page.waitForSelector('.vf-stay-marker[data-stay="vf-359"]', { timeout: SELECTOR_MS });
+    await assertStage21Occlusion(page, "#stage-map", "Stage desktop");
+    await context.close();
+  }
+
+  // Mobile — Route + Stage
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+
+    await page.goto(`${BASE}/route.html?id=21&accommodations=1`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+    await page.locator("#zoom-in").tap().catch(() => null);
+    await waitMapReady(page, "#map");
+    await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
+    await assertStage21Occlusion(page, "#map", "Route mobile", { toggleStays: true });
+
+    await page.goto(`${BASE}/stage.html?id=21`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+    await waitMapReady(page, "#stage-map");
+    await page.waitForSelector('#stage-map .vf-marker[data-stage-id="21"]', { timeout: SELECTOR_MS });
+    await page.waitForSelector('.vf-stay-marker[data-stay="vf-359"]', { timeout: SELECTOR_MS });
+    await assertStage21Occlusion(page, "#stage-map", "Stage mobile");
+
+    const overflow = await page.evaluate(
+      () => Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    );
+    check("Stage mobile: no overflow with occlusion UI", overflow <= 1, `overflowX=${overflow}`);
+    await context.close();
+  }
+}
+
 async function main() {
   console.log("Via Francigena SPA regression\n");
   await ensureBuild();
@@ -2356,6 +2552,13 @@ async function main() {
   check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
   const stageViewSrc = readFileSync(join(root, "src/views/stage.ts"), "utf8");
   check("stage actions omit Print button", !/window\.print\(\)|Print\s*→/i.test(stageViewSrc));
+  check(
+    "map-occlusion helper present",
+    existsSync(join(root, "src/lib/map-occlusion.ts")),
+  );
+  const occlusionSrc = readFileSync(join(root, "src/lib/map-occlusion.ts"), "utf8");
+  check("occlusion uses map.project", /map\.project\(/.test(occlusionSrc));
+  check("occlusion throttles via rAF", /requestAnimationFrame/.test(occlusionSrc));
 
   const server = await startStaticServer();
   let browser;
@@ -2364,6 +2567,7 @@ async function main() {
     await runAuditBugFixes(browser);
     await runDesktop(browser);
     await runStageMapElevLayout(browser);
+    await runStayOcclusionBadge(browser);
     await runExhaustiveInteractions(browser);
     await runStayPopupNavAudit(browser);
     await runHistoryAudit(browser);

@@ -82,8 +82,11 @@ let map: MapLibreMap | null = null;
 let progressive: {
   setForceDetail: (v: boolean) => void;
   elevateDetailMarkers: () => void;
+  getVisibleStagePins: () => { id: string; lon: number; lat: number; element: HTMLElement }[];
+  setOnSync: (cb: (() => void) | null) => void;
   destroy: () => void;
 } | null = null;
+let stayOcclusion: import("../lib/map-occlusion").StayOcclusionController | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
 /** Region ids whose stage groups are collapsed in the All-stages list. */
@@ -589,10 +592,35 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
 function clearStayMarkers(): void {
   stayMarkers.forEach((m) => m.remove());
   stayMarkers = [];
+  stayOcclusion?.setStayPins([]);
+  stayOcclusion?.setEnabled(false);
+  stayOcclusion?.refresh();
   // Keep stayPopup. Deferred renderStayMarkers() after focusStayDeepLink used to
   // open the ?stay= popup and then clearStayMarkers() would detach it ~1s later
   // (idle callback / timeout), so "View details" vanished before the click.
   // Leave stagePopup alone — toggling stays should not dismiss the focused stage popup.
+}
+
+function syncStayOcclusion(): void {
+  if (!stayOcclusion || !progressive) return;
+  stayOcclusion.setStagePins(progressive.getVisibleStagePins());
+  if (!staysVisible || !stayMarkers.length) {
+    stayOcclusion.setStayPins([]);
+    stayOcclusion.setEnabled(false);
+    stayOcclusion.refresh();
+    return;
+  }
+  const stays = stayMarkers
+    .map((m) => {
+      const el = m.getElement();
+      const id = el.getAttribute("data-stay") || "";
+      const ll = m.getLngLat();
+      return { id, lon: ll.lng, lat: ll.lat };
+    })
+    .filter((s) => s.id);
+  stayOcclusion.setStayPins(stays);
+  stayOcclusion.setEnabled(true);
+  stayOcclusion.refresh();
 }
 
 function stayPopupHtml(
@@ -673,6 +701,7 @@ async function renderStayMarkers(): Promise<void> {
   }
   // Stay pins are added after stage pins; re-stack stages so numbers stay on top.
   progressive?.elevateDetailMarkers();
+  syncStayOcclusion();
 }
 
 async function ensureStaysLoaded(): Promise<void> {
@@ -898,6 +927,12 @@ async function doInitMap(): Promise<void> {
   const onStyleReady = async () => {
     if (!map || !mapApp) return;
     try {
+      // Attach occlusion after style is ready — never await between createMap and
+      // the style.load listener (MapLibre can fire style.load during createMap).
+      stayOcclusion?.destroy();
+      const { createStayOcclusionController } = await import("../lib/map-occlusion");
+      stayOcclusion = createStayOcclusionController(map);
+
       await reapplyLayers();
 
       const { resolveMilestones } = await import("../lib/milestones");
@@ -911,7 +946,13 @@ async function doInitMap(): Promise<void> {
         },
       }));
       progressive?.destroy();
-      progressive = new mapApp.ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
+      progressive = new mapApp.ProgressiveMarkers(
+        map,
+        stages,
+        milestones,
+        (s) => void selectStage(s, true),
+        { onSync: () => syncStayOcclusion() },
+      );
 
       const focus = params.get("id");
 
@@ -979,11 +1020,18 @@ async function doInitMap(): Promise<void> {
         if (stage) void selectStage(stage, true);
       },
     }));
-    progressive = new mapApp.ProgressiveMarkers(map, stages, milestones, (s) => void selectStage(s, true));
+    progressive = new mapApp.ProgressiveMarkers(
+      map,
+      stages,
+      milestones,
+      (s) => void selectStage(s, true),
+      { onSync: () => syncStayOcclusion() },
+    );
     const { setTerrainMode } = await import("../lib/terrain");
     await setTerrainMode(map, alpineMode);
     if (gen !== modeGen || !map || !mapApp) return;
     if (staysVisible) await renderStayMarkers();
+    else syncStayOcclusion();
     if (activeId) {
       const stage = stages.find((s) => String(s.id) === activeId);
       if (stage) void selectStage(stage, false);
@@ -1047,6 +1095,7 @@ function resetRouteState(): void {
   stages = [];
   map = null;
   progressive = null;
+  stayOcclusion = null;
   activeId = null;
   activeRegion = null;
   collapsedRegions.clear();
@@ -1222,14 +1271,35 @@ function unmountRoute(): void {
   const chart = elevChart;
   const scrub = scrubMarker;
   const prog = progressive;
+  const occlusion = stayOcclusion;
   const markers = stayMarkers.slice();
   const popups = [stayPopup, stagePopup];
   elevChart = null;
   scrubMarker = null;
   progressive = null;
+  stayOcclusion = null;
   stayMarkers = [];
   stayPopup = null;
   stagePopup = null;
+
+  // Detach map event listeners BEFORE destroyAllMaps — otherwise zoom/move
+  // handlers (occlusion + ProgressiveMarkers) can race the style teardown and
+  // surface "Cannot read properties of undefined (reading 'getSource')".
+  try {
+    prog?.setOnSync(null);
+  } catch {
+    /* ignore */
+  }
+  try {
+    occlusion?.destroy();
+  } catch {
+    /* ignore */
+  }
+  try {
+    prog?.destroy();
+  } catch {
+    /* ignore */
+  }
 
   const deferredCleanup = () => {
     try {
@@ -1255,11 +1325,6 @@ function unmountRoute(): void {
       } catch {
         /* ignore */
       }
-    }
-    try {
-      prog?.destroy();
-    } catch {
-      /* ignore */
     }
   };
   requestAnimationFrame(() => {
