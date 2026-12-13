@@ -2363,6 +2363,253 @@ async function runSuite() {
       }
     }
 
+    // Pilgrim first, then cheapest nearby (reuses 2 km RECOMMENDED_PILGRIM_RADIUS_M)
+    {
+      logStep("pilgrim_price Stage 1 + Stage 2 accommodation sorting");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+
+        const readCards = async () =>
+          page.evaluate(() => {
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            return cards.map((c) => ({
+              id: c.getAttribute("data-stay") || "",
+              name: c.querySelector("h3")?.textContent?.trim() || "",
+              destM: Number(c.getAttribute("data-dest-m") || "NaN"),
+              category: c.getAttribute("data-category") || "",
+              sortPrice: Number(c.getAttribute("data-sort-price") || "NaN"),
+            }));
+          });
+
+        const isPilgrim = (c) => c.category === "pilgrim_hostel" || c.category === "religious";
+        const isNearby = (c) => Number.isFinite(c.destM) && c.destM <= 2000;
+
+        const waitSortMode = async (mode) => {
+          await page.selectOption("#stay-sort", mode);
+          await page.waitForFunction(
+            (m) =>
+              document.querySelector("#stay-sort")?.value === m &&
+              document.querySelectorAll("#stage-stay .stay-card").length > 0,
+            mode,
+            { timeout: SELECTOR_MS },
+          );
+        };
+
+        const destNonDecreasing = (block) =>
+          block.every((c, i, arr) => {
+            if (i === 0) return true;
+            if (!Number.isFinite(c.destM) || !Number.isFinite(arr[i - 1].destM)) return true;
+            return arr[i - 1].destM <= c.destM + 0.5;
+          });
+
+        await page.goto(`${BASE}/stage.html?id=1`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS });
+
+        const defaultSort = await page.locator("#stay-sort").inputValue();
+        check("pilgrim_price default remains recommended", defaultSort === "recommended", defaultSort);
+        check(
+          "pilgrim_price option is in the dropdown",
+          (await page.locator('#stay-sort option[value="pilgrim_price"]').count()) === 1,
+        );
+        const optionLabel = (
+          (await page.locator('#stay-sort option[value="pilgrim_price"]').textContent()) || ""
+        ).trim();
+        check(
+          "pilgrim_price option label",
+          optionLabel === "Pilgrim first, then cheapest nearby",
+          optionLabel,
+        );
+
+        await waitSortMode("pilgrim_price");
+        await page.waitForFunction(
+          () => {
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            if (document.querySelector("#stay-sort")?.value !== "pilgrim_price") return false;
+            if (cards.length < 4) return false;
+            const pilgrim = (c) => {
+              const cat = c.getAttribute("data-category");
+              return cat === "pilgrim_hostel" || cat === "religious";
+            };
+            const firstNon = cards.find((c) => !pilgrim(c));
+            return Boolean(firstNon?.getAttribute("data-sort-price"));
+          },
+          undefined,
+          { timeout: SELECTOR_MS },
+        );
+
+        const stage1 = await readCards();
+        const firstNonPilgrimIdx = stage1.findIndex((c) => !isPilgrim(c));
+        const pilgrimBlock = firstNonPilgrimIdx < 0 ? stage1 : stage1.slice(0, firstNonPilgrimIdx);
+        const afterPilgrim = firstNonPilgrimIdx < 0 ? [] : stage1.slice(firstNonPilgrimIdx);
+        const firstFarIdx = afterPilgrim.findIndex((c) => !isNearby(c));
+        const nearbyBlock = firstFarIdx < 0 ? afterPilgrim : afterPilgrim.slice(0, firstFarIdx);
+        const farBlock = firstFarIdx < 0 ? [] : afterPilgrim.slice(firstFarIdx);
+
+        check(
+          "pilgrim_price Stage 1: pilgrim/religious first by dest distance",
+          pilgrimBlock.length > 0 &&
+            pilgrimBlock.every(isPilgrim) &&
+            destNonDecreasing(pilgrimBlock),
+          pilgrimBlock.map((c) => `${c.id}:${c.destM}`).join(" | "),
+        );
+        const nearbyPricedOk = nearbyBlock.every((c, i, arr) => {
+          if (isPilgrim(c) || !isNearby(c)) return false;
+          if (i === 0) return true;
+          const prev = arr[i - 1];
+          const prevPriced = Number.isFinite(prev.sortPrice);
+          const curPriced = Number.isFinite(c.sortPrice);
+          if (prevPriced !== curPriced) return prevPriced && !curPriced;
+          if (prevPriced && curPriced) {
+            if (prev.sortPrice < c.sortPrice) return true;
+            if (prev.sortPrice > c.sortPrice) return false;
+            return prev.destM <= c.destM + 0.5;
+          }
+          return prev.destM <= c.destM + 0.5;
+        });
+        check(
+          "pilgrim_price Stage 1: other nearby stays by price then distance",
+          nearbyBlock.length > 0 && nearbyPricedOk,
+          nearbyBlock.map((c) => `${c.id}:${c.sortPrice}:${c.destM}`).join(" | "),
+        );
+        check(
+          "pilgrim_price Stage 1: remaining stays beyond 2 km by dest distance",
+          farBlock.length > 0 &&
+            farBlock.every((c) => !isPilgrim(c) && !isNearby(c)) &&
+            destNonDecreasing(farBlock),
+          farBlock.map((c) => `${c.id}:${c.destM}`).join(" | "),
+        );
+        check(
+          "pilgrim_price Stage 1: 75 CHF hostel-hotel before 85 CHF hotel",
+          stage1.findIndex((c) => c.id === "vf-012") < stage1.findIndex((c) => c.id === "vf-011") &&
+            stage1.findIndex((c) => c.id === "vf-012") > 0,
+          stage1.map((c) => c.id).join(","),
+        );
+
+        const urlAfterSort = new URL(page.url());
+        check(
+          "pilgrim_price is not persisted in the URL (matches other sorts)",
+          !urlAfterSort.searchParams.has("sort") && urlAfterSort.searchParams.get("id") === "1",
+          urlAfterSort.search,
+        );
+
+        await page.locator("#stay-heading").scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: "/opt/cursor/artifacts/stay-sort-pilgrim-price-desktop-list.png",
+          fullPage: false,
+        });
+        const desktopSort = page.locator("#stay-sort");
+        await desktopSort.evaluate((el) => {
+          el.size = el.options.length;
+        });
+        await page.locator(".stay-controls").screenshot({
+          path: "/opt/cursor/artifacts/stay-sort-pilgrim-price-desktop-dropdown.png",
+        });
+        await desktopSort.evaluate((el) => {
+          el.size = 1;
+        });
+
+        await page.locator('#stay-filters button[data-filter="bnb_hotel"]').click();
+        await page.waitForFunction(
+          () => {
+            const sort = document.querySelector("#stay-sort")?.value;
+            const filter = document
+              .querySelector('#stay-filters button[aria-pressed="true"]')
+              ?.getAttribute("data-filter");
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            return (
+              sort === "pilgrim_price" &&
+              filter === "bnb_hotel" &&
+              cards.length > 0 &&
+              cards.every((c) => {
+                const cat = c.getAttribute("data-category");
+                return cat === "guesthouse_bnb" || cat === "hotel";
+              })
+            );
+          },
+          undefined,
+          { timeout: SELECTOR_MS },
+        );
+        const afterFilter = await page.evaluate(() => ({
+          sort: document.querySelector("#stay-sort")?.value,
+          filter: document
+            .querySelector('#stay-filters button[aria-pressed="true"]')
+            ?.getAttribute("data-filter"),
+        }));
+        check(
+          "pilgrim_price preserved after category change",
+          afterFilter.sort === "pilgrim_price" && afterFilter.filter === "bnb_hotel",
+          JSON.stringify(afterFilter),
+        );
+
+        await page.goto(`${BASE}/stage.html?id=2`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await waitSortMode("pilgrim_price");
+        await page.waitForFunction(
+          () => {
+            const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+            const pilgrim = (c) => {
+              const cat = c.getAttribute("data-category");
+              return cat === "pilgrim_hostel" || cat === "religious";
+            };
+            const nearbyOthers = cards.filter((c) => {
+              const dest = Number(c.getAttribute("data-dest-m") || "NaN");
+              return !pilgrim(c) && Number.isFinite(dest) && dest <= 2000;
+            });
+            const priced = nearbyOthers.filter((c) => c.getAttribute("data-sort-price"));
+            const unpriced = nearbyOthers.filter((c) => !c.getAttribute("data-sort-price"));
+            if (!priced.length || !unpriced.length) return false;
+            const firstUnpricedIdx = nearbyOthers.findIndex((c) => !c.getAttribute("data-sort-price"));
+            const lastPricedIdx = nearbyOthers.reduce(
+              (acc, c, i) => (c.getAttribute("data-sort-price") ? i : acc),
+              -1,
+            );
+            return firstUnpricedIdx >= 0 && lastPricedIdx >= 0 && lastPricedIdx < firstUnpricedIdx;
+          },
+          undefined,
+          { timeout: SELECTOR_MS },
+        );
+
+        const stage2 = await readCards();
+        const s2FirstNon = stage2.findIndex((c) => !isPilgrim(c));
+        const s2Nearby = (s2FirstNon < 0 ? [] : stage2.slice(s2FirstNon)).filter(
+          (c) => !isPilgrim(c) && isNearby(c),
+        );
+        const firstUnpriced = s2Nearby.findIndex((c) => !Number.isFinite(c.sortPrice));
+        const lastPriced = s2Nearby.reduce((acc, c, i) => (Number.isFinite(c.sortPrice) ? i : acc), -1);
+        const pricedAsc = s2Nearby
+          .filter((c) => Number.isFinite(c.sortPrice))
+          .every((c, i, arr) => i === 0 || arr[i - 1].sortPrice <= c.sortPrice);
+        check(
+          "pilgrim_price Stage 2: unpriced nearby stays after priced ones",
+          firstUnpriced > -1 && lastPriced > -1 && lastPriced < firstUnpriced,
+          s2Nearby.map((c) => `${c.id}:${Number.isFinite(c.sortPrice) ? c.sortPrice : "na"}`).join(" | "),
+        );
+        check(
+          "pilgrim_price Stage 2: priced nearby stays cheapest first",
+          pricedAsc,
+          s2Nearby
+            .filter((c) => Number.isFinite(c.sortPrice))
+            .map((c) => `${c.id}:${c.sortPrice}`)
+            .join(" | "),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     // v3.12.2: Route map keeps a single stage popup when switching stages
     {
       logStep("v3.12.2 Route single stage popup");
@@ -2578,6 +2825,72 @@ async function runSuite() {
             footerTop: mobile.footerTop,
           }),
         );
+      } finally {
+        await context.close();
+      }
+    }
+
+    {
+      logStep("pilgrim_price mobile Stage 1 dropdown + list");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=1`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stay-sort", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.selectOption("#stay-sort", "pilgrim_price");
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#stay-sort")?.value === "pilgrim_price" &&
+            document.querySelectorAll("#stage-stay .stay-card").length > 0,
+          undefined,
+          { timeout: SELECTOR_MS },
+        );
+        await page.locator("#stay-heading").scrollIntoViewIfNeeded();
+        const mobile = await page.evaluate(() => {
+          const doc = document.documentElement;
+          const sort = document.querySelector("#stay-sort");
+          const sr = sort?.getBoundingClientRect();
+          return {
+            overflow: doc.scrollWidth > doc.clientWidth + 1,
+            sortW: sr?.width || 0,
+            vw: window.innerWidth,
+            value: sort?.value || "",
+            label: sort?.selectedOptions?.[0]?.textContent?.trim() || "",
+          };
+        });
+        check(
+          "pilgrim_price mobile sort selected",
+          mobile.value === "pilgrim_price" && /Pilgrim first, then cheapest nearby/.test(mobile.label),
+          JSON.stringify(mobile),
+        );
+        check("pilgrim_price mobile no horizontal overflow", !mobile.overflow);
+        check(
+          "pilgrim_price mobile select fits viewport",
+          mobile.sortW <= mobile.vw + 1,
+          JSON.stringify({ sortW: mobile.sortW, vw: mobile.vw }),
+        );
+        await page.screenshot({
+          path: "/opt/cursor/artifacts/stay-sort-pilgrim-price-mobile-list.png",
+          fullPage: false,
+        });
+        const mobileSort = page.locator("#stay-sort");
+        await mobileSort.evaluate((el) => {
+          el.size = el.options.length;
+        });
+        await page.locator(".stay-controls").screenshot({
+          path: "/opt/cursor/artifacts/stay-sort-pilgrim-price-mobile-dropdown.png",
+        });
+        await mobileSort.evaluate((el) => {
+          el.size = 1;
+        });
       } finally {
         await context.close();
       }

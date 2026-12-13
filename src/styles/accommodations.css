@@ -260,7 +260,7 @@ a.stay-show-map.is-busy::after {
 
 .stay-sort select {
   min-height: 40px;
-  max-width: min(100%, 16.5rem);
+  max-width: min(100%, 18.5rem);
   min-width: 11rem;
   padding: 0.3rem 0.55rem;
   border: 1px solid var(--color-border);

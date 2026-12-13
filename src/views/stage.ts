@@ -37,6 +37,8 @@ import {
   sortStays,
   stageBookingDates,
   stageDestinationCoords,
+  staySortPrice,
+  STAY_SORT_MODE_VALUES,
   telHref,
   townBookingBrowseUrl,
   waHref,
@@ -330,12 +332,13 @@ function stayCardHtml(
   }
   if (stay.notes) meta.push(`<div>${escapeHtml(stay.notes)}</div>`);
   const destM = distanceToDestinationM(stay, destCoords);
+  const sortPrice = staySortPrice(stay.cost_note);
   const destBadge =
     destM == null
       ? ""
       : `<span class="stay-dist stay-dist--town">${escapeHtml(destinationDistanceLabel(destM))}</span>`;
   return `
-    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}">
+    <article class="stay-card${activeId === stay.id ? " is-active" : ""}" id="stay-${escapeHtml(stay.id)}" data-stay="${escapeHtml(stay.id)}" data-dest-m="${destM == null ? "" : String(Math.round(destM))}" data-trail-m="${stay.distance_from_trail_m == null ? "" : String(stay.distance_from_trail_m)}" data-category="${escapeHtml(String(stay.category))}" data-sort-price="${sortPrice == null ? "" : String(sortPrice)}">
       <div class="stay-card__top">
         <span class="stay-badge${isPilgrimStyle(stay.category) ? "" : " is-soft"}">${escapeHtml(categoryLabel(stay.category))}</span>
         <span class="stay-dist">${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</span>
@@ -518,7 +521,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     select.value = sortMode;
     select.addEventListener("change", () => {
       const next = select.value as StaySortMode;
-      if (!["recommended", "destination", "trail", "category", "name"].includes(next)) return;
+      if (!STAY_SORT_MODE_VALUES.includes(next)) return;
       sortMode = next;
       renderStayList();
     });

@@ -12,11 +12,18 @@ export type StayCategory =
   | "campsite"
   | string;
 
-export type StaySortMode = "recommended" | "destination" | "trail" | "category" | "name";
+export type StaySortMode =
+  | "recommended"
+  | "pilgrim_price"
+  | "destination"
+  | "trail"
+  | "category"
+  | "name";
 
 export type DestCoords = { lat: number; lon: number };
 
-/** Pilgrim/religious stays within this radius of destination float first in recommended sort. */
+/** Pilgrim/religious stays within this radius of destination float first in recommended sort.
+ *  `pilgrim_price` reuses the same threshold for the “nearby” non-pilgrim price bucket. */
 export const RECOMMENDED_PILGRIM_RADIUS_M = 2000;
 
 export interface Stay {
@@ -67,14 +74,65 @@ export const CATEGORY_ORDER: Record<string, number> = {
 
 export const STAY_SORT_OPTIONS: { value: StaySortMode; label: string }[] = [
   { value: "recommended", label: "Pilgrim nearby, then distance" },
+  { value: "pilgrim_price", label: "Pilgrim first, then cheapest nearby" },
   { value: "destination", label: "Nearest to destination" },
   { value: "trail", label: "Nearest to trail" },
   { value: "category", label: "Type (Pilgrim first)" },
   { value: "name", label: "Name (A–Z)" },
 ];
 
+export const STAY_SORT_MODE_VALUES: StaySortMode[] = STAY_SORT_OPTIONS.map((o) => o.value);
+
 function isPilgrimOrReligious(category: StayCategory): boolean {
   return category === "pilgrim_hostel" || category === "religious";
+}
+
+/**
+ * Comparable overnight price from `cost_note` (the only price field in stay JSON;
+ * the sheet column `price_tier` is synced into `cost_note`).
+ *
+ * Choice, for cheapest-nearby sort:
+ * - Ranges (`€60–80`, `20 - 40 €`) use the low end.
+ * - First currency-tagged (or PPPN-tagged) amount wins. Per-person vs per-room is
+ *   not converted: if the note leads with PPPN we use that; if it leads with a
+ *   room rate we use that room rate. Occupancy counts (`1 person`) are not prices.
+ * - CHF and EUR face values are compared as written (a stage’s notes are almost
+ *   always one currency; we do not apply an FX rate).
+ * - Donation/free with no digit, and notes with no parseable amount, are unknown.
+ * - Amounts whose preceding text looks like tax / supplement / extras are skipped.
+ */
+export function staySortPrice(costNote: string | undefined | null): number | null {
+  const raw = String(costNote || "").trim();
+  if (!raw || !/\d/.test(raw)) return null;
+
+  const text = raw.replace(/[–—]/g, "-").replace(/(\d),(\d{2})(?!\d)/g, "$1.$2");
+  const skipAround =
+    /tourist tax|city tax|tassa|supplement|extra bed|breakfast extra|linen|towel|\bpet\b|cleaning/i;
+
+  const currencyTagged =
+    /(?:CHF|EUR|€|euros?)\s*~?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?|\b(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:CHF|EUR|€|euros?|PPPN)\b/gi;
+
+  let match: RegExpExecArray | null;
+  while ((match = currencyTagged.exec(text)) !== null) {
+    const low = Number(match[1] || match[2]);
+    if (!Number.isFinite(low) || low <= 0) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    return low;
+  }
+
+  const loose = /(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?/g;
+  while ((match = loose.exec(text)) !== null) {
+    const low = Number(match[1]);
+    if (!Number.isFinite(low) || low < 5 || low > 800) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    if (/\b(?:person|people|pax|persone)s?\b/i.test(around) && low <= 8) continue;
+    return low;
+  }
+  return null;
 }
 
 let cache: Stay[] | null = null;
@@ -150,6 +208,9 @@ export function staysForStage(stays: Stay[], stageId: string): Stay[] {
  * Sort stays for a stage page.
  * Default `recommended`: pilgrim/religious ≤2 km from destination first (by dest distance),
  * then all remaining stays by destination distance.
+ * `pilgrim_price`: all pilgrim/religious first (same dest/trail/name order as recommended’s
+ * pilgrim group), then other stays within `RECOMMENDED_PILGRIM_RADIUS_M` by `cost_note`
+ * (cheapest first; unknown prices after priced, by dest distance), then remaining by dest distance.
  * Missing distances sort last within each bucket/mode.
  */
 export function sortStays(
@@ -171,6 +232,20 @@ export function sortStays(
   };
   const isNearbyPilgrim = (s: Stay) =>
     isPilgrimOrReligious(s.category) && destDist(s) <= RECOMMENDED_PILGRIM_RADIUS_M;
+  const pilgrimPriceBucket = (s: Stay): 0 | 1 | 2 => {
+    if (isPilgrimOrReligious(s.category)) return 0;
+    if (destDist(s) <= RECOMMENDED_PILGRIM_RADIUS_M) return 1;
+    return 2;
+  };
+  const byPriceThenDistance = (a: Stay, b: Stay) => {
+    const pa = staySortPrice(a.cost_note);
+    const pb = staySortPrice(b.cost_note);
+    const aKnown = pa != null;
+    const bKnown = pb != null;
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    if (aKnown && bKnown && pa !== pb) return pa - pb;
+    return byDestinationThenTrail(a, b);
+  };
 
   const list = stays.slice();
   list.sort((a, b) => {
@@ -191,6 +266,14 @@ export function sortStays(
     }
 
     if (sortMode === "destination") {
+      return byDestinationThenTrail(a, b);
+    }
+
+    if (sortMode === "pilgrim_price") {
+      const ba = pilgrimPriceBucket(a);
+      const bb = pilgrimPriceBucket(b);
+      if (ba !== bb) return ba - bb;
+      if (ba === 1) return byPriceThenDistance(a, b);
       return byDestinationThenTrail(a, b);
     }
 
