@@ -171,7 +171,7 @@ export async function loadStageStays(
   return p;
 }
 
-/** Full catalog (Route Stays layer). Cached after first load. */
+/** Full accommodations catalog. Cached after first load. */
 export async function loadAllStays(signal?: AbortSignal): Promise<Stay[]> {
   if (allStaysCache) return allStaysCache;
   if (!allStaysPromise) {

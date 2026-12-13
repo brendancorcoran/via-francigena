@@ -142,7 +142,7 @@
   display: none !important;
 }
 
-/* Route: two separate corner pills (Stays | 2D▾) with a clear gap */
+/* Route: corner terrain controls (2D▾) */
 .route-map-tr-controls {
   position: absolute;
   z-index: 4;
@@ -790,14 +790,14 @@ button.map-corner-pill.route-stays-toggle {
 }
 
 .stage-list__map-btn.is-busy,
-a.stay-show-map.is-busy {
+.stay-show-map.is-busy {
   position: relative;
   pointer-events: none;
   opacity: 0.72;
 }
 
 .stage-list__map-btn.is-busy::after,
-a.stay-show-map.is-busy::after {
+.stay-show-map.is-busy::after {
   content: "";
   display: inline-block;
   width: 0.7em;

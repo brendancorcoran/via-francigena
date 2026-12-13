@@ -21,7 +21,7 @@ for (const size of [
   page.on("pageerror", (e) => errors.push(String(e)));
 
   await page.goto(`${BASE}/route.html`, { waitUntil: "networkidle", timeout: 60000 });
-  await page.waitForSelector("#basemap-editorial, #toggle-stays", { timeout: 30000 });
+  await page.waitForSelector("#basemap-editorial", { state: "attached", timeout: 30000 });
 
   const toolbar = await page.evaluate(() => {
     const tr = document.querySelector(".map-glass--tr");
@@ -32,8 +32,8 @@ for (const size of [
       has2d: !!document.querySelector("#basemap-editorial"),
       has3d: !!document.querySelector("#basemap-alpine"),
       hasTopo: !!document.querySelector("#basemap-topo"),
-      hasStays: !!document.querySelector("#toggle-stays"),
-      staysLabel: (document.querySelector("#toggle-stays")?.textContent || "").replace(/\s+/g, " ").trim(),
+      hasStays: !!document.querySelector("#toggle-stays, .route-stays-toggle"),
+      trText: (document.querySelector(".route-map-tr-controls")?.textContent || "").replace(/\s+/g, " ").trim(),
       modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
       hasEditorialLabel: texts.some((t) => /\bEditorial\b/i.test(t || "")),
       separatePills: !!document.querySelector(".route-map-tr-controls"),
@@ -43,12 +43,12 @@ for (const size of [
 
   check(`${size.name} route: no GPX toolbar button`, !toolbar.hasGpx, JSON.stringify(toolbar.texts));
   check(
-    `${size.name} route: Stays + 2D/3D terrain present`,
+    `${size.name} route: 2D/3D terrain present, no Stays toggle`,
     toolbar.has2d &&
       toolbar.has3d &&
       !toolbar.hasTopo &&
-      toolbar.hasStays &&
-      /\bStays\b/.test(toolbar.staysLabel) &&
+      !toolbar.hasStays &&
+      !/\bStays\b/.test(toolbar.trText) &&
       toolbar.separatePills,
     JSON.stringify(toolbar),
   );

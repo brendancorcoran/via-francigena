@@ -297,7 +297,7 @@ async function runDesktop(browser) {
   await navTo("route");
   await waitRouteReady(page);
   check("Route stage list rendered", (await page.locator("#stage-list .stage-region-group").count()) === 8);
-  check("Stays toggle present", await page.locator("#toggle-stays").isVisible());
+  check("Route map has no Stays toggle", (await page.locator("#toggle-stays").count()) === 0);
   check("2D tools toggle present", await page.locator("#route-map-tools-toggle").isVisible());
 
   // 2D/3D panel — assert real map state, not only aria-pressed
@@ -544,11 +544,11 @@ async function runDesktop(browser) {
   }
   check("Rest-day On map: 0 stage-A/B.geojson 404s", track.geo404.length === 0, track.geo404.join(", "));
 
-  // Stays toggle
-  await page.click("#toggle-stays");
   await page.waitForTimeout(800);
-  check("Stays pressed", (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "true");
-  await page.click("#toggle-stays");
+  check(
+    "Route map renders no stay markers",
+    (await page.locator("#map .vf-stay-marker").count()) === 0,
+  );
 
   // Stage 9 stays
   await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -622,9 +622,22 @@ async function runDesktop(browser) {
   check("Legacy route.html?region=switzerland", /region=switzerland/i.test(page.url()));
 
   await page.goto(`${BASE}/route.html?stay=vf-068`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#map", { timeout: SELECTOR_MS });
-  await page.waitForTimeout(1200);
-  check("Legacy route.html?stay=", /stay=vf-068/i.test(page.url()));
+  const legacyStayLanded = await page
+    .waitForURL(
+      (u) =>
+        /\/stage\.html$/.test(u.pathname) &&
+        u.searchParams.get("id") === "9" &&
+        u.searchParams.get("stay") === "vf-068",
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Legacy route.html?stay= redirects to stage.html?id=9&stay=", legacyStayLanded, page.url());
+  const legacyStayCard = await page
+    .waitForSelector("#stay-vf-068.is-active", { timeout: SELECTOR_MS })
+    .then(() => true)
+    .catch(() => false);
+  check("Legacy route.html?stay= focuses the stay card on stage", legacyStayCard);
 
   track.assertClean("Desktop suite");
   await context.close();
@@ -688,25 +701,33 @@ async function runMobile(browser) {
     );
   }
 
-  // Stays toggles
-  for (let i = 0; i < 4; i++) {
-    await hop(
-      `stays toggle ×${i + 1}`,
-      async () => {
-        await page.locator("#toggle-stays").tap();
-      },
-      async () => {
-        await page.waitForTimeout(150);
-      },
-    );
-  }
-
   // Stages 1 / 9 / 42
   for (const id of ["1", "9", "42"]) {
     await hop(
       `goto stage ${id}`,
       () => page.goto(`${BASE}/stage.html?id=${id}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
       () => page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }),
+    );
+  }
+
+  // Stage "Show on map" taps — focus the stage map in place (no route.html hop)
+  await page.waitForSelector('#stage-stay .stay-card[data-geo="1"] button.stay-show-map', {
+    timeout: SELECTOR_MS,
+  });
+  const mobileShowMap = page.locator('#stage-stay .stay-card[data-geo="1"] button.stay-show-map').first();
+  const mobileShowMapId = await mobileShowMap.getAttribute("data-stay-map");
+  for (let i = 0; i < 4; i++) {
+    await hop(
+      `stage Show on map tap ×${i + 1}`,
+      () => mobileShowMap.tap(),
+      () =>
+        page.waitForFunction(
+          (id) =>
+            /\/stage\.html$/.test(location.pathname) &&
+            Boolean(document.getElementById(`stay-${id}`)?.classList.contains("is-active")),
+          mobileShowMapId,
+          { timeout: SELECTOR_MS },
+        ),
     );
   }
 
@@ -1189,32 +1210,18 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
   );
 
-  // Stays on → off → on with marker state
-  await page.click("#toggle-stays");
-  await page
-    .waitForFunction(
-      () => document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true",
-      { timeout: SELECTOR_MS },
-    )
-    .catch(() => null);
-  // Force map ready + stay markers if deferred boot still pending
+  // Route overview has no accommodation layer (stays live on the stage explorer)
   await page.click("#zoom-in");
   await waitMapReady(page, "#map");
   await page.waitForTimeout(600);
-  const staysOn = await page.evaluate(() => ({
-    pressed: document.querySelector("#toggle-stays")?.getAttribute("aria-pressed"),
-    markers: document.querySelectorAll(".vf-stay-marker, .maplibregl-marker.vf-stay-marker").length,
+  const routeStayUi = await page.evaluate(() => ({
+    toggle: document.querySelectorAll("#toggle-stays, .route-stays-toggle").length,
+    markers: document.querySelectorAll("#map .vf-stay-marker").length,
   }));
-  check("Stays on aria-pressed", staysOn.pressed === "true", JSON.stringify(staysOn));
-  await page.click("#toggle-stays");
   check(
-    "Stays off",
-    (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "false",
-  );
-  await page.click("#toggle-stays");
-  check(
-    "Stays on again",
-    (await page.locator("#toggle-stays").getAttribute("aria-pressed")) === "true",
+    "Route map has no Stays toggle or stay markers",
+    routeStayUi.toggle === 0 && routeStayUi.markers === 0,
+    JSON.stringify(routeStayUi),
   );
 
   // Regions terminology + pill row + sticky collapsible group headers
@@ -1679,47 +1686,72 @@ async function runExhaustiveInteractions(browser) {
     );
   }
 
-  const showOnMap = firstStay.locator("a.stay-show-map");
-  check("Show on map control is a link", (await showOnMap.count()) > 0);
+  const mapStay = page.locator('.stay-card[data-geo="1"]').first();
+  const mapStayId = await mapStay.getAttribute("data-stay");
+  const showOnMap = mapStay.locator("button.stay-show-map");
+  check("Show on map control is a button", (await showOnMap.count()) > 0);
   const showOnMapA11y = await showOnMap.evaluate((el) => ({
     tag: el.tagName,
+    type: el.getAttribute("type"),
     tabIndex: el.tabIndex,
-    href: el.getAttribute("href") || "",
+    href: el.getAttribute("href"),
+    stayMap: el.getAttribute("data-stay-map") || "",
   }));
   check(
-    "Show on map is a keyboard-accessible link",
-    showOnMapA11y.tag === "A" && showOnMapA11y.tabIndex >= 0 && /route\.html/i.test(showOnMapA11y.href),
+    "Show on map is a keyboard-accessible button (no route.html href)",
+    showOnMapA11y.tag === "BUTTON" &&
+      showOnMapA11y.type === "button" &&
+      showOnMapA11y.tabIndex >= 0 &&
+      showOnMapA11y.href == null &&
+      showOnMapA11y.stayMap === mapStayId,
     JSON.stringify(showOnMapA11y),
   );
-  if (firstStayId && (await showOnMap.count())) {
+  if (mapStayId && (await showOnMap.count())) {
+    const beforeShowUrl = page.url();
     await showOnMap.click();
-    const landed = await page
-      .waitForFunction(
-        (id) => /route\.html/i.test(location.pathname) && location.search.includes(`stay=${id}`),
-        firstStayId,
-        { timeout: SELECTOR_MS },
-      )
-      .then(() => true)
-      .catch(() => false);
-    check("Show on map navigates to route.html?stay=", landed, page.url());
-    await waitRouteReady(page);
-    await waitMapReady(page, "#map");
     const focused = await page
       .waitForFunction(
         (id) => {
-          const map = document.querySelector("#map")?.__vfMap;
-          const c = map?.getCenter?.();
-          const toggleOn = document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true";
-          const popup = document.querySelector(".maplibregl-popup");
-          const active = document.querySelector(`.vf-stay-marker.is-active[data-stay="${id}"]`);
-          return Boolean(map && c && toggleOn && (popup || active));
+          const map = document.querySelector("#stage-map")?.__vfMap;
+          const popup = document.querySelector("#stage-map-wrap .maplibregl-popup");
+          const active = document.querySelector(
+            `#stage-map-wrap .vf-stay-marker.is-active[data-stay="${id}"]`,
+          );
+          const wrap = document.querySelector("#stage-map-wrap")?.getBoundingClientRect();
+          const inView = Boolean(wrap && wrap.bottom > 0 && wrap.top < window.innerHeight);
+          return Boolean(map && popup && active && inView);
         },
-        firstStayId,
+        mapStayId,
         { timeout: SELECTOR_MS },
       )
       .then(() => true)
       .catch(() => false);
-    check("Show on map focuses the stay on the route map", focused, page.url());
+    check(
+      "Show on map focuses the stay on the stage map (pin active + popup + map in view)",
+      focused,
+      page.url(),
+    );
+    check(
+      "Show on map stays on stage.html (no route.html navigation)",
+      /\/stage\.html$/.test(new URL(page.url()).pathname) && page.url() === beforeShowUrl,
+      `${beforeShowUrl} → ${page.url()}`,
+    );
+    const connectorOk = await page
+      .waitForFunction(
+        (id) =>
+          (document.querySelector("#stage-map-wrap")?.getAttribute("data-connector") || "").startsWith(
+            `${id}:`,
+          ),
+        mapStayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(
+      "Show on map draws off-trail connector for the stay",
+      connectorOk,
+      String(await page.locator("#stage-map-wrap").getAttribute("data-connector")),
+    );
   }
   if (firstStayId) {
     await page.goto(`${BASE}/stage.html?id=9#stay-${firstStayId}`, {
@@ -1895,9 +1927,10 @@ async function runExhaustiveInteractions(browser) {
 }
 
 /**
- * Regression: Route stay popup "View details" / "Open stage" must navigate cleanly,
- * keep the destination map non-blank, leave the page scrollable, and survive Back —
- * including when the Route (or Stage) map was expanded (map-expanded-lock).
+ * Regression: Stage stay popup "View details ↓" / Show on map must focus cleanly on the
+ * stage explorer, keep the stage map non-blank, leave the page scrollable — including
+ * when the Stage map was expanded (map-expanded-lock). Legacy route.html?stay= links
+ * redirect here and Back must not loop through the stay URL.
  */
 async function runStayPopupNavAudit(browser) {
   console.log("\n=== Stay popup View details / expand-lock audit ===");
@@ -1913,25 +1946,33 @@ async function runStayPopupNavAudit(browser) {
     const page = await context.newPage();
     await installGuards(page);
     const track = trackPage(page);
+    const POPUP_JUMP = "#stage-map-wrap .maplibregl-popup a.stay-jump-card";
 
-    async function openStayPopupViaDeepLink(stayId) {
-      await page.goto(`${BASE}/route.html?stay=${encodeURIComponent(stayId)}`, {
+    async function openStayPopupViaDeepLink(stayId, stageId = "12") {
+      await page.goto(`${BASE}/stage.html?id=${stageId}&stay=${encodeURIComponent(stayId)}`, {
         waitUntil: "domcontentloaded",
         timeout: GOTO_MS,
       });
-      await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-      await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
-      // Deferred renderStayMarkers used to detach this popup ~1s after ?stay= focus.
+      await page.waitForSelector("#stage-map .maplibregl-canvas", { timeout: SELECTOR_MS });
+      await page.waitForSelector(POPUP_JUMP, { timeout: SELECTOR_MS });
+      // Deferred marker / card repaint must not detach the ?stay= popup.
       await page.waitForTimeout(1200);
-      const stillOpen = await page.locator(".maplibregl-popup a.stay-jump-card").count();
+      const stillOpen = await page.locator(POPUP_JUMP).count();
       check(`${name}: ${stayId} popup survives marker repaint`, stillOpen > 0);
-      const href = await page.locator(".maplibregl-popup a.stay-jump-card").getAttribute("href");
+      const jump = await page.locator(POPUP_JUMP).evaluate((a) => ({
+        href: a.getAttribute("href") || "",
+        id: a.getAttribute("data-stay-id") || "",
+      }));
       check(
-        `${name}: ${stayId} popup View details href`,
-        /stage\.html\?id=.*#stay-/i.test(href || ""),
-        href || "",
+        `${name}: ${stayId} popup View details targets the stage card`,
+        jump.href === `#stay-${stayId}` && jump.id === stayId,
+        JSON.stringify(jump),
       );
-      return href;
+      const active = await page
+        .locator(`#stage-map-wrap .vf-stay-marker.is-active[data-stay="${stayId}"]`)
+        .count();
+      check(`${name}: ${stayId} pin is-active on stage map`, active === 1, String(active));
+      return jump.href;
     }
 
     /** Click popup links via DOM — Playwright scroll-into-view detaches MapLibre popups. */
@@ -1942,40 +1983,64 @@ async function runStayPopupNavAudit(browser) {
       });
     }
 
-    async function clickViewDetailsAndAssert(stayId, { expanded = false } = {}) {
-      const errorsBefore = track.consoleErrors.length + track.pageErrors.length;
-      if (expanded) {
-        await page.waitForSelector("#map-canvas-wrap .map-expand-btn", { timeout: SELECTOR_MS });
-        await page.click("#map-canvas-wrap .map-expand-btn");
-        await page.waitForFunction(
-          () =>
-            document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-expanded") &&
-            document.documentElement.classList.contains("map-expanded-lock"),
-          { timeout: SELECTOR_MS },
-        );
-        // Expand resizes the map and dismisses the popup — re-open the same stay pin.
-        await page.locator(`.vf-stay-marker[data-stay="${stayId}"]`).evaluate((el) => el.click());
-        await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
-      }
-      await clickPopupLink(".maplibregl-popup a.stay-jump-card");
-      await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
-      const url = page.url();
-      check(
-        `${name}: ${stayId}${expanded ? " expanded" : ""} → stage URL`,
-        /stage\.html\?id=/i.test(url) && url.includes(`#stay-${stayId}`),
-        url,
+    async function expandStageMap() {
+      await page.waitForSelector("#stage-map-wrap .map-expand-btn", { timeout: SELECTOR_MS });
+      await page.locator("#stage-map-wrap .map-expand-btn").click();
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded") &&
+          document.documentElement.classList.contains("map-expanded-lock"),
+        null,
+        { timeout: SELECTOR_MS },
       );
+    }
+
+    async function clickViewDetailsAndAssert(stayId, { expanded = false } = {}) {
+      const label = `${name}: ${stayId}${expanded ? " expanded" : ""}`;
+      const errorsBefore = track.consoleErrors.length + track.pageErrors.length;
+      const urlBefore = page.url();
+      if (expanded) {
+        await expandStageMap();
+        // Expand resizes the map — re-open the same stay pin.
+        await page
+          .locator(`#stage-map-wrap .vf-stay-marker[data-stay="${stayId}"]`)
+          .evaluate((el) => el.click());
+        await page.waitForSelector(POPUP_JUMP, { timeout: SELECTOR_MS });
+      }
+      await clickPopupLink(POPUP_JUMP);
+      await page.waitForTimeout(400);
+      check(`${label} View details stays on stage.html`, page.url() === urlBefore, page.url());
       await page.waitForSelector(`#stay-${stayId}`, { timeout: SELECTOR_MS });
-      const cardVisible = await page.locator(`#stay-${stayId}`).isVisible();
-      check(`${name}: ${stayId}${expanded ? " expanded" : ""} #stay- card visible`, cardVisible);
-      // Stage map may lazy-boot — nudge into view then wait.
+      await page
+        .waitForFunction(
+          (id) => {
+            const el = document.getElementById(`stay-${id}`);
+            const r = el?.getBoundingClientRect();
+            return Boolean(el?.classList.contains("is-active") && r && r.bottom > 0 && r.top < window.innerHeight);
+          },
+          stayId,
+          { timeout: SELECTOR_MS },
+        )
+        .catch(() => null);
+      const card = await page.evaluate((id) => {
+        const el = document.getElementById(`stay-${id}`);
+        const r = el?.getBoundingClientRect();
+        return {
+          active: Boolean(el?.classList.contains("is-active")),
+          inView: Boolean(r && r.bottom > 0 && r.top < window.innerHeight),
+          lock: document.documentElement.classList.contains("map-expanded-lock"),
+          expanded: Boolean(document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded")),
+        };
+      }, stayId);
+      check(`${label} #stay- card active + in view`, card.active && card.inView, JSON.stringify(card));
+      check(`${label} View details clears expand lock`, !card.lock && !card.expanded, JSON.stringify(card));
       await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
       await waitMapReady(page, "#stage-map");
-      await assertMapCanvasAlive(page, "#stage-map", `${name}: ${stayId}${expanded ? " expanded" : ""} Stage`);
-      await assertPageScrollable(page, `${name}: ${stayId}${expanded ? " expanded" : ""} after View details`);
+      await assertMapCanvasAlive(page, "#stage-map", `${label} Stage`);
+      await assertPageScrollable(page, `${label} after View details`);
       const newErrors = track.consoleErrors.length + track.pageErrors.length - errorsBefore;
       check(
-        `${name}: ${stayId}${expanded ? " expanded" : ""} 0 new errors after View details`,
+        `${label} 0 new errors after View details`,
         newErrors === 0,
         [...track.consoleErrors, ...track.pageErrors].slice(-3).join(" | "),
       );
@@ -1985,7 +2050,12 @@ async function runStayPopupNavAudit(browser) {
       const errorsBefore = track.consoleErrors.length + track.pageErrors.length;
       await page.goBack();
       await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
-      check(`${label}: Back URL is route.html`, /route\.html/i.test(page.url()), page.url());
+      const backUrl = new URL(page.url());
+      check(
+        `${label}: Back URL is route.html (not the ?stay= redirect)`,
+        /route\.html$/i.test(backUrl.pathname) && !backUrl.searchParams.has("stay"),
+        page.url(),
+      );
       await waitMapReady(page, "#map");
       await assertMapCanvasAlive(page, "#map", `${label}: Route after Back`);
       await assertPageScrollable(page, `${label}: after Back`);
@@ -1997,42 +2067,50 @@ async function runStayPopupNavAudit(browser) {
       );
     }
 
-    // Stage 12 Ivrea / Burolo — pilgrim (P) + B&B (B) markers via deep-link popups.
+    // Stage 12 Ivrea / Burolo — pilgrim (P) + B&B (B) pins via stage?stay= popups.
     // vf-513 = Ostello… (P), vf-094 = La Locanda… (B)
     for (const stayId of ["vf-513", "vf-094"]) {
       await openStayPopupViaDeepLink(stayId);
       await clickViewDetailsAndAssert(stayId, { expanded: false });
-      await assertBackToRoute(`${name}: ${stayId} normal`);
     }
 
-    // Expanded Route map → View details (the Firefox scroll-lock failure mode)
+    // Expanded Stage map → View details (the Firefox scroll-lock failure mode)
     await openStayPopupViaDeepLink("vf-513");
     await clickViewDetailsAndAssert("vf-513", { expanded: true });
-    await assertBackToRoute(`${name}: vf-513 expanded`);
 
-    // Open stage CTA from a stay popup (sibling link to View details)
-    await openStayPopupViaDeepLink("vf-094");
-    await clickPopupLink('.maplibregl-popup a[href*="stage.html"]:not(.stay-jump-card)');
-    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
-    check(`${name}: Open stage navigates`, /stage\.html\?id=12/i.test(page.url()), page.url());
-    await assertPageScrollable(page, `${name}: after Open stage`);
-    await assertBackToRoute(`${name}: Open stage`);
+    // Legacy route.html?stay= bookmark → stage explorer; Back skips the redirect URL.
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+    await page.goto(`${BASE}/route.html?stay=vf-094`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    const legacyLanded = await page
+      .waitForURL(
+        (u) =>
+          /\/stage\.html$/.test(u.pathname) &&
+          u.searchParams.get("id") === "12" &&
+          u.searchParams.get("stay") === "vf-094",
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+    check(`${name}: legacy route?stay=vf-094 → stage.html?id=12&stay=vf-094`, legacyLanded, page.url());
+    await page.waitForSelector(POPUP_JUMP, { timeout: SELECTOR_MS });
+    check(
+      `${name}: legacy route?stay= opens the stay popup on the stage map`,
+      /Locanda/i.test((await page.locator("#stage-map-wrap .maplibregl-popup").first().textContent()) || ""),
+    );
+    await assertPageScrollable(page, `${name}: after legacy route?stay=`);
+    await assertBackToRoute(`${name}: legacy route?stay=`);
 
     // Stage map: expand → stay marker → View details ↓ must collapse lock + remain scrollable
     await page.goto(`${BASE}/stage.html?id=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
     await waitMapReady(page, "#stage-map");
-    await page.waitForSelector("#stage-map-wrap .vf-stay-marker, .vf-stay-marker", { timeout: SELECTOR_MS });
-    await page.waitForSelector("#stage-map-wrap .map-expand-btn", { timeout: SELECTOR_MS });
-    await page.locator("#stage-map-wrap .map-expand-btn").click();
-    await page.waitForFunction(
-      () => document.documentElement.classList.contains("map-expanded-lock"),
-      { timeout: SELECTOR_MS },
-    );
+    await page.waitForSelector("#stage-map-wrap .vf-stay-marker", { timeout: SELECTOR_MS });
+    await expandStageMap();
     await page.locator("#stage-map-wrap .vf-stay-marker").first().evaluate((el) => el.click());
-    await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
-    await clickPopupLink(".maplibregl-popup a.stay-jump-card");
+    await page.waitForSelector(POPUP_JUMP, { timeout: SELECTOR_MS });
+    await clickPopupLink(POPUP_JUMP);
     await page.waitForTimeout(400);
     await assertPageScrollable(page, `${name}: Stage expanded View details`);
     const stillExpanded = await page.evaluate(
@@ -2040,52 +2118,49 @@ async function runStayPopupNavAudit(browser) {
     );
     check(`${name}: Stage View details clears expand lock`, !stillExpanded);
 
-    // Marker click path (not only ?stay= deep link): Stays on → click P/B → View details
-    await page.goto(`${BASE}/route.html?id=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
-    await waitMapReady(page, "#map");
-    if ((await page.locator("#toggle-stays").getAttribute("aria-pressed")) !== "true") {
-      await page.click("#toggle-stays");
+    // Card Show on map → stage pin + popup (no route.html hop) → View details ↓ back to card
+    for (const stayId of ["vf-513", "vf-094"]) {
+      const urlBefore = page.url();
+      await page.locator(`#stay-${stayId} button.stay-show-map`).click();
+      const focused = await page
+        .waitForFunction(
+          (id) =>
+            Boolean(
+              document.querySelector(`#stage-map-wrap .vf-stay-marker.is-active[data-stay="${id}"]`) &&
+                document.querySelector(`#stage-map-wrap .maplibregl-popup a.stay-jump-card[data-stay-id="${id}"]`),
+            ),
+          stayId,
+          { timeout: SELECTOR_MS },
+        )
+        .then(() => true)
+        .catch(() => false);
+      check(`${name}: ${stayId} Show on map focuses stage pin + popup`, focused);
+      check(`${name}: ${stayId} Show on map stays on stage.html`, page.url() === urlBefore, page.url());
+      await clickViewDetailsAndAssert(stayId, { expanded: false });
     }
-    await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
-    // Prefer Stage-12 pins when present; otherwise any P/B on the route map.
-    const pMarker = page.locator('.vf-stay-marker[data-stay="vf-513"], .vf-stay-marker:not(.is-bnb)').first();
-    const bMarker = page.locator('.vf-stay-marker[data-stay="vf-094"], .vf-stay-marker.is-bnb').first();
+
+    // Marker click path (not only ?stay= deep link): click P/B pins → View details ↓
+    const pMarker = page.locator('#stage-map-wrap .vf-stay-marker[data-stay="vf-513"]').first();
+    const bMarker = page.locator('#stage-map-wrap .vf-stay-marker[data-stay="vf-094"]').first();
     for (const [kind, marker] of [
       ["P", pMarker],
       ["B", bMarker],
     ]) {
       if (!(await marker.count())) {
-        check(`${name}: Route ${kind} marker near Stage 12`, false);
+        check(`${name}: Stage 12 ${kind} marker present`, false);
         continue;
       }
+      check(
+        `${name}: Stage 12 ${kind} marker class`,
+        kind === "B"
+          ? await marker.evaluate((el) => el.classList.contains("is-bnb"))
+          : await marker.evaluate((el) => !el.classList.contains("is-bnb")),
+      );
       await marker.evaluate((el) => el.click());
-      await page.waitForSelector(".maplibregl-popup a.stay-jump-card", { timeout: SELECTOR_MS });
-      const jumpHref = await page.locator(".maplibregl-popup a.stay-jump-card").getAttribute("href");
-      const stayMatch = /#stay-([^&]+)/i.exec(jumpHref || "");
-      const stayId = stayMatch?.[1] ? decodeURIComponent(stayMatch[1]) : null;
-      check(`${name}: Route ${kind} popup has stay hash`, Boolean(stayId), jumpHref || "");
-      await clickPopupLink(".maplibregl-popup a.stay-jump-card");
-      await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
-      if (stayId) {
-        await page.waitForSelector(`#stay-${stayId}`, { timeout: SELECTOR_MS });
-        check(`${name}: Route ${kind} View details → #stay-${stayId}`, await page.locator(`#stay-${stayId}`).isVisible());
-      }
-      await assertPageScrollable(page, `${name}: Route ${kind} marker View details`);
-      await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
-      await waitMapReady(page, "#stage-map");
-      await assertMapCanvasAlive(page, "#stage-map", `${name}: Route ${kind} Stage map`);
-      await page.goBack();
-      await page.waitForSelector("#map", { timeout: SELECTOR_MS });
-      await waitMapReady(page, "#map");
-      await assertMapCanvasAlive(page, "#map", `${name}: Route ${kind} after Back`);
-      await assertPageScrollable(page, `${name}: Route ${kind} after Back`);
-      // Re-enable stays if remount cleared them
-      await page.waitForSelector("#toggle-stays", { timeout: SELECTOR_MS });
-      if ((await page.locator("#toggle-stays").getAttribute("aria-pressed")) !== "true") {
-        await page.click("#toggle-stays");
-        await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
-      }
+      await page.waitForSelector(POPUP_JUMP, { timeout: SELECTOR_MS });
+      const stayId = await page.locator(POPUP_JUMP).getAttribute("data-stay-id");
+      check(`${name}: Stage ${kind} popup has stay id`, Boolean(stayId), String(stayId));
+      if (stayId) await clickViewDetailsAndAssert(stayId, { expanded: false });
     }
 
     track.assertClean(`${name} stay-popup audit`);
@@ -2258,8 +2333,12 @@ async function runHistoryAudit(browser) {
   await page.goBack();
   await expectView("route", "after Open Stage Back");
   await page.click("#zoom-in");
-  await page.click("#toggle-stays");
-  check("Route controls work after Back from Stage", true);
+  await page.click("#route-map-tools-toggle");
+  check(
+    "Route controls work after Back from Stage",
+    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "true",
+  );
+  await page.keyboard.press("Escape");
 
   // #stay- hash Back/Forward
   await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2465,19 +2544,35 @@ async function runMobileInteractions(browser) {
     JSON.stringify({ beforeTap, afterTap }),
   );
   check("Mobile stay card body tap stays on stage", /stage\.html/i.test(page.url()), page.url());
-  const mobileShow = mobileCard.locator("a.stay-show-map");
+  const mobileGeoCard = page.locator('.stay-card[data-geo="1"]').first();
+  const mobileShow = mobileGeoCard.locator("button.stay-show-map");
   if (await mobileShow.count()) {
-    const stayId = await mobileCard.getAttribute("data-stay");
+    const stayId = await mobileGeoCard.getAttribute("data-stay");
+    const urlBeforeShow = page.url();
     await mobileShow.tap();
-    const mobileLanded = await page
+    const mobileFocused = await page
       .waitForFunction(
-        (id) => /route\.html/i.test(location.pathname) && (!id || location.search.includes(`stay=${id}`)),
+        (id) => {
+          const active = document.querySelector(
+            `#stage-map-wrap .vf-stay-marker.is-active[data-stay="${id}"]`,
+          );
+          const popup = document.querySelector("#stage-map-wrap .maplibregl-popup");
+          const wrap = document.querySelector("#stage-map-wrap")?.getBoundingClientRect();
+          return Boolean(active && popup && wrap && wrap.bottom > 0 && wrap.top < window.innerHeight);
+        },
         stayId,
         { timeout: SELECTOR_MS },
       )
       .then(() => true)
       .catch(() => false);
-    check("Mobile Show on map opens the route map", mobileLanded, page.url());
+    check("Mobile Show on map focuses the stay on the stage map", mobileFocused, page.url());
+    check(
+      "Mobile Show on map stays on stage.html",
+      page.url() === urlBeforeShow && /\/stage\.html$/.test(new URL(page.url()).pathname),
+      `${urlBeforeShow} → ${page.url()}`,
+    );
+  } else {
+    check("Mobile Show on map button present on a geocoded stay", false);
   }
 
   track.assertClean("Mobile interactions");
@@ -2862,9 +2957,12 @@ async function runStageMapElevLayout(browser) {
   }
 }
 
-/** Stay-occlusion badge — Route map uses Stage 21 (Orio Litta); stage pages use Rest G (Lucca). */
+/**
+ * Stay-occlusion badge on the stage explorer (Rest G Lucca). The Route overview has no
+ * stay layer, so it must never show stay pins or occlusion badges.
+ */
 async function runStayOcclusionBadge(browser) {
-  console.log("\n=== Stay occlusion badge (Stage 21 route / Rest G stage) ===");
+  console.log("\n=== Stay occlusion badge (Rest G stage; Route has none) ===");
   const artifactDir = "/opt/cursor/artifacts";
   try {
     const { mkdirSync } = await import("node:fs");
@@ -2881,7 +2979,6 @@ async function runStayOcclusionBadge(browser) {
       stageId,
       stayId,
       center,
-      toggleStays = false,
       shotPrefix = null,
     } = {},
   ) {
@@ -2908,7 +3005,7 @@ async function runStayOcclusionBadge(browser) {
     if (badgeVisible && shotPrefix === "occluded") {
       await page.locator(`.vf-marker[data-stage-id="${stageId}"]`).scrollIntoViewIfNeeded().catch(() => null);
       await page.screenshot({
-        path: join(artifactDir, "stage-21-occluded-badge.png"),
+        path: join(artifactDir, `stage-${stageId}-occluded-badge.png`),
         fullPage: false,
       });
     }
@@ -2949,7 +3046,7 @@ async function runStayOcclusionBadge(browser) {
 
     if (zoomed && shotPrefix === "occluded") {
       await page.screenshot({
-        path: join(artifactDir, "stage-21-revealed.png"),
+        path: join(artifactDir, `stage-${stageId}-revealed.png`),
         fullPage: false,
       });
     }
@@ -2973,29 +3070,36 @@ async function runStayOcclusionBadge(browser) {
       layout.overflowX <= 1,
       `overflowX=${layout.overflowX}`,
     );
-
-    if (toggleStays) {
-      // Re-occlude then toggle stays off — badges must vanish immediately.
-      await page.evaluate((sel) => {
-        const map = document.querySelector(sel)?.__vfMap;
-        if (!map) return;
-        map.jumpTo({ center: [9.5543, 45.1574], zoom: 13.2 });
-      }, mapSel);
-      await page.waitForSelector(badgeSel, { timeout: SELECTOR_MS }).catch(() => null);
-      await page.click("#toggle-stays");
-      await page.waitForTimeout(200);
-      const gone = await page.evaluate(
-        (sel) =>
-          document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "false" &&
-          !document.querySelector(`${sel} .vf-marker__stay-badge:not([hidden])`) &&
-          document.querySelectorAll(`${sel} .vf-stay-marker`).length === 0,
-        mapSel,
-      );
-      check(`${label}: toggling stays off hides occlusion badges`, gone);
-    }
   }
 
-  // Desktop — Route map
+  /** Stage 21 starts at Orio Litta, where vf-359 used to sit under the Route stage pin. */
+  async function assertRouteHasNoStayLayer(page, label) {
+    await page.goto(`${BASE}/route.html?id=21&accommodations=1`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await waitRouteReady(page);
+    await page.locator("#zoom-in").click().catch(() => null);
+    await waitMapReady(page, "#map");
+    await page.waitForSelector('#map .vf-marker[data-stage-id="21"]', { timeout: SELECTOR_MS });
+    await page.evaluate(() => {
+      const map = document.querySelector("#map")?.__vfMap;
+      map?.jumpTo({ center: [9.5543, 45.1574], zoom: 13.2 });
+    });
+    await page.waitForTimeout(600);
+    const state = await page.evaluate(() => ({
+      toggle: document.querySelectorAll("#toggle-stays, .route-stays-toggle").length,
+      stayPins: document.querySelectorAll("#map .vf-stay-marker").length,
+      badges: document.querySelectorAll("#map .vf-marker__stay-badge:not([hidden])").length,
+    }));
+    check(
+      `${label}: route?accommodations=1 shows no stay pins or occlusion badges`,
+      state.toggle === 0 && state.stayPins === 0 && state.badges === 0,
+      JSON.stringify(state),
+    );
+  }
+
+  // Desktop — Route map (no stay layer)
   {
     const context = await browser.newContext({
       viewport: { width: 1366, height: 900 },
@@ -3003,22 +3107,7 @@ async function runStayOcclusionBadge(browser) {
     });
     const page = await context.newPage();
     await installGuards(page);
-    await page.goto(`${BASE}/route.html?id=21&accommodations=1`, {
-      waitUntil: "domcontentloaded",
-      timeout: GOTO_MS,
-    });
-    await waitRouteReady(page);
-    await page.click("#zoom-in").catch(() => null);
-    await waitMapReady(page, "#map");
-    await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
-    await page.waitForSelector('.vf-marker[data-stage-id="21"]', { timeout: SELECTOR_MS });
-    await assertStayOcclusion(page, "#map", "Route desktop", {
-      stageId: "21",
-      stayId: "vf-359",
-      center: [9.5543, 45.1574],
-      toggleStays: true,
-      shotPrefix: "occluded",
-    });
+    await assertRouteHasNoStayLayer(page, "Route desktop");
     await context.close();
   }
 
@@ -3039,6 +3128,7 @@ async function runStayOcclusionBadge(browser) {
       stageId: "G",
       stayId: "vf-216",
       center: [10.50224, 43.84282],
+      shotPrefix: "occluded",
     });
     await context.close();
   }
@@ -3054,20 +3144,7 @@ async function runStayOcclusionBadge(browser) {
     const page = await context.newPage();
     await installGuards(page);
 
-    await page.goto(`${BASE}/route.html?id=21&accommodations=1`, {
-      waitUntil: "domcontentloaded",
-      timeout: GOTO_MS,
-    });
-    await waitRouteReady(page);
-    await page.locator("#zoom-in").tap().catch(() => null);
-    await waitMapReady(page, "#map");
-    await page.waitForSelector(".vf-stay-marker", { timeout: SELECTOR_MS });
-    await assertStayOcclusion(page, "#map", "Route mobile", {
-      stageId: "21",
-      stayId: "vf-359",
-      center: [9.5543, 45.1574],
-      toggleStays: true,
-    });
+    await assertRouteHasNoStayLayer(page, "Route mobile");
 
     await page.goto(`${BASE}/stage.html?id=G`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
@@ -3112,6 +3189,13 @@ async function main() {
     "stay-card markup has no tabindex",
     !/class="stay-card[^"]*"[^>]*tabindex/.test(stageViewSrc),
   );
+  check(
+    "stage Show on map is a button focusing the stage map (no route.html?stay= link)",
+    /<button type="button" class="btn btn-ghost stay-show-map" data-stay-map=/.test(stageViewSrc) &&
+      !/route\.html\?stay=/.test(stageViewSrc),
+  );
+  const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
+  check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
   check(
     "stay-card is not wired as a whole-card button",
     !/card\.addEventListener\("click", activate\)/.test(stageViewSrc) &&

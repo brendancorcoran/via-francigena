@@ -1,6 +1,5 @@
 import "../styles/base.css";
 import "../styles/map.css";
-import "../styles/accommodations.css";
 import { breadcrumbHTML, type Crumb } from "../lib/breadcrumbs";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
@@ -13,22 +12,12 @@ import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { BasemapId, MapExpandControl } from "../lib/map-app";
-import type { Stay } from "../lib/accommodations";
 import {
   enableCollapsibleMapTools,
   type CollapsibleMapTools,
 } from "../lib/map-tools-ui";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { fetchJsonOrNull } from "../runtime/fetch";
-
-/** Keep scheme-less websites from becoming relative hrefs (no accommodations import). */
-function websiteHref(raw: string | undefined | null): string {
-  const url = String(raw || "").trim();
-  if (!url) return "";
-  if (/^https?:\/\//i.test(url)) return url;
-  if (/^\/\//.test(url)) return `https:${url}`;
-  return `https://${url}`;
-}
 
 let listEl!: HTMLUListElement;
 let layoutEl!: HTMLElement;
@@ -87,7 +76,6 @@ let progressive: {
   setOnSync: (cb: (() => void) | null) => void;
   destroy: () => void;
 } | null = null;
-let stayOcclusion: import("../lib/map-occlusion").StayOcclusionController | null = null;
 let activeId: string | null = null;
 let activeRegion: string | null = null;
 /** Region ids whose stage groups are collapsed in the All-stages list. */
@@ -99,22 +87,14 @@ let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
 let overviewFc: GeoJSON.FeatureCollection | null = null;
 let alpineMode = false;
-let stays: Stay[] = [];
-let staysLoaded = false;
-let stayMarkers: Marker[] = [];
-let staysVisible = false;
-let stayPopup: Popup | null = null;
 let stagePopup: Popup | null = null;
-let staysLoading: Promise<void> | null = null;
-let activeStayId: string | null = null;
-let staysToggleBtn: HTMLButtonElement | null = null;
 let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
 let MarkerCtor: typeof Marker | null = null;
 let PopupCtor: typeof Popup | null = null;
 /** Pending deferred map boot — cleared on unmount / eager init. */
 let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
-/** Last Stays/control gesture (performance.now()) while settle boot is armed. */
+/** Last map-control gesture (performance.now()) while settle boot is armed. */
 let lastMapBootInteractionMs = 0;
 let routeMapTools: CollapsibleMapTools | null = null;
 let routeMapExpand: MapExpandControl | null = null;
@@ -125,8 +105,6 @@ let routeMapExpand: MapExpandControl | null = null;
  * ~400ms because Route map boot still owned the main thread. Repeats were
  * fast once that cold parse had finished. Delay auto-boot so list→Planner
  * navigation stays snappy; deep links / On map / zoom still boot eagerly.
- * Stays taps stay sync-only and reschedule this timer so they never collide
- * with cold MapLibre parse (CI: `stays toggle ×2` 1183ms at the 1600ms mark).
  */
 const MAP_BOOT_DELAY_MS = 1600;
 const MAP_BOOT_INTERACTION_QUIET_MS = 750;
@@ -149,12 +127,10 @@ function hideMapLoading(): void {
   }, 320);
 }
 
-/** At most one MapLibre popup on the Route map (stage or stay). */
+/** At most one MapLibre popup on the Route map. */
 function closeAllMapPopups(): void {
   stagePopup?.remove();
   stagePopup = null;
-  stayPopup?.remove();
-  stayPopup = null;
 }
 
 type MapApp = typeof import("../lib/map-app");
@@ -264,8 +240,8 @@ function syncRegionUrl(regionId: string | null): void {
   if (regionId) url.searchParams.set("region", regionId);
   else url.searchParams.delete("region");
   // Drop unrelated deep-link params so Back/Forward region steps stay clean.
-  url.searchParams.delete("stay");
   url.searchParams.delete("id");
+  url.searchParams.delete("stay");
   url.searchParams.delete("accommodations");
   const next = `${url.pathname}${url.search}${url.hash}`;
   const cur = `${location.pathname}${location.search}${location.hash}`;
@@ -597,7 +573,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   mapApp.highlightStageLine(map, activeId);
   renderList();
   scrollStageCardIntoView(activeId);
-  // Always dismiss any open stage/stay popup before focusing a new stage.
+  // Always dismiss any open stage popup before focusing a new stage.
   closeAllMapPopups();
 
   // Pin the popup before the track/slope fetch so "On map" is not gated on
@@ -697,217 +673,28 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
   });
 }
 
-function clearStayMarkers(): void {
-  stayMarkers.forEach((m) => m.remove());
-  stayMarkers = [];
-  stayOcclusion?.setStayPins([]);
-  stayOcclusion?.setEnabled(false);
-  stayOcclusion?.refresh();
-  // Keep stayPopup. Deferred renderStayMarkers() after focusStayDeepLink used to
-  // open the ?stay= popup and then clearStayMarkers() would detach it ~1s later
-  // (idle callback / timeout), so "View details" vanished before the click.
-  // Leave stagePopup alone — toggling stays should not dismiss the focused stage popup.
-}
-
-function syncStayOcclusion(): void {
-  if (!stayOcclusion || !progressive) return;
-  stayOcclusion.setStagePins(progressive.getVisibleStagePins());
-  if (!staysVisible || !stayMarkers.length) {
-    stayOcclusion.setStayPins([]);
-    stayOcclusion.setEnabled(false);
-    stayOcclusion.refresh();
-    return;
-  }
-  const stays = stayMarkers
-    .map((m) => {
-      const el = m.getElement();
-      const id = el.getAttribute("data-stay") || "";
-      const ll = m.getLngLat();
-      return { id, lon: ll.lng, lat: ll.lat };
-    })
-    .filter((s) => s.id);
-  stayOcclusion.setStayPins(stays);
-  stayOcclusion.setEnabled(true);
-  stayOcclusion.refresh();
-}
-
-function stayPopupHtml(
-  stay: Stay,
-  categoryLabel: (c: Stay["category"]) => string,
-  distanceLabel: (m: number | null | undefined) => string,
-  bookingHref: string,
-): string {
-  const stageId = stay.primary_stage || stay.stage_ids[0] || "";
-  const cardHref = `./stage.html?id=${encodeURIComponent(stageId)}#stay-${encodeURIComponent(stay.id)}`;
-  return `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stay.name)}</strong>
-           <div style="font-size:0.85rem;margin:0.3rem 0;color:#4f575e">${escapeHtml(categoryLabel(stay.category))} · ${escapeHtml(distanceLabel(stay.distance_from_trail_m))}</div>
-           <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-top:0.45rem">
-             <a class="stay-jump-card" href="${cardHref}">View details →</a>
-             <a href="./stage.html?id=${encodeURIComponent(stageId)}">Open stage</a>
-             ${(() => {
-               const site = websiteHref(stay.website);
-               return site
-                 ? `<a href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website</a>`
-                 : "";
-             })()}
-             ${bookingHref ? `<a class="stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com</a>` : ""}
-           </div>`;
-}
-
-async function openStayPopup(
-  stay: Stay,
-  opts: { fly?: boolean; jump?: boolean } = {},
-): Promise<void> {
-  const { fly = true, jump = false } = opts;
-  if (!map || !PopupCtor || stay.lat == null || stay.lon == null) return;
-  const { categoryLabel, distanceLabel, bookingUrlWithDates, stageBookingDates } = await import(
-    "../lib/accommodations"
-  );
-  const stageId = stay.primary_stage || stay.stage_ids[0] || "";
-  const dates = stageId ? stageBookingDates(stages, String(stageId)) : null;
-  const bookingHref =
-    stay.booking_url && dates
-      ? bookingUrlWithDates(stay.booking_url, dates.checkin, dates.checkout)
-      : stay.booking_url || "";
-  activeStayId = stay.id;
-  closeAllMapPopups();
-  stayPopup = new PopupCtor({ offset: 16, maxWidth: "280px" })
-    .setLngLat([stay.lon, stay.lat])
-    .setHTML(stayPopupHtml(stay, categoryLabel, distanceLabel, bookingHref))
-    .addTo(map);
-  const targetZoom = Math.max(map.getZoom(), 14);
-  if (jump) {
-    map.jumpTo({ center: [stay.lon, stay.lat], zoom: targetZoom });
-  } else if (fly) {
-    map.flyTo({ center: [stay.lon, stay.lat], zoom: targetZoom, speed: 1.35 });
-  }
-  stayMarkers.forEach((m) => {
-    const el = m.getElement();
-    el.classList.toggle("is-active", el.getAttribute("data-stay") === stay.id);
-  });
-}
-
-async function renderStayMarkers(): Promise<void> {
-  clearStayMarkers();
-  if (!staysVisible || !staysLoaded || !map || !MarkerCtor || !PopupCtor) return;
-  const { categoryLabel, distanceLabel, geocodedStays, isPilgrimStyle } = await import("../lib/accommodations");
-  for (const stay of geocodedStays(stays)) {
-    if (stay.lat == null || stay.lon == null) continue;
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = `vf-stay-marker${isPilgrimStyle(stay.category) ? "" : " is-bnb"}${
-      activeStayId === stay.id ? " is-active" : ""
-    }`;
-    el.setAttribute("data-stay", stay.id);
-    el.setAttribute("aria-label", `${stay.name}, ${categoryLabel(stay.category)}`);
-    el.textContent = isPilgrimStyle(stay.category) ? "P" : "B";
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      void openStayPopup(stay);
-    });
-    stayMarkers.push(new MarkerCtor({ element: el, anchor: "center" }).setLngLat([stay.lon, stay.lat]).addTo(map));
-  }
-  // Stay pins are added after stage pins; re-stack stages so numbers stay on top.
-  progressive?.elevateDetailMarkers();
-  syncStayOcclusion();
-}
-
-async function ensureStaysLoaded(): Promise<void> {
-  if (staysLoaded) return;
-  if (!staysLoading) {
-    staysLoading = import("../lib/accommodations")
-      .then((mod) => mod.getAccommodations())
-      .then((data) => {
-        stays = data;
-        staysLoaded = true;
-      })
-      .finally(() => {
-        staysLoading = null;
-      });
-  }
-  await staysLoading;
-}
-
-/** Turn the Accommodations layer on (lazy-loads data) or off. */
-async function setAccommodationsVisible(visible: boolean): Promise<void> {
-  staysVisible = visible;
-  staysToggleBtn?.setAttribute("aria-pressed", visible ? "true" : "false");
-  if (!visible) {
-    clearStayMarkers();
-    stayPopup?.remove();
-    stayPopup = null;
-    activeStayId = null;
-    return;
-  }
-  if (staysToggleBtn) staysToggleBtn.disabled = true;
-  try {
-    await ensureStaysLoaded();
-    await renderStayMarkers();
-  } finally {
-    if (staysToggleBtn) staysToggleBtn.disabled = false;
-  }
-}
-
 /**
- * Deep-link handler for ?stay=<id>: enable Accommodations, focus the pin, open popup.
- * Optionally highlights the stay's primary stage without fitting the camera to the stage.
- * When alreadyCentered, skip camera motion (map was created on the stay).
+ * Legacy `route.html?stay=` bookmarks redirected into the stage explorer,
+ * where accommodation lives. Only loads the catalog when that param is present.
  */
-async function focusStayDeepLink(
+async function redirectLegacyStayDeepLink(
   stayId: string,
-  opts: { alreadyCentered?: boolean; deferMarkers?: boolean } = {},
+  go: ViewContext["go"],
 ): Promise<boolean> {
-  const { alreadyCentered = false, deferMarkers = true } = opts;
-  staysVisible = true;
-  staysToggleBtn?.setAttribute("aria-pressed", "true");
-  await ensureStaysLoaded();
-  const stay = stays.find((s) => s.id === stayId);
-  if (!stay) {
-    if (deferMarkers) void renderStayMarkers();
-    else await renderStayMarkers();
+  try {
+    const { getAccommodations } = await import("../lib/accommodations");
+    const catalog = await getAccommodations();
+    const stay = catalog.find((s) => s.id === stayId);
+    const stageId = String(stay?.primary_stage || stay?.stage_ids[0] || "");
+    if (!stageId) return false;
+    go(`./stage.html?id=${encodeURIComponent(stageId)}&stay=${encodeURIComponent(stayId)}`, {
+      replace: true,
+    });
+    return true;
+  } catch (err) {
+    console.warn("Legacy stay deep-link redirect failed", err);
     return false;
   }
-
-  // Popup first — stage list / bulk markers are secondary.
-  if (stay.lat != null && stay.lon != null) {
-    await openStayPopup(stay, {
-      fly: !alreadyCentered,
-      jump: false,
-    });
-  }
-
-  const stageId = String(stay.primary_stage || stay.stage_ids[0] || "");
-  if (stageId && map && mapApp) {
-    const stage = stages.find((s) => String(s.id) === stageId);
-    if (stage) {
-      activeId = stageId;
-      ensureRegionExpanded(regionForStage(stage).id);
-      progressive?.setForceDetail(true);
-      mapApp.highlightStageLine(map, activeId);
-      renderList();
-      renderRouteBreadcrumb();
-    }
-  }
-
-  if (deferMarkers) {
-    const ric = (
-      window as Window & {
-        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      }
-    ).requestIdleCallback;
-    if (typeof ric === "function") {
-      ric(() => {
-        void renderStayMarkers();
-      }, { timeout: 900 });
-    } else {
-      window.setTimeout(() => {
-        void renderStayMarkers();
-      }, 0);
-    }
-  } else {
-    await renderStayMarkers();
-  }
-  return true;
 }
 
 async function reapplyLayers(): Promise<void> {
@@ -969,17 +756,6 @@ async function reapplyLayers(): Promise<void> {
     mapApp.highlightStageLine(map, null);
   }
   paintRegionEmphasis();
-  if (staysVisible) await renderStayMarkers();
-}
-
-function stayIdFromUrl(): string | null {
-  const params = new URLSearchParams(location.search);
-  return params.get("stay");
-}
-
-function wantsStaysFromUrl(): boolean {
-  const params = new URLSearchParams(location.search);
-  return Boolean(params.get("stay") || params.get("accommodations") === "1");
 }
 
 async function initMap(): Promise<void> {
@@ -990,33 +766,21 @@ async function initMap(): Promise<void> {
 }
 
 async function doInitMap(): Promise<void> {
-  showMapLoading(stayIdFromUrl() ? "Finding stay…" : "Loading map…");
+  showMapLoading("Loading map…");
 
   const params = new URLSearchParams(location.search);
-  const stayFocus = stayIdFromUrl();
   const regionParam = params.get("region");
   const initialRegion =
     regionParam && REGIONS.some((r) => r.id === regionParam) ? regionParam : null;
 
-  // Parallelize MapLibre + stay data so ?stay= can open centered on the pin
-  // (avoids Europe overview tiles + a long flyTo).
-  const mapAppP = earlyMapApp || import("../lib/map-app");
-  earlyMapApp = null;
-  const staysP =
-    stayFocus || wantsStaysFromUrl() ? ensureStaysLoaded() : Promise.resolve();
-  const [mapMod] = await Promise.all([mapAppP, staysP]);
+  const mapMod = await import("../lib/map-app");
   if (viewAbort?.signal.aborted) return;
   mapApp = mapMod;
   MarkerCtor = mapApp.Marker;
   PopupCtor = mapApp.Popup;
 
-  const deepStay = stayFocus ? stays.find((s) => s.id === stayFocus) : undefined;
-  const stayCentered =
-    Boolean(deepStay) && deepStay?.lat != null && deepStay?.lon != null;
-
-  const mapOpts = stayCentered
-    ? { center: [deepStay!.lon, deepStay!.lat] as [number, number], zoom: 14 }
-    : initialRegion != null
+  const mapOpts =
+    initialRegion != null
       ? (() => {
           const view = regionView(stages, initialRegion);
           return { center: view.center, zoom: view.zoom };
@@ -1040,12 +804,6 @@ async function doInitMap(): Promise<void> {
   const onStyleReady = async () => {
     if (!map || !mapApp) return;
     try {
-      // Attach occlusion after style is ready — never await between createMap and
-      // the style.load listener (MapLibre can fire style.load during createMap).
-      stayOcclusion?.destroy();
-      const { createStayOcclusionController } = await import("../lib/map-occlusion");
-      stayOcclusion = createStayOcclusionController(map);
-
       await reapplyLayers();
 
       const { resolveMilestones } = await import("../lib/milestones");
@@ -1064,39 +822,21 @@ async function doInitMap(): Promise<void> {
         stages,
         milestones,
         (s) => void selectStage(s, true),
-        { onSync: () => syncStayOcclusion() },
       );
 
       const focus = params.get("id");
 
-      if (stayFocus) {
-        if (initialRegion) {
-          applyRegion(initialRegion, { updateUrl: false, animate: false });
-        }
-        await focusStayDeepLink(stayFocus, {
-          alreadyCentered: stayCentered,
-          deferMarkers: true,
-        });
-      } else {
-        if (initialRegion) {
-          applyRegion(initialRegion, { updateUrl: false, animate: false });
-        } else if (overviewFc) {
-          mapApp.fitToCollection(map, overviewFc, 48, false);
-        }
-        if (focus) {
-          const stage = stages.find((s) => String(s.id) === focus);
-          if (stage) void selectStage(stage, true);
-        }
-        if (wantsStaysFromUrl()) {
-          await setAccommodationsVisible(true);
-        }
+      if (initialRegion) {
+        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      } else if (overviewFc) {
+        mapApp.fitToCollection(map, overviewFc, 48, false);
+      }
+      if (focus) {
+        const stage = stages.find((s) => String(s.id) === focus);
+        if (stage) void selectStage(stage, true);
       }
 
       mapReady = true;
-      // Honour Stays taps that happened before MapLibre finished booting.
-      // Stay deep-links already ran focusStayDeepLink (popup first) — don't
-      // re-enter setAccommodationsVisible or we can lose the popup race.
-      if (staysVisible && !stayFocus) await setAccommodationsVisible(true);
     } finally {
       hideMapLoading();
     }
@@ -1138,13 +878,10 @@ async function doInitMap(): Promise<void> {
       stages,
       milestones,
       (s) => void selectStage(s, true),
-      { onSync: () => syncStayOcclusion() },
     );
     const { setTerrainMode } = await import("../lib/terrain");
     await setTerrainMode(map, alpineMode);
     if (gen !== modeGen || !map || !mapApp) return;
-    if (staysVisible) await renderStayMarkers();
-    else syncStayOcclusion();
     if (activeId) {
       const stage = stages.find((s) => String(s.id) === activeId);
       if (stage) void selectStage(stage, false);
@@ -1157,20 +894,11 @@ async function doInitMap(): Promise<void> {
   document.querySelector("#basemap-alpine")!.addEventListener("click", () => void setMode("alpine"));
 }
 
-let earlyMapApp: Promise<MapApp> | null = null;
-
-
 function cancelDeferredMapBoot(): void {
   if (mapBootTimer != null) {
     window.clearTimeout(mapBootTimer);
     mapBootTimer = null;
   }
-}
-
-/** Push deferred MapLibre boot out of the current gesture (Stays under 4× CPU). */
-function noteMapBootInteraction(): void {
-  lastMapBootInteractionMs = performance.now();
-  if (mapBootTimer != null) scheduleDeferredMapBoot(MAP_BOOT_INTERACTION_QUIET_MS);
 }
 
 /** Settle-delay auto-boot; yields again if a gesture was recent when it fires. */
@@ -1208,7 +936,6 @@ function resetRouteState(): void {
   stages = [];
   map = null;
   progressive = null;
-  stayOcclusion = null;
   activeId = null;
   activeRegion = null;
   collapseEveryRegion();
@@ -1218,21 +945,12 @@ function resetRouteState(): void {
   stageFeatures = new Map();
   overviewFc = null;
   alpineMode = false;
-  stays = [];
-  staysLoaded = false;
-  stayMarkers = [];
-  staysVisible = false;
-  stayPopup = null;
   stagePopup = null;
-  staysLoading = null;
-  activeStayId = null;
-  staysToggleBtn = null;
   mapReady = false;
   mapInitPromise = null;
   MarkerCtor = null;
   PopupCtor = null;
   mapApp = null;
-  earlyMapApp = null;
 }
 
 async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
@@ -1244,6 +962,13 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   bindDom();
 
   const params = ctx.params;
+  const legacyStay = params.get("stay");
+  if (legacyStay) {
+    // Accommodation lives on the stage explorer — redirect legacy bookmarks.
+    const redirected = await redirectLegacyStayDeepLink(legacyStay, ctx.go);
+    if (redirected || viewAbort.signal.aborted) return;
+  }
+
   const region = params.get("region");
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
@@ -1252,13 +977,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     collapseEveryRegion();
   }
 
-  const stayFocusEarly = params.get("stay");
-  if (stayFocusEarly) {
-    void ensureStaysLoaded();
-    earlyMapApp = import("../lib/map-app");
-  } else if (mapLoadingEl) {
+  if (mapLoadingEl) {
     // Deferred boot: don't leave the loading veil up for 1.6s (axe contrast +
-    // empty-map CLS). Stay deep-links keep the spinner from first paint.
+    // empty-map CLS).
     mapLoadingEl.hidden = true;
     mapLoadingEl.setAttribute("aria-busy", "false");
   }
@@ -1316,18 +1037,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     fitMapLayoutToViewport();
   });
 
-  staysToggleBtn = document.querySelector<HTMLButtonElement>("#toggle-stays")!;
-  staysToggleBtn.addEventListener("pointerdown", noteMapBootInteraction, { passive: true });
-  staysToggleBtn.addEventListener("click", () => {
-    // Sync UI only. Do NOT fetch accommodations.json or boot MapLibre here.
-    // Reschedule settle boot so parse never lands on this tap (stays ×2 flake).
-    noteMapBootInteraction();
-    const next = staysToggleBtn!.getAttribute("aria-pressed") !== "true";
-    staysToggleBtn!.setAttribute("aria-pressed", String(next));
-    staysVisible = next;
-    if (mapReady) void setAccommodationsVisible(next);
-  });
-
   fitMapLayoutToViewport();
   resizeHandler = () => fitMapLayoutToViewport();
   window.addEventListener("resize", resizeHandler);
@@ -1357,30 +1066,24 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     { once: true, passive: true },
   );
 
-  if (stayFocusEarly) {
-    bootMapNow();
-  } else {
-    // Fixed delay — NOT requestIdleCallback (ric races hamburger→Planner under 4×).
-    lastMapBootInteractionMs = 0;
-    scheduleDeferredMapBoot();
-  }
+  // Fixed delay — NOT requestIdleCallback (ric races hamburger→Planner under 4×).
+  lastMapBootInteractionMs = 0;
+  scheduleDeferredMapBoot();
 }
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
   goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
   const stayId = ctx.params.get("stay");
+  if (stayId) {
+    return redirectLegacyStayDeepLink(stayId, ctx.go);
+  }
   const region = ctx.params.get("region");
   const focusId = ctx.params.get("id");
 
-  showMapLoading(stayId ? "Finding stay…" : "Loading map…");
+  showMapLoading("Loading map…");
   try {
     if (!mapReady) await initMap();
-    if (stayId) {
-      await focusStayDeepLink(stayId, { alreadyCentered: false, deferMarkers: true });
-      layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
-      return true;
-    }
     if (focusId) {
       const stage = stages.find((s) => String(s.id) === focusId);
       if (stage) await selectStage(stage, true);
@@ -1390,9 +1093,6 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
       applyRegion(region, { updateUrl: false, animate: true });
     } else if (!region) {
       applyRegion(null, { updateUrl: false, animate: true });
-    }
-    if (ctx.params.get("accommodations") === "1") {
-      await setAccommodationsVisible(true);
     }
     layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
     return true;
@@ -1414,27 +1114,17 @@ function unmountRoute(): void {
   const chart = elevChart;
   const scrub = scrubMarker;
   const prog = progressive;
-  const occlusion = stayOcclusion;
-  const markers = stayMarkers.slice();
-  const popups = [stayPopup, stagePopup];
+  const popup = stagePopup;
   elevChart = null;
   scrubMarker = null;
   progressive = null;
-  stayOcclusion = null;
-  stayMarkers = [];
-  stayPopup = null;
   stagePopup = null;
 
   // Detach map event listeners BEFORE destroyAllMaps — otherwise zoom/move
-  // handlers (occlusion + ProgressiveMarkers) can race the style teardown and
-  // surface "Cannot read properties of undefined (reading 'getSource')".
+  // handlers (ProgressiveMarkers) can race the style teardown and surface
+  // "Cannot read properties of undefined (reading 'getSource')".
   try {
     prog?.setOnSync(null);
-  } catch {
-    /* ignore */
-  }
-  try {
-    occlusion?.destroy();
   } catch {
     /* ignore */
   }
@@ -1455,19 +1145,10 @@ function unmountRoute(): void {
     } catch {
       /* ignore */
     }
-    for (const p of popups) {
-      try {
-        p?.remove();
-      } catch {
-        /* ignore */
-      }
-    }
-    for (const m of markers) {
-      try {
-        m.remove();
-      } catch {
-        /* ignore */
-      }
+    try {
+      popup?.remove();
+    } catch {
+      /* ignore */
     }
   };
   requestAnimationFrame(() => {

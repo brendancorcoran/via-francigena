@@ -234,9 +234,9 @@ try {
     await context.close();
   }
 
-  // Route map accommodations ON
+  // Stage map accommodations (stays live on the stage explorer, not the Route overview)
   {
-    const name = "route-map-accommodations-desktop";
+    const name = "stage-map-accommodations-desktop";
     const viewport = { width: 1440, height: 900 };
     const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
     const page = await context.newPage();
@@ -252,15 +252,15 @@ try {
         return;
       failedRequests.push(`${req.failure()?.errorText || "fail"} ${u}`);
     });
-    await page.goto(`${base}/route.html`, { waitUntil: "networkidle", timeout: 90000 });
-    await settle(page, 3000);
-    await page.locator("#toggle-stays").click();
-    await page.waitForTimeout(2500);
-    const staysOn = await page.evaluate(() => {
-      const pressed = document.querySelector("#toggle-stays")?.getAttribute("aria-pressed") === "true";
-      const pins = document.querySelectorAll(".vf-stay-marker").length;
-      return { pressed, pins };
-    });
+    await page.goto(`${base}/stage.html?id=13`, { waitUntil: "networkidle", timeout: 90000 });
+    await page.locator("#stage-map-wrap").scrollIntoViewIfNeeded();
+    await page.waitForSelector("#stage-map-wrap .vf-stay-marker", { timeout: 30000 }).catch(() => null);
+    await settle(page, 1500);
+    const staysOn = await page.evaluate(() => ({
+      pins: document.querySelectorAll("#stage-map-wrap .vf-stay-marker").length,
+      geocodedCards: document.querySelectorAll('#stage-stay .stay-card[data-geo="1"]').length,
+      routeToggle: Boolean(document.querySelector("#toggle-stays")),
+    }));
     const path = join(outDir, `${name}.png`);
     await page.screenshot({ path, fullPage: false });
     screenshots.push(path);
@@ -289,7 +289,9 @@ const summary = {
   ok: results.every((r) => {
     const galleryOk = !r.galleryOk || (r.galleryOk.loaded >= 8 && r.galleryOk.count >= 8);
     const photoOk = !r.photoOk || (r.photoOk.naturalWidth > 0 && r.photoOk.hasStPeters);
-    const staysOk = !r.staysOn || (r.staysOn.pressed && r.staysOn.pins > 50);
+    const staysOk =
+      !r.staysOn ||
+      (r.staysOn.pins > 0 && r.staysOn.pins === r.staysOn.geocodedCards && !r.staysOn.routeToggle);
     const connectorOk = r.connectorOk === undefined || r.connectorOk;
     return (
       (r.consoleErrors?.length || 0) === 0 &&
@@ -316,7 +318,8 @@ for (const r of results) {
     (r.axeViolations?.length || 0) ||
     (r.galleryOk && r.galleryOk.loaded < 8) ||
     (r.photoOk && !(r.photoOk.naturalWidth > 0 && r.photoOk.hasStPeters)) ||
-    (r.staysOn && !(r.staysOn.pressed && r.staysOn.pins > 50)) ||
+    (r.staysOn &&
+      !(r.staysOn.pins > 0 && r.staysOn.pins === r.staysOn.geocodedCards && !r.staysOn.routeToggle)) ||
     r.connectorOk === false;
   if (bad) console.log("ISSUE", r.name, r);
 }
