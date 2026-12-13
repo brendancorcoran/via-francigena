@@ -3,8 +3,9 @@
  * Shared by Route map (ProgressiveMarkers) and Stage map (start pin).
  */
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { stageMarkerScaleForZoom } from "./stage-marker-scale";
 
-/** Visual radius of `.vf-marker__pin` (44px) + white outer ring (~3px). */
+/** Visual radius of `.vf-marker__pin` (44px) + white outer ring (~3px) at full size. */
 export const STAGE_PIN_RADIUS_PX = 25;
 /** Visual radius of `.vf-stay-marker` (28px). */
 export const STAY_MARKER_RADIUS_PX = 14;
@@ -191,16 +192,25 @@ export function createStayOcclusionController(
 
     const next = new Map<string, StayPinTarget[]>();
     let canvas: HTMLCanvasElement | null = null;
+    let zoom = 14;
     try {
       canvas = map.getCanvas();
+      zoom = map.getZoom();
     } catch {
       clearAllBadges();
       return;
     }
+    // Match ProgressiveMarkers zoom scale so badges track the visual pin, not the layout box.
+    const pinScale = stageMarkerScaleForZoom(zoom);
+    const fullPinRadius = thresholdPx - STAY_MARKER_RADIUS_PX * 0.5;
+    const scaledThreshold = Math.max(
+      STAY_MARKER_RADIUS_PX + 4,
+      fullPinRadius * pinScale + STAY_MARKER_RADIUS_PX * 0.5,
+    );
     const viewW = canvas?.clientWidth || 0;
     const viewH = canvas?.clientHeight || 0;
     // Pad so pins near the edge still get badges as they enter the frame.
-    const pad = thresholdPx + 48;
+    const pad = scaledThreshold + 48;
 
     for (const pin of stagePins) {
       // Skip pins not currently in the map (overview mode removes them).
@@ -234,7 +244,7 @@ export function createStayOcclusionController(
           continue;
         }
         const dist = Math.hypot(stayPt.x - stagePt.x, stayPt.y - stagePt.y);
-        if (dist < thresholdPx) hit.push(stay);
+        if (dist < scaledThreshold) hit.push(stay);
       }
       if (hit.length) {
         next.set(pin.id, hit);

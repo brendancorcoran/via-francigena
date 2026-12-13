@@ -24,8 +24,14 @@ import {
   MAP_EXPANDED_LOCK,
   MAP_EXPANDED_SHELL,
 } from "./map-expand-lock";
+import {
+  STAGE_MARKER_PIN_PX,
+  stageMarkerScaleForZoom,
+  stageMarkerShowsLabel,
+} from "./stage-marker-scale";
 
 export { Marker, Popup, LngLatBounds, MapLibreMap };
+export { STAGE_MARKER_PIN_PX, stageMarkerScaleForZoom, stageMarkerShowsLabel };
 export {
   clearMapExpandedLock,
   clearMapExpandedScrollLock,
@@ -715,7 +721,22 @@ export class ProgressiveMarkers {
   private stageDots: Marker[] = [];
   private mode: MarkerMode = "overview";
   private forceDetail = false;
+  private activeStageId: string | null = null;
   private onSync: (() => void) | null = null;
+  private zoomRaf = 0;
+  private readonly scheduleZoomFrame = (): void => {
+    if (this.zoomRaf) return;
+    this.zoomRaf = requestAnimationFrame(this.onZoomFrame);
+  };
+  private readonly onZoomFrame = (): void => {
+    this.zoomRaf = 0;
+    const next = this.desired();
+    if (next !== this.mode) this.sync();
+    else if (next === "detail") this.applyZoomStyle();
+  };
+  private readonly onZoomEnd = (): void => {
+    this.sync();
+  };
 
   constructor(
     private map: MapLibreMap,
@@ -731,14 +752,20 @@ export class ProgressiveMarkers {
     this.milestoneMarkers = milestones.map((m) =>
       createMilestoneMarker(m.label, m.lat, m.lon, m.onClick),
     );
-    this.map.on("zoom", () => this.sync());
-    this.map.on("zoomend", () => this.sync());
+    this.map.on("zoom", this.scheduleZoomFrame);
+    this.map.on("zoomend", this.onZoomEnd);
     this.sync();
   }
 
   setForceDetail(force: boolean): void {
     this.forceDetail = force;
     this.sync();
+  }
+
+  /** Highlight the focused stage pin (slightly larger + always numbered). */
+  setActiveStageId(id: string | null): void {
+    this.activeStageId = id == null ? null : String(id);
+    if (this.mode === "detail") this.applyZoomStyle();
   }
 
   setOnSync(cb: (() => void) | null): void {
@@ -760,6 +787,7 @@ export class ProgressiveMarkers {
   elevateDetailMarkers(): void {
     if (this.desired() !== "detail") return;
     this.stageMarkers.forEach((m) => m.addTo(this.map));
+    this.applyZoomStyle();
   }
 
   private desired(): MarkerMode {
@@ -767,26 +795,61 @@ export class ProgressiveMarkers {
     return this.map.getZoom() >= 8.5 ? "detail" : "overview";
   }
 
+  /** Transform-only zoom styling — no layout writes. */
+  private applyZoomStyle(): void {
+    let zoom = 9;
+    try {
+      zoom = this.map.getZoom();
+    } catch {
+      return;
+    }
+    const baseScale = stageMarkerScaleForZoom(zoom);
+    for (let i = 0; i < this.stageMarkers.length; i += 1) {
+      const stage = this.stages[i];
+      const id = String(stage.id);
+      const el = this.stageMarkers[i].getElement();
+      const isActive = this.activeStageId === id;
+      const scale = isActive ? Math.max(baseScale * 1.15, 0.32) : baseScale;
+      const showLabel = stageMarkerShowsLabel(zoom, id, isActive);
+      el.style.setProperty("--vf-marker-scale", scale.toFixed(4));
+      el.classList.toggle("is-active", isActive);
+      el.classList.toggle("is-dot", !showLabel);
+      el.dataset.markerScale = scale.toFixed(4);
+    }
+  }
+
   sync(): void {
     const next = this.desired();
-    if (next === this.mode && this.milestoneMarkers[0]) {
-      // still refresh visibility if forced mid-mode
-    }
+    const modeChanged = next !== this.mode;
     this.mode = next;
-    if (next === "overview") {
-      this.stageMarkers.forEach((m) => m.remove());
-      this.milestoneMarkers.forEach((m) => m.addTo(this.map));
-      this.stageDots.forEach((m) => m.addTo(this.map));
-    } else {
-      this.milestoneMarkers.forEach((m) => m.remove());
-      this.stageDots.forEach((m) => m.remove());
-      this.stageMarkers.forEach((m) => m.addTo(this.map));
+    if (modeChanged) {
+      if (next === "overview") {
+        this.stageMarkers.forEach((m) => m.remove());
+        this.milestoneMarkers.forEach((m) => m.addTo(this.map));
+        this.stageDots.forEach((m) => m.addTo(this.map));
+      } else {
+        this.milestoneMarkers.forEach((m) => m.remove());
+        this.stageDots.forEach((m) => m.remove());
+        this.stageMarkers.forEach((m) => m.addTo(this.map));
+      }
+      this.onSync?.();
+    } else if (next === "detail") {
+      // Force-detail can turn on while already in detail — ensure pins are mounted.
+      this.stageMarkers.forEach((m) => {
+        if (!m.getElement().isConnected) m.addTo(this.map);
+      });
     }
-    this.onSync?.();
+    if (next === "detail") this.applyZoomStyle();
   }
 
   destroy(): void {
     this.onSync = null;
+    if (this.zoomRaf) {
+      cancelAnimationFrame(this.zoomRaf);
+      this.zoomRaf = 0;
+    }
+    this.map.off("zoom", this.scheduleZoomFrame);
+    this.map.off("zoomend", this.onZoomEnd);
     [...this.stageMarkers, ...this.milestoneMarkers, ...this.stageDots].forEach((m) => m.remove());
   }
 }

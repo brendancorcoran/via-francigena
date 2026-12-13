@@ -81,6 +81,7 @@ let stages: Stage[] = [];
 let map: MapLibreMap | null = null;
 let progressive: {
   setForceDetail: (v: boolean) => void;
+  setActiveStageId: (id: string | null) => void;
   elevateDetailMarkers: () => void;
   getVisibleStagePins: () => { id: string; lon: number; lat: number; element: HTMLElement }[];
   setOnSync: (cb: (() => void) | null) => void;
@@ -357,6 +358,7 @@ function applyRegion(
 
   if (regionId) {
     const region = REGIONS.find((r) => r.id === regionId)!;
+    progressive?.setActiveStageId(null);
     progressive?.setForceDetail(true);
     mapApp.highlightRegionStages(map, region.stageIds);
     const fc = regionFeatureCollection(regionId);
@@ -372,6 +374,7 @@ function applyRegion(
       });
     }
   } else {
+    progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
@@ -590,6 +593,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   activeId = String(stage.id);
   ensureRegionExpanded(regionForStage(stage).id);
   progressive?.setForceDetail(true);
+  progressive?.setActiveStageId(activeId);
   mapApp.highlightStageLine(map, activeId);
   renderList();
   scrollStageCardIntoView(activeId);

@@ -1126,6 +1126,11 @@ body.map-expanded-lock {
   padding: 0;
   border: 0;
   background: transparent;
+  /* Zoom-driven size (ProgressiveMarkers sets --vf-marker-scale). Transform-only. */
+  --vf-marker-scale: 1;
+  transform: scale(var(--vf-marker-scale));
+  transform-origin: center center;
+  will-change: transform;
 }
 
 .vf-marker__btn {
@@ -1162,9 +1167,22 @@ body.map-expanded-lock {
   background: var(--color-primary-dark);
 }
 
+.vf-marker.is-active {
+  z-index: 4;
+}
+
 .vf-marker.is-active .vf-marker__pin {
-  transform: scale(1.12);
   background: #0a3a5c;
+}
+
+/* Country-level declutter: hide digits (aria-label on the button remains). */
+.vf-marker.is-dot .vf-marker__pin {
+  font-size: 0;
+  color: transparent;
+  border-width: 2px;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.95),
+    0 1px 4px rgba(8, 19, 29, 0.4);
 }
 
 /* Hidden-stay count when accommodation pins sit under a stage number. */
