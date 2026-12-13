@@ -19,8 +19,11 @@ const BASE = process.env.VF_BASE_URL || `http://127.0.0.1:${PORT}`;
 const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 20000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 15000);
-const HOP_BUDGET_MS = 1000;
+// Soft budget under 4× CPU on shared 2-vCPU GHA runners — keep hard stalls at 3s
+// and a strict average so real regressions still fail (CI flake was 1183ms soft).
+const HOP_BUDGET_MS = 1500;
 const HOP_HARD_MS = 3000;
+const HOP_AVG_MS = 600;
 
 const fail = [];
 const pass = [];
@@ -534,6 +537,7 @@ async function runMobile(browser) {
   const slow = hops.filter((h) => h.ms >= HOP_HARD_MS);
   check(`zero hops ≥ ${HOP_HARD_MS}ms`, slow.length === 0, slow.map((h) => `${h.label}:${h.ms}`).join(", "));
   const avg = hops.reduce((s, h) => s + h.ms, 0) / hops.length;
+  check(`avg hop < ${HOP_AVG_MS}ms`, avg < HOP_AVG_MS, `${avg.toFixed(0)}ms`);
   console.log(`  · ${hops.length} hops, avg ${avg.toFixed(0)}ms, max ${Math.max(...hops.map((h) => h.ms))}ms`);
 
   track.assertClean("Mobile stress");

@@ -555,7 +555,8 @@ const PAGES = [
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
   { id: "planner", path: "/planner.html", transferKb: 1000 },
-  { id: "join", path: "/join.html", transferKb: 250 },
+  // 260: shared app chunk grew slightly with Route map-boot interaction yield.
+  { id: "join", path: "/join.html", transferKb: 260 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
 ];
 
