@@ -421,12 +421,13 @@ button.map-corner-pill.route-stays-toggle {
 
 .region-pills__dot {
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--region-accent);
   flex: 0 0 auto;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 35%, transparent);
+  /* Mix with navy so the lightest (CH) swatches still read on parchment. */
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 42%, #062038);
 }
 
 .region-pills button[aria-pressed="true"] {
@@ -679,6 +680,7 @@ button.map-corner-pill.route-stays-toggle {
   min-height: 0.95rem;
   border-radius: 1px;
   background: var(--region-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--region-accent) 40%, #062038);
 }
 
 .stage-region-header__chevron {

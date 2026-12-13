@@ -337,23 +337,50 @@ function regionColorExpression(): unknown[] {
   for (const region of REGIONS) {
     expr.push(region.id, region.accent);
   }
-  expr.push(REGIONS[0]?.accent ?? "#3c5e80");
+  expr.push(REGIONS[0]?.accent ?? "#97b4d3");
   return expr;
 }
 
+function lerp(a: number, b: number, t: number): number {
+  return Number((a + (b - a) * t).toFixed(3));
+}
+
+/** t=0 Switzerland (light) → t=1 Lazio (dark). */
+function regionRampMatch(
+  selectedId: string | null,
+  allStart: number,
+  allEnd: number,
+  selectedStart: number,
+  selectedEnd: number,
+  otherStart: number,
+  otherEnd: number,
+): unknown {
+  const last = Math.max(1, REGIONS.length - 1);
+  const expr: unknown[] = ["match", ["get", "id"]];
+  for (let i = 0; i < REGIONS.length; i += 1) {
+    const t = i / last;
+    const value = selectedId
+      ? REGIONS[i].id === selectedId
+        ? lerp(selectedStart, selectedEnd, t)
+        : lerp(otherStart, otherEnd, t)
+      : lerp(allStart, allEnd, t);
+    expr.push(REGIONS[i].id, value);
+  }
+  expr.push(selectedId ? lerp(otherStart, otherEnd, 0) : lerp(allStart, allEnd, 0));
+  return expr;
+}
+
+/** Light fills need more ink on the gray canvas; dark fills stay lighter so they aren't blobs. */
 function regionFillOpacity(selectedId: string | null): unknown {
-  if (!selectedId) return 0.13;
-  return ["case", ["==", ["get", "id"], selectedId], 0.25, 0.06];
+  return regionRampMatch(selectedId, 0.28, 0.12, 0.42, 0.28, 0.1, 0.05);
 }
 
 function regionLineOpacity(selectedId: string | null): unknown {
-  if (!selectedId) return 0.36;
-  return ["case", ["==", ["get", "id"], selectedId], 0.72, 0.16];
+  return regionRampMatch(selectedId, 0.58, 0.32, 0.88, 0.7, 0.28, 0.12);
 }
 
 function regionLineWidth(selectedId: string | null): unknown {
-  if (!selectedId) return 1.15;
-  return ["case", ["==", ["get", "id"], selectedId], 1.7, 0.85];
+  return regionRampMatch(selectedId, 1.4, 1.1, 1.95, 1.7, 0.95, 0.8);
 }
 
 /** Insert region fills under labels + the route so pins and the path stay sharp. */
@@ -812,24 +839,34 @@ export function setRouteOverviewData(
   replaceId: string | null = null,
   detailed: GeoJSON.Feature | null = null,
 ): void {
-  const src = map.getSource("vf-route") as GeoJSONSource | undefined;
+  if (!mapStyleAlive(map)) return;
+  let src: GeoJSONSource | undefined;
+  try {
+    src = map.getSource("vf-route") as GeoJSONSource | undefined;
+  } catch {
+    return;
+  }
   if (!src) return;
-  const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
-  src.setData(aligned);
-  const host =
-    map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
-    map.getContainer();
-  if (host instanceof HTMLElement) {
-    if (replaceId && detailed?.geometry?.type === "LineString") {
-      host.dataset.overviewAligned = replaceId;
-      const feat = aligned.features.find((f) => String(f.properties?.id ?? "") === replaceId);
-      const n =
-        feat?.geometry?.type === "LineString" ? feat.geometry.coordinates.length : 0;
-      host.dataset.overviewAlignedPts = String(n);
-    } else {
-      delete host.dataset.overviewAligned;
-      delete host.dataset.overviewAlignedPts;
+  try {
+    const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
+    src.setData(aligned);
+    const host =
+      map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
+      map.getContainer();
+    if (host instanceof HTMLElement) {
+      if (replaceId && detailed?.geometry?.type === "LineString") {
+        host.dataset.overviewAligned = replaceId;
+        const feat = aligned.features.find((f) => String(f.properties?.id ?? "") === replaceId);
+        const n =
+          feat?.geometry?.type === "LineString" ? feat.geometry.coordinates.length : 0;
+        host.dataset.overviewAlignedPts = String(n);
+      } else {
+        delete host.dataset.overviewAligned;
+        delete host.dataset.overviewAlignedPts;
+      }
     }
+  } catch {
+    /* style torn down mid-apply */
   }
 }
 

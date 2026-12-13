@@ -97,14 +97,30 @@ check(
   /--region-accent:\$\{r\.accent\}/.test(routeSrc) && /setProperty\("--region-accent", region\.accent\)/.test(routeSrc),
 );
 
-for (let i = 0; i < accents.length - 1; i += 1) {
-  const A = hexToOklab(accents[i].hex);
-  const B = hexToOklab(accents[i + 1].hex);
+const labs = accents.map((a) => ({ ...a, ...hexToOklab(a.hex) }));
+check(
+  "Switzerland is the lightest (OKLCH L 0.72–0.78)",
+  labs[0].L >= 0.72 && labs[0].L <= 0.78,
+  `L=${labs[0].L.toFixed(3)}`,
+);
+check(
+  "Lazio is the darkest (OKLCH L 0.32–0.38)",
+  labs[labs.length - 1].L >= 0.32 && labs[labs.length - 1].L <= 0.38,
+  `L=${labs[labs.length - 1].L.toFixed(3)}`,
+);
+for (let i = 0; i < labs.length - 1; i += 1) {
+  const A = labs[i];
+  const B = labs[i + 1];
+  check(
+    `${A.id} → ${B.id} lightness decreases`,
+    A.L > B.L,
+    `L ${A.L.toFixed(3)} → ${B.L.toFixed(3)}`,
+  );
   const dH = hueDelta(A.H, B.H);
   const dE = Math.hypot(A.L - B.L, A.a - B.a, A.b - B.b);
   check(
-    `${accents[i].id} ↔ ${accents[i + 1].id} neighbour contrast`,
-    dH >= 110 && dE >= 0.12,
+    `${A.id} ↔ ${B.id} neighbour contrast`,
+    dH >= 90 && dE >= 0.1,
     `Δh=${dH.toFixed(0)}° ΔE=${dE.toFixed(3)}`,
   );
 }

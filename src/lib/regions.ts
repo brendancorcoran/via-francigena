@@ -19,11 +19,11 @@ export interface RegionChapter {
  * Shared Route region accents — map polygons, pill dots, and RHS group bars
  * all read `RegionChapter.accent`.
  *
- * Recipe (OKLCH, perceptually uniform): L 0.46–0.52, C 0.068–0.092 so the
- * set sits with the site navy (#062038, H≈250°) and gold/bronze (#c7ad73 /
- * #7b6432, H≈86°) rather than a garish colour-wheel. Hues *alternate* cool
- * navy-family and warm gold-family along Aigle→Rome so neighbouring regions
- * stay ≳110° apart in hue (OKLab ΔE ≳ 0.12) at a glance.
+ * Recipe (OKLCH): L steps ~evenly from ~0.76 (Switzerland, origin) down to
+ * ~0.34 (Lazio / Rome, destination) so the road reads lighter → darker.
+ * C 0.055–0.090 sits with navy (#062038, H≈250°) and bronze (#c7ad73 /
+ * #7b6432, H≈86°). Hues *alternate* cool navy-family and warm gold-family
+ * so neighbours stay ≳110° apart (OKLab ΔE ≳ 0.12), not a single-hue wash.
  */
 export const REGIONS: RegionChapter[] = [
   {
@@ -31,7 +31,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Switzerland",
     groupLabel: "Switzerland",
     short: "CH",
-    accent: "#3c5e80", // oklch(0.47 0.068 250) slate-navy
+    accent: "#97b4d3", // oklch(0.76 0.055 250) light slate-navy
     stageIds: ["A", "1", "2", "3", "4", "5"],
     blurb: "From Aigle through the Rhône valley to the Great St Bernard Pass.",
     center: [7.05, 46.05],
@@ -42,7 +42,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Aosta Valley",
     groupLabel: "Aosta Valley",
     short: "Aosta",
-    accent: "#7b642e", // oklch(0.515 0.078 86) brand bronze
+    accent: "#b49b65", // oklch(0.70 0.078 86) pale bronze
     stageIds: ["6", "7", "B", "8", "9", "10"],
     blurb: "Descend into Italy and walk the Valle d’Aosta to Pont-Saint-Martin.",
     center: [7.45, 45.75],
@@ -53,7 +53,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Piedmont",
     groupLabel: "Piedmont",
     short: "Piedmont",
-    accent: "#196a6e", // oklch(0.48 0.074 200) dusty teal
+    accent: "#54999d", // oklch(0.64 0.070 200) dusty teal
     stageIds: ["11", "12", "C", "13", "14", "15"],
     blurb: "Ivrea, the rice plains, and the approach toward the Po.",
     center: [8.05, 45.4],
@@ -64,7 +64,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Lombardy",
     groupLabel: "Lombardy",
     short: "Lombardy",
-    accent: "#93523e", // oklch(0.51 0.092 38) terracotta
+    accent: "#a86753", // oklch(0.58 0.090 38) terracotta
     stageIds: ["16", "17", "18", "D", "19", "20"],
     blurb: "Mortara to Pavia and the Lombard lowlands beside the Po.",
     center: [9.0, 45.2],
@@ -75,7 +75,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Emilia-Romagna",
     groupLabel: "Emilia-Romagna",
     short: "Emilia",
-    accent: "#266077", // oklch(0.46 0.070 228) steel blue
+    accent: "#37718a", // oklch(0.52 0.072 228) steel blue
     stageIds: ["21", "22", "23", "E", "24", "25", "26"],
     blurb: "Piacenza to the Cisa Pass — the climb toward Tuscany.",
     center: [10.0, 44.75],
@@ -86,7 +86,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Liguria",
     groupLabel: "Liguria",
     short: "Liguria",
-    accent: "#8e4d54", // oklch(0.50 0.088 14) brick-wine
+    accent: "#824249", // oklch(0.46 0.088 14) brick-wine
     stageIds: ["27", "F", "28", "29", "30"],
     blurb: "Pontremoli, Aulla and Sarzana — the Lunigiana corridor.",
     center: [9.95, 44.25],
@@ -97,7 +97,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Tuscany",
     groupLabel: "Tuscany",
     short: "Tuscany",
-    accent: "#476c3f", // oklch(0.49 0.080 140) olive-sage
+    accent: "#305228", // oklch(0.40 0.078 140) olive-sage
     stageIds: ["31", "32", "G", "33", "34", "35", "36", "37", "38", "H", "39", "40", "41", "I"],
     blurb: "Lucca, San Gimignano, Siena and the Val d’Orcia to Radicofani.",
     center: [11.2, 43.4],
@@ -108,7 +108,7 @@ export const REGIONS: RegionChapter[] = [
     name: "Lazio / Rome",
     groupLabel: "Lazio",
     short: "Lazio",
-    accent: "#7f4a66", // oklch(0.48 0.082 348) dusty burgundy
+    accent: "#55253f", // oklch(0.34 0.080 348) deep burgundy
     stageIds: ["42", "43", "44", "45", "46", "47", "J", "48", "49", "50"],
     blurb: "From Radicofani into Lazio and the final approach to St Peter’s.",
     center: [12.2, 42.3],

@@ -1396,11 +1396,16 @@ async function runExhaustiveInteractions(browser) {
   const restOnly = await page.locator("#stage-list .stage-list__card").count();
   check("Rest filter narrows list", restOnly > 0 && restOnly < 30, String(restOnly));
   await page.selectOption("#filter-type", "all");
+  await page.locator("#filter-type").dispatchEvent("change");
+  const collapseBtn = page.locator("#collapse-all-regions");
+  if (!(await collapseBtn.isDisabled())) await collapseBtn.click();
+  await page.locator("#region-pills button.region-pills__all").click();
   await page.waitForFunction(
     () =>
       document.querySelector("#filter-type")?.value === "all" &&
       document.querySelectorAll("#stage-list .stage-region-group").length === 8 &&
       document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
+    undefined,
     { timeout: SELECTOR_MS },
   );
   await page.locator("#filter-q").fill("Aosta");
@@ -1422,6 +1427,7 @@ async function runExhaustiveInteractions(browser) {
         document.querySelector("#filter-q")?.value === "" &&
         document.querySelectorAll("#stage-list .stage-region-group").length === 8 &&
         document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0,
+      undefined,
       { timeout: SELECTOR_MS },
     )
     .then(() => true)
