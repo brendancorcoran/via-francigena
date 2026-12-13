@@ -361,6 +361,89 @@ async function runDesktop(browser) {
   });
   check("2D restores flat pitch + route layers", flatOk, JSON.stringify(flatState));
 
+  // Dual-line regression: focused stage overview must share geometry with vf-slope
+  // (stride-decimated overview otherwise diverges — Stage 17 screenshot case).
+  {
+    await page.goto(`${BASE}/route.html?id=17`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+    await page
+      .waitForFunction(
+        () => {
+          const host =
+            document.querySelector("#map-wrap") ||
+            document.querySelector(".map-shell") ||
+            document.querySelector("#map")?.closest(".map-shell, #map-layout");
+          const map = document.querySelector("#map")?.__vfMap;
+          return (
+            host?.getAttribute("data-overview-aligned") === "17" &&
+            host?.getAttribute("data-slope") === "ready" &&
+            Boolean(map?.getLayer?.("vf-slope")) &&
+            Boolean(map?.getLayer?.("vf-route-line"))
+          );
+        },
+        { timeout: SELECTOR_MS },
+      )
+      .catch(() => null);
+    const dual = await page.evaluate(async () => {
+      const host =
+        document.querySelector("#map-wrap") ||
+        document.querySelector(".map-shell") ||
+        document.querySelector("#map")?.closest(".map-shell, #map-layout");
+      const map = document.querySelector("#map")?.__vfMap;
+      const alignedId = host?.getAttribute("data-overview-aligned");
+      const alignedPts = Number(host?.getAttribute("data-overview-aligned-pts") || 0);
+      const slopeReady = host?.getAttribute("data-slope");
+      const slopeSegs = Number(host?.getAttribute("data-slope-segments") || 0);
+      // Detailed stage-17 has 85 verts; stride-2 overview has 43. Alignment must use detailed.
+      let detailedPts = 0;
+      try {
+        const res = await fetch("./data/geojson/stage-17.geojson");
+        const feat = await res.json();
+        detailedPts = feat?.geometry?.coordinates?.length || 0;
+      } catch {
+        /* ignore */
+      }
+      let routeCoords = null;
+      try {
+        const ser = map?.getSource?.("vf-route")?.serialize?.();
+        const data = ser?.data;
+        const feat = data?.features?.find((f) => String(f.properties?.id) === "17");
+        routeCoords = feat?.geometry?.coordinates || null;
+      } catch {
+        /* ignore */
+      }
+      const routePts = routeCoords?.length || alignedPts;
+      // Slope segments are built sampleEvery=1 from the same detailed coords.
+      const slopeOnDetailed = slopeSegs > 0 && detailedPts > 0 && slopeSegs >= detailedPts - 5;
+      const overviewUsesDetailed =
+        detailedPts > 0 && routePts === detailedPts && routePts > 60;
+      return {
+        ok:
+          alignedId === "17" &&
+          slopeReady === "ready" &&
+          overviewUsesDetailed &&
+          slopeOnDetailed &&
+          Boolean(map?.getLayer?.("vf-slope")) &&
+          Boolean(map?.getLayer?.("vf-route-line")),
+        alignedId,
+        slopeReady,
+        routePts,
+        alignedPts,
+        detailedPts,
+        slopeSegs,
+        overviewUsesDetailed,
+        slopeOnDetailed,
+      };
+    });
+    check(
+      "Stage 17 select: overview line shares geometry with vf-slope (no dual track)",
+      Boolean(dual?.ok),
+      JSON.stringify(dual),
+    );
+    await navTo("route");
+    await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+  }
+
   // On map vs View stage
   const firstCard = page.locator("#stage-list .stage-list__card").first();
   await firstCard.locator("[data-map-focus]").click();
