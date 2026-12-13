@@ -2,6 +2,8 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>32. Camaiore – Lucca</name></metadata>
 <trk><name>32. Camaiore – Lucca</name><trkseg>
+<trkpt lat="43.936454" lon="10.306186"><ele>34.8</ele></trkpt>
+<trkpt lat="43.936756" lon="10.306514"><ele>35.0</ele></trkpt>
 <trkpt lat="43.936077" lon="10.307961"><ele>35.0</ele></trkpt>
 <trkpt lat="43.933983" lon="10.310986"><ele>38.5</ele></trkpt>
 <trkpt lat="43.931328" lon="10.313043"><ele>41.9</ele></trkpt>
@@ -200,7 +202,4 @@
 <trkpt lat="43.844109" lon="10.497413"><ele>17.5</ele></trkpt>
 <trkpt lat="43.843187" lon="10.497307"><ele>18.2</ele></trkpt>
 <trkpt lat="43.842817" lon="10.502239"><ele>22.1</ele></trkpt>
-<trkpt lat="43.842687" lon="10.502225"><ele>25.9</ele></trkpt>
-<trkpt lat="43.842411" lon="10.507788"><ele>22.5</ele></trkpt>
-<trkpt lat="43.842717" lon="10.510029"><ele>19.0</ele></trkpt>
 </trkseg></trk></gpx>

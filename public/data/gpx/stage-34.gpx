@@ -2,6 +2,7 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>34. Altopascio – San Miniato</name></metadata>
 <trk><name>34. Altopascio – San Miniato</name><trkseg>
+<trkpt lat="43.814590" lon="10.675015"><ele>22.0</ele></trkpt>
 <trkpt lat="43.813657" lon="10.676314"><ele>20.0</ele></trkpt>
 <trkpt lat="43.811478" lon="10.677710"><ele>21.9</ele></trkpt>
 <trkpt lat="43.808602" lon="10.683023"><ele>23.3</ele></trkpt>
@@ -158,5 +159,4 @@
 <trkpt lat="43.680078" lon="10.850653"><ele>144.0</ele></trkpt>
 <trkpt lat="43.679764" lon="10.849995"><ele>144.0</ele></trkpt>
 <trkpt lat="43.679332" lon="10.851397"><ele>138.9</ele></trkpt>
-<trkpt lat="43.680259" lon="10.854966"><ele>130.0</ele></trkpt>
 </trkseg></trk></gpx>

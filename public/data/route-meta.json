@@ -15,363 +15,465 @@
   "weak_snaps": [],
   "stages": {
     "1": {
-      "points": 117,
-      "track_km": 17.43,
+      "points": 118,
+      "track_km": 17.68,
       "fallback": false,
       "elev_min": 398.2,
-      "elev_max": 644.9
+      "elev_max": 644.9,
+      "start_snap_m": 3,
+      "end_snap_m": 26
     },
     "2": {
-      "points": 118,
-      "track_km": 17.01,
+      "points": 114,
+      "track_km": 16.51,
       "fallback": false,
       "elev_min": 416.2,
-      "elev_max": 514.8
+      "elev_max": 514.8,
+      "start_snap_m": 26,
+      "end_snap_m": 5
     },
     "3": {
-      "points": 180,
-      "track_km": 19.6,
+      "points": 181,
+      "track_km": 19.73,
       "fallback": false,
       "elev_min": 475.2,
-      "elev_max": 972.9
+      "elev_max": 972.9,
+      "start_snap_m": 5,
+      "end_snap_m": 4
     },
     "4": {
-      "points": 110,
-      "track_km": 14.08,
+      "points": 111,
+      "track_km": 14.11,
       "fallback": false,
-      "elev_min": 888.0,
-      "elev_max": 1636.0
+      "elev_min": 888,
+      "elev_max": 1636,
+      "start_snap_m": 4,
+      "end_snap_m": 26
     },
     "5": {
       "points": 88,
       "track_km": 11.3,
       "fallback": false,
-      "elev_min": 1605.0,
-      "elev_max": 2478.0
+      "elev_min": 1605,
+      "elev_max": 2478,
+      "start_snap_m": 26,
+      "end_snap_m": 8
     },
     "6": {
       "points": 140,
       "track_km": 14.93,
       "fallback": false,
       "elev_min": 1246.9,
-      "elev_max": 2486.0
+      "elev_max": 2486,
+      "start_snap_m": 8,
+      "end_snap_m": 29
     },
     "7": {
-      "points": 117,
-      "track_km": 13.56,
+      "points": 116,
+      "track_km": 13.43,
       "fallback": false,
-      "elev_min": 586.0,
-      "elev_max": 1261.7
+      "elev_min": 586,
+      "elev_max": 1261.7,
+      "start_snap_m": 29,
+      "end_snap_m": 38
     },
     "8": {
-      "points": 254,
-      "track_km": 27.35,
+      "points": 255,
+      "track_km": 27.47,
       "fallback": false,
-      "elev_min": 474.0,
-      "elev_max": 765.1
+      "elev_min": 474,
+      "elev_max": 765.1,
+      "start_snap_m": 38,
+      "end_snap_m": 8
     },
     "9": {
-      "points": 174,
-      "track_km": 18.12,
+      "points": 183,
+      "track_km": 19.2,
       "fallback": false,
-      "elev_min": 367.4,
-      "elev_max": 642.2
+      "elev_min": 367,
+      "elev_max": 642.2,
+      "start_snap_m": 8,
+      "end_snap_m": 3
     },
     "10": {
-      "points": 112,
-      "track_km": 17.08,
+      "points": 93,
+      "track_km": 14.76,
       "fallback": false,
-      "elev_min": 315.0,
-      "elev_max": 400.0
+      "elev_min": 325.8,
+      "elev_max": 398.6,
+      "start_snap_m": 3,
+      "end_snap_m": 50
     },
     "11": {
-      "points": 176,
-      "track_km": 20.1,
+      "points": 186,
+      "track_km": 21.35,
       "fallback": false,
       "elev_min": 246.5,
-      "elev_max": 358.5
+      "elev_max": 358.5,
+      "start_snap_m": 50,
+      "end_snap_m": 86
     },
     "12": {
       "points": 118,
       "track_km": 20.08,
       "fallback": false,
       "elev_min": 236.9,
-      "elev_max": 337.9
+      "elev_max": 337.9,
+      "start_snap_m": 86,
+      "end_snap_m": 40
     },
     "13": {
-      "points": 105,
-      "track_km": 16.68,
+      "points": 103,
+      "track_km": 16.56,
       "fallback": false,
-      "elev_min": 184.0,
-      "elev_max": 363.9
+      "elev_min": 184,
+      "elev_max": 363.9,
+      "start_snap_m": 40,
+      "end_snap_m": 16
     },
     "14": {
-      "points": 119,
-      "track_km": 29.15,
+      "points": 121,
+      "track_km": 29.27,
       "fallback": false,
-      "elev_min": 131.0,
-      "elev_max": 190.0
+      "elev_min": 131,
+      "elev_max": 190,
+      "start_snap_m": 16,
+      "end_snap_m": 26
     },
     "15": {
       "points": 85,
       "track_km": 18.53,
       "fallback": false,
-      "elev_min": 111.0,
-      "elev_max": 140.0
+      "elev_min": 111,
+      "elev_max": 140,
+      "start_snap_m": 26,
+      "end_snap_m": 8
     },
     "16": {
-      "points": 82,
-      "track_km": 16.15,
+      "points": 70,
+      "track_km": 14.19,
       "fallback": false,
-      "elev_min": 103.0,
-      "elev_max": 120.0
+      "elev_min": 105,
+      "elev_max": 120,
+      "start_snap_m": 8,
+      "end_snap_m": 18
     },
     "17": {
-      "points": 85,
-      "track_km": 18.77,
+      "points": 97,
+      "track_km": 20.73,
       "fallback": false,
-      "elev_min": 91.0,
-      "elev_max": 113.0
+      "elev_min": 91,
+      "elev_max": 113,
+      "start_snap_m": 18,
+      "end_snap_m": 8
     },
     "18": {
-      "points": 130,
-      "track_km": 24.0,
+      "points": 132,
+      "track_km": 24.31,
       "fallback": false,
       "elev_min": 55.4,
-      "elev_max": 96.0
+      "elev_max": 96,
+      "start_snap_m": 8,
+      "end_snap_m": 9
     },
     "19": {
-      "points": 131,
-      "track_km": 28.15,
+      "points": 129,
+      "track_km": 27.84,
       "fallback": false,
       "elev_min": 52.3,
-      "elev_max": 75.6
+      "elev_max": 75.6,
+      "start_snap_m": 9,
+      "end_snap_m": 41
     },
     "20": {
       "points": 86,
       "track_km": 16.08,
       "fallback": false,
-      "elev_min": 47.0,
-      "elev_max": 71.0
+      "elev_min": 47,
+      "elev_max": 71,
+      "start_snap_m": 41,
+      "end_snap_m": 16
     },
     "21": {
-      "points": 93,
-      "track_km": 22.86,
+      "points": 98,
+      "track_km": 23.88,
       "fallback": false,
-      "elev_min": 42.0,
-      "elev_max": 61.0
+      "elev_min": 42,
+      "elev_max": 65.6,
+      "start_snap_m": 16,
+      "end_snap_m": 31
     },
     "22": {
-      "points": 137,
-      "track_km": 32.56,
+      "points": 132,
+      "track_km": 31.54,
       "fallback": false,
-      "elev_min": 52.0,
-      "elev_max": 91.0
+      "elev_min": 52,
+      "elev_max": 91,
+      "start_snap_m": 31,
+      "end_snap_m": 2
     },
     "23": {
-      "points": 95,
-      "track_km": 22.38,
+      "points": 93,
+      "track_km": 22.29,
       "fallback": false,
-      "elev_min": 48.0,
-      "elev_max": 85.0
+      "elev_min": 48,
+      "elev_max": 85,
+      "start_snap_m": 2,
+      "end_snap_m": 50
     },
     "24": {
-      "points": 208,
-      "track_km": 33.38,
+      "points": 212,
+      "track_km": 33.69,
       "fallback": false,
       "elev_min": 76.5,
-      "elev_max": 292.0
+      "elev_max": 292,
+      "start_snap_m": 50,
+      "end_snap_m": 28
     },
     "25": {
-      "points": 174,
-      "track_km": 20.81,
+      "points": 172,
+      "track_km": 20.59,
       "fallback": false,
-      "elev_min": 139.0,
-      "elev_max": 893.0
+      "elev_min": 149.3,
+      "elev_max": 893,
+      "start_snap_m": 28,
+      "end_snap_m": 11
     },
     "26": {
-      "points": 146,
-      "track_km": 16.86,
+      "points": 165,
+      "track_km": 19.12,
       "fallback": false,
       "elev_min": 712.2,
-      "elev_max": 1110.5
+      "elev_max": 1110.5,
+      "start_snap_m": 11,
+      "end_snap_m": 28
     },
     "27": {
-      "points": 221,
-      "track_km": 21.63,
+      "points": 200,
+      "track_km": 19,
       "fallback": false,
-      "elev_min": 239.0,
-      "elev_max": 1112.7
+      "elev_min": 245.3,
+      "elev_max": 1112.7,
+      "start_snap_m": 28,
+      "end_snap_m": 30
     },
     "28": {
-      "points": 273,
-      "track_km": 31.59,
+      "points": 275,
+      "track_km": 31.96,
       "fallback": false,
-      "elev_min": 59.0,
-      "elev_max": 257.4
+      "elev_min": 59,
+      "elev_max": 257.4,
+      "start_snap_m": 30,
+      "end_snap_m": 8
     },
     "29": {
-      "points": 172,
-      "track_km": 16.54,
+      "points": 177,
+      "track_km": 17.34,
       "fallback": false,
-      "elev_min": 25.0,
-      "elev_max": 536.7
+      "elev_min": 25,
+      "elev_max": 536.7,
+      "start_snap_m": 8,
+      "end_snap_m": 110
     },
     "30": {
-      "points": 228,
-      "track_km": 28.98,
+      "points": 220,
+      "track_km": 27.84,
       "fallback": false,
-      "elev_min": 2.0,
-      "elev_max": 201.0
+      "elev_min": 2,
+      "elev_max": 201,
+      "start_snap_m": 110,
+      "end_snap_m": 5
     },
     "31": {
-      "points": 192,
-      "track_km": 25.9,
+      "points": 193,
+      "track_km": 26.05,
       "fallback": false,
       "elev_min": 10.8,
-      "elev_max": 225.9
+      "elev_max": 225.9,
+      "start_snap_m": 5,
+      "end_snap_m": 125
     },
     "32": {
-      "points": 201,
-      "track_km": 25.91,
+      "points": 200,
+      "track_km": 25.45,
       "fallback": false,
       "elev_min": 13.2,
-      "elev_max": 328.4
+      "elev_max": 328.4,
+      "start_snap_m": 125,
+      "end_snap_m": 0
     },
     "33": {
-      "points": 95,
-      "track_km": 17.91,
+      "points": 97,
+      "track_km": 18.41,
       "fallback": false,
-      "elev_min": 12.0,
-      "elev_max": 25.0
+      "elev_min": 12,
+      "elev_max": 25.9,
+      "start_snap_m": 0,
+      "end_snap_m": 64
     },
     "34": {
       "points": 157,
-      "track_km": 28.35,
+      "track_km": 28.19,
       "fallback": false,
-      "elev_min": 12.0,
-      "elev_max": 144.0
+      "elev_min": 12,
+      "elev_max": 144,
+      "start_snap_m": 64,
+      "end_snap_m": 7
     },
     "35": {
-      "points": 163,
-      "track_km": 22.62,
+      "points": 169,
+      "track_km": 23.65,
       "fallback": false,
-      "elev_min": 78.0,
-      "elev_max": 263.0
+      "elev_min": 78,
+      "elev_max": 312,
+      "start_snap_m": 7,
+      "end_snap_m": 36
     },
     "36": {
-      "points": 95,
-      "track_km": 14.06,
+      "points": 93,
+      "track_km": 13.7,
       "fallback": false,
-      "elev_min": 112.0,
-      "elev_max": 394.0
+      "elev_min": 112,
+      "elev_max": 394,
+      "start_snap_m": 36,
+      "end_snap_m": 31
     },
     "37": {
-      "points": 243,
-      "track_km": 30.59,
+      "points": 240,
+      "track_km": 30.23,
       "fallback": false,
-      "elev_min": 135.0,
-      "elev_max": 323.5
+      "elev_min": 135,
+      "elev_max": 320.6,
+      "start_snap_m": 31,
+      "end_snap_m": 12
     },
     "38": {
       "points": 148,
       "track_km": 20.27,
       "fallback": false,
       "elev_min": 241.3,
-      "elev_max": 357.3
+      "elev_max": 357.3,
+      "start_snap_m": 12,
+      "end_snap_m": 91
     },
     "39": {
-      "points": 164,
-      "track_km": 25.92,
+      "points": 165,
+      "track_km": 25.95,
       "fallback": false,
       "elev_min": 146.5,
-      "elev_max": 339.0
+      "elev_max": 339,
+      "start_snap_m": 91,
+      "end_snap_m": 20
     },
     "40": {
       "points": 186,
-      "track_km": 26.03,
+      "track_km": 26.05,
       "fallback": false,
-      "elev_min": 138.0,
-      "elev_max": 416.0
+      "elev_min": 138,
+      "elev_max": 416,
+      "start_snap_m": 20,
+      "end_snap_m": 6
     },
     "41": {
-      "points": 236,
-      "track_km": 33.28,
+      "points": 235,
+      "track_km": 33.23,
       "fallback": false,
       "elev_min": 264.6,
-      "elev_max": 793.0
+      "elev_max": 793,
+      "start_snap_m": 6,
+      "end_snap_m": 23
     },
     "42": {
-      "points": 148,
-      "track_km": 23.3,
+      "points": 150,
+      "track_km": 23.54,
       "fallback": false,
       "elev_min": 246.3,
-      "elev_max": 793.0
+      "elev_max": 793,
+      "start_snap_m": 23,
+      "end_snap_m": 51
     },
     "43": {
-      "points": 159,
-      "track_km": 22.9,
+      "points": 157,
+      "track_km": 22.66,
       "fallback": false,
-      "elev_min": 323.0,
-      "elev_max": 498.6
+      "elev_min": 323,
+      "elev_max": 498.6,
+      "start_snap_m": 51,
+      "end_snap_m": 6
     },
     "44": {
-      "points": 112,
-      "track_km": 16.16,
+      "points": 118,
+      "track_km": 16.6,
       "fallback": false,
-      "elev_min": 320.0,
-      "elev_max": 602.0
+      "elev_min": 320,
+      "elev_max": 629,
+      "start_snap_m": 6,
+      "end_snap_m": 20
     },
     "45": {
-      "points": 92,
-      "track_km": 18.68,
+      "points": 82,
+      "track_km": 17.5,
       "fallback": false,
-      "elev_min": 307.0,
-      "elev_max": 629.0
+      "elev_min": 307,
+      "elev_max": 629,
+      "start_snap_m": 20,
+      "end_snap_m": 29
     },
     "46": {
-      "points": 165,
-      "track_km": 20.6,
+      "points": 170,
+      "track_km": 21.4,
       "fallback": false,
-      "elev_min": 285.0,
-      "elev_max": 612.5
+      "elev_min": 285,
+      "elev_max": 612.5,
+      "start_snap_m": 29,
+      "end_snap_m": 208
     },
     "47": {
-      "points": 149,
-      "track_km": 23.15,
+      "points": 153,
+      "track_km": 23.75,
       "fallback": false,
-      "elev_min": 268.3,
-      "elev_max": 495.8
+      "elev_min": 266.5,
+      "elev_max": 495.8,
+      "start_snap_m": 208,
+      "end_snap_m": 68
     },
     "48": {
-      "points": 133,
-      "track_km": 24.4,
+      "points": 128,
+      "track_km": 23.74,
       "fallback": false,
-      "elev_min": 167.0,
-      "elev_max": 285.2
+      "elev_min": 167,
+      "elev_max": 285.2,
+      "start_snap_m": 68,
+      "end_snap_m": 85
     },
     "49": {
-      "points": 146,
-      "track_km": 20.78,
+      "points": 154,
+      "track_km": 22.52,
       "fallback": false,
       "elev_min": 74.4,
-      "elev_max": 383.0
+      "elev_max": 383,
+      "start_snap_m": 85,
+      "end_snap_m": 25
     },
     "50": {
-      "points": 141,
-      "track_km": 20.87,
+      "points": 133,
+      "track_km": 19.14,
       "fallback": false,
       "elev_min": 22.4,
-      "elev_max": 169.3
+      "elev_max": 163.6,
+      "start_snap_m": 25,
+      "end_snap_m": 70
     }
   },
   "walking_stages": 50,
-  "full_track_km": 1079.9,
+  "full_track_km": 1079.8,
   "stage5_check": {
     "track_km": 11.3,
-    "elev_min": 1605.0,
-    "elev_max": 2478.0,
+    "elev_min": 1605,
+    "elev_max": 2478,
     "follows_pass": true,
     "fallback": false
-  }
+  },
+  "waypoint_source": "EAVF official GPX/API + SwitzerlandMobility Route 70 cross-check",
+  "eavf_provenance": "public/data/eavf-waypoint-provenance.json"
 }

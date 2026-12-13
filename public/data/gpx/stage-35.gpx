@@ -2,6 +2,7 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>35. San Miniato – Gambassi Terme</name></metadata>
 <trk><name>35. San Miniato – Gambassi Terme</name><trkseg>
+<trkpt lat="43.679332" lon="10.851397"><ele>138.9</ele></trkpt>
 <trkpt lat="43.680259" lon="10.854966"><ele>130.0</ele></trkpt>
 <trkpt lat="43.679937" lon="10.856511"><ele>128.2</ele></trkpt>
 <trkpt lat="43.680447" lon="10.858016"><ele>127.4</ele></trkpt>
@@ -165,4 +166,9 @@
 <trkpt lat="43.549090" lon="10.957580"><ele>246.9</ele></trkpt>
 <trkpt lat="43.547933" lon="10.956834"><ele>255.1</ele></trkpt>
 <trkpt lat="43.546665" lon="10.957431"><ele>263.0</ele></trkpt>
+<trkpt lat="43.546065" lon="10.957437"><ele>262.0</ele></trkpt>
+<trkpt lat="43.544874" lon="10.956920"><ele>264.0</ele></trkpt>
+<trkpt lat="43.542255" lon="10.954954"><ele>298.0</ele></trkpt>
+<trkpt lat="43.541245" lon="10.955452"><ele>308.0</ele></trkpt>
+<trkpt lat="43.540991" lon="10.954749"><ele>312.0</ele></trkpt>
 </trkseg></trk></gpx>

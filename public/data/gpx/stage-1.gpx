@@ -2,7 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>1. Aigle – St-Maurice</name></metadata>
 <trk><name>1. Aigle – St-Maurice</name><trkseg>
-<trkpt lat="46.318197" lon="6.968861"><ele>419.0</ele></trkpt>
 <trkpt lat="46.317907" lon="6.970012"><ele>420.7</ele></trkpt>
 <trkpt lat="46.317522" lon="6.970131"><ele>419.6</ele></trkpt>
 <trkpt lat="46.316646" lon="6.972716"><ele>422.9</ele></trkpt>
@@ -119,4 +118,6 @@
 <trkpt lat="46.220784" lon="7.004624"><ele>419.6</ele></trkpt>
 <trkpt lat="46.220491" lon="7.004208"><ele>431.8</ele></trkpt>
 <trkpt lat="46.219873" lon="7.004125"><ele>425.0</ele></trkpt>
+<trkpt lat="46.219971" lon="7.004630"><ele>428.4</ele></trkpt>
+<trkpt lat="46.217224" lon="7.004486"><ele>421.4</ele></trkpt>
 </trkseg></trk></gpx>

@@ -2,7 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>40. Ponte d’Arbia – San Quirico d’Orcia</name></metadata>
 <trk><name>40. Ponte d’Arbia – San Quirico d’Orcia</name><trkseg>
-<trkpt lat="43.165473" lon="11.466520"><ele>148.0</ele></trkpt>
 <trkpt lat="43.165233" lon="11.466671"><ele>148.0</ele></trkpt>
 <trkpt lat="43.165546" lon="11.467689"><ele>148.3</ele></trkpt>
 <trkpt lat="43.165036" lon="11.468678"><ele>150.4</ele></trkpt>
@@ -188,4 +187,5 @@
 <trkpt lat="43.059886" lon="11.600353"><ele>380.4</ele></trkpt>
 <trkpt lat="43.060314" lon="11.601994"><ele>397.3</ele></trkpt>
 <trkpt lat="43.060341" lon="11.603062"><ele>416.0</ele></trkpt>
+<trkpt lat="43.060156" lon="11.603619"><ele>415.6</ele></trkpt>
 </trkseg></trk></gpx>

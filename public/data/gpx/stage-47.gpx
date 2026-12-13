@@ -2,7 +2,6 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>47. Vertalla – Sutri</name></metadata>
 <trk><name>47. Vertalla – Sutri</name><trkseg>
-<trkpt lat="42.322673" lon="12.055152"><ele>302.0</ele></trkpt>
 <trkpt lat="42.322124" lon="12.055308"><ele>298.0</ele></trkpt>
 <trkpt lat="42.321820" lon="12.055836"><ele>300.4</ele></trkpt>
 <trkpt lat="42.319998" lon="12.055869"><ele>309.0</ele></trkpt>
@@ -151,4 +150,9 @@
 <trkpt lat="42.239805" lon="12.222046"><ele>268.4</ele></trkpt>
 <trkpt lat="42.240139" lon="12.222074"><ele>268.3</ele></trkpt>
 <trkpt lat="42.240779" lon="12.223140"><ele>271.0</ele></trkpt>
+<trkpt lat="42.240515" lon="12.225041"><ele>271.8</ele></trkpt>
+<trkpt lat="42.240528" lon="12.226965"><ele>273.5</ele></trkpt>
+<trkpt lat="42.240069" lon="12.227219"><ele>274.8</ele></trkpt>
+<trkpt lat="42.239975" lon="12.228269"><ele>274.0</ele></trkpt>
+<trkpt lat="42.238885" lon="12.230208"><ele>266.5</ele></trkpt>
 </trkseg></trk></gpx>

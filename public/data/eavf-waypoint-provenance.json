@@ -1,0 +1,1848 @@
+{
+  "generated_at": "2026-12-13T14:39:31.584Z",
+  "sources": {
+    "eavf_tracks_api": "https://www.viefrancigene.org/api/website/map/tracks?trackType=1&language=it",
+    "eavf_track_details": "https://www.viefrancigene.org/api/website/map/tracks/{trackId}",
+    "eavf_poi_api": "https://www.viefrancigene.org/api/website/map/poi?language=it",
+    "switzerlandmobility_route70": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70",
+    "switzerlandmobility_geobuf": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/{6..10}.geobuf"
+  },
+  "notes": [
+    "Coordinates taken from official EAVF GPX first/last trackpoints (and matching GeoJSON), not invented.",
+    "Swiss Aigle→Col stages use EAVF VFS-055…059, cross-checked with SwitzerlandMobility Route 70 stages 6–10.",
+    "Italian stages use EAVF VFI-060…104 (tappa 01–45).",
+    "Col du Grand-Saint-Bernard uses the shared hospice/pass point (~5 m from Italian-side stage-1 start).",
+    "Stage tracks remain OSM-derived geometry; only split points move to nearest OSM vertices."
+  ],
+  "non_one_to_one": [
+    {
+      "our_town": "Santa Cristina e Bissone",
+      "eavf_name": "Santa Cristina",
+      "note": "Same EAVF stage endpoint; our itinerary uses the full comune name."
+    },
+    {
+      "our_town": "Fiorenzuola d'Arda",
+      "eavf_name": "Fiorenzuola",
+      "note": "EAVF short name maps 1:1 to Fiorenzuola d'Arda stage end."
+    },
+    {
+      "our_town": "Fornovo di Taro",
+      "eavf_name": "Fornovo",
+      "note": "EAVF short name; landmark Fornovo Duomo."
+    },
+    {
+      "our_town": "Cisa Pass",
+      "eavf_name": "Passo della Cisa",
+      "note": "English label in our itinerary; official EAVF Passo della Cisa."
+    },
+    {
+      "our_town": "Rome",
+      "eavf_name": "Roma",
+      "note": "End landmark Piazza San Pietro (St Peter's Square)."
+    },
+    {
+      "our_town": "St-Maurice",
+      "eavf_name": "Saint-Maurice",
+      "note": "Swiss stage end from EAVF VFS-055 / SwitzerlandMobility route 70 stage 6."
+    }
+  ],
+  "towns": {
+    "Aigle": {
+      "lat": 46.31791,
+      "lon": 6.97005,
+      "eavf_name": "Aigle",
+      "landmark": "Aigle (EAVF VFS-054 end / VFS-055 start; EAVF text \"Aigle\"). SwitzerlandMobility stage 6 text mentions Aigle castle near the start by the station.",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx",
+      "source_type": "EAVF GPX start (VFS-055), cross-checked with SwitzerlandMobility route 70 stage 6",
+      "switzerlandmobility": {
+        "lat": 46.316921,
+        "lon": 6.964191,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/6.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-6",
+        "point": "stage 6 start"
+      }
+    },
+    "St-Maurice": {
+      "lat": 46.21746,
+      "lon": 7.0045,
+      "eavf_name": "Saint-Maurice",
+      "landmark": "EAVF endInformation \"Saint Maurice\" (VFS-055 end / VFS-056 start); SM text: halfway Canterbury-Rome",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx",
+      "source_type": "EAVF GPX end (VFS-055), cross-checked with SwitzerlandMobility route 70 stage 6",
+      "switzerlandmobility": {
+        "lat": 46.216747,
+        "lon": 7.002737,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/6.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-6",
+        "point": "stage 6 end"
+      }
+    },
+    "Martigny": {
+      "lat": 46.10092,
+      "lon": 7.07236,
+      "eavf_name": "Martigny",
+      "landmark": "EAVF endInformation \"Martigny\"",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track377.gpx",
+      "source_type": "EAVF GPX end (VFS-056), cross-checked with SwitzerlandMobility route 70 stage 7",
+      "switzerlandmobility": {
+        "lat": 46.101781,
+        "lon": 7.073449,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/7.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-7",
+        "point": "stage 7 end"
+      }
+    },
+    "Orsières": {
+      "lat": 46.03117,
+      "lon": 7.14585,
+      "eavf_name": "Orsières",
+      "landmark": "EAVF endInformation \"Orsières\"",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track376.gpx",
+      "source_type": "EAVF GPX end (VFS-057), cross-checked with SwitzerlandMobility route 70 stage 8",
+      "switzerlandmobility": {
+        "lat": 46.030569,
+        "lon": 7.146314,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/8.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-8",
+        "point": "stage 8 end"
+      }
+    },
+    "Bourg-Saint-Pierre": {
+      "lat": 45.94911,
+      "lon": 7.2084,
+      "eavf_name": "Bourg-Saint-Pierre",
+      "landmark": "EAVF endInformation \"Bourg-Saint-Pierre\"",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track375.gpx",
+      "source_type": "EAVF GPX end (VFS-058), cross-checked with SwitzerlandMobility route 70 stage 9",
+      "switzerlandmobility": {
+        "lat": 45.949125,
+        "lon": 7.208326,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/9.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-9",
+        "point": "stage 9 end"
+      }
+    },
+    "Col du Grand-Saint-Bernard": {
+      "lat": 45.86896,
+      "lon": 7.17063,
+      "eavf_name": "Colle del Gran San Bernardo / Col du Grand-Saint-Bernard",
+      "landmark": "Pass on Swiss/Italian border; EAVF POI \"Hospice du Grand Saint-Bernard\" at 45.868958,7.170608",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track374.gpx",
+      "source_type": "EAVF GPX end (VFS-059), cross-checked with SwitzerlandMobility route 70 stage 10",
+      "switzerlandmobility": {
+        "lat": 45.869534,
+        "lon": 7.164723,
+        "source_url": "https://schweizmobil.ch/api/4/route_or_segment/hike/70/10.geobuf",
+        "page_url": "https://schweizmobil.ch/en/hiking-in-switzerland/route-70/stage-10",
+        "point": "stage 10 end"
+      }
+    },
+    "Echevennoz": {
+      "lat": 45.80835,
+      "lon": 7.2419,
+      "eavf_name": "Echevennoz",
+      "landmark": "Echevennoz",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track417.gpx",
+      "source_type": "EAVF GPX end (VFI-060 = tappa-01, official stage 1/45)",
+      "switzerlandmobility": null
+    },
+    "Aosta": {
+      "lat": 45.738,
+      "lon": 7.31749,
+      "eavf_name": "Aosta",
+      "landmark": "Aosta, Cattedrale",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track416.gpx",
+      "source_type": "EAVF GPX end (VFI-061 = tappa-02, official stage 2/45)",
+      "switzerlandmobility": null
+    },
+    "Châtillon": {
+      "lat": 45.74887,
+      "lon": 7.61246,
+      "eavf_name": "Châtillon",
+      "landmark": "Châtillon, chiesa Parrocchiale",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track390.gpx",
+      "source_type": "EAVF GPX end (VFI-062 = tappa-03, official stage 3/45)",
+      "switzerlandmobility": null
+    },
+    "Verrès": {
+      "lat": 45.65999,
+      "lon": 7.69025,
+      "eavf_name": "Verrès",
+      "landmark": "Verrès, stazione ferroviaria",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track415.gpx",
+      "source_type": "EAVF GPX end (VFI-063 = tappa-04, official stage 4/45)",
+      "switzerlandmobility": null
+    },
+    "Pont-Saint-Martin": {
+      "lat": 45.59909,
+      "lon": 7.79944,
+      "eavf_name": "Pont-Saint-Martin",
+      "landmark": "Pont-Saint-Martin, chiesa Parrocchiale",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track414.gpx",
+      "source_type": "EAVF GPX end (VFI-064 = tappa-05, official stage 5/45)",
+      "switzerlandmobility": null
+    },
+    "Ivrea": {
+      "lat": 45.46691,
+      "lon": 7.87587,
+      "eavf_name": "Ivrea",
+      "landmark": "Ivrea, Duomo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675aa7bdcb7f4e43bdf56b207.gpx",
+      "source_type": "EAVF GPX end (VFI-065 = tappa-06, official stage 6/45)",
+      "switzerlandmobility": null
+    },
+    "Viverone": {
+      "lat": 45.42573,
+      "lon": 8.05049,
+      "eavf_name": "Viverone",
+      "landmark": "Viverone, chiesa di San Rocco",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track452.gpx",
+      "source_type": "EAVF GPX end (VFI-066 = tappa-07, official stage 7/45)",
+      "switzerlandmobility": null
+    },
+    "Santhià": {
+      "lat": 45.36669,
+      "lon": 8.17407,
+      "eavf_name": "Santhià",
+      "landmark": "Santhià, Collegiata",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track450.gpx",
+      "source_type": "EAVF GPX end (VFI-067 = tappa-08, official stage 8/45)",
+      "switzerlandmobility": null
+    },
+    "Vercelli": {
+      "lat": 45.32556,
+      "lon": 8.42311,
+      "eavf_name": "Vercelli",
+      "landmark": "Vercelli, Piazza Cavour",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track449.gpx",
+      "source_type": "EAVF GPX end (VFI-068 = tappa-09, official stage 9/45)",
+      "switzerlandmobility": null
+    },
+    "Robbio": {
+      "lat": 45.28772,
+      "lon": 8.59495,
+      "eavf_name": "Robbio",
+      "landmark": "Robbio, Chiesa di San Pietro",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track448.gpx",
+      "source_type": "EAVF GPX end (VFI-069 = tappa-10, official stage 10/45)",
+      "switzerlandmobility": null
+    },
+    "Mortara": {
+      "lat": 45.252,
+      "lon": 8.73238,
+      "eavf_name": "Mortara",
+      "landmark": "Mortara, stazione ferroviaria",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track447.gpx",
+      "source_type": "EAVF GPX end (VFI-070 = tappa-11, official stage 11/45)",
+      "switzerlandmobility": null
+    },
+    "Garlasco": {
+      "lat": 45.19587,
+      "lon": 8.92237,
+      "eavf_name": "Garlasco",
+      "landmark": "Garlasco, Chiesa di S. Maria Assunta",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a97b74adc5bb2d18cca9f0.gpx",
+      "source_type": "EAVF GPX end (VFI-071 = tappa-12, official stage 12/45)",
+      "switzerlandmobility": null
+    },
+    "Pavia": {
+      "lat": 45.18332,
+      "lon": 9.15433,
+      "eavf_name": "Pavia",
+      "landmark": "Pavia, centro storico",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track445.gpx",
+      "source_type": "EAVF GPX end (VFI-072 = tappa-13, official stage 13/45)",
+      "switzerlandmobility": null
+    },
+    "Santa Cristina e Bissone": {
+      "lat": 45.15726,
+      "lon": 9.39777,
+      "eavf_name": "Santa Cristina",
+      "landmark": "Santa Cristina",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a974659375f70eaf395ffd.gpx",
+      "source_type": "EAVF GPX end (VFI-073 = tappa-14, official stage 14/45)",
+      "switzerlandmobility": null
+    },
+    "Orio Litta": {
+      "lat": 45.1571,
+      "lon": 9.55368,
+      "eavf_name": "Orio Litta",
+      "landmark": "Orio Litta, Grangia Benedettina",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track443.gpx",
+      "source_type": "EAVF GPX end (VFI-074 = tappa-15, official stage 15/45)",
+      "switzerlandmobility": null
+    },
+    "Piacenza": {
+      "lat": 45.04974,
+      "lon": 9.69479,
+      "eavf_name": "Piacenza",
+      "landmark": "Piacenza, Chiesa di S. Antonino",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track442.gpx",
+      "source_type": "EAVF GPX end (VFI-075 = tappa-16, official stage 16/45)",
+      "switzerlandmobility": null
+    },
+    "Fiorenzuola d'Arda": {
+      "lat": 44.92908,
+      "lon": 9.91067,
+      "eavf_name": "Fiorenzuola",
+      "landmark": "Fiorenzuola",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track441.gpx",
+      "source_type": "EAVF GPX end (VFI-076 = tappa-17, official stage 17/45)",
+      "switzerlandmobility": null
+    },
+    "Fidenza": {
+      "lat": 44.86679,
+      "lon": 10.0574,
+      "eavf_name": "Fidenza",
+      "landmark": "Fidenza, Duomo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track440.gpx",
+      "source_type": "EAVF GPX end (VFI-077 = tappa-18, official stage 18/45)",
+      "switzerlandmobility": null
+    },
+    "Fornovo di Taro": {
+      "lat": 44.69126,
+      "lon": 10.09722,
+      "eavf_name": "Fornovo",
+      "landmark": "Fornovo, Duomo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track439.gpx",
+      "source_type": "EAVF GPX end (VFI-078 = tappa-19, official stage 19/45)",
+      "switzerlandmobility": null
+    },
+    "Cassio": {
+      "lat": 44.58504,
+      "lon": 10.03379,
+      "eavf_name": "Cassio",
+      "landmark": "Cassio, Ostello",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track438.gpx",
+      "source_type": "EAVF GPX end (VFI-079 = tappa-20, official stage 20/45)",
+      "switzerlandmobility": null
+    },
+    "Cisa Pass": {
+      "lat": 44.4717,
+      "lon": 9.92881,
+      "eavf_name": "Passo della Cisa",
+      "landmark": "Passo della Cisa",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track437.gpx",
+      "source_type": "EAVF GPX end (VFI-080 = tappa-21, official stage 21/45)",
+      "switzerlandmobility": null
+    },
+    "Pontremoli": {
+      "lat": 44.37767,
+      "lon": 9.88267,
+      "eavf_name": "Pontremoli",
+      "landmark": "Pontremoli, Piazza della Repubblica",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track436.gpx",
+      "source_type": "EAVF GPX end (VFI-081 = tappa-22, official stage 22/45)",
+      "switzerlandmobility": null
+    },
+    "Aulla": {
+      "lat": 44.20745,
+      "lon": 9.96772,
+      "eavf_name": "Aulla",
+      "landmark": "Aulla, Abbazia di S. Caprasio",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track407.gpx",
+      "source_type": "EAVF GPX end (VFI-082 = tappa-23, official stage 23/45)",
+      "switzerlandmobility": null
+    },
+    "Sarzana": {
+      "lat": 44.11186,
+      "lon": 9.96211,
+      "eavf_name": "Sarzana",
+      "landmark": "Sarzana, Basilica S.M.Assunta",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track350.gpx",
+      "source_type": "EAVF GPX end (VFI-083 = tappa-24, official stage 24/45)",
+      "switzerlandmobility": null
+    },
+    "Massa": {
+      "lat": 44.03786,
+      "lon": 10.14369,
+      "eavf_name": "Massa",
+      "landmark": "Massa, Duomo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track349.gpx",
+      "source_type": "EAVF GPX end (VFI-084 = tappa-25, official stage 25/45)",
+      "switzerlandmobility": null
+    },
+    "Camaiore": {
+      "lat": 43.93705,
+      "lon": 10.30486,
+      "eavf_name": "Camaiore",
+      "landmark": "Camaiore, Piazza Diaz",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track348.gpx",
+      "source_type": "EAVF GPX end (VFI-085 = tappa-26, official stage 26/45)",
+      "switzerlandmobility": null
+    },
+    "Lucca": {
+      "lat": 43.84282,
+      "lon": 10.50224,
+      "eavf_name": "Lucca",
+      "landmark": "Lucca, San Michele",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track347.gpx",
+      "source_type": "EAVF GPX end (VFI-086 = tappa-27, official stage 27/45)",
+      "switzerlandmobility": null
+    },
+    "Altopascio": {
+      "lat": 43.81511,
+      "lon": 10.67536,
+      "eavf_name": "Altopascio",
+      "landmark": "Altopascio, Chiesa di San Jacopo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track435.gpx",
+      "source_type": "EAVF GPX end (VFI-087 = tappa-28, official stage 28/45)",
+      "switzerlandmobility": null
+    },
+    "San Miniato": {
+      "lat": 43.67935,
+      "lon": 10.85148,
+      "eavf_name": "San Miniato",
+      "landmark": "San Miniato, Convento S. Francesco",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track434.gpx",
+      "source_type": "EAVF GPX end (VFI-088 = tappa-29, official stage 29/45)",
+      "switzerlandmobility": null
+    },
+    "Gambassi Terme": {
+      "lat": 43.54067,
+      "lon": 10.95475,
+      "eavf_name": "Gambassi Terme",
+      "landmark": "Gambassi Terme, Chiesa Cristo Re",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track433.gpx",
+      "source_type": "EAVF GPX end (VFI-089 = tappa-30, official stage 30/45)",
+      "switzerlandmobility": null
+    },
+    "San Gimignano": {
+      "lat": 43.46782,
+      "lon": 11.04335,
+      "eavf_name": "San Gimignano",
+      "landmark": "San Gimignano, Piazza della Cisterna",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track432.gpx",
+      "source_type": "EAVF GPX end (VFI-090 = tappa-31, official stage 31/45)",
+      "switzerlandmobility": null
+    },
+    "Monteriggioni": {
+      "lat": 43.39012,
+      "lon": 11.22335,
+      "eavf_name": "Monteriggioni",
+      "landmark": "Monteriggioni, Piazza Roma",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track431.gpx",
+      "source_type": "EAVF GPX end (VFI-091 = tappa-32, official stage 32/45)",
+      "switzerlandmobility": null
+    },
+    "Siena": {
+      "lat": 43.31841,
+      "lon": 11.33201,
+      "eavf_name": "Siena",
+      "landmark": "Siena, Piazza del Campo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track430.gpx",
+      "source_type": "EAVF GPX end (VFI-092 = tappa-33, official stage 33/45)",
+      "switzerlandmobility": null
+    },
+    "Ponte d'Arbia": {
+      "lat": 43.16531,
+      "lon": 11.4669,
+      "eavf_name": "Ponte d'Arbia",
+      "landmark": "Ponte d'Arbia, Centro Cresti",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track429.gpx",
+      "source_type": "EAVF GPX end (VFI-093 = tappa-34, official stage 34/45)",
+      "switzerlandmobility": null
+    },
+    "San Quirico d'Orcia": {
+      "lat": 43.06021,
+      "lon": 11.60359,
+      "eavf_name": "San Quirico d'Orcia",
+      "landmark": "San Quirico d'Orcia, Collegiata",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track428.gpx",
+      "source_type": "EAVF GPX end (VFI-094 = tappa-35, official stage 35/45)",
+      "switzerlandmobility": null
+    },
+    "Radicofani": {
+      "lat": 42.89636,
+      "lon": 11.76757,
+      "eavf_name": "Radicofani",
+      "landmark": "Radicofani, Chiesa di San Pietro",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track427.gpx",
+      "source_type": "EAVF GPX end (VFI-095 = tappa-36, official stage 36/45)",
+      "switzerlandmobility": null
+    },
+    "Acquapendente": {
+      "lat": 42.7426,
+      "lon": 11.87066,
+      "eavf_name": "Acquapendente",
+      "landmark": "Acquapendente, Chiesa del Santo Sepolcro",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track426.gpx",
+      "source_type": "EAVF GPX end (VFI-096 = tappa-37, official stage 37/45)",
+      "switzerlandmobility": null
+    },
+    "Bolsena": {
+      "lat": 42.64355,
+      "lon": 11.98869,
+      "eavf_name": "Bolsena",
+      "landmark": "Bolsena, Basilica di Santa Cristina",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track425.gpx",
+      "source_type": "EAVF GPX end (VFI-097 = tappa-38, official stage 38/45)",
+      "switzerlandmobility": null
+    },
+    "Montefiascone": {
+      "lat": 42.53714,
+      "lon": 12.02881,
+      "eavf_name": "Montefiascone",
+      "landmark": "Montefiascone, Rocca dei Papi",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track424.gpx",
+      "source_type": "EAVF GPX end (VFI-098 = tappa-39, official stage 39/45)",
+      "switzerlandmobility": null
+    },
+    "Viterbo": {
+      "lat": 42.41874,
+      "lon": 12.10412,
+      "eavf_name": "Viterbo",
+      "landmark": "Viterbo, Piazza del Plebiscito",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track423.gpx",
+      "source_type": "EAVF GPX end (VFI-099 = tappa-40, official stage 40/45)",
+      "switzerlandmobility": null
+    },
+    "Vetralla": {
+      "lat": 42.32115,
+      "lon": 12.05315,
+      "eavf_name": "Vetralla",
+      "landmark": "Vetralla, Duomo",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a9755b86c5bbacc1eed735.gpx",
+      "source_type": "EAVF GPX end (VFI-100 = tappa-41, official stage 41/45)",
+      "switzerlandmobility": null
+    },
+    "Sutri": {
+      "lat": 42.23924,
+      "lon": 12.22953,
+      "eavf_name": "Sutri",
+      "landmark": "Sutri, Anfiteatro romano",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track421.gpx",
+      "source_type": "EAVF GPX end (VFI-101 = tappa-42, official stage 42/45)",
+      "switzerlandmobility": null
+    },
+    "Campagnano di Roma": {
+      "lat": 42.14066,
+      "lon": 12.383,
+      "eavf_name": "Campagnano di Roma",
+      "landmark": "Campagnano di Roma, Chiesa del Gonfalone",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track420.gpx",
+      "source_type": "EAVF GPX end (VFI-102 = tappa-43, official stage 43/45)",
+      "switzerlandmobility": null
+    },
+    "La Storta": {
+      "lat": 42.00202,
+      "lon": 12.38403,
+      "eavf_name": "La Storta",
+      "landmark": "La Storta, Chiesa Parrocchiale",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track419.gpx",
+      "source_type": "EAVF GPX end (VFI-103 = tappa-44, official stage 44/45)",
+      "switzerlandmobility": null
+    },
+    "Rome": {
+      "lat": 41.90236,
+      "lon": 12.45741,
+      "eavf_name": "Roma",
+      "landmark": "Roma, Piazza San Pietro",
+      "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track418.gpx",
+      "source_type": "EAVF GPX end (VFI-104 = tappa-45, official stage 45/45)",
+      "switzerlandmobility": null
+    }
+  },
+  "moves_gt_100m": [
+    {
+      "id": "A",
+      "title": "Arrival - Aigle",
+      "start_shift_m": 211,
+      "end_shift_m": 211,
+      "old_start": [
+        46.3172,
+        6.9675
+      ],
+      "new_start": [
+        46.31791,
+        6.97005
+      ],
+      "old_end": [
+        46.3172,
+        6.9675
+      ],
+      "new_end": [
+        46.31791,
+        6.97005
+      ],
+      "start_landmark": "Aigle (EAVF VFS-054 end / VFS-055 start; EAVF text \"Aigle\"). SwitzerlandMobility stage 6 text mentions Aigle castle near the start by the station.",
+      "end_landmark": "Aigle (EAVF VFS-054 end / VFS-055 start; EAVF text \"Aigle\"). SwitzerlandMobility stage 6 text mentions Aigle castle near the start by the station.",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx"
+    },
+    {
+      "id": "1",
+      "title": "1. Aigle – St-Maurice",
+      "start_shift_m": 211,
+      "end_shift_m": 233,
+      "old_start": [
+        46.3172,
+        6.9675
+      ],
+      "new_start": [
+        46.31791,
+        6.97005
+      ],
+      "old_end": [
+        46.2195,
+        7.0038
+      ],
+      "new_end": [
+        46.21746,
+        7.0045
+      ],
+      "start_landmark": "Aigle (EAVF VFS-054 end / VFS-055 start; EAVF text \"Aigle\"). SwitzerlandMobility stage 6 text mentions Aigle castle near the start by the station.",
+      "end_landmark": "EAVF endInformation \"Saint Maurice\" (VFS-055 end / VFS-056 start); SM text: halfway Canterbury-Rome",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx"
+    },
+    {
+      "id": "2",
+      "title": "2. St Maurice – Martigny",
+      "start_shift_m": 233,
+      "end_shift_m": 136,
+      "old_start": [
+        46.2195,
+        7.0038
+      ],
+      "new_start": [
+        46.21746,
+        7.0045
+      ],
+      "old_end": [
+        46.1007,
+        7.0741
+      ],
+      "new_end": [
+        46.10092,
+        7.07236
+      ],
+      "start_landmark": "EAVF endInformation \"Saint Maurice\" (VFS-055 end / VFS-056 start); SM text: halfway Canterbury-Rome",
+      "end_landmark": "EAVF endInformation \"Martigny\"",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track344.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track377.gpx"
+    },
+    {
+      "id": "3",
+      "title": "3. Martigny – Orsières",
+      "start_shift_m": 136,
+      "end_shift_m": 9,
+      "old_start": [
+        46.1007,
+        7.0741
+      ],
+      "new_start": [
+        46.10092,
+        7.07236
+      ],
+      "old_end": [
+        46.0311,
+        7.1458
+      ],
+      "new_end": [
+        46.03117,
+        7.14585
+      ],
+      "start_landmark": "EAVF endInformation \"Martigny\"",
+      "end_landmark": "EAVF endInformation \"Orsières\"",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track377.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track376.gpx"
+    },
+    {
+      "id": "7",
+      "title": "7. Echevennoz – Aosta",
+      "start_shift_m": 67,
+      "end_shift_m": 243,
+      "old_start": [
+        45.8087,
+        7.2426
+      ],
+      "new_start": [
+        45.80835,
+        7.2419
+      ],
+      "old_end": [
+        45.7386,
+        7.3205
+      ],
+      "new_end": [
+        45.738,
+        7.31749
+      ],
+      "start_landmark": "Echevennoz",
+      "end_landmark": "Aosta, Cattedrale",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track417.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track416.gpx"
+    },
+    {
+      "id": "B",
+      "title": "Rest Day - Aosta",
+      "start_shift_m": 243,
+      "end_shift_m": 243,
+      "old_start": [
+        45.7386,
+        7.3205
+      ],
+      "new_start": [
+        45.738,
+        7.31749
+      ],
+      "old_end": [
+        45.7386,
+        7.3205
+      ],
+      "new_end": [
+        45.738,
+        7.31749
+      ],
+      "start_landmark": "Aosta, Cattedrale",
+      "end_landmark": "Aosta, Cattedrale",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track416.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track416.gpx"
+    },
+    {
+      "id": "8",
+      "title": "8. Aosta – Châtillon",
+      "start_shift_m": 243,
+      "end_shift_m": 174,
+      "old_start": [
+        45.7386,
+        7.3205
+      ],
+      "new_start": [
+        45.738,
+        7.31749
+      ],
+      "old_end": [
+        45.7489,
+        7.6147
+      ],
+      "new_end": [
+        45.74887,
+        7.61246
+      ],
+      "start_landmark": "Aosta, Cattedrale",
+      "end_landmark": "Châtillon, chiesa Parrocchiale",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track416.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track390.gpx"
+    },
+    {
+      "id": "9",
+      "title": "9. Châtillon – Verrès",
+      "start_shift_m": 174,
+      "end_shift_m": 996,
+      "old_start": [
+        45.7489,
+        7.6147
+      ],
+      "new_start": [
+        45.74887,
+        7.61246
+      ],
+      "old_end": [
+        45.6689,
+        7.6916
+      ],
+      "new_end": [
+        45.65999,
+        7.69025
+      ],
+      "start_landmark": "Châtillon, chiesa Parrocchiale",
+      "end_landmark": "Verrès, stazione ferroviaria",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track390.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track415.gpx"
+    },
+    {
+      "id": "10",
+      "title": "10. Verrès – Pont-Saint-Martin",
+      "start_shift_m": 996,
+      "end_shift_m": 1061,
+      "old_start": [
+        45.6689,
+        7.6916
+      ],
+      "new_start": [
+        45.65999,
+        7.69025
+      ],
+      "old_end": [
+        45.5896,
+        7.8008
+      ],
+      "new_end": [
+        45.59909,
+        7.79944
+      ],
+      "start_landmark": "Verrès, stazione ferroviaria",
+      "end_landmark": "Pont-Saint-Martin, chiesa Parrocchiale",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track415.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track414.gpx"
+    },
+    {
+      "id": "11",
+      "title": "11. Pont-Saint-Martin – Ivrea",
+      "start_shift_m": 1061,
+      "end_shift_m": 332,
+      "old_start": [
+        45.5896,
+        7.8008
+      ],
+      "new_start": [
+        45.59909,
+        7.79944
+      ],
+      "old_end": [
+        45.464,
+        7.8749
+      ],
+      "new_end": [
+        45.46691,
+        7.87587
+      ],
+      "start_landmark": "Pont-Saint-Martin, chiesa Parrocchiale",
+      "end_landmark": "Ivrea, Duomo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track414.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675aa7bdcb7f4e43bdf56b207.gpx"
+    },
+    {
+      "id": "12",
+      "title": "12. Ivrea – Viverone",
+      "start_shift_m": 332,
+      "end_shift_m": 42,
+      "old_start": [
+        45.464,
+        7.8749
+      ],
+      "new_start": [
+        45.46691,
+        7.87587
+      ],
+      "old_end": [
+        45.4256,
+        8.051
+      ],
+      "new_end": [
+        45.42573,
+        8.05049
+      ],
+      "start_landmark": "Ivrea, Duomo",
+      "end_landmark": "Viverone, chiesa di San Rocco",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675aa7bdcb7f4e43bdf56b207.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track452.gpx"
+    },
+    {
+      "id": "14",
+      "title": "14. Santhià – Vercelli",
+      "start_shift_m": 52,
+      "end_shift_m": 266,
+      "old_start": [
+        45.3664,
+        8.1746
+      ],
+      "new_start": [
+        45.36669,
+        8.17407
+      ],
+      "old_end": [
+        45.3278,
+        8.4243
+      ],
+      "new_end": [
+        45.32556,
+        8.42311
+      ],
+      "start_landmark": "Santhià, Collegiata",
+      "end_landmark": "Vercelli, Piazza Cavour",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track450.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track449.gpx"
+    },
+    {
+      "id": "15",
+      "title": "15. Vercelli – Robbio",
+      "start_shift_m": 266,
+      "end_shift_m": 12,
+      "old_start": [
+        45.3278,
+        8.4243
+      ],
+      "new_start": [
+        45.32556,
+        8.42311
+      ],
+      "old_end": [
+        45.2877,
+        8.5951
+      ],
+      "new_end": [
+        45.28772,
+        8.59495
+      ],
+      "start_landmark": "Vercelli, Piazza Cavour",
+      "end_landmark": "Robbio, Chiesa di San Pietro",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track449.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track448.gpx"
+    },
+    {
+      "id": "16",
+      "title": "16. Robbio – Mortara",
+      "start_shift_m": 12,
+      "end_shift_m": 1750,
+      "old_start": [
+        45.2877,
+        8.5951
+      ],
+      "new_start": [
+        45.28772,
+        8.59495
+      ],
+      "old_end": [
+        45.2461,
+        8.7531
+      ],
+      "new_end": [
+        45.252,
+        8.73238
+      ],
+      "start_landmark": "Robbio, Chiesa di San Pietro",
+      "end_landmark": "Mortara, stazione ferroviaria",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track448.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track447.gpx"
+    },
+    {
+      "id": "17",
+      "title": "17. Mortara – Garlasco",
+      "start_shift_m": 1750,
+      "end_shift_m": 13,
+      "old_start": [
+        45.2461,
+        8.7531
+      ],
+      "new_start": [
+        45.252,
+        8.73238
+      ],
+      "old_end": [
+        45.1958,
+        8.9225
+      ],
+      "new_end": [
+        45.19587,
+        8.92237
+      ],
+      "start_landmark": "Mortara, stazione ferroviaria",
+      "end_landmark": "Garlasco, Chiesa di S. Maria Assunta",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track447.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a97b74adc5bb2d18cca9f0.gpx"
+    },
+    {
+      "id": "18",
+      "title": "18. Garlasco – Pavia",
+      "start_shift_m": 13,
+      "end_shift_m": 315,
+      "old_start": [
+        45.1958,
+        8.9225
+      ],
+      "new_start": [
+        45.19587,
+        8.92237
+      ],
+      "old_end": [
+        45.1806,
+        9.1532
+      ],
+      "new_end": [
+        45.18332,
+        9.15433
+      ],
+      "start_landmark": "Garlasco, Chiesa di S. Maria Assunta",
+      "end_landmark": "Pavia, centro storico",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a97b74adc5bb2d18cca9f0.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track445.gpx"
+    },
+    {
+      "id": "D",
+      "title": "Rest Day - Pavia",
+      "start_shift_m": 315,
+      "end_shift_m": 315,
+      "old_start": [
+        45.1806,
+        9.1532
+      ],
+      "new_start": [
+        45.18332,
+        9.15433
+      ],
+      "old_end": [
+        45.1806,
+        9.1532
+      ],
+      "new_end": [
+        45.18332,
+        9.15433
+      ],
+      "start_landmark": "Pavia, centro storico",
+      "end_landmark": "Pavia, centro storico",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track445.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track445.gpx"
+    },
+    {
+      "id": "19",
+      "title": "19. Pavia – Santa Cristina e Bissone",
+      "start_shift_m": 315,
+      "end_shift_m": 16,
+      "old_start": [
+        45.1806,
+        9.1532
+      ],
+      "new_start": [
+        45.18332,
+        9.15433
+      ],
+      "old_end": [
+        45.1574,
+        9.3978
+      ],
+      "new_end": [
+        45.15726,
+        9.39777
+      ],
+      "start_landmark": "Pavia, centro storico",
+      "end_landmark": "Santa Cristina",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track445.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a974659375f70eaf395ffd.gpx"
+    },
+    {
+      "id": "21",
+      "title": "21. Orio Litta – Piacenza",
+      "start_shift_m": 59,
+      "end_shift_m": 928,
+      "old_start": [
+        45.1574,
+        9.5543
+      ],
+      "new_start": [
+        45.1571,
+        9.55368
+      ],
+      "old_end": [
+        45.0542,
+        9.6848
+      ],
+      "new_end": [
+        45.04974,
+        9.69479
+      ],
+      "start_landmark": "Orio Litta, Grangia Benedettina",
+      "end_landmark": "Piacenza, Chiesa di S. Antonino",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track443.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track442.gpx"
+    },
+    {
+      "id": "22",
+      "title": "22. Piacenza – Fiorenzuola d'Arda",
+      "start_shift_m": 928,
+      "end_shift_m": 121,
+      "old_start": [
+        45.0542,
+        9.6848
+      ],
+      "new_start": [
+        45.04974,
+        9.69479
+      ],
+      "old_end": [
+        44.928,
+        9.9109
+      ],
+      "new_end": [
+        44.92908,
+        9.91067
+      ],
+      "start_landmark": "Piacenza, Chiesa di S. Antonino",
+      "end_landmark": "Fiorenzuola",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track442.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track441.gpx"
+    },
+    {
+      "id": "23",
+      "title": "23. Fiorenzuola d'Arda – Fidenza",
+      "start_shift_m": 121,
+      "end_shift_m": 71,
+      "old_start": [
+        44.928,
+        9.9109
+      ],
+      "new_start": [
+        44.92908,
+        9.91067
+      ],
+      "old_end": [
+        44.8665,
+        10.0582
+      ],
+      "new_end": [
+        44.86679,
+        10.0574
+      ],
+      "start_landmark": "Fiorenzuola",
+      "end_landmark": "Fidenza, Duomo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track441.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track440.gpx"
+    },
+    {
+      "id": "24",
+      "title": "24. Fidenza – Fornovo di Taro",
+      "start_shift_m": 71,
+      "end_shift_m": 216,
+      "old_start": [
+        44.8665,
+        10.0582
+      ],
+      "new_start": [
+        44.86679,
+        10.0574
+      ],
+      "old_end": [
+        44.6931,
+        10.0981
+      ],
+      "new_end": [
+        44.69126,
+        10.09722
+      ],
+      "start_landmark": "Fidenza, Duomo",
+      "end_landmark": "Fornovo, Duomo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track440.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track439.gpx"
+    },
+    {
+      "id": "25",
+      "title": "25. Fornovo di Taro – Cassio",
+      "start_shift_m": 216,
+      "end_shift_m": 8,
+      "old_start": [
+        44.6931,
+        10.0981
+      ],
+      "new_start": [
+        44.69126,
+        10.09722
+      ],
+      "old_end": [
+        44.585,
+        10.0337
+      ],
+      "new_end": [
+        44.58504,
+        10.03379
+      ],
+      "start_landmark": "Fornovo, Duomo",
+      "end_landmark": "Cassio, Ostello",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track439.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track438.gpx"
+    },
+    {
+      "id": "26",
+      "title": "26. Cassio – Cisa Pass",
+      "start_shift_m": 8,
+      "end_shift_m": 1878,
+      "old_start": [
+        44.585,
+        10.0337
+      ],
+      "new_start": [
+        44.58504,
+        10.03379
+      ],
+      "old_end": [
+        44.4795,
+        9.9498
+      ],
+      "new_end": [
+        44.4717,
+        9.92881
+      ],
+      "start_landmark": "Cassio, Ostello",
+      "end_landmark": "Passo della Cisa",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track438.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track437.gpx"
+    },
+    {
+      "id": "27",
+      "title": "27. Cisa Pass – Pontremoli",
+      "start_shift_m": 1878,
+      "end_shift_m": 310,
+      "old_start": [
+        44.4795,
+        9.9498
+      ],
+      "new_start": [
+        44.4717,
+        9.92881
+      ],
+      "old_end": [
+        44.376,
+        9.8858
+      ],
+      "new_end": [
+        44.37767,
+        9.88267
+      ],
+      "start_landmark": "Passo della Cisa",
+      "end_landmark": "Pontremoli, Piazza della Repubblica",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track437.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track436.gpx"
+    },
+    {
+      "id": "F",
+      "title": "Rest day - Pontremoli",
+      "start_shift_m": 310,
+      "end_shift_m": 310,
+      "old_start": [
+        44.376,
+        9.8858
+      ],
+      "new_start": [
+        44.37767,
+        9.88267
+      ],
+      "old_end": [
+        44.376,
+        9.8858
+      ],
+      "new_end": [
+        44.37767,
+        9.88267
+      ],
+      "start_landmark": "Pontremoli, Piazza della Repubblica",
+      "end_landmark": "Pontremoli, Piazza della Repubblica",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track436.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track436.gpx"
+    },
+    {
+      "id": "28",
+      "title": "28. Pontremoli – Aulla",
+      "start_shift_m": 310,
+      "end_shift_m": 8,
+      "old_start": [
+        44.376,
+        9.8858
+      ],
+      "new_start": [
+        44.37767,
+        9.88267
+      ],
+      "old_end": [
+        44.2074,
+        9.9678
+      ],
+      "new_end": [
+        44.20745,
+        9.96772
+      ],
+      "start_landmark": "Pontremoli, Piazza della Repubblica",
+      "end_landmark": "Aulla, Abbazia di S. Caprasio",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track436.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track407.gpx"
+    },
+    {
+      "id": "29",
+      "title": "29. Aulla – Sarzana",
+      "start_shift_m": 8,
+      "end_shift_m": 605,
+      "old_start": [
+        44.2074,
+        9.9678
+      ],
+      "new_start": [
+        44.20745,
+        9.96772
+      ],
+      "old_end": [
+        44.1126,
+        9.9546
+      ],
+      "new_end": [
+        44.11186,
+        9.96211
+      ],
+      "start_landmark": "Aulla, Abbazia di S. Caprasio",
+      "end_landmark": "Sarzana, Basilica S.M.Assunta",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track407.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track350.gpx"
+    },
+    {
+      "id": "30",
+      "title": "30. Sarzana – Massa",
+      "start_shift_m": 605,
+      "end_shift_m": 263,
+      "old_start": [
+        44.1126,
+        9.9546
+      ],
+      "new_start": [
+        44.11186,
+        9.96211
+      ],
+      "old_end": [
+        44.0355,
+        10.1436
+      ],
+      "new_end": [
+        44.03786,
+        10.14369
+      ],
+      "start_landmark": "Sarzana, Basilica S.M.Assunta",
+      "end_landmark": "Massa, Duomo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track350.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track349.gpx"
+    },
+    {
+      "id": "31",
+      "title": "31. Massa – Camaiore",
+      "start_shift_m": 263,
+      "end_shift_m": 506,
+      "old_start": [
+        44.0355,
+        10.1436
+      ],
+      "new_start": [
+        44.03786,
+        10.14369
+      ],
+      "old_end": [
+        43.9386,
+        10.3108
+      ],
+      "new_end": [
+        43.93705,
+        10.30486
+      ],
+      "start_landmark": "Massa, Duomo",
+      "end_landmark": "Camaiore, Piazza Diaz",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track349.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track348.gpx"
+    },
+    {
+      "id": "32",
+      "title": "32. Camaiore – Lucca",
+      "start_shift_m": 506,
+      "end_shift_m": 769,
+      "old_start": [
+        43.9386,
+        10.3108
+      ],
+      "new_start": [
+        43.93705,
+        10.30486
+      ],
+      "old_end": [
+        43.8478,
+        10.5089
+      ],
+      "new_end": [
+        43.84282,
+        10.50224
+      ],
+      "start_landmark": "Camaiore, Piazza Diaz",
+      "end_landmark": "Lucca, San Michele",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track348.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track347.gpx"
+    },
+    {
+      "id": "G",
+      "title": "Rest day - Lucca",
+      "start_shift_m": 769,
+      "end_shift_m": 769,
+      "old_start": [
+        43.8478,
+        10.5089
+      ],
+      "new_start": [
+        43.84282,
+        10.50224
+      ],
+      "old_end": [
+        43.8478,
+        10.5089
+      ],
+      "new_end": [
+        43.84282,
+        10.50224
+      ],
+      "start_landmark": "Lucca, San Michele",
+      "end_landmark": "Lucca, San Michele",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track347.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track347.gpx"
+    },
+    {
+      "id": "33",
+      "title": "33. Lucca – Altopascio",
+      "start_shift_m": 769,
+      "end_shift_m": 219,
+      "old_start": [
+        43.8478,
+        10.5089
+      ],
+      "new_start": [
+        43.84282,
+        10.50224
+      ],
+      "old_end": [
+        43.8144,
+        10.6779
+      ],
+      "new_end": [
+        43.81511,
+        10.67536
+      ],
+      "start_landmark": "Lucca, San Michele",
+      "end_landmark": "Altopascio, Chiesa di San Jacopo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track347.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track435.gpx"
+    },
+    {
+      "id": "34",
+      "title": "34. Altopascio – San Miniato",
+      "start_shift_m": 219,
+      "end_shift_m": 358,
+      "old_start": [
+        43.8144,
+        10.6779
+      ],
+      "new_start": [
+        43.81511,
+        10.67536
+      ],
+      "old_end": [
+        43.682,
+        10.854
+      ],
+      "new_end": [
+        43.67935,
+        10.85148
+      ],
+      "start_landmark": "Altopascio, Chiesa di San Jacopo",
+      "end_landmark": "San Miniato, Convento S. Francesco",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track435.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track434.gpx"
+    },
+    {
+      "id": "35",
+      "title": "35. San Miniato – Gambassi Terme",
+      "start_shift_m": 358,
+      "end_shift_m": 722,
+      "old_start": [
+        43.682,
+        10.854
+      ],
+      "new_start": [
+        43.67935,
+        10.85148
+      ],
+      "old_end": [
+        43.5468,
+        10.9577
+      ],
+      "new_end": [
+        43.54067,
+        10.95475
+      ],
+      "start_landmark": "San Miniato, Convento S. Francesco",
+      "end_landmark": "Gambassi Terme, Chiesa Cristo Re",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track434.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track433.gpx"
+    },
+    {
+      "id": "36",
+      "title": "36. Gambassi Terme – San Gimignano",
+      "start_shift_m": 722,
+      "end_shift_m": 353,
+      "old_start": [
+        43.5468,
+        10.9577
+      ],
+      "new_start": [
+        43.54067,
+        10.95475
+      ],
+      "old_end": [
+        43.4707,
+        11.0415
+      ],
+      "new_end": [
+        43.46782,
+        11.04335
+      ],
+      "start_landmark": "Gambassi Terme, Chiesa Cristo Re",
+      "end_landmark": "San Gimignano, Piazza della Cisterna",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track433.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track432.gpx"
+    },
+    {
+      "id": "37",
+      "title": "37. San Gimignano – Monteriggioni",
+      "start_shift_m": 353,
+      "end_shift_m": 24,
+      "old_start": [
+        43.4707,
+        11.0415
+      ],
+      "new_start": [
+        43.46782,
+        11.04335
+      ],
+      "old_end": [
+        43.39,
+        11.2236
+      ],
+      "new_end": [
+        43.39012,
+        11.22335
+      ],
+      "start_landmark": "San Gimignano, Piazza della Cisterna",
+      "end_landmark": "Monteriggioni, Piazza Roma",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track432.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track431.gpx"
+    },
+    {
+      "id": "38",
+      "title": "38. Monteriggioni – Siena",
+      "start_shift_m": 24,
+      "end_shift_m": 111,
+      "old_start": [
+        43.39,
+        11.2236
+      ],
+      "new_start": [
+        43.39012,
+        11.22335
+      ],
+      "old_end": [
+        43.3194,
+        11.3322
+      ],
+      "new_end": [
+        43.31841,
+        11.33201
+      ],
+      "start_landmark": "Monteriggioni, Piazza Roma",
+      "end_landmark": "Siena, Piazza del Campo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track431.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track430.gpx"
+    },
+    {
+      "id": "H",
+      "title": "Rest day - Siena",
+      "start_shift_m": 111,
+      "end_shift_m": 111,
+      "old_start": [
+        43.3194,
+        11.3322
+      ],
+      "new_start": [
+        43.31841,
+        11.33201
+      ],
+      "old_end": [
+        43.3194,
+        11.3322
+      ],
+      "new_end": [
+        43.31841,
+        11.33201
+      ],
+      "start_landmark": "Siena, Piazza del Campo",
+      "end_landmark": "Siena, Piazza del Campo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track430.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track430.gpx"
+    },
+    {
+      "id": "39",
+      "title": "39. Siena – Ponte d’Arbia",
+      "start_shift_m": 111,
+      "end_shift_m": 32,
+      "old_start": [
+        43.3194,
+        11.3322
+      ],
+      "new_start": [
+        43.31841,
+        11.33201
+      ],
+      "old_end": [
+        43.1655,
+        11.4666
+      ],
+      "new_end": [
+        43.16531,
+        11.4669
+      ],
+      "start_landmark": "Siena, Piazza del Campo",
+      "end_landmark": "Ponte d'Arbia, Centro Cresti",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track430.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track429.gpx"
+    },
+    {
+      "id": "42",
+      "title": "42. Radicofani – Acquapendente",
+      "start_shift_m": 16,
+      "end_shift_m": 270,
+      "old_start": [
+        42.8965,
+        11.7676
+      ],
+      "new_start": [
+        42.89636,
+        11.76757
+      ],
+      "old_end": [
+        42.743,
+        11.8674
+      ],
+      "new_end": [
+        42.7426,
+        11.87066
+      ],
+      "start_landmark": "Radicofani, Chiesa di San Pietro",
+      "end_landmark": "Acquapendente, Chiesa del Santo Sepolcro",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track427.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track426.gpx"
+    },
+    {
+      "id": "43",
+      "title": "43. Acquapendente – Bolsena",
+      "start_shift_m": 270,
+      "end_shift_m": 512,
+      "old_start": [
+        42.743,
+        11.8674
+      ],
+      "new_start": [
+        42.7426,
+        11.87066
+      ],
+      "old_end": [
+        42.6464,
+        11.9936
+      ],
+      "new_end": [
+        42.64355,
+        11.98869
+      ],
+      "start_landmark": "Acquapendente, Chiesa del Santo Sepolcro",
+      "end_landmark": "Bolsena, Basilica di Santa Cristina",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track426.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track425.gpx"
+    },
+    {
+      "id": "44",
+      "title": "44. Bolsena – Montefiascone",
+      "start_shift_m": 512,
+      "end_shift_m": 348,
+      "old_start": [
+        42.6464,
+        11.9936
+      ],
+      "new_start": [
+        42.64355,
+        11.98869
+      ],
+      "old_end": [
+        42.5384,
+        12.0327
+      ],
+      "new_end": [
+        42.53714,
+        12.02881
+      ],
+      "start_landmark": "Bolsena, Basilica di Santa Cristina",
+      "end_landmark": "Montefiascone, Rocca dei Papi",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track425.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track424.gpx"
+    },
+    {
+      "id": "45",
+      "title": "45. Montefiascone – Viterbo",
+      "start_shift_m": 348,
+      "end_shift_m": 1010,
+      "old_start": [
+        42.5384,
+        12.0327
+      ],
+      "new_start": [
+        42.53714,
+        12.02881
+      ],
+      "old_end": [
+        42.4193,
+        12.1164
+      ],
+      "new_end": [
+        42.41874,
+        12.10412
+      ],
+      "start_landmark": "Montefiascone, Rocca dei Papi",
+      "end_landmark": "Viterbo, Piazza del Plebiscito",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track424.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track423.gpx"
+    },
+    {
+      "id": "46",
+      "title": "46. Viterbo – Vetralla",
+      "start_shift_m": 1010,
+      "end_shift_m": 370,
+      "old_start": [
+        42.4193,
+        12.1164
+      ],
+      "new_start": [
+        42.41874,
+        12.10412
+      ],
+      "old_end": [
+        42.3226,
+        12.0491
+      ],
+      "new_end": [
+        42.32115,
+        12.05315
+      ],
+      "start_landmark": "Viterbo, Piazza del Plebiscito",
+      "end_landmark": "Vetralla, Duomo",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track423.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a9755b86c5bbacc1eed735.gpx"
+    },
+    {
+      "id": "47",
+      "title": "47. Vertalla – Sutri",
+      "start_shift_m": 370,
+      "end_shift_m": 675,
+      "old_start": [
+        42.3226,
+        12.0491
+      ],
+      "new_start": [
+        42.32115,
+        12.05315
+      ],
+      "old_end": [
+        42.2426,
+        12.2227
+      ],
+      "new_end": [
+        42.23924,
+        12.22953
+      ],
+      "start_landmark": "Vetralla, Duomo",
+      "end_landmark": "Sutri, Anfiteatro romano",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/01957f0675a9755b86c5bbacc1eed735.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track421.gpx"
+    },
+    {
+      "id": "J",
+      "title": "Rest Day - Sutri",
+      "start_shift_m": 675,
+      "end_shift_m": 675,
+      "old_start": [
+        42.2426,
+        12.2227
+      ],
+      "new_start": [
+        42.23924,
+        12.22953
+      ],
+      "old_end": [
+        42.2426,
+        12.2227
+      ],
+      "new_end": [
+        42.23924,
+        12.22953
+      ],
+      "start_landmark": "Sutri, Anfiteatro romano",
+      "end_landmark": "Sutri, Anfiteatro romano",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track421.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track421.gpx"
+    },
+    {
+      "id": "48",
+      "title": "48. Sutri – Campagnano di Roma",
+      "start_shift_m": 675,
+      "end_shift_m": 391,
+      "old_start": [
+        42.2426,
+        12.2227
+      ],
+      "new_start": [
+        42.23924,
+        12.22953
+      ],
+      "old_end": [
+        42.1423,
+        12.3788
+      ],
+      "new_end": [
+        42.14066,
+        12.383
+      ],
+      "start_landmark": "Sutri, Anfiteatro romano",
+      "end_landmark": "Campagnano di Roma, Chiesa del Gonfalone",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track421.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track420.gpx"
+    },
+    {
+      "id": "49",
+      "title": "49. Campagnano di Roma – La Storta",
+      "start_shift_m": 391,
+      "end_shift_m": 1691,
+      "old_start": [
+        42.1423,
+        12.3788
+      ],
+      "new_start": [
+        42.14066,
+        12.383
+      ],
+      "old_end": [
+        42.0163,
+        12.377
+      ],
+      "new_end": [
+        42.00202,
+        12.38403
+      ],
+      "start_landmark": "Campagnano di Roma, Chiesa del Gonfalone",
+      "end_landmark": "La Storta, Chiesa Parrocchiale",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track420.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track419.gpx"
+    },
+    {
+      "id": "50",
+      "title": "50. La Storta - Rome",
+      "start_shift_m": 1691,
+      "end_shift_m": 18,
+      "old_start": [
+        42.0163,
+        12.377
+      ],
+      "new_start": [
+        42.00202,
+        12.38403
+      ],
+      "old_end": [
+        41.90224,
+        12.45726
+      ],
+      "new_end": [
+        41.90236,
+        12.45741
+      ],
+      "start_landmark": "La Storta, Chiesa Parrocchiale",
+      "end_landmark": "Roma, Piazza San Pietro",
+      "start_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track419.gpx",
+      "end_source": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track418.gpx"
+    }
+  ]
+}

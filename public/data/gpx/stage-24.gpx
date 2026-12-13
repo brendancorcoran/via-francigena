@@ -2,6 +2,8 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>24. Fidenza – Fornovo di Taro</name></metadata>
 <trk><name>24. Fidenza – Fornovo di Taro</name><trkseg>
+<trkpt lat="44.866346" lon="10.057356"><ele>81.0</ele></trkpt>
+<trkpt lat="44.866279" lon="10.058228"><ele>79.0</ele></trkpt>
 <trkpt lat="44.866440" lon="10.058236"><ele>79.0</ele></trkpt>
 <trkpt lat="44.866044" lon="10.061111"><ele>80.4</ele></trkpt>
 <trkpt lat="44.865591" lon="10.060855"><ele>81.9</ele></trkpt>
@@ -210,4 +212,6 @@
 <trkpt lat="44.693969" lon="10.096604"><ele>137.1</ele></trkpt>
 <trkpt lat="44.693907" lon="10.096371"><ele>138.0</ele></trkpt>
 <trkpt lat="44.693315" lon="10.097471"><ele>139.0</ele></trkpt>
+<trkpt lat="44.692450" lon="10.097555"><ele>144.2</ele></trkpt>
+<trkpt lat="44.691418" lon="10.096952"><ele>149.3</ele></trkpt>
 </trkseg></trk></gpx>

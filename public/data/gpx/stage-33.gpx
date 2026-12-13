@@ -2,6 +2,9 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>33. Lucca – Altopascio</name></metadata>
 <trk><name>33. Lucca – Altopascio</name><trkseg>
+<trkpt lat="43.842817" lon="10.502239"><ele>22.1</ele></trkpt>
+<trkpt lat="43.842687" lon="10.502225"><ele>25.9</ele></trkpt>
+<trkpt lat="43.842411" lon="10.507788"><ele>22.5</ele></trkpt>
 <trkpt lat="43.842717" lon="10.510029"><ele>19.0</ele></trkpt>
 <trkpt lat="43.843139" lon="10.513978"><ele>23.0</ele></trkpt>
 <trkpt lat="43.842655" lon="10.515282"><ele>17.0</ele></trkpt>
@@ -96,5 +99,4 @@
 <trkpt lat="43.816045" lon="10.672224"><ele>13.0</ele></trkpt>
 <trkpt lat="43.815347" lon="10.673177"><ele>13.0</ele></trkpt>
 <trkpt lat="43.814590" lon="10.675015"><ele>22.0</ele></trkpt>
-<trkpt lat="43.813657" lon="10.676314"><ele>20.0</ele></trkpt>
 </trkseg></trk></gpx>
