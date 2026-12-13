@@ -54,17 +54,15 @@
           var early = (window.__vfEarly = window.__vfEarly || { staysById: {} });
           early.staysById = early.staysById || {};
           var fetchOpts = { credentials: "same-origin", priority: "high" };
-          if (!early.stages) {
-            early.stages = fetch("./data/stages.json", fetchOpts).then(function (r) {
-              if (!r.ok) throw new Error("stages " + r.status);
-              return r.json();
-            });
-          }
-          /* Stay sheets exist for walking days (1–50) and Arrival (A) only.
-             Skip letter rest days B–J so hard loads never 404 stage-B.json etc. */
-          var mayHaveStays = /^\d+$/.test(id) || id.toUpperCase() === "A";
-          if (mayHaveStays && !early.staysById[id]) {
-            early.staysById[id] = fetch("./data/accommodations/stage-" + id + ".json", fetchOpts)
+          function prefetchStaySheet(sheetId) {
+            if (!sheetId || early.staysById[sheetId]) return;
+            /* Only walking days (1–50) and Arrival (A) have a JSON file.
+               Rest days B–J reuse the inbound walking-stage sheet. */
+            if (!/^\d+$/.test(sheetId) && String(sheetId).toUpperCase() !== "A") return;
+            early.staysById[sheetId] = fetch(
+              "./data/accommodations/stage-" + sheetId + ".json",
+              fetchOpts,
+            )
               .then(function (r) {
                 if (!r.ok) return { accommodations: [] };
                 return r.json();
@@ -72,6 +70,38 @@
               .catch(function () {
                 return { accommodations: [] };
               });
+          }
+          function staySourceStageId(pageId, stages) {
+            var sid = String(pageId);
+            var idx = -1;
+            var rest = false;
+            for (var i = 0; i < stages.length; i++) {
+              if (String(stages[i].id) === sid) {
+                idx = i;
+                rest = !!stages[i].rest;
+                break;
+              }
+            }
+            if (!rest || idx < 0) return sid;
+            for (var j = idx - 1; j >= 0; j--) {
+              if (!stages[j].rest) return String(stages[j].id);
+            }
+            return sid;
+          }
+          prefetchStaySheet(id);
+          function afterStages(stages) {
+            prefetchStaySheet(staySourceStageId(id, stages));
+            return stages;
+          }
+          if (!early.stages) {
+            early.stages = fetch("./data/stages.json", fetchOpts)
+              .then(function (r) {
+                if (!r.ok) throw new Error("stages " + r.status);
+                return r.json();
+              })
+              .then(afterStages);
+          } else {
+            early.stages = Promise.resolve(early.stages).then(afterStages);
           }
         } catch (e) {}
       })();
