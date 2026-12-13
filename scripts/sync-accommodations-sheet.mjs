@@ -36,6 +36,7 @@ import {
   sleep,
   validatePublishedRow,
 } from "./lib/accommodations-sheet.mjs";
+import { loadOverrides } from "./lib/stay-quality.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const USER_AGENT =
@@ -195,6 +196,7 @@ async function main() {
     (doc.accommodations || []).map((s) => [String(s.id), s]),
   );
   const trailIndex = createTrailIndex(root, stages);
+  const overrides = loadOverrides(root);
 
   const publishedRows = [];
   const hiddenRows = [];
@@ -231,7 +233,9 @@ async function main() {
     const base = existing
       ? Object.fromEntries(PRESERVE_KEYS.map((k) => [k, existing[k]]))
       : {};
-    let stay = applySheetRowToStay(row, existing ? { ...existing, ...base } : undefined);
+    let stay = applySheetRowToStay(row, existing ? { ...existing, ...base } : undefined, {
+      overrides,
+    });
     if (!idHint) added += 1;
     else if (existing) updated += 1;
     else added += 1;

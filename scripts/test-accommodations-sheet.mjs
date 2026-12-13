@@ -241,6 +241,35 @@ function runNode(script, args = [], env = {}) {
     "source never required for public Stay card fields",
     Boolean(sample?.name && sample?.category && sample?.primary_stage),
   );
+  const cheval = after.accommodations.find((s) => /hostellerie du cheval blanc/i.test(s.name));
+  check(
+    "round-trip Hostellerie du Cheval Blanc stays hotel",
+    cheval?.category === "hotel" && Number(cheval?.stars) === 4,
+    `category=${cheval?.category} stars=${cheval?.stars}`,
+  );
+}
+
+{
+  const stay = applySheetRowToStay(
+    {
+      id: "vf-hostellerie-test",
+      publish: "Yes",
+      stage: "7",
+      name: "Hostellerie du Cheval Blanc",
+      category: "HOSTEL",
+      town: "Aosta",
+      address: "Via Clavalité 20",
+      notes: "stars: 4",
+      lat: "45.738932",
+      lon: "7.336796",
+    },
+    undefined,
+  );
+  check(
+    "sheet HOSTEL + Hostellerie + stars: 4 → hotel with stars=4 and cleaned notes",
+    stay.category === "hotel" && stay.stars === 4 && !/\bstars?\s*[:=]/i.test(stay.notes),
+    `category=${stay.category} stars=${stay.stars} notes=${JSON.stringify(stay.notes)}`,
+  );
 }
 
 // 3) publish=No excludes a row

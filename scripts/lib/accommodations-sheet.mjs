@@ -4,6 +4,12 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  VALID_STAY_CATEGORIES,
+  improveStay,
+  normalizeSheetCategory,
+  stageCountryFromId,
+} from "./stay-quality.mjs";
 
 export const SHEET_COLUMNS = [
   "id",
@@ -89,15 +95,7 @@ export const EDITABLE_SHEET_FIELDS = [
   "lon",
 ];
 
-export const VALID_CATEGORIES = new Set([
-  "alpine_hut",
-  "campsite",
-  "guesthouse_bnb",
-  "hostel",
-  "hotel",
-  "pilgrim_hostel",
-  "religious",
-]);
+export const VALID_CATEGORIES = VALID_STAY_CATEGORIES;
 
 export const PILGRIM_CATEGORIES = new Set(["pilgrim_hostel", "religious"]);
 
@@ -117,6 +115,7 @@ export const PRESERVE_KEYS = [
   "distance_ref",
   "distance_to_destination_km",
   "distance_to_trail_km",
+  "stars",
 ];
 
 export function parseCsv(text) {
@@ -619,10 +618,10 @@ export function validatePublishedRow(row, stagesById) {
   if (!String(row.name ?? "").trim()) {
     errors.push(`row ${rowNum}: name is required`);
   }
-  const category = String(row.category ?? "").trim();
+  const category = normalizeSheetCategory(row.category);
   if (!VALID_CATEGORIES.has(category)) {
     errors.push(
-      `row ${rowNum}: invalid category "${category}" (expected one of ${[...VALID_CATEGORIES].join(", ")})`,
+      `row ${rowNum}: invalid category "${row.category}" (expected one of ${[...VALID_CATEGORIES].join(", ")})`,
     );
   }
   for (const field of ["website", "booking_url"]) {
@@ -645,7 +644,7 @@ export function validatePublishedRow(row, stagesById) {
   return errors;
 }
 
-export function applySheetRowToStay(row, existing) {
+export function applySheetRowToStay(row, existing, options = {}) {
   const stage = String(row.stage ?? "").trim();
   const name = String(row.name ?? "").trim();
   const town = String(row.town ?? "").trim();
@@ -661,7 +660,7 @@ export function applySheetRowToStay(row, existing) {
     primary_stage: stage,
     town,
     name,
-    category: String(row.category ?? "").trim(),
+    category: normalizeSheetCategory(row.category) || String(row.category ?? "").trim(),
     address: String(row.address ?? "").trim(),
     phone: String(row.phone ?? "").trim(),
     email: String(row.email ?? "").trim(),
@@ -710,7 +709,11 @@ export function applySheetRowToStay(row, existing) {
   if (!next.website_status) next.website_status = inferWebsiteStatus(next);
   if (!next.verification_status) next.verification_status = inferVerificationStatus(next);
   if (!next.check_notes) next.check_notes = defaultCheckNotes(next);
-  return next;
+  const country = stageCountryFromId(next.primary_stage);
+  return improveStay(next, {
+    overrides: options.overrides || {},
+    country,
+  });
 }
 
 export async function sleep(ms) {
