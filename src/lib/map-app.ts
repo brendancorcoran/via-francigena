@@ -484,6 +484,9 @@ const hillshadeLayerSpec = {
 export function ensureTerrariumHillshade(map: MapLibreMap): void {
   if (!mapStyleAlive(map)) return;
   try {
+    // Don't register the DEM source below the layer minzoom — even an unused
+    // raster-dem source can pull tiles and starve GeoJSON under virtual time.
+    if (typeof map.getZoom === "function" && map.getZoom() < 8) return;
     if (!map.getSource(TERRARIUM_SOURCE)) {
       map.addSource(TERRARIUM_SOURCE, terrariumSourceSpec);
     }
@@ -531,8 +534,31 @@ export function scheduleTerrariumHillshade(map: MapLibreMap): void {
   if (!mapStyleAlive(map) || hillshadeArmed.has(map)) return;
   hillshadeArmed.add(map);
   let done = false;
+  let waitingZoom = false;
   const run = (): void => {
     if (done || !mapStyleAlive(map)) return;
+    // Defer DEM registration until the camera is past hillshade minzoom.
+    if (typeof map.getZoom === "function" && map.getZoom() < 8) {
+      if (waitingZoom) return;
+      waitingZoom = true;
+      const onZoom = (): void => {
+        if (map.getZoom() >= 8) {
+          waitingZoom = false;
+          try {
+            map.off("zoomend", onZoom);
+          } catch {
+            /* ignore */
+          }
+          run();
+        }
+      };
+      try {
+        map.on("zoomend", onZoom);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     done = true;
     try {
       map.off("idle", onIdle);
