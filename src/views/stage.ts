@@ -884,6 +884,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
           document.querySelector(".elev-panel")?.setAttribute("hidden", "");
           document.querySelector("#stage-slope-legend")?.setAttribute("hidden", "");
         }
+        mapApp.scheduleTerrariumHillshade(map);
         addStayMarkers(map);
 
         // Prefer pending deep-link / card focus (from ?stay= or Show on map).
