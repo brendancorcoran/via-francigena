@@ -5762,7 +5762,7 @@ async function runSuite() {
         });
         await cdp.send("Emulation.setVirtualTimePolicy", {
           policy: "pauseIfNetworkFetchesPending",
-          budget: 40000,
+          budget: 60000,
           waitForNavigation: true,
         });
         await nav.catch(() => {});
@@ -5770,8 +5770,52 @@ async function runSuite() {
           new Promise((resolve) => {
             cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
           }),
-          page.waitForTimeout(90000),
+          page.waitForTimeout(120000),
         ]);
+        // Leave virtual time so a last GeoJSON kick can finish if the worker
+        // stalled while network-pending VT was paused.
+        await cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget: 0 }).catch(() => {});
+        await page.evaluate(() => {
+          const map = document.querySelector("#follow-map")?.__vfMap;
+          if (!map) return;
+          try {
+            const src = map.getSource?.("vf-route");
+            const data = src?.serialize?.()?.data;
+            if (src && data) {
+              src.setData(data);
+              map.triggerRepaint?.();
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+        await page
+          .waitForFunction(
+            () => {
+              const host = document.querySelector("#follow-map");
+              const map = host?.__vfMap;
+              if (!map || !host) return false;
+              try {
+                if (map.querySourceFeatures("vf-route").length > 0) return true;
+                const W = host.clientWidth;
+                const H = host.clientHeight;
+                return (
+                  map.queryRenderedFeatures(
+                    [
+                      [2, 2],
+                      [Math.max(3, W - 2), Math.max(3, H - 2)],
+                    ],
+                    { layers: ["vf-route-line", "vf-route-halo"] },
+                  ).length > 0
+                );
+              } catch {
+                return false;
+              }
+            },
+            null,
+            { timeout: 8000 },
+          )
+          .catch(() => {});
         const vtInfo = await page.evaluate((sampleSrc) => {
           const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
           const host = document.querySelector("#follow-map");

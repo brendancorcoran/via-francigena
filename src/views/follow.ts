@@ -100,30 +100,31 @@ export const followView: ViewModule = {
     try {
       const mapApp = await import("../lib/map-app");
       if (signal.aborted) return;
-      // Boot at the *final* camera — a post-paint jumpTo left desktop VT captures
-      // with the start marker on a faint NE2 plate and no route ink (GeoJSON had
-      // painted at overview zoom, then the worker never re-drew after jumpTo).
-      // DEM is gated at zoom ≥ 8, so pre-walk z7.2 stays DEM-free during paint.
-      let bootCenter: [number, number] = [10.2, 44.2];
-      let bootZoom = 5.5;
+      // Two-phase boot (desktop VT / swiftshader):
+      // 1) Overview zoom so GeoJSON can ingest without competing with high-z tiles.
+      // 2) jumpTo the focus camera, then wait for paint again + kick setData so the
+      //    route line reappears (marker-only after jumpTo was the #48 live failure).
+      // DEM stays gated at zoom ≥ 8, so pre-walk z7.2 never arms terrarium mid-wait.
+      let focusCenter: [number, number] | null = null;
+      let focusZoom = 5.5;
       let markerTitle = "";
       if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
-        bootCenter = [focusStage.lon, focusStage.lat];
-        bootZoom = 9.2;
+        focusCenter = [focusStage.lon, focusStage.lat];
+        focusZoom = 9.2;
         markerTitle = "Where Fr Nicholas is today";
       } else if (focusStage && today < WALK_START_ISO) {
-        bootCenter = [focusStage.lon, focusStage.lat];
-        bootZoom = 7.2;
+        focusCenter = [focusStage.lon, focusStage.lat];
+        focusZoom = 7.2;
         markerTitle = "Walk starts here (Aigle)";
       } else if (focusStage) {
-        bootCenter = [focusStage.lon, focusStage.lat];
-        bootZoom = 7.2;
+        focusCenter = [focusStage.lon, focusStage.lat];
+        focusZoom = 7.2;
         markerTitle = "End of the stage calendar";
       }
 
       const map = mapApp.createMap(mapEl, "editorial", {
-        center: bootCenter,
-        zoom: bootZoom,
+        center: [10.2, 44.2],
+        zoom: 5.5,
       });
       mapDestroy = () => {
         map.remove();
@@ -161,7 +162,14 @@ export const followView: ViewModule = {
         return;
       }
 
-      if (focusStage && markerTitle) {
+      // Ingest GeoJSON at overview before moving the camera.
+      let painted = await mapApp.waitForRoutePaint(map, 12000);
+      if (signal.aborted) {
+        mapDestroy?.();
+        return;
+      }
+
+      if (focusStage && markerTitle && focusCenter) {
         const el = document.createElement("div");
         el.className = "follow-today-marker";
         el.title = markerTitle;
@@ -169,12 +177,13 @@ export const followView: ViewModule = {
         new mapApp.Marker({ element: el, anchor: "center" })
           .setLngLat([focusStage.lon, focusStage.lat])
           .addTo(map);
+        map.jumpTo({ center: focusCenter, zoom: focusZoom });
       } else if (overview) {
         mapApp.fitToCollection(map, overview, 48, false);
       }
 
-      // Paint at the settled camera, then arm hillshade (only if zoom ≥ 8).
-      const painted = await mapApp.settleEditorialOverlays(map, { timeoutMs: 12000 });
+      // Re-wait + soft-start hillshade at the settled camera.
+      painted = (await mapApp.settleEditorialOverlays(map, { timeoutMs: 12000 })) || painted;
       if (signal.aborted) {
         mapDestroy?.();
         return;
