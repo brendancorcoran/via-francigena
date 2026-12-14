@@ -58,11 +58,21 @@ export function styleFor(basemap: BasemapId): StyleSpecification {
  */
 export function forceCollapsedAttribution(map: MapLibreMap): void {
   let userExpanded = false;
+  let tries = 0;
 
   const collapse = (): void => {
     if (userExpanded) return;
     const el = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
     if (!(el instanceof HTMLElement)) return;
+    // Vector TileJSON attribution can populate after first paint — retry while empty
+    // so we do not leave the control expanded once text arrives.
+    if (el.classList.contains("maplibregl-attrib-empty")) {
+      if (tries < 40) {
+        tries += 1;
+        window.setTimeout(schedule, 100);
+      }
+      return;
+    }
     el.classList.add("maplibregl-compact");
     el.classList.remove("maplibregl-compact-show");
     // MapLibre compact-collapsed state keeps the <details open> attribute.
@@ -77,6 +87,7 @@ export function forceCollapsedAttribution(map: MapLibreMap): void {
   else map.once("load", schedule);
   // `_updateCompact` re-expands on resize — re-collapse unless the user opened `(i)`.
   map.on("resize", schedule);
+  map.once("idle", schedule);
 
   map.getContainer().addEventListener(
     "click",

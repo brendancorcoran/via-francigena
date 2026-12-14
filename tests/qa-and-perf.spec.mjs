@@ -1313,7 +1313,10 @@ async function runSuite() {
           Boolean(attrib.compact && !attrib.show),
           JSON.stringify(attrib),
         );
-        await page.click("#stage-map .maplibregl-ctrl-attrib-button");
+        const attribBtn = page.locator("#stage-map .maplibregl-ctrl-attrib-button");
+        await attribBtn.waitFor({ state: "visible", timeout: SELECTOR_MS });
+        await attribBtn.scrollIntoViewIfNeeded();
+        await attribBtn.click();
         await page.waitForTimeout(80);
         const attribOpen = await page.evaluate(() =>
           document
