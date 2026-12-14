@@ -1,0 +1,147 @@
+{
+  "_comment": "Nearest rail and airport for Via Francigena stage towns only. Omit rather than guess. Distances are approximate road/rail transfer hints, not walking.",
+  "towns": {
+    "Aigle": {
+      "railway": { "name": "Aigle (SBB)", "note": "Rhône valley main line" },
+      "airport": { "name": "Geneva (GVA)", "note": "About 2 h by train" }
+    },
+    "St-Maurice": {
+      "railway": { "name": "Saint-Maurice (SBB)", "note": "On the Aigle–Martigny line" },
+      "airport": { "name": "Geneva (GVA)", "note": "About 2–2.5 h by train" }
+    },
+    "Martigny": {
+      "railway": { "name": "Martigny (SBB)", "note": "Junction for Orsières branch" },
+      "airport": { "name": "Geneva (GVA)", "note": "About 2.5 h by train" }
+    },
+    "Orsières": {
+      "railway": { "name": "Orsières (TMR)", "note": "Branch from Martigny" },
+      "airport": { "name": "Geneva (GVA)", "note": "Train via Martigny" }
+    },
+    "Aosta": {
+      "railway": { "name": "Aosta FS", "note": "Valley line toward Ivrea/Turin" },
+      "airport": { "name": "Turin Caselle (TRN)", "note": "Bus/train via Aosta–Turin" }
+    },
+    "Châtillon": {
+      "railway": { "name": "Châtillon-Saint-Vincent FS", "note": "Aosta valley line" }
+    },
+    "Verrès": {
+      "railway": { "name": "Verrès FS", "note": "Aosta valley line" }
+    },
+    "Pont-Saint-Martin": {
+      "railway": { "name": "Pont-Saint-Martin FS", "note": "Aosta valley line" },
+      "airport": { "name": "Turin Caselle (TRN)", "note": "Train toward Ivrea/Turin" }
+    },
+    "Ivrea": {
+      "railway": { "name": "Ivrea FS", "note": "Turin–Aosta corridor" },
+      "airport": { "name": "Turin Caselle (TRN)", "note": "Train/bus via Turin" }
+    },
+    "Santhià": {
+      "railway": { "name": "Santhià FS", "note": "Turin–Milan line" },
+      "airport": { "name": "Milan Malpensa (MXP)", "note": "Via Vercelli/Milan" }
+    },
+    "Vercelli": {
+      "railway": { "name": "Vercelli FS", "note": "Turin–Milan line" },
+      "airport": { "name": "Milan Malpensa (MXP)", "note": "About 1–1.5 h by train/bus" }
+    },
+    "Robbio": {
+      "railway": { "name": "Robbio FS", "note": "Vercelli–Pavia line" }
+    },
+    "Mortara": {
+      "railway": { "name": "Mortara FS", "note": "Vercelli–Pavia line" }
+    },
+    "Pavia": {
+      "railway": { "name": "Pavia FS", "note": "Milan–Genova corridor" },
+      "airport": { "name": "Milan Linate (LIN)", "note": "Also Malpensa via Milan" }
+    },
+    "Piacenza": {
+      "railway": { "name": "Piacenza FS", "note": "Milan–Bologna line" },
+      "airport": { "name": "Milan Linate (LIN)", "note": "Also Bologna (BLQ)" }
+    },
+    "Fiorenzuola d'Arda": {
+      "railway": { "name": "Fiorenzuola FS", "note": "Milan–Bologna line" }
+    },
+    "Fidenza": {
+      "railway": { "name": "Fidenza FS", "note": "Milan–Bologna line; branch to Fornovo" },
+      "airport": { "name": "Milan Linate (LIN)", "note": "Also Parma / Bologna" }
+    },
+    "Fornovo di Taro": {
+      "railway": { "name": "Fornovo FS", "note": "Parma–La Spezia line" }
+    },
+    "Pontremoli": {
+      "railway": { "name": "Pontremoli FS", "note": "Parma–La Spezia line" },
+      "airport": { "name": "Pisa (PSA)", "note": "Train via Aulla/La Spezia" }
+    },
+    "Aulla": {
+      "railway": { "name": "Aulla Lunigiana FS", "note": "Parma–La Spezia line" },
+      "airport": { "name": "Pisa (PSA)", "note": "Coastal trains toward Pisa" }
+    },
+    "Sarzana": {
+      "railway": { "name": "Sarzana FS", "note": "Genova–Pisa coastal line" },
+      "airport": { "name": "Pisa (PSA)", "note": "Direct coastal trains" }
+    },
+    "Massa": {
+      "railway": { "name": "Massa Centro FS", "note": "Genova–Pisa coastal line" },
+      "airport": { "name": "Pisa (PSA)", "note": "Short coastal train" }
+    },
+    "Camaiore": {
+      "railway": { "name": "Camaiore Lido–Capezzano FS", "note": "Coastal stop; town centre is inland" },
+      "airport": { "name": "Pisa (PSA)", "note": "Short train/bus" }
+    },
+    "Lucca": {
+      "railway": { "name": "Lucca FS", "note": "Pisa–Florence corridor" },
+      "airport": { "name": "Pisa (PSA)", "note": "About 30–40 min by train" }
+    },
+    "Altopascio": {
+      "railway": { "name": "Altopascio FS", "note": "Lucca–Florence line" }
+    },
+    "San Miniato": {
+      "railway": { "name": "San Miniato-Fucecchio FS", "note": "Florence–Pisa line; below the hill town" },
+      "airport": { "name": "Florence (FLR)", "note": "Also Pisa (PSA)" }
+    },
+    "San Gimignano": {
+      "railway": { "name": "Poggibonsi-San Gimignano FS", "note": "Nearest main-line station; bus up to town" },
+      "airport": { "name": "Florence (FLR)", "note": "Via Poggibonsi/Siena" }
+    },
+    "Monteriggioni": {
+      "railway": { "name": "Castellina Pesa / Siena FS", "note": "No station in the village; bus or taxi" }
+    },
+    "Siena": {
+      "railway": { "name": "Siena FS", "note": "Regional services toward Empoli/Florence and Chiusi" },
+      "airport": { "name": "Florence (FLR)", "note": "Also Pisa (PSA)" }
+    },
+    "San Quirico d'Orcia": {
+      "railway": { "name": "Buonconvento FS", "note": "Nearest useful station on the Siena–Chiusi line" }
+    },
+    "Acquapendente": {
+      "railway": { "name": "Orvieto FS", "note": "Nearest major station; bus/taxi from town" }
+    },
+    "Bolsena": {
+      "railway": { "name": "Orvieto FS", "note": "Nearest major station; bus connections" }
+    },
+    "Montefiascone": {
+      "railway": { "name": "Montefiascone FS / Attigliano", "note": "Limited regional service; check timetables" }
+    },
+    "Viterbo": {
+      "railway": { "name": "Viterbo Porta Fiorentina / Porta Romana", "note": "Regional trains toward Rome" },
+      "airport": { "name": "Rome Fiumicino (FCO)", "note": "Via Roma Termini" }
+    },
+    "Vetralla": {
+      "railway": { "name": "Vetralla FS", "note": "Roma–Viterbo line" }
+    },
+    "Sutri": {
+      "railway": { "name": "Capranica-Sutri FS", "note": "Roma–Viterbo line" }
+    },
+    "Campagnano di Roma": {
+      "railway": { "name": "Sacrofano / Roma Nord area", "note": "Bus links toward Rome; check local services" },
+      "airport": { "name": "Rome Fiumicino (FCO)", "note": "Via Rome" }
+    },
+    "La Storta": {
+      "railway": { "name": "La Storta FS", "note": "Roma–Viterbo line" },
+      "airport": { "name": "Rome Fiumicino (FCO)", "note": "Via Roma Termini or Trastevere" }
+    },
+    "Rome": {
+      "railway": { "name": "Roma San Pietro / Termini", "note": "San Pietro is closest to St Peter’s; Termini for long-distance" },
+      "airport": { "name": "Rome Fiumicino (FCO)", "note": "Also Ciampino (CIA)" }
+    }
+  }
+}
