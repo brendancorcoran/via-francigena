@@ -119,7 +119,40 @@
                 Collapse all
               </button>
             </div>
-            <div class="region-elev" id="region-elev" hidden></div>
+            <!-- Desktop: in-flow from first paint (critical CSS). Mobile: collapsed via vf-route-mobile. -->
+            <div class="region-elev is-expanded" id="region-elev" aria-hidden="false">
+              <div class="region-elev__head">
+                <span class="region-elev__title">Elevation</span>
+                <span class="region-elev__live" aria-live="polite"></span>
+              </div>
+            </div>
+            <script>
+              (function () {
+                try {
+                  var mobile = document.documentElement.classList.contains("vf-route-mobile")
+                    || window.matchMedia("(max-width: 639px)").matches;
+                  var elev = document.getElementById("region-elev");
+                  var btn = document.getElementById("elev-toggle");
+                  if (!elev || !btn) return;
+                  if (mobile) {
+                    elev.hidden = true;
+                    elev.classList.remove("is-expanded");
+                    elev.classList.add("is-collapsed");
+                    elev.setAttribute("aria-hidden", "true");
+                    elev.innerHTML = "";
+                    btn.setAttribute("aria-expanded", "false");
+                    var chev = btn.querySelector(".stage-list-toolbar__elev-chevron");
+                    if (chev) chev.textContent = "▸";
+                  } else {
+                    elev.hidden = false;
+                    elev.classList.add("is-expanded");
+                    elev.classList.remove("is-collapsed");
+                    elev.setAttribute("aria-hidden", "false");
+                    btn.setAttribute("aria-expanded", "true");
+                  }
+                } catch (e) { /* ignore */ }
+              })();
+            </script>
           </div>
           <ul class="stage-list" id="stage-list"></ul>
         </aside>

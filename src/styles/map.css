@@ -1142,12 +1142,25 @@ button.map-corner-pill.route-stays-toggle {
   box-sizing: border-box;
 }
 
-.region-elev[hidden] {
+/* Collapsed / [hidden]: out of flow. Desktop first-paint override lives in route.html. */
+.region-elev[hidden],
+.region-elev.is-collapsed {
   display: none !important;
   min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+@media (max-width: 639px) {
+  /* Mirror critical CSS: collapsed elev never claims space above the list. */
+  .region-elev:not(.is-expanded) {
+    display: none !important;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
 }
 
 .region-elev__head {
