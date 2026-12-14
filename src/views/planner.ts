@@ -17,20 +17,16 @@ import {
 } from "../lib/accommodations";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
-import { fetchJson } from "../runtime/fetch";
 import { loadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { plannerTemplate } from "./templates/planner";
+import { getTravelHubs, townTravel, type TravelHubsFile, type TownTravel } from "../lib/travel-hubs";
 
 type MapApp = typeof import("../lib/map-app");
 type MapLibreMap = import("maplibre-gl").Map;
 type MapExpandControl = import("../lib/map-app").MapExpandControl;
 type ProgressiveMarkers = import("../lib/map-app").ProgressiveMarkers;
 type ElevChart = import("chart.js").Chart;
-
-type HubPlace = { name: string; note?: string };
-type TownHubs = { railway?: HubPlace; airport?: HubPlace };
-type TravelHubsFile = { towns: Record<string, TownHubs> };
 
 let stages: Stage[] = [];
 let mapApp: MapApp | null = null;
@@ -373,11 +369,7 @@ async function renderElevation(leg: LegStats | null): Promise<void> {
 
 async function ensureTravelHubs(): Promise<TravelHubsFile> {
   if (travelHubs) return travelHubs;
-  try {
-    travelHubs = await fetchJson<TravelHubsFile>(dataUrl("data/travel-hubs.json"));
-  } catch {
-    travelHubs = { towns: {} };
-  }
+  travelHubs = await getTravelHubs(abort?.signal);
   return travelHubs;
 }
 
@@ -385,18 +377,22 @@ function hubTownKey(stage: Stage, which: "start" | "end"): string {
   return which === "start" ? stage.start : stage.end;
 }
 
-function renderHubBlock(title: string, town: string, hubs: TownHubs | undefined): string {
+function renderHubBlock(title: string, town: string, hubs: TownTravel | undefined): string {
   const rail = hubs?.railway;
   const air = hubs?.airport;
+  const tip = hubs?.tip;
   const railHtml = rail
     ? `<dt>Nearest railway</dt><dd>${escapeHtml(rail.name)}${rail.note ? ` <span class="muted">— ${escapeHtml(rail.note)}</span>` : ""}</dd>`
     : `<dt>Nearest railway</dt><dd class="muted">Not listed for this town</dd>`;
+  const airCode = air?.code ? ` (${escapeHtml(air.code)})` : "";
   const airHtml = air
-    ? `<dt>Nearest airport</dt><dd>${escapeHtml(air.name)}${air.note ? ` <span class="muted">— ${escapeHtml(air.note)}</span>` : ""}</dd>`
+    ? `<dt>Nearest airport</dt><dd>${escapeHtml(air.name)}${airCode}${air.note ? ` <span class="muted">— ${escapeHtml(air.note)}</span>` : ""}</dd>`
     : `<dt>Nearest airport</dt><dd class="muted">Not listed for this town</dd>`;
+  const tipHtml = tip ? `<p class="planner-hub__tip">${escapeHtml(tip)}</p>` : "";
   return `<article class="planner-hub">
     <h3>${escapeHtml(title)} · ${escapeHtml(town)}</h3>
     <dl>${railHtml}${airHtml}</dl>
+    ${tipHtml}
   </article>`;
 }
 
@@ -413,8 +409,8 @@ async function renderTravel(leg: LegStats | null): Promise<void> {
   const startTown = hubTownKey(leg.start, "start");
   const endTown = hubTownKey(leg.end, "end");
   grid.innerHTML =
-    renderHubBlock("Join at", startTown, data.towns[startTown]) +
-    renderHubBlock("Leave from", endTown, data.towns[endTown]);
+    renderHubBlock("Join at", startTown, townTravel(data, startTown)) +
+    renderHubBlock("Leave from", endTown, townTravel(data, endTown));
 
   if (joinCta) {
     const params = new URLSearchParams({
