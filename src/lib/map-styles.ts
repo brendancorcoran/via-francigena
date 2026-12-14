@@ -4,9 +4,10 @@ import parchmentStyle from "./basemaps/vf-parchment.json";
 /**
  * Southwark-harmonised muted editorial basemap.
  * OpenFreeMap Positron vector tiles (no API key), restyled to a warm parchment
- * wash with town/river labels, Natural Earth shaded relief (overzoomed past
- * source z6), and 2D terrarium hillshade from z6+ so region zooms (e.g. Aosta
- * ~z10) keep land relief after NE2 alone would look like empty parchment.
+ * wash with town/river labels and Natural Earth shaded relief (overzoomed past
+ * source z6). Terrarium hillshade is added later by `scheduleTerrariumHillshade`
+ * so DEM tile decode does not starve GeoJSON route/region paint on cold boot
+ * (headless / virtual-time captures were getting markers + blurry NE2 only).
  */
 export function editorialStyle(): StyleSpecification {
   // Clone so MapLibre mutations never poison the module singleton.

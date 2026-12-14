@@ -118,6 +118,11 @@ export const followView: ViewModule = {
         mapDestroy?.();
         return;
       }
+      await mapApp.waitForRoutePaint(map, 10000);
+      if (signal.aborted) {
+        mapDestroy?.();
+        return;
+      }
       if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
         const el = document.createElement("div");
         el.className = "follow-today-marker";

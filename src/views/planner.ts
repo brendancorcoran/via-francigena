@@ -642,6 +642,8 @@ async function bootMap(): Promise<void> {
     }
     await liveApp.addRouteLayers(liveMap, dataUrl("data/geojson/stages-overview.geojson"));
     if (!sessionAlive(gen) || map !== liveMap) return;
+    await liveApp.waitForRoutePaint(liveMap, 10000);
+    if (!sessionAlive(gen) || map !== liveMap) return;
 
     progressive?.destroy();
     progressive = new liveApp.ProgressiveMarkers(
