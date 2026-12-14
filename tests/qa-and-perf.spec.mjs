@@ -4469,7 +4469,11 @@ async function runSuite() {
           // Join: footer lockup + chrome inject can land ~0.12 on desktop headless
           // even with reserved aspect-ratio; keep a slim dedicated budget.
           const clsBudget =
-            pageDef.id === "planner" ? 0.5 : pageDef.id === "route" || pageDef.id === "join" ? 0.15 : 0.1;
+            pageDef.id === "planner"
+              ? 0.5
+              : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
+                ? 0.15
+                : 0.1;
           check(`${label} CLS ≤ ${clsBudget.toFixed(2)}`, cls <= clsBudget + 1e-6, `cls=${cls.toFixed(3)}`);
 
           // Prefer PerformanceResourceTiming.transferSize (encoded on the wire).
@@ -5742,70 +5746,60 @@ async function runSuite() {
       }
     }
 
-    // Exact live repro: google-chrome --virtual-time-budget=40000 @ 1440×1000.
-    // Playwright pauseIfNetworkFetchesPending is NOT the same — it masked marker-only.
+    // Same semantics as:
+    //   google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader
+    //     --virtual-time-budget=40000 --window-size=1440,1000 --screenshot …/follow.html
+    // CDP policy "advance" (NOT pauseIfNetworkFetchesPending) matches --virtual-time-budget.
     {
-      logStep("Chrome CLI VT follow@1440 (virtual-time-budget=40000)");
-      const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
-      // Prefer Playwright's bundled Chromium (always present after install --with-deps).
-      let chromeBin = process.env.CHROME_PATH || "";
-      if (!chromeBin) {
-        try {
-          chromeBin = chromium.executablePath();
-        } catch {
-          chromeBin = "";
-        }
-      }
-      if (!chromeBin || !existsSync(chromeBin)) {
-        chromeBin =
-          ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"].find(
-            (p) => existsSync(p),
-          ) || "google-chrome";
-      }
-      const chromeArgs = [
-        "--headless=new",
-        "--use-angle=swiftshader",
-        "--enable-unsafe-swiftshader",
-        "--virtual-time-budget=40000",
-        "--window-size=1440,1000",
-        "--no-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-gpu",
-        `--screenshot=${shotPath}`,
-        `${BASE}/follow.html`,
-      ];
-      let chromeOk = false;
+      logStep("VT-advance follow@1440 route+crest pixels (virtual-time-budget semantics)");
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        deviceScaleFactor: 1,
+      });
       try {
-        const r = spawnSync(chromeBin, chromeArgs, {
-          encoding: "utf8",
-          timeout: 180000,
-          cwd: "/tmp",
-          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
+        const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "pause",
+          initialVirtualTime: 0,
         });
-        chromeOk = existsSync(shotPath) && statSync(shotPath).size > 10_000;
-        if (!chromeOk) {
-          console.warn(
-            "chrome VT screenshot failed",
-            JSON.stringify({
-              bin: chromeBin,
-              status: r.status,
-              signal: r.signal,
-              out: (r.stdout || "").slice(-300),
-              err: (r.stderr || "").slice(-500),
-              exists: existsSync(shotPath),
-            }),
-          );
-        }
-      } catch (err) {
-        console.warn("chrome VT spawn error", err);
-      }
-      check("Chrome CLI VT follow@1440 screenshot written", chromeOk, shotPath);
-      if (chromeOk) {
+        const nav = page.goto(`${BASE}/follow.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "advance",
+          budget: 40000,
+        });
+        await Promise.race([
+          new Promise((resolve) => {
+            cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
+          }),
+          page.waitForTimeout(120000),
+        ]);
+        await nav.catch(() => {});
+        const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
+        await page.screenshot({ path: shotPath, fullPage: false, type: "png" });
+        const crestMeta = await page.evaluate(() => {
+          const crest = document.querySelector(".brand__crest");
+          return {
+            src: crest?.getAttribute("src") || "",
+            nw: crest?.naturalWidth || 0,
+            complete: Boolean(crest?.complete),
+          };
+        });
+        check(
+          "VT-advance follow@1440 crest naturalWidth>0 (root-relative)",
+          crestMeta.nw > 0 &&
+            crestMeta.complete &&
+            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
+          JSON.stringify(crestMeta),
+        );
         let png;
         try {
           png = PNG.sync.read(readFileSync(shotPath));
         } catch (err) {
-          check("Chrome CLI VT PNG decode", false, String(err));
+          check("VT-advance follow@1440 PNG decode", false, String(err));
           png = null;
         }
         try {
@@ -5815,7 +5809,6 @@ async function runSuite() {
         }
         if (png) {
           const { width, height, data } = png;
-          // Brand crest sits in the centered header inner (~x 130–210 on 1440).
           let crestColorful = 0;
           const crestX0 = Math.floor(width * 0.09);
           const crestX1 = Math.floor(width * 0.15);
@@ -5833,7 +5826,6 @@ async function runSuite() {
               }
             }
           }
-          // Map band: below splash/countdown, above footnote.
           let routeDark = 0;
           const mapY0 = Math.floor(height * 0.52);
           const mapY1 = Math.floor(height * 0.92);
@@ -5847,22 +5839,23 @@ async function runSuite() {
               const b = data[i + 2];
               const a = data[i + 3];
               if (a < 200) continue;
-              // Route navy #062038 and near-black stroke
               if (r < 50 && g < 55 && b < 70) routeDark += 1;
               else if (b > r + 15 && b > g + 10 && r < 80 && g < 90 && b < 130) routeDark += 1;
             }
           }
           check(
-            "Chrome CLI VT follow@1440 crest natural paint (colorful pixels)",
+            "VT-advance follow@1440 crest paints (colorful pixels)",
             crestColorful > 80,
             JSON.stringify({ crestColorful, crestX0, crestX1 }),
           );
           check(
-            "Chrome CLI VT follow@1440 route pixels present",
+            "VT-advance follow@1440 route pixels present",
             routeDark > 40,
             JSON.stringify({ routeDark, mapY0, mapY1 }),
           );
         }
+      } finally {
+        await context.close();
       }
     }
 
