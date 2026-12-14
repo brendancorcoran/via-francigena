@@ -4,7 +4,9 @@ import parchmentStyle from "./basemaps/vf-parchment.json";
 /**
  * Southwark-harmonised muted editorial basemap.
  * OpenFreeMap Positron vector tiles (no API key), restyled to a warm parchment
- * wash with town/river labels + low-zoom Natural Earth shaded relief.
+ * wash with town/river labels, Natural Earth shaded relief (overzoomed past
+ * source z6), and 2D terrarium hillshade from z6+ so region zooms (e.g. Aosta
+ * ~z10) keep land relief after NE2 alone would look like empty parchment.
  */
 export function editorialStyle(): StyleSpecification {
   // Clone so MapLibre mutations never poison the module singleton.

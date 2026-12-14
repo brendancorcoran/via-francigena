@@ -40,8 +40,10 @@ export {
 };
 
 setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.url).href);
-// Default is 16 — dual Esri layers + glyphs saturate mobile Chrome. Cap hard.
-setMaxParallelImageRequests(6);
+// Default is 16. Editorial OpenFreeMap needs concurrent PBF + glyphs + sprites +
+// NE2 rasters; the old cap of 6 was tuned for dual Esri rasters and starved
+// vector basemap paint behind GeoJSON overlays on mid-tier mobile.
+setMaxParallelImageRequests(12);
 
 export type BasemapId = "editorial" | "topo";
 
@@ -411,8 +413,9 @@ function regionLayerBeforeId(map: MapLibreMap): string | undefined {
     "label_village",
     "label_town",
     "label_city",
-    // Legacy Esri reference raster (kept for older style snapshots / alpine)
+    // Legacy Esri reference raster (kept for older style snapshots)
     "esri-gray-ref",
+    // 2D terrarium hillshade (parchment) — keep regions under relief + labels
     "hillshade",
     "vf-slope",
     "vf-route-halo",
