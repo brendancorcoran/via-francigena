@@ -1480,6 +1480,8 @@ async function runExhaustiveInteractions(browser) {
     undefined,
     { timeout: SELECTOR_MS },
   );
+  await page.click("#search-toggle");
+  check("Search expands", (await page.locator("#search-toggle").getAttribute("aria-expanded")) === "true");
   await page.locator("#filter-q").fill("Aosta");
   await page.locator("#filter-q").dispatchEvent("input");
   await page.waitForTimeout(100);

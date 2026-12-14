@@ -172,14 +172,17 @@ function assertServiceWorkerBuildStamp() {
     check("local stage JPEGs = 50", stages.length === 50, String(stages.length));
   }
 
-  // Editorial basemap must include the Esri label reference overlay.
+  // Editorial basemap must ship labelled OpenFreeMap vector tiles (towns/rivers).
   let styleHit = false;
   try {
     const assets = join(root, "dist/assets");
     for (const f of readdirSync(assets)) {
       if (!f.endsWith(".js")) continue;
       const body = readFileSync(join(assets, f), "utf8");
-      if (body.includes("World_Light_Gray_Reference")) {
+      if (
+        body.includes("tiles.openfreemap.org/planet") &&
+        (body.includes("label_town") || body.includes("label_city"))
+      ) {
         styleHit = true;
         break;
       }
@@ -187,7 +190,7 @@ function assertServiceWorkerBuildStamp() {
   } catch {
     /* ignore */
   }
-  check("editorial style has Gray Reference labels", styleHit);
+  check("editorial style has OpenFreeMap labelled basemap", styleHit);
 
   const newmanPath = join(root, "dist/images/newman-portrait.jpg");
   check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
@@ -3140,6 +3143,7 @@ async function runSuite() {
           return {
             ok: true,
             mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
+            mapAria: mapBtn.getAttribute("aria-label") || "",
             openText: (open.textContent || "").replace(/\s+/g, " ").trim(),
             mapH: a.height,
             openH: b.height,
@@ -3155,7 +3159,8 @@ async function runSuite() {
         check(
           "v3.12.2 mobile card has On map + View stage controls",
           Boolean(layout.ok) &&
-            /On map/i.test(String(layout.mapText || "")) &&
+            (/On map/i.test(String(layout.mapText || "")) ||
+              /on map/i.test(String(layout.mapAria || ""))) &&
             /View stage/i.test(String(layout.openText || "")),
           JSON.stringify(layout),
         );
