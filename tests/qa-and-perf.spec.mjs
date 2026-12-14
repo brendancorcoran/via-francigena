@@ -7,7 +7,7 @@
  * - Always process.exit() — never leave the event loop hanging on child handles.
  * - Aborts slow third-party tile/font/image hosts so GHA IPs cannot stall waits.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
