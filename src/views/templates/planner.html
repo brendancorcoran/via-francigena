@@ -6,8 +6,8 @@
         <div id="planner-breadcrumb" style="min-height: 1.6rem"></div>
         <h1 id="planner-title" class="eyebrow">Pilgrimage Planner</h1>
         <p class="lede">
-          Choose any start and end stage. Totals update live — days, rest days, kilometres, miles, ascent and
-          descent — with a highlighted map, suggested stays, and a custom GPX download.
+          Choose where you'd like to join Fr Nicholas and where you'll leave. The Planner shows the
+          distance, the days, where to stay and how to get there.
         </p>
       </div>
     </section>
@@ -26,61 +26,77 @@
               <span><i style="background:#9b2226"></i>steep</span>
             </div>
           </div>
-          <p class="planner-map-hint" id="planner-map-hint">Tap a stage marker for start, then another for end.</p>
         </div>
 
         <section class="panel planner-controls" aria-labelledby="planner-controls-title">
-          <h2 id="planner-controls-title">Regions</h2>
-          <p class="muted">Select a region to focus the map and set that stretch as a preset.</p>
-          <div class="region-pills-wrap planner-region-pills-wrap">
-            <div class="region-pills" id="region-pills" role="group" aria-labelledby="planner-controls-title"></div>
+          <h2 id="planner-controls-title" class="visually-hidden">Choose your stretch</h2>
+
+          <div class="planner-mode-tabs" role="tablist" aria-label="How to choose">
+            <button type="button" class="planner-mode-tab" role="tab" id="tab-dates" aria-controls="panel-dates" aria-selected="true" data-mode="dates">Choose by dates</button>
+            <button type="button" class="planner-mode-tab" role="tab" id="tab-places" aria-controls="panel-places" aria-selected="false" data-mode="places" tabindex="-1">Choose by places</button>
           </div>
 
-          <h2>Choose your stages</h2>
-          <p class="muted planner-tap-hint" id="planner-tap-hint">
-            Tap two stage markers on the map, or use a quick preset. Dropdowns are a fallback.
-          </p>
-          <div class="planner-presets" role="group" aria-label="Quick presets">
-            <button type="button" class="btn btn-ghost planner-preset" id="preset-whole" data-preset="whole">Whole route</button>
-            <button type="button" class="btn btn-ghost planner-preset" id="preset-week" data-preset="week">One week</button>
-            <button type="button" class="btn btn-ghost planner-preset" id="preset-region" data-preset="region">This region</button>
-            <button type="button" class="btn btn-ghost planner-preset" id="preset-reset" data-preset="reset">Reset</button>
+          <div class="planner-mode-panel" role="tabpanel" id="panel-dates" aria-labelledby="tab-dates">
+            <form class="planner-fields planner-fields--dates" id="planner-dates-form" onsubmit="return false;">
+              <label for="free-from">I'm free from
+                <input type="date" id="free-from" name="free-from" required min="2027-05-29" max="2027-07-27" />
+              </label>
+              <label for="free-until">until
+                <input type="date" id="free-until" name="free-until" required min="2027-05-29" max="2027-07-27" />
+              </label>
+            </form>
+            <p class="planner-join-line" id="planner-join-line" aria-live="polite"></p>
           </div>
-          <p class="planner-selection" id="planner-selection" aria-live="polite"></p>
 
-          <div class="planner-fallback" id="planner-fallback">
-            <p class="planner-fallback__label">Or choose with dropdowns</p>
-            <form class="planner-fields" id="planner-form">
-              <label>
-                Start stage
+          <div class="planner-mode-panel" role="tabpanel" id="panel-places" aria-labelledby="tab-places" hidden>
+            <form class="planner-fields" id="planner-form" onsubmit="return false;">
+              <label for="start-stage">Where will you start?
                 <select id="start-stage" required></select>
               </label>
-              <label>
-                End stage
+              <label for="end-stage">Where will you finish?
                 <select id="end-stage" required></select>
               </label>
             </form>
           </div>
 
-          <div class="planner-stats" id="planner-stats">
-            <div><strong id="stat-days">—</strong><span>days (incl. rest)</span></div>
-            <div><strong id="stat-rest">—</strong><span>rest days</span></div>
-            <div><strong id="stat-km">—</strong><span>kilometres</span></div>
-            <div><strong id="stat-miles">—</strong><span>miles</span></div>
-            <div><strong id="stat-ascent">—</strong><span>ascent (m)</span></div>
-            <div><strong id="stat-descent">—</strong><span>descent (m)</span></div>
-            <div><strong id="stat-avg-km">—</strong><span>avg km / walking day</span></div>
-            <div><strong id="stat-hardest">—</strong><span>hardest day</span></div>
+          <div class="planner-shortcuts" role="group" aria-label="Quick choices">
+            <button type="button" class="btn btn-ghost planner-shortcut" id="shortcut-whole" data-shortcut="whole">The whole pilgrimage</button>
+            <button type="button" class="btn btn-ghost planner-shortcut" id="shortcut-day" data-shortcut="day">One day</button>
+            <button type="button" class="btn btn-ghost planner-shortcut" id="shortcut-week" data-shortcut="week">One week</button>
+            <button type="button" class="btn btn-ghost planner-shortcut" id="shortcut-reset" data-shortcut="reset">Start again</button>
           </div>
-          <p id="planner-summary" class="muted"></p>
 
-          <div class="planner-actions" role="group" aria-label="Share and download">
-            <button class="btn btn-primary" type="button" id="download-gpx">Download GPX</button>
-            <button class="btn btn-secondary" type="button" id="copy-link">Copy link</button>
-            <button class="btn btn-secondary" type="button" id="add-calendar">Add to calendar</button>
-            <button class="btn btn-ghost" type="button" id="print-itinerary">Print itinerary</button>
+          <div class="planner-calendar-strip" id="planner-calendar-strip" hidden>
+            <p class="planner-calendar-strip__label" id="planner-calendar-label">The whole walk · 29 May to 27 July</p>
+            <div class="planner-calendar-strip__days" id="planner-calendar-days" role="img" aria-labelledby="planner-calendar-label"></div>
           </div>
-          <p class="muted" id="gpx-status" role="status" aria-live="polite"></p>
+
+          <div class="planner-result" id="planner-result">
+            <p class="planner-result__lead" id="planner-summary" aria-live="polite"></p>
+            <p class="planner-result__climbing" id="planner-climbing"></p>
+            <!-- Numeric hooks kept for existing QA selectors; mirrored from the lead sentence. -->
+            <div class="planner-stats planner-stats--sr" id="planner-stats" aria-hidden="true">
+              <div><strong id="stat-days">—</strong><span>days</span></div>
+              <div><strong id="stat-rest">—</strong><span>rest</span></div>
+              <div><strong id="stat-km">—</strong><span>km</span></div>
+              <div><strong id="stat-miles">—</strong><span>miles</span></div>
+              <div><strong id="stat-ascent">—</strong><span>up</span></div>
+              <div><strong id="stat-descent">—</strong><span>down</span></div>
+              <div><strong id="stat-avg-km">—</strong><span>avg</span></div>
+              <div><strong id="stat-hardest">—</strong><span>hardest</span></div>
+            </div>
+          </div>
+
+          <details class="planner-more" id="planner-more">
+            <summary>More options</summary>
+            <div class="planner-actions" role="group" aria-label="Share and download">
+              <button class="btn btn-primary" type="button" id="download-gpx">Download GPX</button>
+              <button class="btn btn-secondary" type="button" id="add-calendar">Calendar file (.ics)</button>
+              <button class="btn btn-secondary" type="button" id="copy-link">Share link</button>
+              <button class="btn btn-ghost" type="button" id="print-itinerary">Print</button>
+            </div>
+            <p class="muted" id="gpx-status" role="status" aria-live="polite"></p>
+          </details>
         </section>
       </div>
 

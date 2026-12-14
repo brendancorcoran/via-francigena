@@ -1285,7 +1285,7 @@ async function collectPage(context, page, path) {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   // Let primary content mount before measuring CLS (reduces MapLibre canvas-race spikes).
   if (/planner\.html/i.test(path)) {
-    await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS }).catch(() => {});
+    await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }).catch(() => {});
   }
   if (/stage\.html/i.test(path)) {
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }).catch(() => {});
@@ -4111,13 +4111,13 @@ async function runSuite() {
             );
 
             if (vp.name === "desktop") {
-              await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
-              const liguria = page.locator("#region-pills button", { hasText: /Liguria/i });
-              if ((await liguria.count()) > 0) {
-                await liguria.first().click();
+              // Region pills were removed from the planner; exercise a shortcut instead.
+              await page.waitForSelector("#shortcut-week, #tab-places", { timeout: SELECTOR_MS });
+              if ((await page.locator("#shortcut-week").count()) > 0) {
+                await page.click("#shortcut-week");
                 await page.waitForTimeout(CI ? 500 : 900);
                 const canvasReady = await page.locator("#planner-map .maplibregl-canvas").count();
-                check(`${label} planner map canvas ready after region`, canvasReady > 0);
+                check(`${label} planner map canvas ready after shortcut`, canvasReady > 0);
               }
             }
           }
@@ -5180,19 +5180,21 @@ async function runSuite() {
         await hop(
           "stage→planner hamburger",
           () => openHamburger("planner"),
-          () => page.waitForSelector("h1, #region-pills button", { timeout: SELECTOR_MS }),
+          () => page.waitForSelector("h1, #planner-summary, #free-from", { timeout: SELECTOR_MS }),
         );
 
-        // 19–21) Planner region pills
-        const chapters = page.locator("#region-pills button:not(.region-pills__all)");
-        const chapN = Math.min(3, await chapters.count());
-        for (let i = 0; i < chapN; i++) {
+        // 19–21) Planner shortcuts (region pills removed from planner)
+        // Wait on always-visible summary — #start-stage lives in a hidden places panel by default.
+        const shortcuts = ["#shortcut-day", "#shortcut-week", "#shortcut-whole"];
+        for (let i = 0; i < shortcuts.length; i++) {
+          const sel = shortcuts[i];
+          if ((await page.locator(sel).count()) === 0) continue;
           await hop(
-            `planner chapter #${i + 1}`,
-            () => chapters.nth(i).click(),
+            `planner shortcut #${i + 1}`,
+            () => page.click(sel),
             async () => {
               await page.waitForTimeout(150);
-              await page.waitForSelector("#planner-summary, #start-stage", { timeout: SELECTOR_MS });
+              await page.waitForSelector("#planner-summary", { timeout: SELECTOR_MS });
             },
           );
         }
