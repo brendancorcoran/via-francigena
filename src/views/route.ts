@@ -123,6 +123,42 @@ let regionElevGen = 0;
  */
 const MAP_BOOT_DELAY_MS = 1600;
 const MAP_BOOT_INTERACTION_QUIET_MS = 750;
+/** Wall-clock ceiling so #map-loading cannot hang forever (VT / slow WebGL / background tabs). */
+const MAP_VEIL_FAILSAFE_MS = 12000;
+let mapVeilFailsafeWorker: Worker | null = null;
+let mapVeilFailsafeTimer: ReturnType<typeof window.setTimeout> | null = null;
+
+function clearMapVeilFailsafe(): void {
+  if (mapVeilFailsafeTimer != null) {
+    window.clearTimeout(mapVeilFailsafeTimer);
+    mapVeilFailsafeTimer = null;
+  }
+  if (mapVeilFailsafeWorker) {
+    try {
+      mapVeilFailsafeWorker.terminate();
+    } catch {
+      /* ignore */
+    }
+    mapVeilFailsafeWorker = null;
+  }
+}
+
+function armMapVeilFailsafe(): void {
+  clearMapVeilFailsafe();
+  // Workers are not gated by Chrome --virtual-time-budget; main-thread timers are.
+  try {
+    const blob = new Blob(
+      [`setTimeout(() => postMessage("vf-map-veil-failsafe"), ${MAP_VEIL_FAILSAFE_MS});`],
+      { type: "application/javascript" },
+    );
+    const url = URL.createObjectURL(blob);
+    mapVeilFailsafeWorker = new Worker(url);
+    URL.revokeObjectURL(url);
+    mapVeilFailsafeWorker.onmessage = () => hideMapLoading();
+  } catch {
+    mapVeilFailsafeTimer = window.setTimeout(() => hideMapLoading(), MAP_VEIL_FAILSAFE_MS);
+  }
+}
 
 function showMapLoading(label = "Loading map…"): void {
   if (!mapLoadingEl) return;
@@ -131,15 +167,17 @@ function showMapLoading(label = "Loading map…"): void {
   mapLoadingEl.hidden = false;
   mapLoadingEl.classList.remove("is-done");
   mapLoadingEl.setAttribute("aria-busy", "true");
+  armMapVeilFailsafe();
 }
 
 function hideMapLoading(): void {
   if (!mapLoadingEl) return;
+  clearMapVeilFailsafe();
   mapLoadingEl.classList.add("is-done");
   mapLoadingEl.setAttribute("aria-busy", "false");
-  window.setTimeout(() => {
-    if (mapLoadingEl?.classList.contains("is-done")) mapLoadingEl.hidden = true;
-  }, 320);
+  // Hide immediately so headless VT screenshots never capture a stuck veil after
+  // the canvas has painted; keep a short fade via .is-done opacity when visible.
+  mapLoadingEl.hidden = true;
 }
 
 /** At most one MapLibre popup on the Route map. */
@@ -1032,14 +1070,22 @@ async function doInitMap(): Promise<void> {
     const focus = params.get("id");
 
     // Camera first, then DEM — hillshade tiles must match the settled viewport.
-    if (initialRegion) {
+    // When both region + id are present, do NOT call applyRegion first: it clears
+    // activeId / removes vf-slope, and a fire-and-forget selectStage left the veil
+    // path and deep-link slope racing (headless verify saw overview zoom, no slope).
+    if (focus) {
+      const stage = stages.find((s) => String(s.id) === focus);
+      if (stage) {
+        await selectStage(stage, true);
+      } else if (initialRegion) {
+        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      } else if (overviewFc) {
+        mapApp.fitToCollection(map, overviewFc, 48, false);
+      }
+    } else if (initialRegion) {
       applyRegion(initialRegion, { updateUrl: false, animate: false });
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
-    }
-    if (focus) {
-      const stage = stages.find((s) => String(s.id) === focus);
-      if (stage) void selectStage(stage, true);
     }
     mapApp.scheduleTerrariumHillshade(map);
 

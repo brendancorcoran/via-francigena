@@ -15,6 +15,7 @@
     "verify": "node scripts/verify.mjs",
     "verify:v2": "node scripts/verify-v2.mjs",
     "verify:v3": "node scripts/verify-v3.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
     "sync:accommodations:csv": "node scripts/csv-to-accommodations.mjs",
     "export:accommodations-csv": "node scripts/export-accommodations-csv.mjs",
     "sync:accommodations": "node scripts/sync-accommodations-sheet.mjs",
