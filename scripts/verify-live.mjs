@@ -8,8 +8,10 @@
  *   VF_CHROME_PATH=/usr/bin/google-chrome VF_OUT_DIR=/tmp/vf-live npm run verify:live
  *
  * Asserts route/stage/planner/follow maps drop their loading veil, paint a
- * non-blank canvas with route pixels, show slope colours at region zoom,
- * crest naturalWidth>0, and no horizontal overflow — at 1440 and 390 (iPhone UA).
+ * non-blank canvas with route pixels, show slope colours at region zoom
+ * (≥2 of gentle/moderate/steep via pixel sample on the route line), crest
+ * naturalWidth>0, and no horizontal overflow — at 1440 and 390 (iPhone UA).
+ * Screenshots are taken in the same tick the slope assertion passes.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +27,7 @@ const CHROME =
   process.env.CHROME_PATH ||
   "/usr/bin/google-chrome";
 const GOTO_MS = Number(process.env.VF_VERIFY_GOTO_MS || 45000);
-const IDLE_MS = Number(process.env.VF_VERIFY_IDLE_MS || 25000);
+const IDLE_MS = Number(process.env.VF_VERIFY_IDLE_MS || 35000);
 
 mkdirSync(OUT_DIR, { recursive: true });
 
@@ -59,7 +61,15 @@ const PAGES = [
     path: "/route.html?region=aosta",
     mapSel: "#map",
     loadingSel: "#map-loading",
-    expectSlope: false,
+    expectSlope: true,
+    expectCrest: true,
+  },
+  {
+    id: "route-switzerland",
+    path: "/route.html?region=switzerland",
+    mapSel: "#map",
+    loadingSel: "#map-loading",
+    expectSlope: true,
     expectCrest: true,
   },
   {
@@ -102,7 +112,7 @@ const PAGES = [
  */
 async function gotoPreserveQuery(page, base, path) {
   const target = new URL(path, base.endsWith("/") ? base : `${base}/`);
-  const response = await page.goto(target.href, {
+  await page.goto(target.href, {
     waitUntil: "domcontentloaded",
     timeout: GOTO_MS,
   });
@@ -112,227 +122,279 @@ async function gotoPreserveQuery(page, base, path) {
     const retry = `${landed.origin}${bare}${target.search}${target.hash}`;
     await page.goto(retry, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   }
-  return response;
 }
 
-function sampleRoutePixels(map, canvas) {
-  if (!map || !canvas) return { navy: 0, green: 0, orange: 0, crimson: 0, samples: 0 };
+/**
+ * Sample canvas pixels along vf-slope (preferred) or vf-route/vf-stage geometry.
+ * Classifies gentle / moderate / steep / navy using slope paint hues.
+ * Injected into the page via Function().
+ *
+ * Mobile/retina: stage markers sit on the line, so a single midpoint + 3×3 often
+ * reads navy only. Sample several vertices per segment and a wider ring so
+ * gentle/moderate/steep ink beside markers still counts.
+ */
+function sampleSlopeLinePixels(map, canvas) {
+  const empty = { navy: 0, green: 0, orange: 0, crimson: 0, samples: 0, classes: 0 };
+  if (!map || !canvas) return empty;
+  const wrap = map.getContainer?.();
+  const cssW = wrap?.clientWidth || 0;
+  const cssH = wrap?.clientHeight || 0;
+  if (cssW < 8 || cssH < 8) return empty;
+
+  const scaleX = canvas.width / cssW;
+  const scaleY = canvas.height / cssH;
+
+  /** Push LineString or MultiLineString coords into `out`. */
+  const pushLineSamples = (line, out, maxPts) => {
+    if (!Array.isArray(line) || !line.length) return;
+    if (typeof line[0]?.[0] === "number") {
+      const n = Math.min(maxPts, Math.max(1, line.length));
+      for (let k = 0; k < n; k++) {
+        const t = n === 1 ? 0.5 : k / (n - 1);
+        const idx = Math.min(line.length - 1, Math.floor(t * (line.length - 1)));
+        if (line[idx]) out.push(line[idx]);
+      }
+      return;
+    }
+    if (Array.isArray(line[0])) {
+      for (const part of line) pushLineSamples(part, out, maxPts);
+    }
+  };
+
+  /** @type {number[][]} */
   let coords = [];
   try {
-    const ser = map.getSource?.("vf-route")?.serialize?.() || map.getSource?.("vf-stage")?.serialize?.();
-    const data = ser?.data;
-    const feats = data?.features || (data?.geometry ? [data] : []);
-    for (const f of feats) {
-      const line = f?.geometry?.coordinates;
-      if (Array.isArray(line) && line.length > 1 && typeof line[0][0] === "number") {
-        coords = line;
-        break;
-      }
+    const slopeFeats = map.getSource?.("vf-slope")?.serialize?.()?.data?.features || [];
+    for (const f of slopeFeats) {
+      pushLineSamples(f?.geometry?.coordinates, coords, 3);
     }
   } catch {
     /* ignore */
   }
+  if (!coords.length) {
+    try {
+      const ser =
+        map.getSource?.("vf-route")?.serialize?.() || map.getSource?.("vf-stage")?.serialize?.();
+      const data = ser?.data;
+      const feats = data?.features || (data?.geometry ? [data] : []);
+      for (const f of feats) {
+        pushLineSamples(f?.geometry?.coordinates, coords, 24);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   const c2 = document.createElement("canvas");
   c2.width = canvas.width;
   c2.height = canvas.height;
   const ctx = c2.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return { navy: 0, green: 0, orange: 0, crimson: 0, samples: 0 };
+  if (!ctx) return empty;
   try {
     ctx.drawImage(canvas, 0, 0);
   } catch {
-    return { navy: 0, green: 0, orange: 0, crimson: 0, samples: 0 };
+    return empty;
   }
   const { data } = ctx.getImageData(0, 0, c2.width, c2.height);
+
   let navy = 0;
   let green = 0;
   let orange = 0;
   let crimson = 0;
   let samples = 0;
-  const probe = (x, y) => {
-    const px = Math.max(0, Math.min(c2.width - 1, Math.round(x)));
-    const py = Math.max(0, Math.min(c2.height - 1, Math.round(y)));
-    const i = (c2.width * py + px) << 2;
-    const r = data[i];
-    const g = data[i + 1];
-    const b = data[i + 2];
-    const a = data[i + 3];
-    if (a < 180) return;
-    samples += 1;
-    if (g > r + 15 && g > b + 10 && g > 60 && r < 90) green += 1;
-    else if (r > 180 && g > 100 && g < 200 && b < 120) orange += 1;
-    else if (r > 120 && r > g + 40 && r > b + 40 && g < 100) crimson += 1;
-    else if (r < 50 && g < 55 && b < 90) navy += 1;
+
+  const classify = (r, g, b) => {
+    // Gentle #1b4332 / #2d6a4f family (dark green)
+    if (g > r + 10 && g > b + 6 && g > 40 && r < 110 && b < 110) return "green";
+    // Moderate #f4a261 / #e76f51 family (orange) — allow AA blends
+    if (r > 140 && g > 70 && g < 220 && b < 160 && r > b + 20 && r >= g) return "orange";
+    // Steep #9b2226 family (crimson)
+    if (r > 95 && r > g + 25 && r > b + 25 && g < 130 && b < 130) return "crimson";
+    // Navy overview #062038 (and anti-aliased ~16,40,61)
+    if (r < 60 && g < 70 && b < 110 && b >= r && g + b > r + 20) return "navy";
+    return null;
   };
-  if (coords.length > 1) {
-    const step = Math.max(1, Math.floor(coords.length / 40));
-    for (let i = 0; i < coords.length; i += step) {
+
+  // Cross + corners out to ±4 CSS px — clears marker discs on mobile DPR=2.
+  const OFFSETS = [
+    [0, 0],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [2, 0],
+    [-2, 0],
+    [0, 2],
+    [0, -2],
+    [3, 0],
+    [-3, 0],
+    [0, 3],
+    [0, -3],
+    [4, 0],
+    [-4, 0],
+    [0, 4],
+    [0, -4],
+    [2, 2],
+    [-2, -2],
+    [2, -2],
+    [-2, 2],
+    [3, 3],
+    [-3, -3],
+  ];
+
+  const probeCss = (cssX, cssY) => {
+    for (const [dx, dy] of OFFSETS) {
+      const px = Math.max(0, Math.min(c2.width - 1, Math.round((cssX + dx) * scaleX)));
+      const py = Math.max(0, Math.min(c2.height - 1, Math.round((cssY + dy) * scaleY)));
+      const i = (c2.width * py + px) << 2;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const a = data[i + 3];
+      if (a < 160) continue;
+      samples += 1;
+      const kind = classify(r, g, b);
+      if (kind === "green") green += 1;
+      else if (kind === "orange") orange += 1;
+      else if (kind === "crimson") crimson += 1;
+      else if (kind === "navy") navy += 1;
+    }
+  };
+
+  let onscreen = 0;
+  if (coords.length) {
+    for (const c of coords) {
       try {
-        const p = map.project(coords[i]);
-        probe(p.x * (c2.width / (map.getContainer().clientWidth || 1)), p.y * (c2.height / (map.getContainer().clientHeight || 1)));
+        const p = map.project(c);
+        if (p.x < 1 || p.y < 1 || p.x > cssW - 1 || p.y > cssH - 1) continue;
+        onscreen += 1;
+        probeCss(p.x, p.y);
       } catch {
         /* ignore */
       }
-    }
-  } else {
-    const step = Math.max(2, Math.floor(Math.min(c2.width, c2.height) / 80));
-    for (let y = 0; y < c2.height; y += step) {
-      for (let x = 0; x < c2.width; x += step) probe(x, y);
     }
   }
-  return { navy, green, orange, crimson, samples };
+  // Fallback grid when geometry projects off-screen (fit still flying) or empty.
+  if (!onscreen) {
+    const step = Math.max(2, Math.floor(Math.min(cssW, cssH) / 50));
+    for (let y = 0; y < cssH; y += step) {
+      for (let x = 0; x < cssW; x += step) probeCss(x, y);
+    }
+  }
+
+  const classes = [green > 0, orange > 0, crimson > 0].filter(Boolean).length;
+  return { navy, green, orange, crimson, samples, classes };
 }
 
-async function waitMapReady(page, pageDef) {
-  const ok = await page
-    .waitForFunction(
-      ({ mapSel, loadingSel, expectSlope }) => {
-        const host =
-          document.querySelector(mapSel) ||
-          document.querySelector("#map") ||
-          document.querySelector("#stage-map") ||
-          document.querySelector("#planner-map") ||
-          document.querySelector("#follow-map");
-        const map = host?.__vfMap;
-        const canvas = host?.querySelector?.("canvas.maplibregl-canvas") || host?.querySelector?.("canvas");
-        if (!map || !canvas || canvas.width < 32 || canvas.height < 32) return false;
-        if (loadingSel) {
-          const loading = document.querySelector(loadingSel);
-          if (
-            loading &&
-            !loading.hidden &&
-            !loading.classList.contains("is-done") &&
-            loading.getAttribute("aria-busy") === "true"
-          ) {
-            return false;
-          }
-        }
-        if (expectSlope) {
-          const ready = document.querySelector("[data-slope='ready']");
-          if (!ready || !map.getLayer?.("vf-slope")) return false;
-          return true;
-        }
-        try {
-          if (typeof map.areTilesLoaded === "function" && !map.areTilesLoaded()) {
-            // Tiles can stay busy under swiftshader; allow route layer alone.
-            return Boolean(map.getLayer?.("vf-route-line") || map.getLayer?.("vf-stage-line"));
-          }
-        } catch {
-          /* ignore */
-        }
-        return Boolean(
-          map.getLayer?.("vf-route-line") ||
-            map.getLayer?.("vf-stage-line") ||
-            map.getLayer?.("vf-slope"),
-        );
-      },
-      {
-        mapSel: pageDef.mapSel,
-        loadingSel: pageDef.loadingSel,
-        expectSlope: pageDef.expectSlope,
-      },
-      { timeout: IDLE_MS },
-    )
-    .then(() => true)
-    .catch(() => false);
-  if (!ok) throw new Error(`map-ready timeout (${pageDef.id})`);
-  // Extra settle for paint buffers
-  await page.waitForTimeout(1200);
+/** Single in-page inspect used for both readiness polling and final assertion. */
+function inspectArgs(pageDef) {
+  return {
+    mapSel: pageDef.mapSel,
+    loadingSel: pageDef.loadingSel,
+    expectSlope: pageDef.expectSlope,
+    sampleSrc: sampleSlopeLinePixels.toString(),
+  };
 }
 
-async function inspectPage(page, pageDef) {
-  return page.evaluate(
-    ({ mapSel, loadingSel, expectSlope, sampleSrc }) => {
-      const sampleRoutePixels = new Function(`return (${sampleSrc})`)();
-      const host =
-        document.querySelector(mapSel) ||
-        document.querySelector("#map") ||
-        document.querySelector("#stage-map") ||
-        document.querySelector("#planner-map") ||
-        document.querySelector("#follow-map");
-      const map = host?.__vfMap;
-      const canvas = host?.querySelector?.("canvas.maplibregl-canvas") || host?.querySelector?.("canvas");
-      const loading = loadingSel ? document.querySelector(loadingSel) : null;
-      const crest = document.querySelector(".brand__crest");
-      const pix = sampleRoutePixels(map, canvas);
-      let slopeFeats = 0;
-      let slopeClasses = 0;
-      let routeHits = 0;
-      try {
-        const wrap = map?.getContainer?.();
-        const W = wrap?.clientWidth || 0;
-        const H = wrap?.clientHeight || 0;
-        const bbox =
-          W > 8 && H > 8
-            ? [
-                [2, 2],
-                [Math.max(3, W - 2), Math.max(3, H - 2)],
-              ]
-            : null;
-        if (bbox && map?.getLayer?.("vf-route-line")) {
-          routeHits = map.queryRenderedFeatures(bbox, {
-            layers: ["vf-route-line", "vf-route-halo"].filter((id) => map.getLayer(id)),
-          }).length;
-        }
-        if (bbox && map?.getLayer?.("vf-stage-line")) {
-          routeHits += map.queryRenderedFeatures(bbox, {
-            layers: ["vf-stage-line", "vf-stage-halo"].filter((id) => map.getLayer(id)),
-          }).length;
-        }
-        if (bbox && map?.getLayer?.("vf-slope")) {
-          const feats = map.queryRenderedFeatures(bbox, { layers: ["vf-slope"] });
-          slopeFeats = feats.length;
-          let g = 0;
-          let m = 0;
-          let s = 0;
-          for (const f of feats) {
-            const a = Math.abs(Number(f.properties?.slope) || 0);
-            if (a < 6) g += 1;
-            else if (a < 13) m += 1;
-            else s += 1;
-          }
-          const hostReady = document.querySelector("[data-slope='ready']");
-          const metaG = Number(hostReady?.getAttribute("data-slope-gentle") || 0);
-          const metaM = Number(hostReady?.getAttribute("data-slope-moderate") || 0);
-          const metaS = Number(hostReady?.getAttribute("data-slope-steep") || 0);
-          slopeClasses = Math.max(
-            [g > 0, m > 0, s > 0].filter(Boolean).length,
-            [metaG > 0, metaM > 0, metaS > 0].filter(Boolean).length,
-            [pix.green > 0, pix.orange > 0, pix.crimson > 0].filter(Boolean).length,
-          );
-        }
-      } catch {
-        /* ignore */
-      }
-      const doc = document.documentElement;
-      return {
-        hasMap: Boolean(map),
-        canvasW: canvas?.width || 0,
-        canvasH: canvas?.height || 0,
-        loadingGone:
-          !loading ||
-          loading.hidden ||
-          loading.classList.contains("is-done") ||
-          loading.getAttribute("aria-busy") !== "true",
-        routeLayer: Boolean(map?.getLayer?.("vf-route-line") || map?.getLayer?.("vf-stage-line")),
-        slopeLayer: Boolean(map?.getLayer?.("vf-slope")),
-        routeHits,
-        slopeFeats,
-        slopeClasses,
-        pix,
-        crestNw: crest?.naturalWidth || 0,
-        crestComplete: Boolean(crest?.complete),
-        overflow: doc.scrollWidth > doc.clientWidth + 1,
-        zoom: map?.getZoom?.() ?? null,
-        expectSlope,
-      };
-    },
-    {
-      mapSel: pageDef.mapSel,
-      loadingSel: pageDef.loadingSel,
-      expectSlope: pageDef.expectSlope,
-      sampleSrc: sampleRoutePixels.toString(),
-    },
-  );
+function inspectInPage({ mapSel, loadingSel, expectSlope, sampleSrc }) {
+  const sampleSlopeLinePixels = new Function(`return (${sampleSrc})`)();
+  const host =
+    document.querySelector(mapSel) ||
+    document.querySelector("#map") ||
+    document.querySelector("#stage-map") ||
+    document.querySelector("#planner-map") ||
+    document.querySelector("#follow-map");
+  const map = host?.__vfMap;
+  const canvas =
+    host?.querySelector?.("canvas.maplibregl-canvas") || host?.querySelector?.("canvas");
+  const loading = loadingSel ? document.querySelector(loadingSel) : null;
+  const crest = document.querySelector(".brand__crest");
+  const pix = sampleSlopeLinePixels(map, canvas);
+  let slopeFeats = 0;
+  let routeHits = 0;
+  try {
+    const wrap = map?.getContainer?.();
+    const W = wrap?.clientWidth || 0;
+    const H = wrap?.clientHeight || 0;
+    const bbox =
+      W > 8 && H > 8
+        ? [
+            [2, 2],
+            [Math.max(3, W - 2), Math.max(3, H - 2)],
+          ]
+        : null;
+    if (bbox && map?.getLayer?.("vf-route-line")) {
+      routeHits = map.queryRenderedFeatures(bbox, {
+        layers: ["vf-route-line", "vf-route-halo"].filter((id) => map.getLayer(id)),
+      }).length;
+    }
+    if (bbox && map?.getLayer?.("vf-stage-line")) {
+      routeHits += map.queryRenderedFeatures(bbox, {
+        layers: ["vf-stage-line", "vf-stage-halo"].filter((id) => map.getLayer(id)),
+      }).length;
+    }
+    if (bbox && map?.getLayer?.("vf-slope")) {
+      slopeFeats = map.queryRenderedFeatures(bbox, { layers: ["vf-slope"] }).length;
+    }
+  } catch {
+    /* ignore */
+  }
+  const doc = document.documentElement;
+  return {
+    hasMap: Boolean(map),
+    canvasW: canvas?.width || 0,
+    canvasH: canvas?.height || 0,
+    loadingGone:
+      !loading ||
+      loading.hidden ||
+      loading.classList.contains("is-done") ||
+      loading.getAttribute("aria-busy") !== "true",
+    routeLayer: Boolean(map?.getLayer?.("vf-route-line") || map?.getLayer?.("vf-stage-line")),
+    slopeLayer: Boolean(map?.getLayer?.("vf-slope")),
+    routeHits,
+    slopeFeats,
+    pix,
+    pixelClasses: pix.classes,
+    crestNw: crest?.naturalWidth || 0,
+    crestComplete: Boolean(crest?.complete),
+    overflow: doc.scrollWidth > doc.clientWidth + 1,
+    zoom: map?.getZoom?.() ?? null,
+    legendHidden: (() => {
+      const leg =
+        document.querySelector("#slope-legend") ||
+        document.querySelector("#stage-slope-legend") ||
+        document.querySelector("#planner-slope-legend");
+      return !leg || leg.hidden || leg.hasAttribute("hidden");
+    })(),
+    expectSlope,
+  };
+}
+
+/**
+ * Poll until judge() would PASS, then screenshot in the same tick as the
+ * passing inspect (no separate wait→inspect gap that can race slope paint).
+ */
+async function waitAssertAndShot(page, pageDef, shotPath) {
+  const deadline = Date.now() + IDLE_MS;
+  let lastInfo = null;
+  let lastFails = ["map-ready"];
+  while (Date.now() < deadline) {
+    lastInfo = await page.evaluate(inspectInPage, inspectArgs(pageDef));
+    lastFails = judge(pageDef, lastInfo);
+    if (lastFails.length === 0) {
+      // Same moment the assertion passes — capture proof immediately.
+      await page.screenshot({ path: shotPath, type: "png", animations: "disabled" });
+      return lastInfo;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  try {
+    await page.screenshot({ path: shotPath, type: "png", animations: "disabled" });
+  } catch {
+    /* ignore */
+  }
+  if (lastInfo) return lastInfo;
+  throw new Error(`map-ready timeout (${pageDef.id}): ${lastFails.join(",")}`);
 }
 
 function judge(pageDef, info) {
@@ -341,14 +403,19 @@ function judge(pageDef, info) {
   if (info.canvasW < 32 || info.canvasH < 32) fails.push("blank-canvas");
   if (!info.loadingGone) fails.push("veil-stuck");
   if (!info.routeLayer && !info.slopeLayer) fails.push("no-route-layer");
-  const routePixels = info.pix.navy + info.pix.green + info.pix.orange + info.pix.crimson;
+  const routePixels =
+    info.pix.navy + info.pix.green + info.pix.orange + info.pix.crimson;
   const hasRouteInk =
-    routePixels > 0 ||
-    (info.routeHits || 0) > 0 ||
-    (info.slopeFeats || 0) > 0;
+    routePixels > 0 || (info.routeHits || 0) > 0 || (info.slopeFeats || 0) > 0;
   if (!hasRouteInk) fails.push("no-route-pixels");
-  if (pageDef.expectSlope && info.slopeClasses < 2 && (info.slopeFeats || 0) < 5) {
-    fails.push("no-slope-colours");
+  if (pageDef.expectSlope) {
+    if (!info.slopeLayer) fails.push("no-slope-layer");
+    if ((info.pixelClasses || 0) < 2) {
+      fails.push(
+        `slope-pixels<2(g=${info.pix.green},o=${info.pix.orange},c=${info.pix.crimson})`,
+      );
+    }
+    if (info.legendHidden) fails.push("legend-hidden");
   }
   if (pageDef.expectCrest && !(info.crestNw > 0 && info.crestComplete)) fails.push("crest");
   if (info.overflow) fails.push("h-overflow");
@@ -361,7 +428,12 @@ try {
   browser = await chromium.launch({
     executablePath: CHROME,
     headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    ],
   });
 } catch (err) {
   console.error(`Failed to launch Chrome at ${CHROME}:`, err);
@@ -386,16 +458,14 @@ for (const vp of VIEWPORTS) {
     let status = "FAIL";
     let fails = ["goto"];
     let info = null;
+    const shot = join(OUT_DIR, `${pageDef.id}-${vp.name}.png`);
     try {
       await gotoPreserveQuery(page, BASE, pageDef.path);
-      await waitMapReady(page, pageDef);
-      info = await inspectPage(page, pageDef);
+      info = await waitAssertAndShot(page, pageDef, shot);
       fails = judge(pageDef, info);
       status = fails.length === 0 ? "PASS" : "FAIL";
-      const shot = join(OUT_DIR, `${pageDef.id}-${vp.name}.png`);
-      await page.screenshot({ path: shot, type: "png", animations: "disabled" });
     } catch (err) {
-      fails = [`exception:${String(err).slice(0, 120)}`];
+      fails = [`exception:${String(err).slice(0, 160)}`];
       status = "FAIL";
       try {
         await page.screenshot({
@@ -414,7 +484,7 @@ for (const vp of VIEWPORTS) {
       consoleErrors: consoleErrors.slice(0, 5),
     });
     console.log(
-      `${status.padEnd(4)} ${label.padEnd(28)} ${fails.length ? fails.join(",") : "ok"}`,
+      `${status.padEnd(4)} ${label.padEnd(32)} ${fails.length ? fails.join(",") : "ok"}`,
     );
     await context.close();
   }
@@ -428,11 +498,13 @@ const summary = { base: BASE, chrome: CHROME, passed, failed, total: rows.length
 writeFileSync(join(OUT_DIR, "summary.json"), JSON.stringify(summary, null, 2));
 
 console.log("\nPASS/FAIL table");
-console.log("─".repeat(72));
+console.log("─".repeat(76));
 for (const r of rows) {
-  console.log(`${r.status.padEnd(4)} │ ${r.label.padEnd(28)} │ ${r.fails.length ? r.fails.join(", ") : "—"}`);
+  console.log(
+    `${r.status.padEnd(4)} │ ${r.label.padEnd(32)} │ ${r.fails.length ? r.fails.join(", ") : "—"}`,
+  );
 }
-console.log("─".repeat(72));
+console.log("─".repeat(76));
 console.log(`${passed}/${rows.length} passed → ${OUT_DIR}`);
 
 process.exit(failed === 0 ? 0 : 1);

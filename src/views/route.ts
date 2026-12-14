@@ -378,10 +378,7 @@ function applyRegion(
 
   if (!map || !mapApp) return;
 
-  // Drop per-stage slope + restore overview coords so we never leave a detailed
-  // stage track under a region/overview paint pass.
-  mapApp.removeSlopeRoute(map);
-  if (slopeLegend) slopeLegend.hidden = true;
+  // Restore overview coords; slope is reapplied below for region (or cleared for All).
   restoreOverviewGeometries();
 
   if (regionId) {
@@ -401,13 +398,44 @@ function applyRegion(
         duration: animate ? undefined : 0,
       });
     }
+    // Region zoom: colour every walking stage in the chapter (All stays navy).
+    void colourRegionSlope(regionId);
   } else {
     progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
+    mapApp.removeSlopeRoute(map);
+    if (slopeLegend) slopeLegend.hidden = true;
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
   }
   paintRegionEmphasis();
+}
+
+/** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
+let regionSlopeGen = 0;
+async function colourRegionSlope(regionId: string): Promise<void> {
+  if (!map || !mapApp) return;
+  const gen = ++regionSlopeGen;
+  const region = REGIONS.find((r) => r.id === regionId);
+  if (!region) return;
+  const walking = stages.filter((s) => region.stageIds.includes(String(s.id)) && !s.rest);
+  const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
+  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  // A later stage focus / All clear supersedes this paint.
+  if (activeId || activeRegion !== regionId) return;
+  const tracks = features.filter(
+    (f): f is GeoJSON.Feature => Boolean(f && mapApp!.featureHasElevations(f)),
+  );
+  if (!tracks.length) {
+    mapApp.removeSlopeRoute(map);
+    if (slopeLegend) slopeLegend.hidden = true;
+    return;
+  }
+  const ok = await mapApp.addSlopeRoutes(map, tracks);
+  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  if (activeId || activeRegion !== regionId) return;
+  if (slopeLegend) slopeLegend.hidden = !ok;
+  mapApp.reassertSlopeOverlay(map);
 }
 
 function renderRegionPills(): void {
@@ -830,6 +858,8 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 }
 
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
+  // Supersede any in-flight region multi-stage slope paint.
+  regionSlopeGen += 1;
   // Mark selection + elev strip immediately so list/UI update even while the map boots.
   activeId = String(stage.id);
   ensureRegionExpanded(regionForStage(stage).id);
@@ -942,6 +972,8 @@ async function reapplyLayers(): Promise<void> {
       mapApp.removeSlopeRoute(map);
       slopeLegend!.hidden = true;
     }
+  } else if (activeRegion) {
+    await colourRegionSlope(activeRegion);
   } else {
     mapApp.removeSlopeRoute(map);
     slopeLegend!.hidden = true;
