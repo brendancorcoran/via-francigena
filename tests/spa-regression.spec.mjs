@@ -99,10 +99,70 @@ const PIXEL_PNG = Buffer.from(
   "base64",
 );
 
+const OPENFREEMAP_PLANET_TILEJSON = JSON.stringify({
+  tilejson: "3.0.0",
+  tiles: ["https://tiles.openfreemap.org/planet/ci-stub/{z}/{x}/{y}.pbf"],
+  attribution: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+  vector_layers: [
+    "water",
+    "waterway",
+    "landcover",
+    "landuse",
+    "park",
+    "boundary",
+    "transportation",
+    "transportation_name",
+    "place",
+    "building",
+    "water_name",
+    "poi",
+    "mountain_peak",
+    "aeroway",
+    "aerodrome_label",
+    "housenumber",
+  ].map((id) => ({ id, fields: {}, minzoom: 0, maxzoom: 14 })),
+  maxzoom: 14,
+  minzoom: 0,
+  name: "OpenFreeMap CI stub",
+});
+
 function isExternalHangRisk(href) {
   return /fonts\.googleapis\.com|fonts\.gstatic\.com|arcgisonline\.com|opentopomap\.org|openfreemap\.org|upload\.wikimedia\.org|tile\.|basemaps/i.test(
     href,
   );
+}
+
+async function fulfillExternalHangRisk(route) {
+  const url = route.request().url();
+  if (/fonts\.googleapis\.com/i.test(url)) {
+    await route.fulfill({ status: 200, contentType: "text/css", body: "/* stub */" });
+    return;
+  }
+  if (/fonts\.gstatic\.com/i.test(url)) {
+    await route.fulfill({ status: 200, contentType: "font/woff2", body: Buffer.alloc(0) });
+    return;
+  }
+  if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: OPENFREEMAP_PLANET_TILEJSON,
+    });
+    return;
+  }
+  if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    return;
+  }
+  if (/\.pbf(\?|$)/i.test(url) || /openfreemap\.org\/fonts\//i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-protobuf",
+      body: Buffer.alloc(0),
+    });
+    return;
+  }
+  await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
 }
 
 async function ensureBuild() {
@@ -181,16 +241,20 @@ async function installGuards(page, { stallTiles = false } = {}) {
     (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
     async (route) => {
       const url = route.request().url();
+      if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: OPENFREEMAP_PLANET_TILEJSON,
+        });
+        return;
+      }
       if (stallTiles && /arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
         await new Promise((r) => setTimeout(r, 10000));
         await route.abort("timedout");
         return;
       }
-      if (/fonts\.googleapis\.com/i.test(url)) {
-        await route.fulfill({ status: 200, contentType: "text/css", body: "/* stub */" });
-        return;
-      }
-      await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+      await fulfillExternalHangRisk(route);
     },
   );
 }
