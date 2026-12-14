@@ -4214,6 +4214,11 @@ async function runSuite() {
                 followInfo.cw >= 64,
               JSON.stringify(followInfo),
             );
+            check(
+              `${label} follow start/today marker present`,
+              followInfo.markers > 0,
+              JSON.stringify(followInfo),
+            );
 
             // During-walk today marker via ?date= override (shared calendar helper).
             await page.goto(`${BASE}/follow.html?date=2027-06-15`, {
@@ -4226,8 +4231,24 @@ async function runSuite() {
                 () => {
                   const map = document.querySelector("#follow-map")?.__vfMap;
                   const marker = document.querySelector(".follow-today-marker");
-                  const route = Boolean(map?.getLayer?.("vf-route-line"));
-                  return Boolean(map && route && marker);
+                  if (!map || !marker || !map.getLayer?.("vf-route-line")) return false;
+                  const host = document.querySelector("#follow-map");
+                  const W = host?.clientWidth || 0;
+                  const H = host?.clientHeight || 0;
+                  if (W < 64 || H < 64) return false;
+                  try {
+                    return (
+                      map.queryRenderedFeatures(
+                        [
+                          [2, 2],
+                          [Math.max(3, W - 2), Math.max(3, H - 2)],
+                        ],
+                        { layers: ["vf-route-line", "vf-route-halo"] },
+                      ).length > 0
+                    );
+                  } catch {
+                    return false;
+                  }
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
