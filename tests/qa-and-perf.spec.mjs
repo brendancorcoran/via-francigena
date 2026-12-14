@@ -168,14 +168,42 @@ function assertCustomDomainBuild() {
       xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
     );
   }
-  const manifestPath = join(root, "dist/manifest.webmanifest");
-  if (existsSync(manifestPath)) {
-    const manifest = readFileSync(manifestPath, "utf8");
-    check(
-      "manifest start_url and scope are /",
-      /"start_url"\s*:\s*"\/"/.test(manifest) && /"scope"\s*:\s*"\/"/.test(manifest),
-    );
+  check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
+  const htmlPages = [
+    "index.html",
+    "route.html",
+    "stage.html",
+    "planner.html",
+    "join.html",
+    "credits.html",
+    "follow.html",
+    "history.html",
+    "pray.html",
+    "404.html",
+  ];
+  const pagesWithManifestLink = [];
+  const pagesWithCapableMeta = [];
+  for (const page of htmlPages) {
+    const pagePath = join(root, "dist", page);
+    if (!existsSync(pagePath)) continue;
+    const html = readFileSync(pagePath, "utf8");
+    if (/rel=["']manifest["']/i.test(html) || /manifest\.webmanifest/i.test(html)) {
+      pagesWithManifestLink.push(page);
+    }
+    if (/mobile-web-app-capable/i.test(html)) {
+      pagesWithCapableMeta.push(page);
+    }
   }
+  check(
+    "no dist HTML page links a web app manifest",
+    pagesWithManifestLink.length === 0,
+    pagesWithManifestLink.join(" | "),
+  );
+  check(
+    "no dist HTML page has mobile-web-app-capable meta",
+    pagesWithCapableMeta.length === 0,
+    pagesWithCapableMeta.join(" | "),
+  );
   const indexPath = join(root, "dist/index.html");
   if (existsSync(indexPath)) {
     const index = readFileSync(indexPath, "utf8");
@@ -187,10 +215,12 @@ function assertCustomDomainBuild() {
       "index.html canonical is the apex domain",
       /rel="canonical" href="https:\/\/threescoreyearsandten\.org\/"/.test(index),
     );
+    check("index.html keeps theme-color meta", /name=["']theme-color["']/i.test(index));
+    check("index.html keeps favicon", /rel=["']icon["']/i.test(index));
   }
   const hits = [];
   const scanRoots = [
-    ...["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html", "404.html", "sw.js", "sitemap.xml", "robots.txt", "manifest.webmanifest"].map(
+    ...["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html", "404.html", "sw.js", "sitemap.xml", "robots.txt"].map(
       (f) => join(root, "dist", f),
     ),
   ];

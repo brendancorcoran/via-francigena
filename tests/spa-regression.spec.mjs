@@ -3196,11 +3196,28 @@ async function main() {
 
   // Static SPA checks
   check("dist/404.html exists", existsSync(join(root, "dist/404.html")));
-  for (const page of ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"]) {
+  check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
+  const spaPages = [
+    "index.html",
+    "route.html",
+    "stage.html",
+    "planner.html",
+    "join.html",
+    "credits.html",
+    "follow.html",
+    "history.html",
+    "pray.html",
+  ];
+  for (const page of spaPages) {
     const html = readFileSync(join(root, "dist", page), "utf8");
     check(`${page} SPA shell`, /id=["']app-view["']/.test(html));
     check(`${page} no Google Fonts`, !/fonts\.googleapis|fonts\.gstatic/i.test(html));
     check(`${page} SW purge`, /serviceWorker\.getRegistrations/i.test(html));
+    check(
+      `${page} no web app manifest link`,
+      !/rel=["']manifest["']/i.test(html) && !/manifest\.webmanifest/i.test(html),
+    );
+    check(`${page} no mobile-web-app-capable meta`, !/mobile-web-app-capable/i.test(html));
   }
   const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
   check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
