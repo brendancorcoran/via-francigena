@@ -3189,6 +3189,7 @@ async function runSuite() {
             mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
             mapAria: mapBtn.getAttribute("aria-label") || "",
             openText: (open.textContent || "").replace(/\s+/g, " ").trim(),
+            openAria: open.getAttribute("aria-label") || "",
             mapH: a.height,
             openH: b.height,
             gapX,
@@ -3210,7 +3211,8 @@ async function runSuite() {
           Boolean(layout.ok) &&
             (/On map/i.test(String(layout.mapText || "")) ||
               /on map/i.test(String(layout.mapAria || ""))) &&
-            /View stage/i.test(String(layout.openText || "")),
+            (/View stage/i.test(String(layout.openText || "")) ||
+              /View stage/i.test(String(layout.openAria || ""))),
           JSON.stringify(layout),
         );
         check(

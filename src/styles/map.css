@@ -428,7 +428,7 @@ button.map-corner-pill.route-stays-toggle {
   .region-pills button {
     min-height: 28px;
     padding: 0.16rem 0.45rem;
-    font-size: 0.65rem;
+    font-size: 0.78rem;
     gap: 0.22rem;
   }
 
@@ -1004,6 +1004,74 @@ button.map-corner-pill.route-stays-toggle {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Larger, darker stage/region list type — mobile only; desktop unchanged.
+   Placed after base list rules so these overrides win on specificity/order. */
+@media (max-width: 639px) {
+  .stage-list-toolbar__btn {
+    font-size: 0.78rem;
+    min-height: 30px;
+  }
+
+  .stage-region-header__chevron {
+    font-size: 0.78rem;
+    width: 0.85rem;
+  }
+
+  .stage-region-header__name {
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+
+  .stage-region-header__meta {
+    font-size: 0.75rem;
+    /* Darker than muted so AA holds on cream/parchment; stays navy/ink. */
+    color: color-mix(in srgb, var(--color-primary) 58%, var(--ink));
+  }
+
+  .stage-list .idx {
+    width: 1.7rem;
+    height: 1.7rem;
+    font-size: 0.75rem;
+  }
+
+  .stage-list .meta strong {
+    font-size: 1rem;
+    line-height: 1.15;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    text-overflow: unset;
+  }
+
+  .stage-list .meta-row {
+    font-size: 0.8rem;
+    color: color-mix(in srgb, var(--color-primary) 58%, var(--ink));
+  }
+
+  /* Compact arrow CTA; keep full “View stage” in the a11y name + DOM for QA. */
+  .stage-list__open {
+    position: relative;
+    font-size: 0.9rem;
+    letter-spacing: 0;
+    padding: 0.2rem 0.55rem;
+    min-width: 36px;
+  }
+
+  .stage-list__open-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
 }
 
 .region-elev {
