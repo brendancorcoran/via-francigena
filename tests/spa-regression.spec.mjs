@@ -349,12 +349,19 @@ async function runDesktop(browser) {
   check("Home hero title", (await page.locator("#hero-title").textContent())?.includes("Via Francigena"));
   await fontsOk(page, "Home");
 
-  // Route via in-SPA nav (desktop uses hamburger drawer for primary links)
+  // Route via in-SPA nav (mobile uses hamburger; desktop shows top links)
   async function navTo(pageId) {
+    if (pageId === "home") {
+      await page.locator("a.brand").click();
+      return;
+    }
     const link = page.locator(`#site-nav a[data-page="${pageId}"]`);
     if (!(await link.isVisible().catch(() => false))) {
-      await page.locator("#nav-toggle").click();
-      await page.waitForTimeout(80);
+      const toggle = page.locator("#nav-toggle");
+      if (await toggle.isVisible().catch(() => false)) {
+        await toggle.click();
+        await page.waitForTimeout(80);
+      }
     }
     await link.click();
   }
@@ -583,13 +590,13 @@ async function runDesktop(browser) {
     (await page.locator('#region-pills button[data-region="switzerland"]').getAttribute("aria-pressed")) === "true",
   );
 
-  // Regions submenu (desktop may show panel)
-  const regionsBtn = page.locator("#nav-regions-toggle");
-  if (await regionsBtn.isVisible()) {
-    await regionsBtn.click();
-    await page.click('#nav-regions a[href*="region=tuscany"]');
+  // About submenu (desktop may show panel)
+  const aboutBtn = page.locator("#nav-about-toggle");
+  if (await aboutBtn.isVisible()) {
+    await aboutBtn.click();
+    await page.click('#nav-about a[href*="history.html"]');
     await page.waitForTimeout(300);
-    check("Regions submenu → Tuscany no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
+    check("About submenu → History no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
   }
 
   // Rest-day On map
@@ -974,15 +981,28 @@ async function waitMapReady(page, mapSel = "#map") {
 }
 
 async function navSpa(page, pageId) {
+  // Home is reached via the brand lockup (not a primary nav item).
+  if (pageId === "home") {
+    await page.locator("a.brand").click();
+    return;
+  }
   const link = page.locator(`#site-nav a[data-page="${pageId}"]`);
   if (!(await link.isVisible().catch(() => false))) {
-    await page.locator("#nav-toggle").click();
-    await page.waitForTimeout(60);
+    const toggle = page.locator("#nav-toggle");
+    if (await toggle.isVisible().catch(() => false)) {
+      await toggle.click();
+      await page.waitForTimeout(60);
+    }
   }
   await link.click();
 }
 
 async function assertActiveNav(page, pageId, label) {
+  if (pageId === "home") {
+    // Brand-only home — no data-page="home" in primary nav.
+    check(`${label}: on home`, /index\.html/i.test(page.url()) || /\/$/.test(new URL(page.url()).pathname));
+    return;
+  }
   const cur = await page.locator(`#site-nav a[data-page="${pageId}"]`).getAttribute("aria-current");
   check(`${label}: nav aria-current=${pageId}`, cur === "page");
 }
@@ -1183,20 +1203,24 @@ async function runExhaustiveInteractions(browser) {
   await assertActiveNav(page, "route", "Route after hamburger");
   await page.setViewportSize({ width: 1366, height: 900 });
 
-  // Regions submenu open/close + Escape
-  const regionsBtn = page.locator("#nav-regions-toggle");
-  if (await regionsBtn.isVisible()) {
-    await regionsBtn.click();
-    check("Regions panel open", !(await page.locator("#nav-regions").getAttribute("hidden")));
+  // About submenu open/close + Escape
+  const aboutBtn = page.locator("#nav-about-toggle");
+  if (await aboutBtn.isVisible()) {
+    await aboutBtn.click();
+    check("About panel open", !(await page.locator("#nav-about").getAttribute("hidden")));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(60);
-    check("Escape closes Regions", (await page.locator("#nav-regions").getAttribute("hidden")) !== null);
+    check("Escape closes About", (await page.locator("#nav-about").getAttribute("hidden")) !== null);
   }
 
   // —— Home ——
   await navSpa(page, "home");
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
-  check("Home CTA Explore route", await page.locator('a.btn[href*="route.html"]').first().isVisible());
+  check(
+    "Home CTA Route map link",
+    (await page.locator('a.home-hero__route-link[href*="route.html"]').count()) > 0 ||
+      (await page.locator('a.btn[href*="route.html"]').first().isVisible().catch(() => false)),
+  );
   await page.locator("#gallery-next").click();
   await page.waitForTimeout(200);
   check("Gallery next clickable", true);
@@ -1973,17 +1997,34 @@ async function runExhaustiveInteractions(browser) {
 
   // —— Join ——
   await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#copy-email", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#copy-email, #tell-us", { timeout: SELECTOR_MS });
+  check("Join hub has rest days section", await page.locator("#rest-days").isVisible());
+  check("Join hub has travel section", await page.locator("#travel").isVisible());
   await page.click("#copy-email");
   await page.waitForTimeout(100);
   const copyStatus = ((await page.locator("#copy-status").textContent()) || "").toLowerCase();
   check("Copy email status", /cop|select|highlight/.test(copyStatus), copyStatus);
   check("Join mailto CTA", await page.locator('a[href^="mailto:"]').first().isVisible());
 
+  // —— Pray / Follow / History ——
+  await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#pray-calendar, #prayer-title", { timeout: SELECTOR_MS });
+  check("Pray page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  await page.goto(`${BASE}/follow.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
+  check(
+    "Follow page countdown or today banner",
+    /Starts 29 May 2027|Rome · 27 July 2027|Stage /i.test((await page.locator("#follow-banner").textContent()) || ""),
+  );
+  await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#history-page-title", { timeout: SELECTOR_MS });
+  check("History page title", /History of the Via Francigena/i.test((await page.locator("#history-page-title").textContent()) || ""));
+
   // —— Credits ——
   await page.goto(`${BASE}/credits.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#credits-title", { timeout: SELECTOR_MS });
   check("Credits links to Home", await page.locator('a[href*="index.html"]').first().isVisible());
+  check("Header Sponsor button present", await page.locator("a.btn-sponsor").first().isVisible());
   await page.locator('.breadcrumbs a[href*="index.html"]').first().click();
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   check("Credits breadcrumb → Home", await page.locator("#hero-title").isVisible());
@@ -2722,44 +2763,44 @@ async function runAuditBugFixes(browser) {
       `${name}: menu opens`,
       await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
     );
-    await tapOrClick("#nav-regions-toggle");
-    await page.waitForSelector("#nav-regions:not([hidden]), #nav-regions.is-open", { timeout: SELECTOR_MS });
-    await tapOrClick('#nav-regions a[href*="region=switzerland"]');
+    await tapOrClick("#nav-about-toggle");
+    await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
+    await tapOrClick('#nav-about a[href*="history.html"]');
     await page.waitForTimeout(200);
-    const menuAfterRegion = await page.evaluate(() => ({
+    const menuAfterAbout = await page.evaluate(() => ({
       open: document.querySelector("#site-nav")?.classList.contains("is-open"),
       navOpen: document.body.classList.contains("nav-open"),
       bodyOv: getComputedStyle(document.body).overflow,
       url: location.href,
     }));
     check(
-      `${name}: region link closes menu`,
-      !menuAfterRegion.open && !menuAfterRegion.navOpen,
-      JSON.stringify(menuAfterRegion),
+      `${name}: About→History closes menu`,
+      !menuAfterAbout.open && !menuAfterAbout.navOpen,
+      JSON.stringify(menuAfterAbout),
     );
     check(
-      `${name}: region link sets ?region=`,
-      /region=switzerland/i.test(menuAfterRegion.url),
-      menuAfterRegion.url,
+      `${name}: About→History opens history.html`,
+      /history\.html/i.test(menuAfterAbout.url),
+      menuAfterAbout.url,
     );
-    await assertPageScrollable(page, `${name}: after region menu link`);
+    await assertPageScrollable(page, `${name}: after About menu link`);
 
-    await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#main, .hero, #app-view", { timeout: SELECTOR_MS });
+    await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#main, #app-view", { timeout: SELECTOR_MS });
     await tapOrClick("#nav-toggle");
     await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
-    await tapOrClick('#site-nav a[data-page="home"]');
+    await tapOrClick('#site-nav a[data-page="join"]');
     await page.waitForTimeout(200);
-    const menuAfterHome = await page.evaluate(() => ({
+    const menuAfterJoin = await page.evaluate(() => ({
       open: document.querySelector("#site-nav")?.classList.contains("is-open"),
       navOpen: document.body.classList.contains("nav-open"),
     }));
     check(
-      `${name}: Home→Home closes menu`,
-      !menuAfterHome.open && !menuAfterHome.navOpen,
-      JSON.stringify(menuAfterHome),
+      `${name}: Join→Join closes menu`,
+      !menuAfterJoin.open && !menuAfterJoin.navOpen,
+      JSON.stringify(menuAfterJoin),
     );
-    await assertPageScrollable(page, `${name}: after Home menu link`);
+    await assertPageScrollable(page, `${name}: after Join menu link`);
 
     // —— 3) Planner fast navigation — 0 pageerror / console.error ——
     const errorsBeforePlanner = track.consoleErrors.length + track.pageErrors.length;
@@ -2775,8 +2816,8 @@ async function runAuditBugFixes(browser) {
     await page.waitForTimeout(200);
     await tapOrClick("#nav-toggle");
     await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
-    await tapOrClick('#site-nav a[data-page="home"]');
-    await page.waitForSelector("#main, .hero, #app-view", { timeout: SELECTOR_MS });
+    await tapOrClick("a.brand");
+    await page.waitForSelector("#main, .hero, #app-view, #hero-title", { timeout: SELECTOR_MS });
     await page.waitForTimeout(400);
     await tapOrClick("#nav-toggle");
     await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });

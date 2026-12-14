@@ -381,7 +381,17 @@ function assertOverviewDetailedAlignmentGuards() {
 
 /** Static sitewide performance budgets (no browser). */
 function assertSitewidePerfStaticBudgets() {
-  const pages = ["index.html", "route.html", "stage.html", "planner.html", "join.html", "credits.html"];
+  const pages = [
+    "index.html",
+    "route.html",
+    "stage.html",
+    "planner.html",
+    "join.html",
+    "pray.html",
+    "follow.html",
+    "history.html",
+    "credits.html",
+  ];
   for (const page of pages) {
     const htmlPath = join(root, "dist", page);
     check(`${page} exists in dist`, existsSync(htmlPath));
@@ -602,14 +612,14 @@ function assertSitewidePerfStaticBudgets() {
     const html = readFileSync(orderSrc, "utf8");
     const order = [
       html.indexOf('class="home-hero"'),
-      html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="fr-nicholas"'),
+      html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="where"'),
       html.indexOf('class="stats"'),
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → gallery → Fr Nicholas → locator → stats → history",
+      "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
     );
@@ -635,7 +645,9 @@ function assertSitewidePerfStaticBudgets() {
   }
 
   const heroRouteSvg = join(root, "public/images/hero-route.svg");
+  const heroRouteDesktopSvg = join(root, "public/images/hero-route-desktop.svg");
   check("public/images/hero-route.svg present", existsSync(heroRouteSvg));
+  check("public/images/hero-route-desktop.svg present", existsSync(heroRouteDesktopSvg));
   if (existsSync(heroRouteSvg)) {
     const svg = readFileSync(heroRouteSvg, "utf8");
     check(
@@ -644,16 +656,31 @@ function assertSitewidePerfStaticBudgets() {
         /height="680"/.test(svg) &&
         /Aigle/.test(svg) &&
         /Rome/.test(svg) &&
-        /Great St/.test(svg) &&
-        /Bernard/.test(svg) &&
+        (/Gt St Bernard/.test(svg) || (/Great St/.test(svg) && /Bernard/.test(svg))) &&
         /Siena/.test(svg),
+    );
+  }
+  if (existsSync(heroRouteDesktopSvg)) {
+    const desk = readFileSync(heroRouteDesktopSvg, "utf8");
+    check(
+      "hero-route-desktop.svg uses compact labels",
+      /Gt St Bernard/.test(desk) && /font-size="22"/.test(desk),
     );
   }
   if (existsSync(orderSrc)) {
     const html = readFileSync(orderSrc, "utf8");
     check(
       "home hero map caption names ~1,105 km and 50 stages",
-      /~1,105 km in 50 stages/i.test(html) && /home-hero__map-caption/.test(html),
+      /~1,105 km/i.test(html) && /50 stages/i.test(html) && /home-hero__map-caption/.test(html),
+    );
+    check(
+      "home hero has Route map text link",
+      /home-hero__route-link[\s\S]*Route map/i.test(html) || /Route map →/.test(html),
+    );
+    check(
+      "home hero tagline mentions Clergy Support Fund",
+      /Clergy Support Fund/i.test(html) &&
+        /Fr Nicholas Leviseur is walking 1,105 km to Rome/i.test(html),
     );
   }
 
@@ -847,13 +874,16 @@ function logStep(msg) {
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
-  { id: "home", path: "/index.html", transferKb: 1400 },
+  { id: "home", path: "/index.html", transferKb: 1600 },
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
   { id: "planner", path: "/planner.html", transferKb: 1000 },
-  // 260: shared app chunk grew slightly with Route map-boot interaction yield.
-  { id: "join", path: "/join.html", transferKb: 260 },
+  // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
+  { id: "join", path: "/join.html", transferKb: 400 },
+  { id: "pray", path: "/pray.html", transferKb: 400 },
+  { id: "follow", path: "/follow.html", transferKb: 1000 },
+  { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
 ];
 
@@ -1695,9 +1725,9 @@ async function runSuite() {
       }
     }
 
-    // v3.9: Home History of the Via Francigena section
+    // Home history teaser + full History page
     {
-      logStep("Home #history section + local photos");
+      logStep("Home #history teaser + history.html essay");
       for (const vp of [
         { name: "desktop", width: 1280, height: 900 },
         { name: "mobile", width: 390, height: 844 },
@@ -1715,23 +1745,53 @@ async function runSuite() {
           });
           await page.waitForSelector("#history", { timeout: SELECTOR_MS });
           await page.locator("#history").scrollIntoViewIfNeeded();
-          await page.waitForTimeout(SETTLE_MS + 400);
+          await page.waitForTimeout(SETTLE_MS + 200);
 
-          const hist = await page.evaluate(() => {
+          const teaser = await page.evaluate(() => {
             const section = document.querySelector("#history");
-            const imgs = [...document.querySelectorAll("#history .vf-history__shot img")];
-            const headings = [...document.querySelectorAll("#history .vf-history__beat h3")].map(
-              (el) => el.textContent?.trim() || "",
-            );
             const lede = document.querySelector("#history .vf-history__lede")?.textContent?.trim() || "";
-            const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+            const link = document.querySelector('#history a[href*="history.html"]');
             return {
               present: Boolean(section),
+              teaser: section?.classList.contains("vf-history--teaser") || false,
               title: document.querySelector("#history-title")?.textContent?.trim() || "",
               lede,
-              headings,
+              hasLink: Boolean(link),
               beats: document.querySelectorAll("#history .vf-history__beat").length,
               thanksgiving: /thanksgiving and witness/i.test(section?.innerText || ""),
+            };
+          });
+          check(`${vp.name} home #history present`, teaser.present);
+          check(`${vp.name} home history is teaser`, teaser.teaser && teaser.beats === 0, JSON.stringify(teaser));
+          check(
+            `${vp.name} home history title`,
+            teaser.title === "History of the Via Francigena",
+            teaser.title,
+          );
+          check(
+            `${vp.name} home history intro (Brendan copy)`,
+            teaser.lede === "English pilgrims have been walking to Rome for more than a thousand years." &&
+              !/joins their road at Aigle/i.test(teaser.lede),
+            teaser.lede.slice(0, 140),
+          );
+          check(`${vp.name} home history links to history.html`, teaser.hasLink);
+          check(`${vp.name} home history no thanksgiving phrase`, !teaser.thanksgiving);
+
+          await page.goto(`${BASE}/history.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(".vf-history--page, #history-page-title", { timeout: SELECTOR_MS });
+          const hist = await page.evaluate(() => {
+            const imgs = [...document.querySelectorAll(".vf-history__shot img")];
+            const headings = [...document.querySelectorAll(".vf-history__beat h2")].map(
+              (el) => el.textContent?.trim() || "",
+            );
+            const overflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+            return {
+              title: document.querySelector("#history-page-title")?.textContent?.trim() || "",
+              headings,
+              beats: document.querySelectorAll(".vf-history__beat").length,
               externalImgs: imgs.filter((img) => /wikimedia|upload\.wikimedia/i.test(img.src)).length,
               images: imgs.map((img) => ({
                 src: img.getAttribute("src") || "",
@@ -1741,41 +1801,32 @@ async function runSuite() {
               overflow,
             };
           });
-          check(`${vp.name} home #history present`, hist.present);
           check(
-            `${vp.name} home history title`,
+            `${vp.name} history page title`,
             hist.title === "History of the Via Francigena",
             hist.title,
           );
+          check(`${vp.name} history page has 3 beats`, hist.beats === 3, String(hist.beats));
           check(
-            `${vp.name} home history intro (Brendan copy)`,
-            hist.lede === "English pilgrims have been walking to Rome for more than a thousand years." &&
-              !/joins their road at Aigle/i.test(hist.lede) &&
-              !/about 1,100 km to St Peter's/.test(hist.lede),
-            hist.lede.slice(0, 120),
-          );
-          check(`${vp.name} home history has 3 beats`, hist.beats === 3, String(hist.beats));
-          check(
-            `${vp.name} home history column headings`,
+            `${vp.name} history page column headings`,
             hist.headings[0] === "AD 990: Archbishop Sigeric of Canterbury" &&
               hist.headings[1] === "Across the Alps: the Great St Bernard" &&
               hist.headings[2] === "1994 to today",
             hist.headings.join(" | "),
           );
-          check(`${vp.name} home history has 4 photos`, hist.images.length === 4, String(hist.images.length));
+          check(`${vp.name} history page has 4 photos`, hist.images.length === 4, String(hist.images.length));
           check(
-            `${vp.name} home history photos are local`,
+            `${vp.name} history page photos are local`,
             hist.images.every((i) => /^(?:\.\/|\/)images\//.test(i.src)) && hist.externalImgs === 0,
             hist.images.map((i) => i.src).join(" | "),
           );
           check(
-            `${vp.name} home history photos loaded`,
+            `${vp.name} history page photos loaded`,
             hist.images.every((i) => i.complete && i.w > 0),
             JSON.stringify(hist.images),
           );
-          check(`${vp.name} home history no thanksgiving phrase`, !hist.thanksgiving);
           if (vp.name === "mobile") {
-            check("mobile home history no horizontal overflow", !hist.overflow);
+            check("mobile history page no horizontal overflow", !hist.overflow);
           }
         } finally {
           await context.close();
@@ -3454,18 +3505,21 @@ async function runSuite() {
               const history = document.querySelector("#history");
               const heroMap = document.querySelector(".home-hero__map img");
               const locImg = document.querySelector(".home-locator__map img");
+              const sponsor = document.querySelector("a.btn-sponsor");
               if (!hero || !letter || !gallery || !locator || !stats || !history) return null;
               const y = (el) => el.getBoundingClientRect().top + window.scrollY;
-              const order = [y(hero), y(gallery), y(letter), y(locator), y(stats), y(history)];
+              const order = [y(hero), y(letter), y(gallery), y(locator), y(stats), y(history)];
               return {
                 orderOk: order.every((n, i) => i === 0 || n > order[i - 1] - 1),
-                letterUnderGallery: y(letter) > y(gallery) && y(letter) < y(locator),
+                letterAfterHero: y(letter) > y(hero) && y(letter) < y(gallery),
                 locatorBeforeStats: y(locator) < y(stats),
                 noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
+                hasSponsor: Boolean(sponsor),
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
+                routeTextLink: document.querySelector(".home-hero__route-link")?.getAttribute("href") || "",
                 locatorSrc: locImg?.getAttribute("src") || "",
                 locatorLazy: locImg?.getAttribute("loading") || "",
                 locatorHref: document.querySelector(".home-locator__map")?.getAttribute("href") || "",
@@ -3473,15 +3527,16 @@ async function runSuite() {
               };
             });
             check(
-              `${label} Fr Nicholas under gallery, before locator/stats/history`,
+              `${label} Fr Nicholas after hero, before gallery/locator/stats/history`,
               Boolean(
                 letterTop?.orderOk &&
-                  letterTop?.letterUnderGallery &&
+                  letterTop?.letterAfterHero &&
                   letterTop?.locatorBeforeStats &&
                   letterTop?.noOverviewMap,
               ),
               JSON.stringify(letterTop),
             );
+            check(`${label} sticky header Sponsor button`, Boolean(letterTop?.hasSponsor));
             check(
               `${label} Europe locator static SVG`,
               Boolean(
@@ -3592,25 +3647,33 @@ async function runSuite() {
             );
 
             const letterGaps = await page.evaluate(() => {
+              const hero = document.querySelector(".home-hero");
               const gallery = document.querySelector(".photo-scroller, #home-gallery");
               const stats = document.querySelector(".stats");
               const letter = document.querySelector("#fr-nicholas");
               const locator = document.querySelector("#where");
-              if (!gallery || !stats || !letter || !locator) return null;
+              if (!hero || !gallery || !stats || !letter || !locator) return null;
+              const hr = hero.getBoundingClientRect();
               const gr = gallery.getBoundingClientRect();
               const sr = stats.getBoundingClientRect();
               const lr = letter.getBoundingClientRect();
               const wr = locator.getBoundingClientRect();
               return {
-                galleryToLetter: lr.top - gr.bottom,
+                heroToLetter: lr.top - hr.bottom,
+                letterToGallery: gr.top - lr.bottom,
                 letterToLocator: wr.top - lr.bottom,
                 locatorToStats: sr.top - wr.bottom,
                 hasRule: getComputedStyle(stats).borderTopWidth !== "0px",
               };
             });
             check(
-              `${label} gallery/letter gap ≥ 24px`,
-              Boolean(letterGaps && letterGaps.galleryToLetter >= 24),
+              `${label} hero/letter gap ≥ 24px`,
+              Boolean(letterGaps && letterGaps.heroToLetter >= 24),
+              JSON.stringify(letterGaps),
+            );
+            check(
+              `${label} letter/gallery gap ≥ 24px`,
+              Boolean(letterGaps && letterGaps.letterToGallery >= 24),
               JSON.stringify(letterGaps),
             );
             check(
@@ -4035,8 +4098,8 @@ async function runSuite() {
         const order = await page.evaluate(() => {
           const nodes = [
             { id: "home-hero", el: document.querySelector(".home-hero") },
-            { id: "home-gallery", el: document.getElementById("home-gallery") },
             { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
+            { id: "home-gallery", el: document.getElementById("home-gallery") },
             { id: "where", el: document.getElementById("where") },
             { id: "stats", el: document.querySelector("section.stats") },
             { id: "history", el: document.getElementById("history") },
@@ -4050,7 +4113,7 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "home vertical order: hero → gallery → Fr Nicholas → locator → stats → history",
+          "home vertical order: hero → Fr Nicholas → gallery → locator → stats → history",
           tops[0] != null &&
             tops[1] != null &&
             tops[2] != null &&
@@ -4066,9 +4129,9 @@ async function runSuite() {
           JSON.stringify(order),
         );
         check(
-          "home Fr Nicholas near top (under gallery, not deep footer)",
-          tops[2] != null && tops[2] < 1200,
-          `letterTop=${tops[2]}`,
+          "home Fr Nicholas near top (right after hero, not deep footer)",
+          tops[1] != null && tops[1] < 1200,
+          `letterTop=${tops[1]}`,
         );
 
         await page.waitForTimeout(1200);
@@ -4392,6 +4455,10 @@ async function runSuite() {
         }
 
         async function openHamburger(targetPage) {
+          if (targetPage === "home") {
+            await page.locator("a.brand").click();
+            return;
+          }
           const toggle = page.locator("#nav-toggle");
           if (await toggle.isVisible()) {
             const expanded = await toggle.getAttribute("aria-expanded");

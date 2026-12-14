@@ -18,6 +18,9 @@ const SHELL_VIEWS: Record<string, string> = {
   "stage.html": "stage",
   "planner.html": "planner",
   "join.html": "join",
+  "pray.html": "pray",
+  "follow.html": "follow",
+  "history.html": "history",
   "credits.html": "credits",
 };
 
@@ -98,6 +101,9 @@ export default defineConfig({
         stage: resolve(root, "stage.html"),
         join: resolve(root, "join.html"),
         planner: resolve(root, "planner.html"),
+        pray: resolve(root, "pray.html"),
+        follow: resolve(root, "follow.html"),
+        history: resolve(root, "history.html"),
         credits: resolve(root, "credits.html"),
       },
     },

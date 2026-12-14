@@ -9,9 +9,21 @@ No backend. Deploys to GitHub Pages.
 - Real Via Francigena walking geometry from OpenStreetMap hiking relations (not straight lines)
 - MapLibre route explorer with editorial + OpenTopoMap basemaps
 - Per-stage GeoJSON tracks, elevation profiles, and GPX downloads
-- Home letter, stage sheets (print-friendly), and joining info (email + WhatsApp)
+- Home letter, Join hub, Pray calendar, Follow-the-walk map, History, and stage sheets
 - WCAG 2.1 AA-oriented UI (skip link, landmarks, ≥44px targets, AA contrast bronze)
 - Content-shell runtime: no Service Worker, self-hosted fonts, timed data fetches, MapLibre destroyed on navigate
+
+## Site config (sponsorship + contact)
+
+Single source of truth: `src/lib/site-config.ts`
+
+| Constant | Purpose |
+| --- | --- |
+| `SPONSOR_URL` | Donation / sponsorship page URL. **Leave empty** until the page is ready. Every Sponsor button (header + hero) reads this; when empty they link to `#` with `aria-disabled` and title “Sponsorship page coming soon”. |
+| `CONTACT_EMAIL` | Pilgrimage contact used by Join, Pray intentions, and mailto CTAs (currently `OLWViaFrancigena@proton.me`). |
+| `WHATSAPP_URL` | WhatsApp invite for companions. |
+
+Do not invent a donation URL — fill `SPONSOR_URL` when Brendan has the live page.
 
 ## Develop
 
@@ -42,5 +54,5 @@ GitHub Pages: the workflow in `.github/workflows/deploy-pages.yml` builds with b
 
 ## Contact
 
-- Email: [OLWViaFrancigena@proton.me](mailto:OLWViaFrancigena@proton.me)
-- WhatsApp: invite link on the Join page
+- Email: [OLWViaFrancigena@proton.me](mailto:OLWViaFrancigena@proton.me) (`CONTACT_EMAIL` in `src/lib/site-config.ts`)
+- WhatsApp: invite link on the Join page (`WHATSAPP_URL`)

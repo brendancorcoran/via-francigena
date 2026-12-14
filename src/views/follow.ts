@@ -1,0 +1,149 @@
+import "../styles/base.css";
+import "../styles/follow.css";
+import { breadcrumbHTML } from "../lib/breadcrumbs";
+import { formatLongDate, formatShortDate, getStages } from "../lib/stages";
+import { WALK_END_ISO, WALK_START_ISO } from "../lib/site-config";
+import { dataUrl } from "../lib/paths";
+import { destroyAllMaps } from "../runtime/map-registry";
+import type { ViewModule, ViewContext } from "../spa/types";
+import type { Stage } from "../lib/types";
+import { followTemplate } from "./templates/follow";
+
+let mapDestroy: (() => void) | null = null;
+let abort: AbortController | null = null;
+
+/** UTC calendar YYYY-MM-DD for "today" (or override via ?date= for QA). */
+function calendarTodayISO(params: URLSearchParams): string {
+  const override = params.get("date");
+  if (override && /^\d{4}-\d{2}-\d{2}$/.test(override)) return override;
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(now.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function daysUntil(fromIso: string, toIso: string): number {
+  const a = Date.parse(`${fromIso}T12:00:00Z`);
+  const b = Date.parse(`${toIso}T12:00:00Z`);
+  return Math.ceil((b - a) / 86_400_000);
+}
+
+function stageForDate(stages: Stage[], iso: string): Stage | undefined {
+  return stages.find((s) => s.date === iso);
+}
+
+export const followView: ViewModule = {
+  id: "follow",
+  title: "Follow the walk | Via Francigena 2027",
+  bodyClass: "follow-page-body",
+  template: followTemplate,
+  async mount(root: HTMLElement, ctx: ViewContext) {
+    abort = new AbortController();
+    const signal = abort.signal;
+    ctx.signal.addEventListener("abort", () => abort?.abort(), { once: true });
+
+    const crumb = root.querySelector("#follow-breadcrumb");
+    if (crumb && !crumb.querySelector(".breadcrumbs")) {
+      crumb.innerHTML = breadcrumbHTML([
+        { label: "Home", href: "./index.html" },
+        { label: "Follow the walk" },
+      ]);
+    }
+
+    const today = calendarTodayISO(ctx.params);
+    const banner = root.querySelector<HTMLElement>("#follow-banner");
+    const detail = root.querySelector<HTMLElement>("#follow-detail");
+    const stages = await getStages();
+    if (signal.aborted) return;
+
+    let focusStage: Stage | undefined;
+    if (today < WALK_START_ISO) {
+      const n = daysUntil(today, WALK_START_ISO);
+      if (banner) banner.textContent = `Starts 29 May 2027`;
+      if (detail) {
+        detail.textContent =
+          n === 1
+            ? `1 day until the walk begins in Aigle (${formatLongDate(WALK_START_ISO)}).`
+            : `${n} days until the walk begins in Aigle (${formatLongDate(WALK_START_ISO)}).`;
+      }
+      focusStage = stages[0];
+    } else if (today > WALK_END_ISO) {
+      if (banner) banner.textContent = `Rome · 27 July 2027`;
+      if (detail) {
+        detail.textContent = `The stage calendar ended on ${formatLongDate(WALK_END_ISO)}.`;
+      }
+      focusStage = stages[stages.length - 1];
+    } else {
+      focusStage = stageForDate(stages, today) || stages.find((s) => s.date >= today);
+      if (banner && focusStage) {
+        const label = focusStage.rest
+          ? focusStage.title
+          : `Stage ${focusStage.id}: ${focusStage.start} → ${focusStage.end}`;
+        banner.textContent = `${formatShortDate(today)} · ${label}`;
+      }
+      if (detail && focusStage) {
+        detail.innerHTML = focusStage.rest
+          ? `Rest day in <strong>${focusStage.end}</strong>. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`
+          : `${focusStage.distance} km. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`;
+      }
+    }
+
+    const mapEl = root.querySelector<HTMLElement>("#follow-map");
+    const loading = root.querySelector<HTMLElement>("#follow-map-loading");
+    if (!mapEl) return;
+    if (loading) {
+      loading.hidden = false;
+      loading.textContent = "Loading map…";
+    }
+
+    try {
+      const mapApp = await import("../lib/map-app");
+      if (signal.aborted) return;
+      const map = mapApp.createMap(mapEl, "editorial", {
+        center: focusStage ? [focusStage.lon, focusStage.lat] : [10.2, 44.2],
+        zoom: focusStage ? 8.2 : 5.6,
+      });
+      mapDestroy = () => {
+        map.remove();
+        mapDestroy = null;
+      };
+      await mapApp.whenStyleReady(map);
+      if (signal.aborted) {
+        mapDestroy?.();
+        return;
+      }
+      await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
+      if (signal.aborted) {
+        mapDestroy?.();
+        return;
+      }
+      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
+        const el = document.createElement("div");
+        el.className = "follow-today-marker";
+        el.title = "Where Fr Nicholas is today";
+        el.setAttribute("aria-hidden", "true");
+        new mapApp.Marker({ element: el, anchor: "center" })
+          .setLngLat([focusStage.lon, focusStage.lat])
+          .addTo(map);
+        map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2, essential: true });
+      } else if (focusStage) {
+        map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2, essential: true });
+      }
+      if (loading) loading.hidden = true;
+    } catch (err) {
+      console.error("Follow map failed", err);
+      if (loading) {
+        loading.hidden = false;
+        loading.textContent = "Map could not be loaded.";
+      }
+    }
+  },
+  unmount() {
+    abort?.abort();
+    abort = null;
+    mapDestroy?.();
+    mapDestroy = null;
+    destroyAllMaps();
+  },
+};

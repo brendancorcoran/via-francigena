@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- v4.0 SPA: NEVER register a Service Worker. Purge any leftover Workbox/cleanup SW
+         before modules run — returning Android Chrome users otherwise keep a stale
+         NetworkFirst controller (intermittent ~10s HTML/JSON stalls). -->
+    <script>
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) { reg.unregister(); });
+        });
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) { caches.delete(k); });
+          });
+        }
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>History of the Via Francigena | Via Francigena 2027</title>
+    <meta name="description" content="From Archbishop Sigeric’s diary in AD 990 to today’s Cultural Route — the history of the Via Francigena from England to Rome." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#08131d" />
+    <meta property="og:title" content="History of the Via Francigena — 2027" />
+    <meta property="og:description" content="Sigeric, the Great St Bernard, and the road English pilgrims still walk to Rome." />
+    <meta property="og:image" content="https://threescoreyearsandten.org/og-image.svg" />
+  </head>
+  <body>
+    <div id="app-chrome-header"></div>
+    <div id="app-view"></div>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>
