@@ -510,7 +510,11 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   set("#stat-avg-km", String(avgKm));
   set(
     "#stat-hardest",
-    hardest ? `${hardest.start}→${hardest.end}` : "—",
+    hardest
+      ? hardest.rest
+        ? `Rest · ${hardest.start}`
+        : `${hardest.id} · ${hardest.start}–${hardest.end}`
+      : "—",
   );
   summary.textContent = `${leg.start.title} → ${leg.end.title} · ${leg.walking.length} walking stages`;
 

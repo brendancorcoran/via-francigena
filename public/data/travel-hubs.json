@@ -35,6 +35,10 @@
       "railway": { "name": "Ivrea FS", "note": "Turin–Aosta corridor" },
       "airport": { "name": "Turin Caselle (TRN)", "note": "Train/bus via Turin" }
     },
+    "Viverone": {
+      "railway": { "name": "Santhià FS", "note": "Nearest main-line station; bus/taxi from the lake town" },
+      "airport": { "name": "Turin Caselle (TRN)", "note": "Via Ivrea/Turin or Santhià/Milan" }
+    },
     "Santhià": {
       "railway": { "name": "Santhià FS", "note": "Turin–Milan line" },
       "airport": { "name": "Milan Malpensa (MXP)", "note": "Via Vercelli/Milan" }
