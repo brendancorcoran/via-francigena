@@ -1,0 +1,202 @@
+{
+  "verified_at": "2026-12-14",
+  "_comment": "Single source of truth for stage-town rail/airport hints used by the Pilgrimage Planner and stage Notes & travel. Built from stages.json transport notes, then verified against operator pages. Omit a field rather than guess.",
+  "towns": {
+    "Aigle": {
+      "railway": { "name": "Aigle (SBB)", "note": "Rhône valley main line; IR90/IR95 toward Lausanne–Geneva and Brig" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Direct SBB trains about 1 h 25–1 h 35; frequent daytime service" },
+      "tip": "About 1.5 h by direct SBB train from Geneva Airport (GVA) to Aigle — many daytime options."
+    },
+    "St-Maurice": {
+      "railway": { "name": "Saint-Maurice (SBB)", "note": "On the Aigle–Martigny / Simplon corridor" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Train via Aigle/Lausanne; typically about 1.5–2 h" },
+      "tip": "About 1.5–2 h by train from Geneva Airport (GVA); change patterns vary by service."
+    },
+    "Martigny": {
+      "railway": { "name": "Martigny (SBB)", "note": "Junction for the TMR Orsières / Le Châble branches" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Train via Lausanne; typically about 1.75–2.5 h" },
+      "tip": "About 2–2.5 h by train from Geneva Airport (GVA); change at Lausanne may be required depending on the service."
+    },
+    "Orsières": {
+      "railway": { "name": "Orsières (TMR)", "note": "Branch from Martigny; TMR bus 210 continues toward Bourg-Saint-Pierre / Grand-Saint-Bernard" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Train to Martigny then TMR to Orsières; allow about 2.5–3 h" },
+      "tip": "Geneva Airport (GVA) by train via Martigny, then the TMR branch to Orsières (about 2.5–3 h). For Bourg-Saint-Pierre take TMR bus 210 from Orsières gare (~25 min)."
+    },
+    "Bourg-Saint-Pierre": {
+      "railway": { "name": "Orsières (TMR)", "note": "No station in town — TMR bus 210 from Orsières gare (~25 min)" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Via Martigny and Orsières; allow extra time for the bus 210 transfer" },
+      "tip": "No railway in town. Train to Orsières (TMR), then TMR bus 210 to Bourg-Saint-Pierre, Commune (~25 min)."
+    },
+    "Col du Grand-Saint-Bernard": {
+      "railway": { "name": "Orsières (TMR)", "note": "No station at the pass — seasonal TMR bus 210 continues toward the hospice on some services; otherwise taxi/transfer from Orsières or Bourg-Saint-Pierre" },
+      "airport": { "name": "Geneva Airport", "code": "GVA", "note": "Via Martigny–Orsières; Turin Caselle (TRN) is the main Italian-side alternative once over the pass" },
+      "tip": "No railway at the pass. Reach Orsières by TMR rail, then bus 210 (some journeys continue toward Le Grand-St-Bernard / hospice — check the current TMR 210 timetable)."
+    },
+    "Echevennoz": {
+      "railway": { "name": "Aosta FS", "note": "No station in the hamlet — bus/taxi toward Aosta or the valley line" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Flibco / valley coaches toward Aosta; Geneva (GVA) remains useful from the Swiss side of the pass" }
+    },
+    "Aosta": {
+      "railway": { "name": "Aosta FS", "note": "Valley line toward Ivrea/Turin — check live Trenitalia times (Aosta–Ivrea often on replacement bus during electrification works)" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Flibco express coach about 1 h 45 from Aosta; also train/bus via Turin Porta Susa" },
+      "tip": "Aosta FS for rail/replacement-bus services along the valley. Nearest major airport is Turin Caselle (TRN); Flibco runs a direct coach (~1 h 45)."
+    },
+    "Châtillon": {
+      "railway": { "name": "Châtillon-Saint-Vincent FS", "note": "Serves Châtillon / Saint-Vincent; check live Trenitalia — valley services may be rail or replacement bus during works" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Flibco stops include Châtillon-Saint-Vincent on the Aosta–Caselle route" }
+    },
+    "Verrès": {
+      "railway": { "name": "Verrès FS", "note": "Aosta valley line; check live Trenitalia for rail vs replacement bus" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Valley coaches / Flibco corridor toward Turin" }
+    },
+    "Pont-Saint-Martin": {
+      "railway": { "name": "Pont-Saint-Martin FS", "note": "Aosta valley line toward Ivrea/Turin; check live Trenitalia" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Flibco / coaches stop at Pont-Saint-Martin on the Aosta–Caselle corridor" }
+    },
+    "Ivrea": {
+      "railway": { "name": "Ivrea FS", "note": "Turin–Aosta corridor; interchange for valley services" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Train/bus via Turin; Flibco also serves Ivrea on the Aosta route" }
+    },
+    "Viverone": {
+      "railway": { "name": "Santhià FS", "note": "Nearest useful main-line station on the Turin–Milan line; bus/taxi from the lake town" },
+      "airport": { "name": "Turin Airport (Caselle)", "code": "TRN", "note": "Via Ivrea/Turin; Milan Malpensa (MXP) is an alternative via Santhià/Milan" }
+    },
+    "Santhià": {
+      "railway": { "name": "Santhià FS", "note": "Turin–Milan main line" },
+      "airport": { "name": "Milan Malpensa", "code": "MXP", "note": "Via Milan; Turin Caselle (TRN) is also practical westward" }
+    },
+    "Vercelli": {
+      "railway": { "name": "Vercelli FS", "note": "Turin–Milan line" },
+      "airport": { "name": "Milan Malpensa", "code": "MXP", "note": "Train/bus via Milan; typically about 1–1.5 h plus airport transfer" }
+    },
+    "Robbio": {
+      "railway": { "name": "Robbio FS", "note": "Vercelli–Pavia / Mortara corridor" }
+    },
+    "Mortara": {
+      "railway": { "name": "Mortara FS", "note": "Vercelli–Pavia corridor" }
+    },
+    "Garlasco": {
+      "railway": { "name": "Pavia FS", "note": "No station in Garlasco — nearest useful hub is Pavia; local bus/taxi" }
+    },
+    "Pavia": {
+      "railway": { "name": "Pavia FS", "note": "Milan–Genova corridor" },
+      "airport": { "name": "Milan Linate", "code": "LIN", "note": "Also Malpensa (MXP) via Milan" }
+    },
+    "Santa Cristina e Bissone": {
+      "railway": { "name": "Pavia FS", "note": "Small comune — use Pavia or nearby Po-plain stations; check local buses" }
+    },
+    "Orio Litta": {
+      "railway": { "name": "Pavia FS / Codogno area", "note": "No major station in town — plan via Pavia or Codogno with local bus/taxi" }
+    },
+    "Piacenza": {
+      "railway": { "name": "Piacenza FS", "note": "Milan–Bologna line" },
+      "airport": { "name": "Milan Linate", "code": "LIN", "note": "Also Bologna (BLQ) eastbound" }
+    },
+    "Fiorenzuola d'Arda": {
+      "railway": { "name": "Fiorenzuola FS", "note": "Milan–Bologna line" }
+    },
+    "Fidenza": {
+      "railway": { "name": "Fidenza FS", "note": "Milan–Bologna line; branch toward Fornovo / La Spezia" },
+      "airport": { "name": "Milan Linate", "code": "LIN", "note": "Parma / Bologna (BLQ) are also usable" }
+    },
+    "Fornovo di Taro": {
+      "railway": { "name": "Fornovo FS", "note": "Parma–La Spezia line" }
+    },
+    "Cassio": {
+      "railway": { "name": "Fornovo FS / Berceto area", "note": "Hill village on the Cisa approach — no station in Cassio; taxi/bus from Fornovo or Berceto" }
+    },
+    "Cisa Pass": {
+      "railway": { "name": "Pontremoli FS", "note": "No station at the pass — descend to Pontremoli or return toward Fornovo" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Via Pontremoli / La Spezia coastal trains" }
+    },
+    "Pontremoli": {
+      "railway": { "name": "Pontremoli FS", "note": "Parma–La Spezia line" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Train via Aulla / La Spezia toward Pisa" }
+    },
+    "Aulla": {
+      "railway": { "name": "Aulla Lunigiana FS", "note": "Parma–La Spezia line" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Coastal trains toward Pisa" }
+    },
+    "Sarzana": {
+      "railway": { "name": "Sarzana FS", "note": "Genova–Pisa coastal line" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Direct coastal trains toward Pisa" }
+    },
+    "Massa": {
+      "railway": { "name": "Massa Centro FS", "note": "Genova–Pisa coastal line" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Short coastal train then PisaMover" }
+    },
+    "Camaiore": {
+      "railway": { "name": "Camaiore Lido–Capezzano FS", "note": "Coastal stop; Camaiore town centre is inland — local bus/taxi" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Short train/bus via the coast" }
+    },
+    "Lucca": {
+      "railway": { "name": "Lucca FS", "note": "Pisa–Florence corridor" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Regional train to Pisa Centrale (~30–40 min) then PisaMover (~5 min)" },
+      "tip": "Lucca FS. For flights use Pisa (PSA): train to Pisa Centrale then the PisaMover people-mover to the terminal."
+    },
+    "Altopascio": {
+      "railway": { "name": "Altopascio FS", "note": "Lucca–Florence line" },
+      "airport": { "name": "Pisa International Airport", "code": "PSA", "note": "Via Lucca or Pisa Centrale" }
+    },
+    "San Miniato": {
+      "railway": { "name": "San Miniato-Fucecchio FS", "note": "Florence–Pisa line in the valley; hill town above — local bus/taxi up" },
+      "airport": { "name": "Florence Airport", "code": "FLR", "note": "Also Pisa (PSA) westward" }
+    },
+    "Gambassi Terme": {
+      "railway": { "name": "Castelfiorentino FS", "note": "Nearest useful station on the Empoli–Siena corridor; local bus/taxi to Gambassi" }
+    },
+    "San Gimignano": {
+      "railway": { "name": "Poggibonsi-San Gimignano FS", "note": "Nearest main-line station; Autolinee Toscane / Trenitalia Link bus up to the historic centre" },
+      "airport": { "name": "Florence Airport", "code": "FLR", "note": "Via Poggibonsi / Florence; Pisa (PSA) is also usable" }
+    },
+    "Monteriggioni": {
+      "railway": { "name": "Siena FS", "note": "No station in the walled village — bus/taxi toward Siena or Castellina area stops" }
+    },
+    "Siena": {
+      "railway": { "name": "Siena FS", "note": "Regional services toward Empoli/Florence and Chiusi" },
+      "airport": { "name": "Florence Airport", "code": "FLR", "note": "Also Pisa (PSA)" }
+    },
+    "Ponte d'Arbia": {
+      "railway": { "name": "Buonconvento FS", "note": "Nearest useful stop on the Siena–Chiusi line; local transfer from Ponte d’Arbia" }
+    },
+    "San Quirico d'Orcia": {
+      "railway": { "name": "Buonconvento FS", "note": "Nearest useful station on the Siena–Chiusi line; bus/taxi into San Quirico" }
+    },
+    "Radicofani": {
+      "railway": { "name": "Chiusi-Chianciano Terme FS", "note": "Hill town — nearest major station is Chiusi; bus/taxi required" }
+    },
+    "Acquapendente": {
+      "railway": { "name": "Orvieto FS", "note": "Nearest major station; bus/taxi from town" }
+    },
+    "Bolsena": {
+      "railway": { "name": "Orvieto FS", "note": "Nearest major station; bus connections along the lake" }
+    },
+    "Montefiascone": {
+      "railway": { "name": "Montefiascone FS", "note": "Regional trains toward Viterbo Porta Fiorentina and Orte (some journeys toward Roma Termini); check live Trenitalia times" },
+      "airport": { "name": "Rome Fiumicino", "code": "FCO", "note": "Via Orte / Roma" }
+    },
+    "Viterbo": {
+      "railway": { "name": "Viterbo Porta Fiorentina / Porta Romana", "note": "Regional trains toward Rome (FL3 / regional)" },
+      "airport": { "name": "Rome Fiumicino", "code": "FCO", "note": "Via Roma Termini or other Rome interchanges" }
+    },
+    "Vetralla": {
+      "railway": { "name": "Vetralla FS", "note": "Roma–Viterbo line (FL3 regional)" }
+    },
+    "Sutri": {
+      "railway": { "name": "Capranica-Sutri FS", "note": "Roma–Viterbo line; bus/taxi between Capranica station and Sutri" }
+    },
+    "Campagnano di Roma": {
+      "railway": { "name": "Sacrofano (Roma Nord) / Capranica-Sutri", "note": "Local buses toward Rome; confirm current Cotral / regional options" },
+      "airport": { "name": "Rome Fiumicino", "code": "FCO", "note": "Via Rome" }
+    },
+    "La Storta": {
+      "railway": { "name": "La Storta FS", "note": "Roma–Viterbo FL3 line into the city" },
+      "airport": { "name": "Rome Fiumicino", "code": "FCO", "note": "Via Roma Termini, Trastevere, or other Fiumicino rail links" }
+    },
+    "Rome": {
+      "railway": { "name": "Roma San Pietro / Termini", "note": "San Pietro is closest to St Peter’s; Termini for long-distance and airport trains" },
+      "airport": { "name": "Rome Fiumicino", "code": "FCO", "note": "Leonardo Express / FL1 from Termini area; Ciampino (CIA) is the secondary airport" },
+      "tip": "Finish at St Peter’s. Rail: Roma San Pietro or Termini. Flights: Fiumicino (FCO) is the main airport; Ciampino (CIA) is secondary."
+    }
+  }
+}

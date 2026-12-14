@@ -1165,7 +1165,7 @@ async function collectPage(context, page, path) {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   // Let primary content mount before measuring CLS (reduces MapLibre canvas-race spikes).
   if (/planner\.html/i.test(path)) {
-    await page.waitForSelector("#chapter-grid button", { timeout: SELECTOR_MS }).catch(() => {});
+    await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS }).catch(() => {});
   }
   if (/stage\.html/i.test(path)) {
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }).catch(() => {});
@@ -3797,8 +3797,8 @@ async function runSuite() {
           }
 
           if (pageDef.id === "planner" && vp.name === "desktop") {
-            await page.waitForSelector("#chapter-grid button", { timeout: SELECTOR_MS });
-            const liguria = page.locator("#chapter-grid button", { hasText: /Liguria/i });
+            await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
+            const liguria = page.locator("#region-pills button", { hasText: /Liguria/i });
             if ((await liguria.count()) > 0) {
               await liguria.first().click();
               await page.waitForTimeout(CI ? 500 : 900);
@@ -4566,11 +4566,11 @@ async function runSuite() {
         await hop(
           "stage→planner hamburger",
           () => openHamburger("planner"),
-          () => page.waitForSelector("h1, #chapter-grid button", { timeout: SELECTOR_MS }),
+          () => page.waitForSelector("h1, #region-pills button", { timeout: SELECTOR_MS }),
         );
 
-        // 19–21) Planner chapter cards
-        const chapters = page.locator("#chapter-grid .chapter-card, #chapter-grid button");
+        // 19–21) Planner region pills
+        const chapters = page.locator("#region-pills button:not(.region-pills__all)");
         const chapN = Math.min(3, await chapters.count());
         for (let i = 0; i < chapN; i++) {
           await hop(
@@ -4611,7 +4611,7 @@ async function runSuite() {
           await hop(
             `same planner←route link ×${i + 1}b (Fairphone path)`,
             () => openHamburger("planner"),
-            () => page.waitForSelector("h1, #chapter-grid", { timeout: SELECTOR_MS }),
+            () => page.waitForSelector("h1, #region-pills", { timeout: SELECTOR_MS }),
           );
         }
 
