@@ -110,7 +110,7 @@ async function profile() {
           : path.includes("stage")
             ? "#stage-content:not(.is-loading)"
             : path.includes("planner")
-              ? "#chapter-grid button, h1"
+              ? "#region-pills button, h1"
               : "h1";
       await page.waitForSelector(readySel, { timeout: 30000 }).catch((e) => {
         run.errors.push(`readySel: ${e.message}`);
@@ -227,7 +227,7 @@ async function profile() {
         run.landed = page.url();
         const ready =
           expectPath.includes("planner")
-            ? "h1, #chapter-grid"
+            ? "h1, #region-pills"
             : expectPath.includes("stage")
               ? "#stage-content:not(.is-loading), #stage-title"
               : "h1";

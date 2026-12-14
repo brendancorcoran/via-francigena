@@ -1778,7 +1778,7 @@ async function runExhaustiveInteractions(browser) {
   const badMsg = ((await page.locator("#planner-summary").textContent()) || "").toLowerCase();
   check(
     "Planner start>end edge message",
-    /choose|on or after|end stage/i.test(badMsg) || (await page.locator("#download-leg-gpx").isDisabled()),
+    /choose|on or after|end stage/i.test(badMsg) || (await page.locator("#download-gpx").isDisabled()),
     badMsg,
   );
   await page.selectOption("#end-stage", "5");
@@ -1787,14 +1787,14 @@ async function runExhaustiveInteractions(browser) {
   await page.selectOption("#end-stage", "12");
   await page.waitForTimeout(150);
   check("Planner stats km numeric", /^\d/.test(((await page.locator("#stat-km").textContent()) || "").trim()));
-  const chapter = page.locator("#chapter-grid .chapter-card").first();
+  const chapter = page.locator("#region-pills button").filter({ hasText: /Aosta|CH|Piedmont/i }).first();
   await chapter.click();
   await page.waitForTimeout(150);
   check("Chapter preset sets selects", (await page.locator("#start-stage").inputValue()) !== "");
   // GPX download via blob
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: SELECTOR_MS }).catch(() => null),
-    page.click("#download-leg-gpx"),
+    page.click("#download-gpx"),
   ]);
   if (download) {
     check("Planner GPX download event", /\.gpx/i.test(download.suggestedFilename()));

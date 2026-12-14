@@ -6,29 +6,50 @@
         <div id="planner-breadcrumb" style="min-height: 1.6rem"></div>
         <h1 id="planner-title" class="eyebrow">Pilgrimage Planner</h1>
         <p class="lede">
-          Choose any start and end day. Totals update live — days, rest days, kilometres, miles, ascent and
-          descent — with a highlighted map and custom GPX download.
+          Choose any start and end stage. Totals update live — days, rest days, kilometres, miles, ascent and
+          descent — with a highlighted map, suggested stays, and a custom GPX download.
         </p>
       </div>
     </section>
     <main id="main" class="wrap planner-body">
       <div class="planner-layout">
-        <section class="panel">
-          <h2>Regions</h2>
-          <p class="muted">Select a region to focus the map, then refine your start and end stages.</p>
-          <div class="chapter-grid" id="chapter-grid" role="listbox" aria-label="Regions"></div>
+        <div class="planner-map map-expand-host" id="planner-map-wrap" style="min-height: 320px" role="region" aria-label="Selected stages map">
+          <div id="planner-map"></div>
+          <p class="planner-map-hint" id="planner-map-hint">Tap a stage marker for start, then another for end.</p>
+        </div>
 
-          <h2>Select leg</h2>
-          <form class="planner-fields" id="planner-form">
-            <label>
-              Start stage
-              <select id="start-stage" required></select>
-            </label>
-            <label>
-              End stage
-              <select id="end-stage" required></select>
-            </label>
-          </form>
+        <section class="panel planner-controls" aria-labelledby="planner-controls-title">
+          <h2 id="planner-controls-title">Regions</h2>
+          <p class="muted">Select a region to focus the map and set that stretch as a preset.</p>
+          <div class="region-pills-wrap planner-region-pills-wrap">
+            <div class="region-pills" id="region-pills" role="group" aria-labelledby="planner-controls-title"></div>
+          </div>
+
+          <h2>Choose your stages</h2>
+          <p class="muted planner-tap-hint" id="planner-tap-hint">
+            Tap two stage markers on the map, or use a quick preset. Dropdowns are a fallback.
+          </p>
+          <div class="planner-presets" role="group" aria-label="Quick presets">
+            <button type="button" class="btn btn-ghost planner-preset" id="preset-whole" data-preset="whole">Whole route</button>
+            <button type="button" class="btn btn-ghost planner-preset" id="preset-week" data-preset="week">One week</button>
+            <button type="button" class="btn btn-ghost planner-preset" id="preset-region" data-preset="region">This region</button>
+            <button type="button" class="btn btn-ghost planner-preset" id="preset-reset" data-preset="reset">Reset</button>
+          </div>
+          <p class="planner-selection" id="planner-selection" aria-live="polite"></p>
+
+          <div class="planner-fallback" id="planner-fallback">
+            <p class="planner-fallback__label">Or choose with dropdowns</p>
+            <form class="planner-fields" id="planner-form">
+              <label>
+                Start stage
+                <select id="start-stage" required></select>
+              </label>
+              <label>
+                End stage
+                <select id="end-stage" required></select>
+              </label>
+            </form>
+          </div>
 
           <div class="planner-stats" id="planner-stats">
             <div><strong id="stat-days">—</strong><span>days (incl. rest)</span></div>
@@ -37,14 +58,34 @@
             <div><strong id="stat-miles">—</strong><span>miles</span></div>
             <div><strong id="stat-ascent">—</strong><span>ascent (m)</span></div>
             <div><strong id="stat-descent">—</strong><span>descent (m)</span></div>
+            <div><strong id="stat-avg-km">—</strong><span>avg km / walking day</span></div>
+            <div><strong id="stat-hardest">—</strong><span>hardest day</span></div>
           </div>
           <p id="planner-summary" class="muted"></p>
-          <button class="btn btn-primary" type="button" id="download-leg-gpx">Download leg GPX</button>
+
+          <div class="planner-actions" role="group" aria-label="Share and download">
+            <button class="btn btn-primary" type="button" id="download-gpx">Download GPX</button>
+            <button class="btn btn-secondary" type="button" id="copy-link">Copy link</button>
+            <button class="btn btn-secondary" type="button" id="add-calendar">Add to calendar</button>
+            <button class="btn btn-ghost" type="button" id="print-itinerary">Print itinerary</button>
+          </div>
           <p class="muted" id="gpx-status" role="status" aria-live="polite"></p>
         </section>
-
-        <div class="planner-map map-expand-host" id="planner-map-wrap" style="min-height: 320px" role="region" aria-label="Selected leg map">
-          <div id="planner-map"></div>
-        </div>
       </div>
+
+      <section class="planner-itinerary panel" id="planner-itinerary-section" aria-labelledby="itinerary-title">
+        <h2 id="itinerary-title">Day-by-day itinerary</h2>
+        <div class="planner-elev" id="planner-elev-wrap">
+          <h3 class="planner-elev__title">Elevation profile</h3>
+          <canvas id="planner-elev-chart" width="640" height="180" aria-label="Elevation profile for selected stages"></canvas>
+          <p class="muted" id="planner-elev-empty" hidden>No elevation data for this selection.</p>
+        </div>
+        <ol class="planner-days" id="planner-days"></ol>
+      </section>
+
+      <section class="planner-travel panel" id="planner-travel" aria-labelledby="travel-title">
+        <h2 id="travel-title">Joining and leaving</h2>
+        <div class="planner-travel-grid" id="planner-travel-grid"></div>
+        <a class="btn btn-accent" id="join-cta" href="./join.html">Join the pilgrimage for these dates</a>
+      </section>
     </main>

@@ -166,7 +166,7 @@ await run("multi-click-site-journey", async (page) => {
     await hop(
       `same-to-planner-${i + 1}`,
       () => openNav("planner"),
-      () => page.waitForSelector("#chapter-grid, h1"),
+      () => page.waitForSelector("#region-pills, h1"),
     );
     await hop(
       `same-to-route-${i + 1}`,

@@ -1,68 +1,96 @@
 .planner-body {
   padding: 1.5rem 0 3rem;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .planner-layout {
   display: grid;
   gap: 1rem;
   margin-bottom: 1.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
+.planner-controls {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Map first on mobile (DOM order). On desktop: controls left, sticky map right. */
 @media (min-width: 960px) {
   .planner-layout {
     grid-template-columns: 0.95fr 1.15fr;
     align-items: start;
   }
-}
 
-.chapter-grid {
-  display: grid;
-  gap: 0.55rem;
-  margin: 0.75rem 0 1rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-height: 14rem;
-}
+  .planner-controls {
+    order: 0;
+  }
 
-@media (min-width: 720px) {
-  .chapter-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .planner-map {
+    order: 1;
   }
 }
 
-.chapter-card {
-  text-align: left;
+.planner-region-pills-wrap {
+  margin: 0.55rem 0 1rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.planner-region-pills-wrap .region-pills {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  padding-bottom: 0.15rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.planner-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.55rem 0 0.75rem;
+}
+
+.planner-presets .planner-preset {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.planner-selection {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+  color: var(--color-primary);
+  font-weight: 650;
+  min-height: 1.35rem;
+}
+
+.planner-fallback {
+  margin: 0 0 1rem;
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
-  padding: 0.75rem 0.85rem;
-  min-height: 44px;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
+  padding: 0.55rem 0.65rem 0.7rem;
 }
 
-.chapter-card strong {
-  display: block;
-  font-family: var(--font-display);
-  color: var(--color-primary);
-  font-size: 0.98rem;
-  font-weight: 400;
-}
-
-.chapter-card span {
+.planner-fallback__label {
+  margin: 0 0 0.45rem;
+  font-weight: 700;
+  font-size: 0.82rem;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
-.chapter-card.is-active,
-.chapter-card:hover {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow);
 }
 
 .planner-fields {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
+  margin-top: 0.55rem;
 }
 
 .planner-fields label {
@@ -90,6 +118,12 @@
   margin: 1rem 0;
 }
 
+@media (min-width: 640px) {
+  .planner-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .planner-stats div {
   background: var(--color-surface-alt);
   padding: 0.7rem;
@@ -99,21 +133,60 @@
 .planner-stats strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   color: var(--color-primary);
   font-weight: 400;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+
+.planner-stats span {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+#stat-hardest {
+  font-size: 0.92rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.planner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
 }
 
 .planner-map {
   position: relative;
-  /* Mobile-first fixed height — avoids 70vh CLS when module CSS arrives late. */
   height: 320px;
   min-height: 320px;
   overflow: hidden;
   border: 1px solid var(--color-border);
   background: #d9dde2;
   box-shadow: var(--shadow);
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
+}
+
+.planner-map-hint {
+  position: absolute;
+  z-index: 2;
+  left: 0.55rem;
+  right: 0.55rem;
+  top: 0.55rem;
+  bottom: auto;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  color: var(--ink);
+  pointer-events: none;
 }
 
 @media (min-width: 640px) {
@@ -133,4 +206,233 @@
 .planner-map #planner-map {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.planner-map .maplibregl-map,
+.planner-map .maplibregl-canvas-container,
+.planner-map .maplibregl-canvas {
+  max-width: 100%;
+}
+
+/* Start / end selection on stage markers */
+.vf-marker.is-range-start .vf-marker__pin,
+.vf-marker.is-range-end .vf-marker__pin {
+  background: var(--color-accent-dark, #7b6432);
+  border-color: #fff;
+  box-shadow:
+    0 0 0 3px var(--color-accent),
+    0 4px 14px rgba(8, 19, 29, 0.5);
+}
+
+.vf-marker.is-range-start .vf-marker__pin::after,
+.vf-marker.is-range-end .vf-marker__pin::after {
+  content: "";
+  position: absolute;
+  /* label via aria / selection text — keep pin clean */
+}
+
+.vf-marker.is-in-range .vf-marker__pin {
+  opacity: 1;
+}
+
+.vf-marker.is-out-of-range .vf-marker__pin {
+  opacity: 0.45;
+  filter: grayscale(0.25);
+}
+
+.planner-itinerary,
+.planner-travel {
+  margin-bottom: 1.5rem;
+}
+
+.planner-elev {
+  margin: 0.75rem 0 1.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+}
+
+.planner-elev__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--color-primary);
+}
+
+.planner-elev canvas {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+}
+
+.planner-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.planner-day {
+  border: 1px solid var(--color-border);
+  background: var(--paper, #fff);
+  padding: 0.75rem 0.85rem;
+}
+
+.planner-day.is-rest {
+  background: var(--color-surface-alt);
+}
+
+.planner-day__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.planner-day__date {
+  font-weight: 700;
+  color: var(--color-primary);
+  font-size: 0.92rem;
+}
+
+.planner-day__towns {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--color-primary);
+  font-weight: 400;
+  margin: 0 0 0.35rem;
+}
+
+.planner-day__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+  margin-bottom: 0.45rem;
+}
+
+.planner-day__link {
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.planner-day__stay {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--color-border);
+  font-size: 0.88rem;
+}
+
+.planner-day__stay strong {
+  display: block;
+  color: var(--color-primary);
+  margin-bottom: 0.15rem;
+}
+
+.planner-day__stay-meta {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.planner-travel-grid {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0.75rem 0 1rem;
+}
+
+@media (min-width: 720px) {
+  .planner-travel-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.planner-hub {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  padding: 0.85rem 0.95rem;
+}
+
+.planner-hub h3 {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.05rem;
+  color: var(--color-primary);
+}
+
+.planner-hub dl {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.planner-hub dt {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.planner-hub dd {
+  margin: 0 0 0.35rem;
+  font-size: 0.92rem;
+}
+
+.planner-hub__tip {
+  margin: 0.55rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+#join-cta {
+  display: inline-flex;
+}
+
+/* Print: one-page itinerary focus */
+@media print {
+  .site-header,
+  .site-footer,
+  .page-splash,
+  .planner-map,
+  .planner-presets,
+  .planner-fallback,
+  .planner-actions,
+  .planner-map-hint,
+  #gpx-status,
+  .planner-region-pills-wrap,
+  #join-cta {
+    display: none !important;
+  }
+
+  .planner-body {
+    padding: 0;
+  }
+
+  .planner-layout {
+    display: block;
+  }
+
+  .planner-controls .planner-stats {
+    break-inside: avoid;
+  }
+
+  .planner-day {
+    break-inside: avoid;
+  }
+
+  .planner-elev {
+    break-inside: avoid;
+  }
+
+  a[href]::after {
+    content: none !important;
+  }
 }

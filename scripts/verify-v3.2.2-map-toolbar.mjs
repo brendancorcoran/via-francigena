@@ -68,8 +68,10 @@ for (const size of [
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto(`${BASE}/planner.html`, { waitUntil: "networkidle", timeout: 60000 });
-  const gpx = page.locator("a[download]", { hasText: /GPX/i });
-  check("planner: GPX download present", (await gpx.count()) >= 1);
+  // Planner (#36) builds GPX via button, not a static <a download>.
+  const btn = page.locator("#download-gpx");
+  check("planner: GPX button present", (await btn.count()) === 1);
+  check("planner: GPX button enabled label", /GPX/i.test((await btn.textContent()) || ""));
   await context.close();
 }
 

@@ -22,6 +22,7 @@ import {
   stageById,
   walkingNeighbors,
 } from "../lib/stages";
+import { getTravelHubs, townTravel, type TownTravel } from "../lib/travel-hubs";
 import {
   bookingUrlWithDates,
   categoryLabel,
@@ -105,20 +106,57 @@ function renderActions(stage: Stage): void {
   `;
 }
 
-function renderNotes(stage: Stage): void {
+function hubTravelHtml(label: string, town: string, hub: TownTravel | undefined): string {
+  if (!hub?.railway && !hub?.airport && !hub?.tip) return "";
+  const rows: string[] = [];
+  if (hub.railway) {
+    rows.push(
+      `<li><strong>Rail:</strong> ${escapeHtml(hub.railway.name)}${hub.railway.note ? ` — ${escapeHtml(hub.railway.note)}` : ""}</li>`,
+    );
+  }
+  if (hub.airport) {
+    const code = hub.airport.code ? ` (${escapeHtml(hub.airport.code)})` : "";
+    rows.push(
+      `<li><strong>Airport:</strong> ${escapeHtml(hub.airport.name)}${code}${hub.airport.note ? ` — ${escapeHtml(hub.airport.note)}` : ""}</li>`,
+    );
+  }
+  const tip = hub.tip ? `<p class="muted" style="margin:0.35rem 0 0">${escapeHtml(hub.tip)}</p>` : "";
+  return `<div class="stage-travel-hub">
+    <p style="margin:0 0 0.35rem"><strong>${escapeHtml(label)} · ${escapeHtml(town)}</strong></p>
+    ${rows.length ? `<ul style="margin:0;padding-left:1.1rem">${rows.join("")}</ul>` : ""}
+    ${tip}
+  </div>`;
+}
+
+async function renderNotes(stage: Stage, signal?: AbortSignal): Promise<void> {
   const section = document.querySelector<HTMLElement>("#notes-section");
   const el = document.querySelector("#stage-notes");
   if (!el) return;
   const travel = cleanTravelNote(stage.transport);
   const notes = cleanNotes(stage.notes);
-  if (!travel && !notes) {
+  const hubs = await getTravelHubs(signal);
+  const startHub = townTravel(hubs, stage.start);
+  const endHub = townTravel(hubs, stage.end);
+  const hubBlocks =
+    hubTravelHtml(stage.rest ? "Town" : "Start", stage.start, startHub) +
+    (stage.rest || stage.start === stage.end
+      ? ""
+      : hubTravelHtml("End", stage.end, endHub));
+
+  if (!travel && !notes && !hubBlocks) {
     if (section) section.hidden = true;
     el.innerHTML = "";
     return;
   }
   if (section) section.hidden = false;
   const bits: string[] = [];
-  if (travel) bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
+  if (hubBlocks) bits.push(hubBlocks);
+  // Prefer structured hubs; keep stage.transport only when it adds something hubs omit.
+  if (travel && !startHub?.tip && !endHub?.tip) {
+    bits.push(`<p><strong>Travel:</strong> ${escapeHtml(travel)}</p>`);
+  } else if (travel && travel !== startHub?.tip && travel !== endHub?.tip) {
+    bits.push(`<p><strong>Travel note:</strong> ${escapeHtml(travel)}</p>`);
+  }
   if (notes) bits.push(`<p><strong>Notes:</strong> ${escapeHtml(notes)}</p>`);
   bits.push(
     `<p class="muted">From <strong>${escapeHtml(stage.start)}</strong> to <strong>${escapeHtml(stage.end)}</strong>.</p>`,
@@ -436,7 +474,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
   renderFacts(stage);
   renderActions(stage);
-  renderNotes(stage);
+  void renderNotes(stage, abort.signal);
   renderWayfind(stages, stage);
   renderPager(stages, stage);
 
