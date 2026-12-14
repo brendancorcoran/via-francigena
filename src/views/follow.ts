@@ -102,9 +102,11 @@ export const followView: ViewModule = {
       if (signal.aborted) return;
       // Same boot sequence as Route / Planner (#39/#41): createMap → resizeMapSoon →
       // whenStyleReady → resizeMapSoon → addRouteLayers (shared map-app, no private init).
+      // Boot at overview zoom; jumpTo after route paint (high-zoom createMap + DEM
+      // during waitForRoutePaint deadlocked under virtual-time headless).
       const map = mapApp.createMap(mapEl, "editorial", {
-        center: focusStage ? [focusStage.lon, focusStage.lat] : [10.2, 44.2],
-        zoom: focusStage ? 8.2 : 5.6,
+        center: [10.2, 44.2],
+        zoom: 5.5,
       });
       mapDestroy = () => {
         map.remove();
@@ -138,7 +140,7 @@ export const followView: ViewModule = {
         mapDestroy?.();
         return;
       }
-      await mapApp.waitForRoutePaint(map, 10000);
+      await mapApp.waitForRoutePaint(map, 12000);
       if (signal.aborted) {
         mapDestroy?.();
         return;
@@ -151,10 +153,11 @@ export const followView: ViewModule = {
         new mapApp.Marker({ element: el, anchor: "center" })
           .setLngLat([focusStage.lon, focusStage.lat])
           .addTo(map);
-        map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2, essential: true });
+        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2 });
       } else if (focusStage) {
-        map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2, essential: true });
+        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2 });
       }
+      mapApp.scheduleTerrariumHillshade(map);
       try {
         mapApp.resizeMapSoon(map);
       } catch {

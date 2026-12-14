@@ -347,8 +347,10 @@ export async function addRouteLayers(
       );
     }
     ensureMapOverlayOrder(map);
-    // DEM after overlays — keeps GeoJSON worker ahead of terrarium decode.
-    scheduleTerrariumHillshade(map);
+    // Do NOT schedule hillshade here — DEM decode during waitForRoutePaint
+    // starves the GeoJSON worker and, under virtual time, deadlocks the wait
+    // (network never idle → timers never advance). Callers use
+    // settleEditorialOverlays() after the camera is final.
   } catch {
     /* map torn down mid-apply */
   }
@@ -464,18 +466,10 @@ const hillshadeLayerSpec = {
   type: "hillshade" as const,
   source: TERRARIUM_SOURCE,
   minzoom: 6,
+  // Start at 0 — scheduleTerrariumHillshade reveals after idle to avoid
+  // single-tile pale rectangles over overzoomed NE2.
   paint: {
-    "hillshade-exaggeration": [
-      "interpolate",
-      ["linear"],
-      ["zoom"],
-      6,
-      0.12,
-      9,
-      0.22,
-      12,
-      0.28,
-    ],
+    "hillshade-exaggeration": 0,
     "hillshade-shadow-color": "#5c4a32",
     "hillshade-highlight-color": "#f7f2e8",
     "hillshade-accent-color": "#8a7355",
@@ -514,10 +508,22 @@ export function ensureTerrariumHillshade(map: MapLibreMap): void {
 
 const hillshadeArmed = new WeakSet<object>();
 
+const HILLSHADE_EXAGGERATION = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  6,
+  0.12,
+  9,
+  0.22,
+  12,
+  0.28,
+] as unknown as never;
+
 /**
- * Add hillshade only after GeoJSON route is worker-ready (or a delayed
- * fallback). Early terrarium DEM decode was starving route/region/label paint
- * under headless + virtual-time captures (markers + blurry NE2 only).
+ * Add hillshade after the camera has settled (post fitBounds/flyTo).
+ * Soft-starts exaggeration at 0 until the next idle so a single DEM tile
+ * cannot flash as a pale rectangle over overzoomed NE2.
  */
 export function scheduleTerrariumHillshade(map: MapLibreMap): void {
   if (!mapStyleAlive(map) || hillshadeArmed.has(map)) return;
@@ -532,10 +538,42 @@ export function scheduleTerrariumHillshade(map: MapLibreMap): void {
       /* ignore */
     }
     ensureTerrariumHillshade(map);
+    try {
+      if (mapHasLayer(map, HILLSHADE_LAYER)) {
+        map.setPaintProperty(HILLSHADE_LAYER, "hillshade-exaggeration", 0);
+        let reveals = 0;
+        const reveal = (): void => {
+          try {
+            if (!mapHasLayer(map, HILLSHADE_LAYER)) return;
+            // Wait until DEM tiles for the settled camera have landed — revealing
+            // on the first idle flashes one pale hillshade rectangle over NE2.
+            const demReady =
+              typeof map.isSourceLoaded === "function"
+                ? map.isSourceLoaded(TERRARIUM_SOURCE)
+                : true;
+            if (!demReady && reveals < 8) {
+              reveals += 1;
+              map.once("idle", reveal);
+              return;
+            }
+            map.setPaintProperty(HILLSHADE_LAYER, "hillshade-exaggeration", HILLSHADE_EXAGGERATION);
+          } catch {
+            /* ignore */
+          }
+        };
+        map.once("idle", reveal);
+        window.setTimeout(reveal, 2200);
+      }
+    } catch {
+      /* ignore */
+    }
   };
   const onIdle = (): void => {
     try {
-      if (map.querySourceFeatures("vf-route").length > 0) run();
+      // Prefer idle after route is queryable so DEM doesn't race the first paint.
+      if (map.querySourceFeatures("vf-route").length > 0 || map.getLayer("vf-route-line")) {
+        run();
+      }
     } catch {
       /* ignore */
     }
@@ -545,11 +583,26 @@ export function scheduleTerrariumHillshade(map: MapLibreMap): void {
   } catch {
     /* ignore */
   }
-  // Give OpenFreeMap vector + GeoJSON a multi-second head start before DEM.
-  window.setTimeout(run, 4500);
+  window.setTimeout(run, 2800);
   map.once("remove", () => {
     done = true;
   });
+}
+
+/**
+ * Shared post-overlay settle: wait for GeoJSON route paint, then arm hillshade.
+ * Call AFTER the final camera move (fitBounds / jumpTo / flyTo) so DEM tiles
+ * match the settled viewport (avoids one sharp hillshade square on blurry NE2).
+ */
+export async function settleEditorialOverlays(
+  map: MapLibreMap,
+  opts: { timeoutMs?: number; scheduleHillshade?: boolean } = {},
+): Promise<boolean> {
+  const ok = await waitForRoutePaint(map, opts.timeoutMs ?? 12000);
+  if (opts.scheduleHillshade !== false) {
+    scheduleTerrariumHillshade(map);
+  }
+  return ok;
 }
 
 /**
@@ -601,6 +654,22 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     const started = performance.now();
     let settled = false;
     let onIdle: (() => void) | null = null;
+    let kicks = 0;
+
+    const kickGeoJson = (): void => {
+      if (kicks >= 3 || !mapStyleAlive(map)) return;
+      kicks += 1;
+      try {
+        const src = map.getSource("vf-route") as GeoJSONSource | undefined;
+        const data = src?.serialize?.()?.data;
+        if (src && data) {
+          src.setData(data as GeoJSON.FeatureCollection);
+          map.triggerRepaint?.();
+        }
+      } catch {
+        /* ignore */
+      }
+    };
 
     const probe = (): boolean => {
       try {
@@ -645,12 +714,14 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
 
     onIdle = () => {
       if (probe()) finish(true);
+      else kickGeoJson();
     };
 
     if (probe()) {
       finish(true);
       return;
     }
+    kickGeoJson();
     try {
       map.on("idle", onIdle);
       map.on("data", onIdle);
@@ -671,6 +742,9 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     };
     requestAnimationFrame(tick);
     window.setTimeout(() => finish(probe()), timeoutMs);
+    // Extra kicks while waiting — helps when the worker ignored the first setData.
+    window.setTimeout(kickGeoJson, 400);
+    window.setTimeout(kickGeoJson, 1200);
     map.once("remove", () => finish(false));
   });
 }

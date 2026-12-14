@@ -955,11 +955,13 @@ const PAGES = [
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
-  { id: "planner", path: "/planner.html", transferKb: 1000 },
+  { id: "planner", path: "/planner.html?from=6&to=12", transferKb: 1000 },
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },
+  // Overview (All) — same paint contract as region-zoomed route.
+  { id: "route-all", path: "/route.html", transferKb: 1000 },
   { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
 ];
@@ -3700,7 +3702,7 @@ async function runSuite() {
             check(`${label} footer Photo Credits link`, footerLink >= 1);
           }
 
-          if (pageDef.id === "route") {
+          if (pageDef.id === "route" || pageDef.id === "route-all") {
             const gpxBtn = await page.locator("#map-layout button", { hasText: /GPX/i }).count();
             check(`${label} no GPX toolbar button`, gpxBtn === 0);
 
@@ -3740,12 +3742,14 @@ async function runSuite() {
             check(`${label} Lazio pill present`, pillLayout.lazioExists === true, JSON.stringify(pillLayout));
 
             // Path is ?region=aosta — assert name-only subtitle before clearing (avoid CLS from re-select).
+            if (pageDef.id === "route") {
             const regionSplash = await page.locator("#route-splash-sub").innerText().catch(() => "");
             check(
               `${label} region splash is name only`,
               regionSplash.trim() === "Aosta Valley" && !/stages in this region/i.test(regionSplash),
               regionSplash.slice(0, 120),
             );
+            }
 
             // Map must leave the loading veil and paint basemap + route (not blank parchment).
             const routePainted = await page
@@ -3760,7 +3764,7 @@ async function runSuite() {
                     return false;
                   }
                   if (canvas.width < 64 || canvas.height < 64) return false;
-                  if (!map.isStyleLoaded?.()) return false;
+                  // Do not require isStyleLoaded — deferred DEM can keep it false.
                   const hasBasemap =
                     Boolean(map.getLayer?.("ne2-shaded")) ||
                     Boolean(map.getLayer?.("hillshade")) ||
@@ -4091,7 +4095,7 @@ async function runSuite() {
 
           if (pageDef.id === "follow") {
             // Follow must leave "Loading map…" / never stick on "Map could not be loaded."
-            // and paint basemap + route via the shared map-app boot (same as Route/Planner).
+            // Do NOT require isStyleLoaded — deferred DEM can keep that false.
             const followPainted = await page
               .waitForFunction(
                 () => {
@@ -4103,10 +4107,9 @@ async function runSuite() {
                   if (loading && !loading.hidden) {
                     const t = (loading.textContent || "").toLowerCase();
                     if (/could not be loaded/.test(t)) return false;
-                    if (!loading.hidden) return false;
+                    return false;
                   }
                   if (canvas.width < 64 || canvas.height < 64) return false;
-                  if (!map.isStyleLoaded?.()) return false;
                   const hasBasemap =
                     Boolean(map.getLayer?.("ne2-shaded")) ||
                     Boolean(map.getLayer?.("hillshade")) ||
@@ -4128,20 +4131,28 @@ async function runSuite() {
                   } catch {
                     /* ignore */
                   }
-                  // Require actual route pixels (hillshade must sit under the line).
-                  return routeHits > 0;
+                  if (routeHits < 1) {
+                    try {
+                      return map.querySourceFeatures("vf-route").length > 0;
+                    } catch {
+                      return false;
+                    }
+                  }
+                  return true;
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
               )
               .then(() => true)
               .catch(() => false);
-            const followInfo = await page.evaluate(() => {
+            const followInfo = await page.evaluate((sampleSrc) => {
+              const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
               const host = document.querySelector("#follow-map");
               const loading = document.querySelector("#follow-map-loading");
               const map = host?.__vfMap;
               const canvas = host?.querySelector("canvas");
               let routeHits = 0;
+              let sourceFeats = 0;
               try {
                 if (map && host) {
                   const W = host.clientWidth;
@@ -4155,10 +4166,12 @@ async function runSuite() {
                       { layers: ["vf-route-line", "vf-route-halo"] },
                     ).length;
                   }
+                  sourceFeats = map.querySourceFeatures("vf-route").length;
                 }
               } catch {
                 /* ignore */
               }
+              const pix = sampleRouteCanvasPixels(map, canvas);
               const layers = map?.getStyle?.()?.layers?.map((l) => l.id) || [];
               const hillIdx = layers.indexOf("hillshade");
               const routeIdx = layers.indexOf("vf-route-line");
@@ -4174,13 +4187,17 @@ async function runSuite() {
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
                 routeHits,
+                sourceFeats,
+                navyPixels: pix.navyPixels,
+                navySamples: pix.samples,
                 hillIdx,
                 routeIdx,
+                orderOk: routeIdx > 0 && (hillIdx < 0 || routeIdx > hillIdx),
                 markers: document.querySelectorAll(
                   "#follow-map .maplibregl-marker, .follow-today-marker",
                 ).length,
               };
-            });
+            }, sampleRouteCanvasPixels.toString());
             check(
               `${label} follow map not failed`,
               !/could not be loaded/i.test(followInfo.loadingText || ""),
@@ -4192,8 +4209,9 @@ async function runSuite() {
                 followInfo.hasMap &&
                 followInfo.route &&
                 followInfo.routeHits > 0 &&
-                followInfo.cw >= 64 &&
-                (followInfo.hillIdx < 0 || followInfo.routeIdx > followInfo.hillIdx),
+                followInfo.navyPixels > 0 &&
+                followInfo.orderOk &&
+                followInfo.cw >= 64,
               JSON.stringify(followInfo),
             );
 

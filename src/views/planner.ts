@@ -642,7 +642,7 @@ async function bootMap(): Promise<void> {
     }
     await liveApp.addRouteLayers(liveMap, dataUrl("data/geojson/stages-overview.geojson"));
     if (!sessionAlive(gen) || map !== liveMap) return;
-    await liveApp.waitForRoutePaint(liveMap, 10000);
+    await liveApp.waitForRoutePaint(liveMap, 12000);
     if (!sessionAlive(gen) || map !== liveMap) return;
 
     progressive?.destroy();
@@ -657,6 +657,8 @@ async function bootMap(): Promise<void> {
     mapReady = true;
     await showSelection({ fitMap: true });
     if (!sessionAlive(gen) || map !== liveMap) return;
+    // DEM after selection fitBounds so hillshade tiles match the viewport.
+    liveApp.scheduleTerrariumHillshade(liveMap);
     requestAnimationFrame(() => {
       if (sessionAlive(gen) && map === liveMap) {
         paintMarkerSelection(currentSelection());

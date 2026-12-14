@@ -880,13 +880,9 @@ async function doInitMap(): Promise<void> {
     MarkerCtor = mapApp.Marker;
     PopupCtor = mapApp.Popup;
 
-    const mapOpts =
-      initialRegion != null
-        ? (() => {
-            const view = regionView(stages, initialRegion);
-            return { center: view.center, zoom: view.zoom };
-          })()
-        : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
+    // Always boot at overview zoom so GeoJSON can paint before a region
+    // fitBounds (high-zoom createMap starved the worker under headless VT).
+    const mapOpts = { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
 
     const mapEl = document.querySelector<HTMLElement>("#map");
     if (!mapEl || viewAbort?.signal.aborted) return;
@@ -945,7 +941,7 @@ async function doInitMap(): Promise<void> {
     }
     await reapplyLayers();
     // Don't lift the loading veil on markers-only / worker-not-ready GeoJSON.
-    await mapApp.waitForRoutePaint(map, 10000);
+    await mapApp.waitForRoutePaint(map, 12000);
 
     const { resolveMilestones } = await import("../lib/milestones");
     const milestones = resolveMilestones(stages).map((m) => ({
@@ -967,6 +963,7 @@ async function doInitMap(): Promise<void> {
 
     const focus = params.get("id");
 
+    // Camera first, then DEM — hillshade tiles must match the settled viewport.
     if (initialRegion) {
       applyRegion(initialRegion, { updateUrl: false, animate: false });
     } else if (overviewFc) {
@@ -976,6 +973,7 @@ async function doInitMap(): Promise<void> {
       const stage = stages.find((s) => String(s.id) === focus);
       if (stage) void selectStage(stage, true);
     }
+    mapApp.scheduleTerrariumHillshade(map);
 
     mapReady = true;
   } finally {
