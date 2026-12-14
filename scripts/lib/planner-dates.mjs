@@ -1,0 +1,109 @@
+/**
+ * Mirror of src/lib/planner-dates.ts for Node unit tests.
+ * Keep behaviour in sync with the TypeScript source.
+ */
+
+export const WALK_START_ISO = "2027-05-29";
+export const WALK_END_ISO = "2027-07-27";
+
+export function formatPlannerDay(iso) {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}
+
+export function stageForDate(stages, iso) {
+  return stages.find((s) => s.date === iso);
+}
+
+export function isIsoWithinWalk(iso) {
+  return Boolean(iso) && iso >= WALK_START_ISO && iso <= WALK_END_ISO;
+}
+
+export function clampIsoToWalk(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  if (iso < WALK_START_ISO) return WALK_START_ISO;
+  if (iso > WALK_END_ISO) return WALK_END_ISO;
+  return iso;
+}
+
+export function selectionFromDateRange(stages, fromIso, toIso) {
+  if (!fromIso || !toIso) return { ok: false, reason: "empty" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromIso) || !/^\d{4}-\d{2}-\d{2}$/.test(toIso)) {
+    return { ok: false, reason: "invalid" };
+  }
+  if (!isIsoWithinWalk(fromIso) || !isIsoWithinWalk(toIso)) {
+    return { ok: false, reason: "out_of_range" };
+  }
+  if (fromIso > toIso) return { ok: false, reason: "reversed" };
+
+  const start = stageForDate(stages, fromIso);
+  const end = stageForDate(stages, toIso);
+  if (!start || !end) return { ok: false, reason: "invalid" };
+
+  return {
+    ok: true,
+    start,
+    end,
+    startId: String(start.id),
+    endId: String(end.id),
+  };
+}
+
+export function placeStartLabel(stage) {
+  return `${stage.start} – ${formatPlannerDay(stage.date)}`;
+}
+
+export function placeFinishLabel(stage) {
+  return `${stage.end} – ${formatPlannerDay(stage.date)}`;
+}
+
+export function describeJoinWindow(start, end, walkingCount) {
+  if (walkingCount === 0) {
+    if (String(start.id) === String(end.id)) {
+      return `Fr Nicholas is resting in ${start.start} on ${formatPlannerDay(start.date)}. That day is a rest day with no walking.`;
+    }
+    return `Those dates fall on rest days (${start.start} to ${end.end}). There is no walking between them.`;
+  }
+  return `You would join at ${start.start} on ${formatPlannerDay(start.date)} and finish at ${end.end} on ${formatPlannerDay(end.date)}.`;
+}
+
+function pluralDays(n, singular, plural) {
+  return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
+}
+
+export function summarizeSelection(input) {
+  const { startDate, endDate, walkingDays, restDays, totalKm, totalMiles, totalAscent, totalDescent } =
+    input;
+  const dateSpan =
+    startDate === endDate
+      ? formatPlannerDay(startDate)
+      : `${formatPlannerDay(startDate)} to ${formatPlannerDay(endDate)}`;
+
+  if (walkingDays === 0) {
+    const restPart = pluralDays(Math.max(restDays, 1), "rest day", "rest days");
+    return {
+      lead: `${dateSpan}: ${restPart}, no walking.`,
+      climbing: "",
+    };
+  }
+
+  const walkPart = pluralDays(walkingDays, "day walking", "days walking");
+  const restPart =
+    restDays === 0 ? "no rest days" : pluralDays(restDays, "rest day", "rest days");
+  const km = Number.isInteger(totalKm) ? String(totalKm) : String(totalKm);
+  const miles = Number.isInteger(totalMiles) ? String(totalMiles) : String(totalMiles);
+  const lead = `${dateSpan}: ${walkPart}, ${restPart}, ${km} km (${miles} miles).`;
+  const climbing = `Climbing: ${totalAscent.toLocaleString("en-GB")} m up, ${totalDescent.toLocaleString("en-GB")} m down`;
+  return { lead, climbing };
+}
+
+export function oneWeekEndIndex(stagesLength, startIdx) {
+  const i0 = startIdx >= 0 ? startIdx : 0;
+  return Math.min(stagesLength - 1, i0 + 6);
+}
