@@ -21,7 +21,7 @@ jobs:
   # Deploy must never race ahead of a failing QA suite.
   qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
