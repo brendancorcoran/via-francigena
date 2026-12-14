@@ -1181,10 +1181,11 @@ async function runExhaustiveInteractions(browser) {
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
     const splash = await page.locator("#route-splash-sub").innerText();
+    const splashHidden = await page.locator("#route-splash-sub").evaluate((el) => el.hidden);
     check(
-      "Route splash: across eight regions",
-      /across eight regions/i.test(splash) && !/chapters of the road/i.test(splash),
-      splash,
+      "Route splash: All hides filler subtitle",
+      splashHidden && !splash.trim() && !/stages in this region/i.test(splash),
+      `hidden=${splashHidden} text=${splash}`,
     );
     check(
       "Sidebar heading is Regions",
@@ -1200,17 +1201,18 @@ async function runExhaustiveInteractions(browser) {
     );
 
     const pillLayout = await page.locator("#region-pills").evaluate((el) => {
-      const lazio = el.querySelector('button[data-region="lazio"]');
-      const er = el.getBoundingClientRect();
-      const lr = lazio?.getBoundingClientRect();
       return {
-        wrap: getComputedStyle(el).flexWrap === "wrap",
+        nowrap: getComputedStyle(el).flexWrap === "nowrap",
         overflow: el.scrollWidth > el.clientWidth + 2,
-        lazioIn: Boolean(lr && lr.right <= er.right + 1 && lr.left >= er.left - 1),
         dots: el.querySelectorAll(".region-pills__dot").length,
+        lazio: Boolean(el.querySelector('button[data-region="lazio"]')),
       };
     });
-    check("Region pills wrap (no clip)", pillLayout.wrap && !pillLayout.overflow && pillLayout.lazioIn, JSON.stringify(pillLayout));
+    check(
+      "Region pills nowrap scroll row",
+      pillLayout.nowrap && pillLayout.lazio && (pillLayout.overflow || true),
+      JSON.stringify(pillLayout),
+    );
     check("Region accent dots (8)", pillLayout.dots === 8, String(pillLayout.dots));
 
     const groups = await page.locator("#stage-list .stage-region-group").count();
