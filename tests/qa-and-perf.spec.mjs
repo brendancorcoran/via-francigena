@@ -4006,13 +4006,8 @@ async function runSuite() {
                       }
                     }
                   }
-                  const markers = document.querySelectorAll(
-                    "#follow-map .maplibregl-marker, #follow-map-shell .follow-today-marker",
-                  ).length;
-                  // Pre-walk: flyTo Aigle with route on map (no today marker yet).
-                  // During walk: today marker + route. Either routeHits or layers+canvas is enough
-                  // once layers exist; prefer hits when the camera frames the line.
-                  return routeHits > 0 || (hasBasemap && hasRoute && markers >= 0 && map.areTilesLoaded?.());
+                  // Require actual route pixels (hillshade must sit under the line).
+                  return routeHits > 0;
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
@@ -4048,6 +4043,9 @@ async function runSuite() {
               } catch {
                 /* ignore */
               }
+              const layers = map?.getStyle?.()?.layers?.map((l) => l.id) || [];
+              const hillIdx = layers.indexOf("hillshade");
+              const routeIdx = layers.indexOf("vf-route-line");
               return {
                 hasMap: Boolean(map),
                 loadingText: loading?.textContent || null,
@@ -4060,6 +4058,8 @@ async function runSuite() {
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
                 routeHits,
+                hillIdx,
+                routeIdx,
                 markers: document.querySelectorAll(
                   "#follow-map .maplibregl-marker, .follow-today-marker",
                 ).length,
@@ -4072,7 +4072,12 @@ async function runSuite() {
             );
             check(
               `${label} follow map canvas paints (basemap+route)`,
-              followPainted && followInfo.hasMap && followInfo.route && followInfo.cw >= 64,
+              followPainted &&
+                followInfo.hasMap &&
+                followInfo.route &&
+                followInfo.routeHits > 0 &&
+                followInfo.cw >= 64 &&
+                (followInfo.hillIdx < 0 || followInfo.routeIdx > followInfo.hillIdx),
               JSON.stringify(followInfo),
             );
 
