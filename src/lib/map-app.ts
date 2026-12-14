@@ -421,15 +421,20 @@ function firstLabelLayerId(map: MapLibreMap): string | undefined {
     "label_village",
     "label_town",
     "label_city",
-    "vf-route-halo",
-    "vf-route-line",
-    "vf-stage-halo",
   ];
   for (const id of prefer) {
     if (mapHasLayer(map, id)) return id;
   }
   try {
-    return map.getStyle?.()?.layers?.find((l) => l.type === "symbol")?.id;
+    // Prefer OpenMapTiles place labels; never treat our overlays as the beforeId target.
+    return map
+      .getStyle?.()
+      ?.layers?.find(
+        (l) =>
+          l.type === "symbol" &&
+          typeof l.id === "string" &&
+          !l.id.startsWith("vf-"),
+      )?.id;
   } catch {
     return undefined;
   }
