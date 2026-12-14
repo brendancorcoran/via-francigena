@@ -319,21 +319,29 @@ export async function addRouteLayers(
       (map.getSource("vf-route") as GeoJSONSource).setData(data);
     } else {
       map.addSource("vf-route", { type: "geojson", data });
-      map.addLayer({
-        id: "vf-route-halo",
-        type: "line",
-        source: "vf-route",
-        paint: { "line-color": halo, "line-width": 7, "line-opacity": 0.55 },
-        layout: { "line-join": "round", "line-cap": "round" },
-      });
-      map.addLayer({
-        id: "vf-route-line",
-        type: "line",
-        source: "vf-route",
-        paint: { "line-color": line, "line-width": 3.5, "line-opacity": 0.95 },
-        layout: { "line-join": "round", "line-cap": "round" },
-      });
+      const before = firstLabelLayerId(map);
+      map.addLayer(
+        {
+          id: "vf-route-halo",
+          type: "line",
+          source: "vf-route",
+          paint: { "line-color": halo, "line-width": 7, "line-opacity": 0.55 },
+          layout: { "line-join": "round", "line-cap": "round" },
+        },
+        before,
+      );
+      map.addLayer(
+        {
+          id: "vf-route-line",
+          type: "line",
+          source: "vf-route",
+          paint: { "line-color": line, "line-width": 3.5, "line-opacity": 0.95 },
+          layout: { "line-join": "round", "line-cap": "round" },
+        },
+        before,
+      );
     }
+    ensureMapOverlayOrder(map);
   } catch {
     /* map torn down mid-apply */
   }
@@ -403,21 +411,16 @@ function regionLineWidth(selectedId: string | null): unknown {
   return regionRampMatch(selectedId, 1.4, 1.1, 1.95, 1.7, 0.95, 0.8);
 }
 
-/** Insert region fills under labels + the route so pins and the path stay sharp. */
-function regionLayerBeforeId(map: MapLibreMap): string | undefined {
+/** First symbol/label layer id — overlays must stay below place names. */
+function firstLabelLayerId(map: MapLibreMap): string | undefined {
   const prefer = [
-    // OpenFreeMap / OpenMapTiles label stack (editorial parchment basemap)
     "waterway_line_label",
     "water_name_point_label",
+    "water_name_line_label",
     "label_other",
     "label_village",
     "label_town",
     "label_city",
-    // Legacy Esri reference raster (kept for older style snapshots)
-    "esri-gray-ref",
-    // 2D terrarium hillshade (parchment) — keep regions under relief + labels
-    "hillshade",
-    "vf-slope",
     "vf-route-halo",
     "vf-route-line",
     "vf-stage-halo",
@@ -425,15 +428,52 @@ function regionLayerBeforeId(map: MapLibreMap): string | undefined {
   for (const id of prefer) {
     if (mapHasLayer(map, id)) return id;
   }
-  // Fall back to the first symbol layer so regions never paint over place names.
   try {
-    const style = map.getStyle?.();
-    const firstSymbol = style?.layers?.find((l) => l.type === "symbol")?.id;
-    if (firstSymbol) return firstSymbol;
+    return map.getStyle?.()?.layers?.find((l) => l.type === "symbol")?.id;
   } catch {
-    /* style gone */
+    return undefined;
   }
-  return undefined;
+}
+
+/**
+ * Keep terrarium hillshade under vector landcover / regions / route / labels.
+ * Never use hillshade as a region `beforeId` — that parks fills under the DEM.
+ */
+export function ensureMapOverlayOrder(map: MapLibreMap): void {
+  if (!mapStyleAlive(map)) return;
+  try {
+    const aboveRelief = [
+      "park",
+      "water",
+      "landcover_ice_shelf",
+      "landcover_glacier",
+      "landuse_residential",
+      "landcover_wood",
+    ].find((id) => mapHasLayer(map, id));
+    if (mapHasLayer(map, "hillshade") && aboveRelief) {
+      map.moveLayer("hillshade", aboveRelief);
+    }
+    const beforeLabels = firstLabelLayerId(map);
+    for (const id of [
+      REGION_FILL_LAYER,
+      REGION_LINE_LAYER,
+      "vf-slope",
+      "vf-route-halo",
+      "vf-route-line",
+    ]) {
+      if (!mapHasLayer(map, id)) continue;
+      if (beforeLabels && beforeLabels !== id) map.moveLayer(id, beforeLabels);
+      else map.moveLayer(id);
+    }
+  } catch {
+    /* style mid-teardown */
+  }
+}
+
+/** Insert region fills under labels + the route so pins and the path stay sharp. */
+function regionLayerBeforeId(map: MapLibreMap): string | undefined {
+  // Do NOT return "hillshade" — regions inserted before DEM sit under relief and vanish.
+  return firstLabelLayerId(map);
 }
 
 export function setRegionEmphasis(map: MapLibreMap, selectedId: string | null): void {
@@ -497,6 +537,7 @@ export async function addRegionLayers(
     } else {
       setRegionEmphasis(map, selectedId);
     }
+    ensureMapOverlayOrder(map);
   } catch {
     /* map torn down mid-apply */
   }
