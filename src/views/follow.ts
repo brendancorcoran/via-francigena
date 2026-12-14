@@ -135,33 +135,59 @@ export const followView: ViewModule = {
           /* continue */
         }
       }
-      await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
+      const overview = await mapApp.addRouteLayers(
+        map,
+        dataUrl("data/geojson/stages-overview.geojson"),
+      );
       if (signal.aborted) {
         mapDestroy?.();
         return;
       }
-      await mapApp.waitForRoutePaint(map, 12000);
+      // Paint at overview zoom first — never arm DEM until after the line is queryable.
+      const painted = await mapApp.waitForRoutePaint(map, 12000);
       if (signal.aborted) {
         mapDestroy?.();
         return;
       }
-      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
+      if (!painted) {
+        console.warn("Follow map: route GeoJSON did not paint before timeout");
+      }
+
+      const placeFocusMarker = (stage: Stage, title: string): void => {
         const el = document.createElement("div");
         el.className = "follow-today-marker";
-        el.title = "Where Fr Nicholas is today";
+        el.title = title;
         el.setAttribute("aria-hidden", "true");
         new mapApp.Marker({ element: el, anchor: "center" })
-          .setLngLat([focusStage.lon, focusStage.lat])
+          .setLngLat([stage.lon, stage.lat])
           .addTo(map);
+      };
+
+      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
+        placeFocusMarker(focusStage, "Where Fr Nicholas is today");
         map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2 });
-      } else if (focusStage) {
+      } else if (focusStage && today < WALK_START_ISO) {
+        // Pre-walk: show the start pin so the map is not markers-empty.
+        placeFocusMarker(focusStage, "Walk starts here (Aigle)");
         map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2 });
+      } else if (focusStage) {
+        placeFocusMarker(focusStage, "End of the stage calendar");
+        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2 });
+      } else if (overview) {
+        mapApp.fitToCollection(map, overview, 48, false);
       }
+      // Hillshade only arms if/when zoom ≥ 8 — avoids DEM starve at follow overview.
       mapApp.scheduleTerrariumHillshade(map);
       try {
         mapApp.resizeMapSoon(map);
       } catch {
         /* mid-teardown */
+      }
+      // Force one more paint frame after jumpTo so VT captures see the line.
+      try {
+        map.triggerRepaint?.();
+      } catch {
+        /* ignore */
       }
       if (loading) loading.hidden = true;
     } catch (err) {
