@@ -967,11 +967,13 @@ function markSlopeHost(map: MapLibreMap, fc: GeoJSON.FeatureCollection): void {
     if (abs >= 13) ge13 += 1;
   }
   try {
+    // Prefer #map-layout over #map-canvas-wrap so SPA/QA that query layout
+    // (or #map.closest("#map-layout")) still see data-slope=ready.
     const host =
       map
         .getContainer()
         .closest(
-          "#stage-map-wrap, #map-canvas-wrap, #map-layout, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
         ) || map.getContainer();
     if (host instanceof HTMLElement) {
       host.dataset.slope = "ready";
@@ -1068,7 +1070,7 @@ export function removeSlopeRoute(map: MapLibreMap): void {
       map
         .getContainer()
         .closest(
-          "#stage-map-wrap, #map-canvas-wrap, #map-layout, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
         ) || map.getContainer();
     if (host instanceof HTMLElement) {
       delete host.dataset.slope;
