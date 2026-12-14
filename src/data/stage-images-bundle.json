@@ -1219,5 +1219,47 @@
    },
    "local_url": "images/stages/stage-50.jpg"
   }
+ ],
+ "region_photos": [
+  {
+   "region_id": "emilia",
+   "region_name": "Emilia-Romagna",
+   "stage_number": 26,
+   "town": "Berceto",
+   "landmark_name": "Berceto among wooded hills, from the Via Francigena on stage 26",
+   "category": "landscape",
+   "caption": "Berceto among wooded hills, from the Via Francigena on stage 26",
+   "thumb_url": "images/regions/emilia-romagna.jpg",
+   "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/0e/Berceto-From-North-2012.JPG",
+   "commons_url": "https://commons.wikimedia.org/wiki/File:Berceto-From-North-2012.JPG",
+   "width": 1280,
+   "height": 960,
+   "original_width": 4608,
+   "original_height": 3456,
+   "author": "Bjørn Christian Tørrissen",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "local_url": "images/regions/emilia-romagna.jpg"
+  },
+  {
+   "region_id": "liguria",
+   "region_name": "Liguria",
+   "stage_number": 29,
+   "town": "Aulla",
+   "landmark_name": "Brunella fortress on its wooded hill above Aulla, stage 29",
+   "category": "landscape",
+   "caption": "Brunella fortress on its wooded hill above Aulla, stage 29",
+   "thumb_url": "images/regions/liguria.jpg",
+   "full_url": "https://upload.wikimedia.org/wikipedia/commons/0/08/Aulla-Brunella-Fortress-2012.JPG",
+   "commons_url": "https://commons.wikimedia.org/wiki/File:Aulla-Brunella-Fortress-2012.JPG",
+   "width": 1280,
+   "height": 785,
+   "original_width": 4469,
+   "original_height": 2740,
+   "author": "Bjørn Christian Tørrissen",
+   "license": "CC BY-SA 3.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+   "local_url": "images/regions/liguria.jpg"
+  }
  ]
 }
