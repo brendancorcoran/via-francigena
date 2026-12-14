@@ -1285,7 +1285,7 @@ async function collectPage(context, page, path) {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   // Let primary content mount before measuring CLS (reduces MapLibre canvas-race spikes).
   if (/planner\.html/i.test(path)) {
-    await page.waitForSelector("#planner-summary, #free-from, #start-stage", { timeout: SELECTOR_MS }).catch(() => {});
+    await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }).catch(() => {});
   }
   if (/stage\.html/i.test(path)) {
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }).catch(() => {});
@@ -5184,6 +5184,7 @@ async function runSuite() {
         );
 
         // 19–21) Planner shortcuts (region pills removed from planner)
+        // Wait on always-visible summary — #start-stage lives in a hidden places panel by default.
         const shortcuts = ["#shortcut-day", "#shortcut-week", "#shortcut-whole"];
         for (let i = 0; i < shortcuts.length; i++) {
           const sel = shortcuts[i];
@@ -5193,7 +5194,7 @@ async function runSuite() {
             () => page.click(sel),
             async () => {
               await page.waitForTimeout(150);
-              await page.waitForSelector("#planner-summary, #start-stage", { timeout: SELECTOR_MS });
+              await page.waitForSelector("#planner-summary", { timeout: SELECTOR_MS });
             },
           );
         }

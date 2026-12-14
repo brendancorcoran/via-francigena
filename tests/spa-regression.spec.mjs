@@ -573,7 +573,7 @@ async function runDesktop(browser) {
 
   // Planner
   await page.goto(`${BASE}/planner.html?from=6&to=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#start-stage, #free-from", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
   check("Planner date controls", await page.locator("#free-from").isVisible());
   check("Planner form present", (await page.locator("#planner-form").count()) === 1);
   await assertMapCanvasAlive(page, "#planner-map", "Planner direct load");
@@ -687,7 +687,7 @@ async function runMobile(browser) {
     await hop(
       `route→planner hamburger ×${i + 1}`,
       () => openHamburger("planner"),
-      () => page.waitForSelector("#start-stage", { timeout: SELECTOR_MS }),
+      () => page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }),
     );
     await hop(
       `planner→route hamburger ×${i + 1}`,
@@ -741,7 +741,7 @@ async function runMobile(browser) {
     "browser Back",
     () => page.goBack(),
     async () => {
-      await page.waitForSelector("#stage-title, #stage-list, #start-stage, #hero-title", {
+      await page.waitForSelector("#stage-title, #stage-list, #free-from, #planner-summary, #hero-title", {
         timeout: SELECTOR_MS,
       });
     },
@@ -750,7 +750,7 @@ async function runMobile(browser) {
     "browser Forward",
     () => page.goForward(),
     async () => {
-      await page.waitForSelector("#stage-title, #stage-list, #start-stage, #hero-title", {
+      await page.waitForSelector("#stage-title, #stage-list, #free-from, #planner-summary, #hero-title", {
         timeout: SELECTOR_MS,
       });
     },
@@ -773,7 +773,7 @@ async function runMobile(browser) {
     await hop(
       `extra→planner ${i}`,
       () => openHamburger("planner"),
-      () => page.waitForSelector("#start-stage", { timeout: SELECTOR_MS }),
+      () => page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }),
     );
   }
 
@@ -1837,7 +1837,7 @@ async function runExhaustiveInteractions(browser) {
 
   // —— Planner ——
   await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
   check("Planner has date/places tabs", (await page.locator("#tab-dates").count()) === 1);
   check("Planner has no region pills", (await page.locator("#region-pills").count()) === 0);
   check("Planner has no preset wording", !/preset/i.test((await page.locator(".planner-controls").innerText()) || ""));
@@ -2230,7 +2230,7 @@ async function runHistoryAudit(browser) {
       await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
       check(`history stage URL ${detail}`, /stage\.html/i.test(page.url()));
     } else if (kind === "planner") {
-      await page.waitForSelector("#planner-title, #start-stage", { timeout: SELECTOR_MS });
+      await page.waitForSelector("#planner-title, #free-from, #planner-summary", { timeout: SELECTOR_MS });
       await assertActiveNav(page, "planner", `history planner ${detail}`);
       check(`history planner URL ${detail}`, /planner\.html/i.test(page.url()));
     } else if (kind === "join") {
@@ -2285,7 +2285,7 @@ async function runHistoryAudit(browser) {
   await page.locator(".wayfind__next, a.wayfind__next").first().click();
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
   await navSpa(page, "planner");
-  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
   await navSpa(page, "join");
   await page.waitForSelector("#join-title", { timeout: SELECTOR_MS });
   // Credits via footer (About submenu also has a hidden credits link)
@@ -2405,11 +2405,11 @@ async function runHistoryAudit(browser) {
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
   await navSpa(page, "planner");
-  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
   await navSpa(page, "route");
   await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
   await navSpa(page, "planner");
-  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
   const burstErrorsBefore = track.pageErrors.length;
   const burstConsoleBefore = track.consoleErrors.length;
   for (let i = 0; i < 6; i++) {
@@ -2417,7 +2417,7 @@ async function runHistoryAudit(browser) {
     await page.goForward({ waitUntil: "commit" }).catch(() => null);
   }
   await page.waitForTimeout(500);
-  await page.waitForSelector("#start-stage, #stage-list, #hero-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #stage-list, #hero-title", { timeout: SELECTOR_MS });
   check(
     "Rapid Back/Forward: 0 new page errors",
     track.pageErrors.length === burstErrorsBefore,
@@ -2749,7 +2749,7 @@ async function runAuditBugFixes(browser) {
       await route.continue();
     });
     await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#start-stage, #planner-form", { timeout: SELECTOR_MS });
+    await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
     await page.evaluate(() => {
       document.querySelector("#planner-map-wrap, #planner-map")?.scrollIntoView?.();
     });
@@ -2766,7 +2766,7 @@ async function runAuditBugFixes(browser) {
       await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
     }
     await tapOrClick('#site-nav a[data-page="planner"]');
-    await page.waitForSelector("#start-stage, #planner-form", { timeout: SELECTOR_MS });
+    await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
     await page.waitForTimeout(150);
     if (useHamburger) {
       await tapOrClick("#nav-toggle");
