@@ -1135,9 +1135,8 @@ async function runExhaustiveInteractions(browser) {
   await navSpa(page, "home");
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   check(
-    "Home CTA Route map link",
-    (await page.locator('a.home-hero__route-link[href*="route.html"]').count()) > 0 ||
-      (await page.locator('a.btn[href*="route.html"]').first().isVisible().catch(() => false)),
+    "Home CTA The Route button",
+    (await page.locator("a.hero-actions__route.btn-on-dark-outline[href*='route.html']").count()) > 0,
   );
   await page.locator("#gallery-next").click();
   await page.waitForTimeout(200);

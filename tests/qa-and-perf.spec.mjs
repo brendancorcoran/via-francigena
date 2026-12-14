@@ -674,8 +674,10 @@ function assertSitewidePerfStaticBudgets() {
       /~1,105 km/i.test(html) && /50 stages/i.test(html) && /home-hero__map-caption/.test(html),
     );
     check(
-      "home hero has Route map text link",
-      /home-hero__route-link[\s\S]*Route map/i.test(html) || /Route map →/.test(html),
+      "home hero has The Route button (outlined, under Sponsor)",
+      /hero-actions__route[\s\S]*The Route/i.test(html) &&
+        /btn-on-dark-outline[^>]*hero-actions__route|hero-actions__route[^>]*btn-on-dark-outline/i.test(html) &&
+        !/home-hero__route-link/.test(html),
     );
     check(
       "home hero tagline mentions Clergy Support Fund",
@@ -3373,7 +3375,13 @@ async function runSuite() {
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
-                routeTextLink: document.querySelector(".home-hero__route-link")?.getAttribute("href") || "",
+                routeTextLink: document.querySelector(".hero-actions__route")?.getAttribute("href") || "",
+                routeIsOutlineBtn: Boolean(
+                  document.querySelector(".hero-actions__route.btn-on-dark-outline"),
+                ),
+                routeNotGoldFilled: !document
+                  .querySelector(".hero-actions__route")
+                  ?.classList.contains("btn-on-dark"),
                 locatorSrc: locImg?.getAttribute("src") || "",
                 locatorLazy: locImg?.getAttribute("loading") || "",
                 locatorHref: document.querySelector(".home-locator__map")?.getAttribute("href") || "",
@@ -3418,6 +3426,19 @@ async function runSuite() {
                 src: letterTop?.heroRouteSrc,
                 alt: letterTop?.heroRouteAlt,
                 href: letterTop?.heroLink,
+              }),
+            );
+            check(
+              `${label} hero The Route outlined button`,
+              Boolean(
+                letterTop?.routeIsOutlineBtn &&
+                  letterTop?.routeNotGoldFilled &&
+                  /route\.html/i.test(letterTop?.routeTextLink || ""),
+              ),
+              JSON.stringify({
+                href: letterTop?.routeTextLink,
+                outline: letterTop?.routeIsOutlineBtn,
+                notGold: letterTop?.routeNotGoldFilled,
               }),
             );
 
