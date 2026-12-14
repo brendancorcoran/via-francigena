@@ -999,7 +999,16 @@ async function doInitMap(): Promise<void> {
       }
     }
     await reapplyLayers();
-    // Don't lift the loading veil on markers-only / worker-not-ready GeoJSON.
+
+    // Lift the veil as soon as the MapLibre canvas + overlays exist.
+    // waitForRoutePaint can stall under Chrome --virtual-time-budget until a
+    // ~45s wall-clock Worker ceiling (GeoJSON worker is real-time; VT advances
+    // timers without waiting for it). Holding #map-loading through that wait
+    // left live route.html stuck on "Loading map…" in VT harnesses even though
+    // the canvas was already painted underneath.
+    hideMapLoading();
+
+    // Best-effort GeoJSON worker ack — do not gate mapReady / veil on this.
     await mapApp.waitForRoutePaint(map, 12000);
 
     const { resolveMilestones } = await import("../lib/milestones");
