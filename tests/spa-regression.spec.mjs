@@ -2873,9 +2873,25 @@ async function runAuditBugFixes(browser) {
         `${name}: Stage 3D auto-closes panel`,
         (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
       );
+      // Pitch/style swap can keep the tools pill moving under GHA CPU — wait for
+      // settle, then force the 2D choice so auto-close is still asserted.
+      await page
+        .waitForFunction(
+          () => {
+            const map = document.querySelector("#stage-map")?.__vfMap;
+            try {
+              return Boolean(map && map.isStyleLoaded?.() && !map.isMoving?.());
+            } catch {
+              return true;
+            }
+          },
+          undefined,
+          { timeout: SELECTOR_MS },
+        )
+        .catch(() => null);
       await tapOrClick("#stage-map-tools-toggle");
       await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-      await tapOrClick("#terrain-2d");
+      await page.locator("#terrain-2d").click({ force: true, timeout: SELECTOR_MS });
       await page.waitForTimeout(100);
       check(
         `${name}: Stage 2D auto-closes panel`,
