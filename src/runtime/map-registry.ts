@@ -75,7 +75,7 @@ export async function configureMapLibreDefaults(): Promise<void> {
   try {
     const ml = await import("maplibre-gl");
     if (typeof ml.setMaxParallelImageRequests === "function") {
-      ml.setMaxParallelImageRequests(6);
+      ml.setMaxParallelImageRequests(12);
     }
   } catch {
     /* maplibre not loaded yet */

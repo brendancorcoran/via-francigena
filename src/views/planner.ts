@@ -666,8 +666,8 @@ async function bootMap(): Promise<void> {
       }
     });
   };
-  if (map.isStyleLoaded()) void onStyleReady();
-  else map.once("style.load", () => void onStyleReady());
+  // whenStyleReady closes the isStyleLoaded → once("style.load") race.
+  void mapApp.whenStyleReady(map).then(() => onStyleReady());
 
   resizeHandler = () => {
     if (sessionAlive(gen) && map && mapApp) {
