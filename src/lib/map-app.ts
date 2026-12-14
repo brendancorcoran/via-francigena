@@ -140,7 +140,8 @@ export function createMap(
   return map;
 }
 
-function resizeMapSoon(map: MapLibreMap): void {
+/** Sync resize + double rAF — recovers MapLibre after 0×0 / late layout. */
+export function resizeMapSoon(map: MapLibreMap): void {
   map.resize();
   requestAnimationFrame(() => {
     map.resize();

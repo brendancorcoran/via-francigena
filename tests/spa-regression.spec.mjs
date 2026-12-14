@@ -664,9 +664,30 @@ async function runDesktop(browser) {
   await assertRestDayClean("G", "Lucca");
 
   // Planner
-  await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.goto(`${BASE}/planner.html?from=6&to=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
   check("Planner form", await page.locator("#planner-form").isVisible());
+  await assertMapCanvasAlive(page, "#planner-map", "Planner direct load");
+  const plannerPainted = await page
+    .waitForFunction(
+      () => {
+        const host = document.querySelector("#planner-map");
+        const map = host?.__vfMap;
+        const canvas = host?.querySelector("canvas");
+        if (!map || !canvas || canvas.width < 64 || canvas.height < 64) return false;
+        if (!map.isStyleLoaded?.() || !map.areTilesLoaded?.()) return false;
+        return (
+          document.querySelectorAll(
+            "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
+          ).length > 0
+        );
+      },
+      null,
+      { timeout: Math.max(SELECTOR_MS, 12000) },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Planner map paints tiles + markers", plannerPainted);
   await page.selectOption("#end-stage", "10");
   await page.waitForTimeout(200);
   check("Planner stats update", (await page.locator("#stat-km").textContent()) !== "—");

@@ -41,7 +41,9 @@ let abort: AbortController | null = null;
 let io: IntersectionObserver | null = null;
 let rootEl: HTMLElement | null = null;
 let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
+let mapBootFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+let mapResizeObserver: ResizeObserver | null = null;
 let elevChart: ElevChart | null = null;
 let travelHubs: TravelHubsFile | null = null;
 let ctxRef: ViewContext | null = null;
@@ -49,6 +51,8 @@ let ctxRef: ViewContext | null = null;
 let sessionGen = 0;
 /** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
 const MAP_BOOT_DELAY_MS = 1600;
+/** Absolute backstop if IntersectionObserver never reports the in-view map shell. */
+const MAP_BOOT_FALLBACK_MS = 3200;
 
 const DIFFICULTY_RANK: Record<string, number> = {
   Easy: 1,
@@ -539,7 +543,11 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
     requestAnimationFrame(() => {
       if (sessionAlive(gen) && map === liveMap) {
         paintMarkerSelection(leg);
-        map?.resize();
+        try {
+          liveApp.resizeMapSoon(liveMap);
+        } catch {
+          map?.resize();
+        }
       }
     });
     return;
@@ -566,6 +574,12 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   if (!bounds.isEmpty()) {
     try {
       if (!liveApp.mapStyleAlive(liveMap)) return;
+      // Size the WebGL canvas before fitBounds so the first camera isn't computed at 0×0.
+      try {
+        liveApp.resizeMapSoon(liveMap);
+      } catch {
+        liveMap.resize();
+      }
       const isMobile = window.matchMedia("(max-width: 639px)").matches;
       liveMap.fitBounds(bounds, {
         padding: isMobile
@@ -575,13 +589,17 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
         maxZoom: isMobile ? 7.2 : 7.8,
       });
     } catch {
-      return;
+      /* keep markers even if fit fails */
     }
   }
   requestAnimationFrame(() => {
     if (sessionAlive(gen) && map === liveMap) {
       paintMarkerSelection(leg);
-      map?.resize();
+      try {
+        liveApp.resizeMapSoon(liveMap);
+      } catch {
+        map?.resize();
+      }
     }
   });
 }
@@ -614,9 +632,13 @@ async function bootMap(): Promise<void> {
     const liveMap = map;
     const liveApp = mapApp;
     try {
-      liveMap.resize();
+      liveApp.resizeMapSoon(liveMap);
     } catch {
-      return;
+      try {
+        liveMap.resize();
+      } catch {
+        /* continue — a failed resize must not leave the grey shell forever */
+      }
     }
     await liveApp.addRouteLayers(liveMap, dataUrl("data/geojson/stages-overview.geojson"));
     if (!sessionAlive(gen) || map !== liveMap) return;
@@ -636,7 +658,11 @@ async function bootMap(): Promise<void> {
     requestAnimationFrame(() => {
       if (sessionAlive(gen) && map === liveMap) {
         paintMarkerSelection(currentSelection());
-        map?.resize();
+        try {
+          liveApp.resizeMapSoon(liveMap);
+        } catch {
+          map?.resize();
+        }
       }
     });
   };
@@ -644,14 +670,41 @@ async function bootMap(): Promise<void> {
   else map.once("style.load", () => void onStyleReady());
 
   resizeHandler = () => {
-    if (sessionAlive(gen)) map?.resize();
+    if (sessionAlive(gen) && map && mapApp) {
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        map.resize();
+      }
+    }
   };
   window.addEventListener("resize", resizeHandler);
   if (resizeTimer != null) window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
     resizeTimer = null;
-    if (sessionAlive(gen)) map?.resize();
+    if (sessionAlive(gen) && map && mapApp) {
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        map?.resize();
+      }
+    }
   }, 400);
+
+  // Recover when the sticky / mobile-first shell changes size after first paint.
+  const shell = plannerShell || host;
+  if (typeof ResizeObserver !== "undefined" && shell) {
+    mapResizeObserver?.disconnect();
+    mapResizeObserver = new ResizeObserver(() => {
+      if (!sessionAlive(gen) || !map || !mapApp) return;
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        map.resize();
+      }
+    });
+    mapResizeObserver.observe(shell);
+  }
 }
 
 function ensureMap(): Promise<void> {
@@ -659,33 +712,63 @@ function ensureMap(): Promise<void> {
   return mapBootPromise;
 }
 
+/** True when the map shell intersects (or nearly intersects) the viewport. */
+function plannerMapNearViewport(el: HTMLElement): boolean {
+  const rect = el.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) return false;
+  const margin = 240;
+  return rect.bottom >= -margin && rect.top <= window.innerHeight + margin;
+}
+
 function lazyLoadPlannerMap(): void {
   if (mapBootTimer != null) window.clearTimeout(mapBootTimer);
+  if (mapBootFallbackTimer != null) window.clearTimeout(mapBootFallbackTimer);
   const gen = sessionGen;
+
+  const bootNow = () => {
+    if (!sessionAlive(gen)) return;
+    io?.disconnect();
+    io = null;
+    if (mapBootFallbackTimer != null) {
+      window.clearTimeout(mapBootFallbackTimer);
+      mapBootFallbackTimer = null;
+    }
+    void ensureMap();
+  };
+
   mapBootTimer = window.setTimeout(() => {
     mapBootTimer = null;
     if (!sessionAlive(gen)) return;
     const host = q<HTMLElement>("#planner-map-wrap") || q("#planner-map");
     if (!host) {
-      void ensureMap();
+      bootNow();
+      return;
+    }
+    // Prefer an immediate geometry check — IntersectionObserver alone can miss
+    // sticky shells or never fire, leaving the grey #planner-map-wrap forever.
+    if (plannerMapNearViewport(host)) {
+      bootNow();
       return;
     }
     if (!("IntersectionObserver" in window)) {
-      void ensureMap();
+      bootNow();
       return;
     }
     io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          io?.disconnect();
-          io = null;
-          if (sessionAlive(gen)) void ensureMap();
-        }
+        if (entries.some((e) => e.isIntersecting)) bootNow();
       },
       { rootMargin: "200px 0px" },
     );
     io.observe(host);
   }, MAP_BOOT_DELAY_MS);
+
+  // Absolute backstop: even if IO stays silent, still boot the map.
+  mapBootFallbackTimer = window.setTimeout(() => {
+    mapBootFallbackTimer = null;
+    if (!sessionAlive(gen) || map || mapBootPromise) return;
+    bootNow();
+  }, MAP_BOOT_FALLBACK_MS);
 }
 
 function applyPreset(kind: string): void {
@@ -876,12 +959,18 @@ export const plannerView: ViewModule = {
       window.clearTimeout(mapBootTimer);
       mapBootTimer = null;
     }
+    if (mapBootFallbackTimer != null) {
+      window.clearTimeout(mapBootFallbackTimer);
+      mapBootFallbackTimer = null;
+    }
     if (resizeTimer != null) {
       window.clearTimeout(resizeTimer);
       resizeTimer = null;
     }
     io?.disconnect();
     io = null;
+    mapResizeObserver?.disconnect();
+    mapResizeObserver = null;
     if (resizeHandler) window.removeEventListener("resize", resizeHandler);
     resizeHandler = null;
     if (elevChart) {
