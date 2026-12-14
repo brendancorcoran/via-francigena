@@ -672,6 +672,11 @@ export function ensureMapOverlayOrder(map: MapLibreMap): void {
  * Wait until the GeoJSON route has been ingested by the MapLibre worker and
  * (when possible) appears in the rendered feature index. Hides the
  * markers-only / blurry-NE2 race under heavy DEM+vector tile load.
+ *
+ * Under Chrome `--virtual-time-budget` (time advances without pausing for
+ * network), a short timeout resolves before the worker ever sees setData —
+ * so we keep kicking until paint, and only start the fail clock once the
+ * source actually holds FeatureCollection data.
  */
 export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<boolean> {
   return new Promise((resolve) => {
@@ -679,13 +684,25 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
       resolve(false);
       return;
     }
-    const started = performance.now();
     let settled = false;
     let onIdle: (() => void) | null = null;
     let kicks = 0;
+    let dataSeenAt: number | null = null;
+    let failTimer: ReturnType<typeof window.setTimeout> | null = null;
+
+    const sourceHasData = (): boolean => {
+      try {
+        const data = (map.getSource("vf-route") as GeoJSONSource | undefined)?.serialize?.()?.data as
+          | { features?: unknown[] }
+          | undefined;
+        return Boolean(data && Array.isArray(data.features) && data.features.length > 0);
+      } catch {
+        return false;
+      }
+    };
 
     const kickGeoJson = (): void => {
-      if (kicks >= 3 || !mapStyleAlive(map)) return;
+      if (!mapStyleAlive(map)) return;
       kicks += 1;
       try {
         const src = map.getSource("vf-route") as GeoJSONSource | undefined;
@@ -729,10 +746,13 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     const finish = (ok: boolean): void => {
       if (settled) return;
       settled = true;
+      if (failTimer != null) window.clearTimeout(failTimer);
       if (onIdle) {
         try {
           map.off("idle", onIdle);
           map.off("data", onIdle);
+          map.off("sourcedata", onIdle);
+          map.off("render", onIdle);
         } catch {
           /* ignore */
         }
@@ -740,9 +760,22 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
       resolve(ok);
     };
 
+    const armFailClock = (): void => {
+      if (failTimer != null || dataSeenAt == null) return;
+      failTimer = window.setTimeout(() => finish(probe()), timeoutMs);
+    };
+
     onIdle = () => {
-      if (probe()) finish(true);
-      else kickGeoJson();
+      if (probe()) {
+        finish(true);
+        return;
+      }
+      if (sourceHasData()) {
+        if (dataSeenAt == null) dataSeenAt = performance.now();
+        armFailClock();
+        // Keep re-feeding the worker — early kicks are often ignored under VT.
+        if (kicks < 48) kickGeoJson();
+      }
     };
 
     if (probe()) {
@@ -753,6 +786,8 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     try {
       map.on("idle", onIdle);
       map.on("data", onIdle);
+      map.on("sourcedata", onIdle);
+      map.on("render", onIdle);
     } catch {
       /* ignore */
     }
@@ -762,17 +797,22 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
         finish(true);
         return;
       }
-      if (performance.now() - started >= timeoutMs) {
-        finish(false);
-        return;
+      if (sourceHasData()) {
+        if (dataSeenAt == null) dataSeenAt = performance.now();
+        armFailClock();
+        if (kicks < 48) kickGeoJson();
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    window.setTimeout(() => finish(probe()), timeoutMs);
-    // Extra kicks while waiting — helps when the worker ignored the first setData.
-    window.setTimeout(kickGeoJson, 400);
-    window.setTimeout(kickGeoJson, 1200);
+    // Staggered kicks — more than before so desktop VT can still land the line.
+    for (const ms of [200, 500, 1000, 2000, 4000, 8000]) {
+      window.setTimeout(() => {
+        if (!settled) kickGeoJson();
+      }, ms);
+    }
+    // Absolute ceiling so a hung worker cannot stall the page forever (wall or VT).
+    window.setTimeout(() => finish(probe()), Math.max(timeoutMs * 3, 30000));
     map.once("remove", () => finish(false));
   });
 }

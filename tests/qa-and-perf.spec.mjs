@@ -7,10 +7,11 @@
  * - Always process.exit() — never leave the event loop hanging on child handles.
  * - Aborts slow third-party tile/font/image hosts so GHA IPs cannot stall waits.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { PNG } from "pngjs";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -5741,141 +5742,110 @@ async function runSuite() {
       }
     }
 
-    // Follow desktop under CDP virtual time (1440×1000 / swiftshader) — the live
-    // repro that still showed marker-only after #48. Assert navy canvas ink + marker.
+    // Exact live repro: google-chrome --virtual-time-budget=40000 @ 1440×1000.
+    // Playwright pauseIfNetworkFetchesPending is NOT the same — it masked marker-only.
     {
-      logStep("Follow desktop virtual-time route paint (1440×1000)");
-      const context = await browser.newContext({
-        viewport: { width: 1440, height: 1000 },
-        deviceScaleFactor: 1,
-      });
+      logStep("Chrome CLI VT follow@1440 (virtual-time-budget=40000)");
+      const shotPath = join(root, "tmp-follow-vt40-1440.png");
+      const chromeBin =
+        process.env.CHROME_PATH ||
+        ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "google-chrome"].find((p) => {
+          try {
+            return existsSync(p) || p === "google-chrome";
+          } catch {
+            return false;
+          }
+        }) ||
+        "google-chrome";
+      const chromeArgs = [
+        "--headless=new",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+        "--virtual-time-budget=40000",
+        "--window-size=1440,1000",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        `--screenshot=${shotPath}`,
+        `${BASE}/follow.html`,
+      ];
+      let chromeOk = false;
       try {
-        const page = await context.newPage();
-        const cdp = await context.newCDPSession(page);
-        await cdp.send("Emulation.setVirtualTimePolicy", {
-          policy: "pause",
-          initialVirtualTime: 0,
+        const r = spawnSync(chromeBin, chromeArgs, {
+          encoding: "utf8",
+          timeout: 120000,
+          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
         });
-        const nav = page.goto(`${BASE}/follow.html`, {
-          waitUntil: "domcontentloaded",
-          timeout: GOTO_MS,
-        });
-        await cdp.send("Emulation.setVirtualTimePolicy", {
-          policy: "pauseIfNetworkFetchesPending",
-          budget: 60000,
-          waitForNavigation: true,
-        });
-        await nav.catch(() => {});
-        await Promise.race([
-          new Promise((resolve) => {
-            cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
-          }),
-          page.waitForTimeout(120000),
-        ]);
-        // Leave virtual time so a last GeoJSON kick can finish if the worker
-        // stalled while network-pending VT was paused.
-        await cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget: 0 }).catch(() => {});
-        await page.evaluate(() => {
-          const map = document.querySelector("#follow-map")?.__vfMap;
-          if (!map) return;
-          try {
-            const src = map.getSource?.("vf-route");
-            const data = src?.serialize?.()?.data;
-            if (src && data) {
-              src.setData(data);
-              map.triggerRepaint?.();
-            }
-          } catch {
-            /* ignore */
-          }
-        });
-        await page
-          .waitForFunction(
-            () => {
-              const host = document.querySelector("#follow-map");
-              const map = host?.__vfMap;
-              if (!map || !host) return false;
-              try {
-                if (map.querySourceFeatures("vf-route").length > 0) return true;
-                const W = host.clientWidth;
-                const H = host.clientHeight;
-                return (
-                  map.queryRenderedFeatures(
-                    [
-                      [2, 2],
-                      [Math.max(3, W - 2), Math.max(3, H - 2)],
-                    ],
-                    { layers: ["vf-route-line", "vf-route-halo"] },
-                  ).length > 0
-                );
-              } catch {
-                return false;
+        chromeOk = r.status === 0 && existsSync(shotPath);
+        if (!chromeOk) {
+          console.warn("chrome VT screenshot failed", r.status, (r.stderr || "").slice(0, 400));
+        }
+      } catch (err) {
+        console.warn("chrome VT spawn error", err);
+      }
+      check("Chrome CLI VT follow@1440 screenshot written", chromeOk, shotPath);
+      if (chromeOk) {
+        let png;
+        try {
+          png = PNG.sync.read(readFileSync(shotPath));
+        } catch (err) {
+          check("Chrome CLI VT PNG decode", false, String(err));
+          png = null;
+        }
+        try {
+          unlinkSync(shotPath);
+        } catch {
+          /* ignore */
+        }
+        if (png) {
+          const { width, height, data } = png;
+          // Brand crest sits in the centered header inner (~x 130–210 on 1440).
+          let crestColorful = 0;
+          const crestX0 = Math.floor(width * 0.09);
+          const crestX1 = Math.floor(width * 0.15);
+          const crestY1 = Math.min(90, height);
+          for (let y = 0; y < crestY1; y += 1) {
+            for (let x = crestX0; x < crestX1; x += 1) {
+              const i = (width * y + x) << 2;
+              const r = data[i];
+              const g = data[i + 1];
+              const b = data[i + 2];
+              const a = data[i + 3];
+              if (a < 200) continue;
+              if (Math.max(r, g, b) - Math.min(r, g, b) > 50 && Math.max(r, g, b) > 100) {
+                crestColorful += 1;
               }
-            },
-            null,
-            { timeout: 8000 },
-          )
-          .catch(() => {});
-        const vtInfo = await page.evaluate((sampleSrc) => {
-          const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
-          const host = document.querySelector("#follow-map");
-          const map = host?.__vfMap;
-          const canvas = host?.querySelector("canvas");
-          const loading = document.querySelector("#follow-map-loading");
-          let routeHits = 0;
-          let sourceFeats = 0;
-          try {
-            if (map && host) {
-              const W = host.clientWidth;
-              const H = host.clientHeight;
-              if (W >= 8 && H >= 8) {
-                routeHits = map.queryRenderedFeatures(
-                  [
-                    [2, 2],
-                    [Math.max(3, W - 2), Math.max(3, H - 2)],
-                  ],
-                  { layers: ["vf-route-line", "vf-route-halo"] },
-                ).length;
-              }
-              sourceFeats = map.querySourceFeatures("vf-route").length;
             }
-          } catch {
-            /* ignore */
           }
-          const pix = sampleRouteCanvasPixels(map, canvas);
-          const crest = document.querySelector(".brand__crest");
-          return {
-            hasMap: Boolean(map),
-            loadingHidden: Boolean(loading?.hidden),
-            zoom: map?.getZoom?.() ?? null,
-            routeHits,
-            sourceFeats,
-            navyPixels: pix.navyPixels,
-            navySamples: pix.samples,
-            markers: document.querySelectorAll(
-              "#follow-map .maplibregl-marker, .follow-today-marker",
-            ).length,
-            crestOk: Boolean(crest && crest.complete && crest.naturalWidth > 0),
-            crestSrc: crest?.getAttribute("src") || "",
-          };
-        }, sampleRouteCanvasPixels.toString());
-        check(
-          "VT follow@1440 route paints (navy+hits+marker)",
-          vtInfo.hasMap &&
-            vtInfo.loadingHidden &&
-            vtInfo.routeHits > 0 &&
-            vtInfo.navyPixels > 0 &&
-            vtInfo.markers > 0,
-          JSON.stringify(vtInfo),
-        );
-        check(
-          "VT follow@1440 header crest paints",
-          vtInfo.crestOk &&
-            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(vtInfo.crestSrc),
-          JSON.stringify(vtInfo),
-        );
-      } finally {
-        await context.close();
+          // Map band: below splash/countdown, above footnote.
+          let routeDark = 0;
+          const mapY0 = Math.floor(height * 0.52);
+          const mapY1 = Math.floor(height * 0.92);
+          const mapX0 = Math.floor(width * 0.1);
+          const mapX1 = Math.floor(width * 0.9);
+          for (let y = mapY0; y < mapY1; y += 2) {
+            for (let x = mapX0; x < mapX1; x += 2) {
+              const i = (width * y + x) << 2;
+              const r = data[i];
+              const g = data[i + 1];
+              const b = data[i + 2];
+              const a = data[i + 3];
+              if (a < 200) continue;
+              // Route navy #062038 and near-black stroke
+              if (r < 50 && g < 55 && b < 70) routeDark += 1;
+              else if (b > r + 15 && b > g + 10 && r < 80 && g < 90 && b < 130) routeDark += 1;
+            }
+          }
+          check(
+            "Chrome CLI VT follow@1440 crest natural paint (colorful pixels)",
+            crestColorful > 80,
+            JSON.stringify({ crestColorful, crestX0, crestX1 }),
+          );
+          check(
+            "Chrome CLI VT follow@1440 route pixels present",
+            routeDark > 40,
+            JSON.stringify({ routeDark, mapY0, mapY1 }),
+          );
+        }
       }
     }
 
