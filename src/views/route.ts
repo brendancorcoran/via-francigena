@@ -59,13 +59,25 @@ function fitMapLayoutToViewport(): void {
   if (!window.matchMedia("(min-width: 960px)").matches) {
     layoutEl.style.removeProperty("height");
     layoutEl.style.removeProperty("max-height");
-    return;
+  } else {
+    const top = layoutEl.getBoundingClientRect().top;
+    const available = Math.floor(window.innerHeight - top - 4);
+    const h = Math.max(420, available);
+    layoutEl.style.height = `${h}px`;
+    layoutEl.style.maxHeight = `${h}px`;
   }
-  const top = layoutEl.getBoundingClientRect().top;
-  const available = Math.floor(window.innerHeight - top - 4);
-  const h = Math.max(420, available);
-  layoutEl.style.height = `${h}px`;
-  layoutEl.style.maxHeight = `${h}px`;
+  // Percentage-sized #map needs an explicit MapLibre resize after layout height changes.
+  if (map && mapApp) {
+    try {
+      mapApp.resizeMapSoon(map);
+    } catch {
+      try {
+        map.resize();
+      } catch {
+        /* mid-teardown */
+      }
+    }
+  }
 }
 
 let stages: Stage[] = [];
@@ -98,6 +110,7 @@ let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
 /** Last map-control gesture (performance.now()) while settle boot is armed. */
 let lastMapBootInteractionMs = 0;
 let routeMapExpand: MapExpandControl | null = null;
+let mapResizeObserver: ResizeObserver | null = null;
 let regionElevDestroy: (() => void) | null = null;
 let regionElevMarker: Marker | null = null;
 let regionElevGen = 0;
@@ -855,84 +868,117 @@ async function initMap(): Promise<void> {
 
 async function doInitMap(): Promise<void> {
   showMapLoading("Loading map…");
+  try {
+    const params = new URLSearchParams(location.search);
+    const regionParam = params.get("region");
+    const initialRegion =
+      regionParam && REGIONS.some((r) => r.id === regionParam) ? regionParam : null;
 
-  const params = new URLSearchParams(location.search);
-  const regionParam = params.get("region");
-  const initialRegion =
-    regionParam && REGIONS.some((r) => r.id === regionParam) ? regionParam : null;
+    const mapMod = await import("../lib/map-app");
+    if (viewAbort?.signal.aborted) return;
+    mapApp = mapMod;
+    MarkerCtor = mapApp.Marker;
+    PopupCtor = mapApp.Popup;
 
-  const mapMod = await import("../lib/map-app");
-  if (viewAbort?.signal.aborted) return;
-  mapApp = mapMod;
-  MarkerCtor = mapApp.Marker;
-  PopupCtor = mapApp.Popup;
+    const mapOpts =
+      initialRegion != null
+        ? (() => {
+            const view = regionView(stages, initialRegion);
+            return { center: view.center, zoom: view.zoom };
+          })()
+        : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
 
-  const mapOpts =
-    initialRegion != null
-      ? (() => {
-          const view = regionView(stages, initialRegion);
-          return { center: view.center, zoom: view.zoom };
-        })()
-      : { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
-
-  const mapEl = document.querySelector<HTMLElement>("#map");
-  if (!mapEl || viewAbort?.signal.aborted) return;
-  map = mapApp.createMap(mapEl, "editorial", mapOpts);
-  const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
-  if (mapCanvasWrap) {
-    routeMapExpand?.dispose();
-    routeMapExpand = mapApp.enableMapExpand(map, mapCanvasWrap);
-  }
-  // Tools pill is wired in mountRoute (before MapLibre) — reuse that handle.
-  document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
-  document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
-  const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
-  if (locateBtn) mapApp.enableLocate(map, locateBtn);
-
-  const onStyleReady = async () => {
-    if (!map || !mapApp) return;
+    const mapEl = document.querySelector<HTMLElement>("#map");
+    if (!mapEl || viewAbort?.signal.aborted) return;
+    // Desktop layout height is set via fitMapLayoutToViewport — ensure it lands
+    // before MapLibre samples the container (avoids a 0×h WebGL canvas).
+    fitMapLayoutToViewport();
+    map = mapApp.createMap(mapEl, "editorial", mapOpts);
     try {
-      await reapplyLayers();
-
-      const { resolveMilestones } = await import("../lib/milestones");
-      const milestones = resolveMilestones(stages).map((m) => ({
-        label: m.label,
-        lat: m.lat,
-        lon: m.lon,
-        onClick: () => {
-          const stage = stages.find((s) => String(s.id) === m.stageId);
-          if (stage) void selectStage(stage, true);
-        },
-      }));
-      progressive?.destroy();
-      progressive = new mapApp.ProgressiveMarkers(
-        map,
-        stages,
-        milestones,
-        (s) => void selectStage(s, true),
-      );
-
-      const focus = params.get("id");
-
-      if (initialRegion) {
-        applyRegion(initialRegion, { updateUrl: false, animate: false });
-      } else if (overviewFc) {
-        mapApp.fitToCollection(map, overviewFc, 48, false);
+      mapApp.resizeMapSoon(map);
+    } catch {
+      try {
+        map.resize();
+      } catch {
+        /* continue */
       }
-      if (focus) {
-        const stage = stages.find((s) => String(s.id) === focus);
-        if (stage) void selectStage(stage, true);
-      }
-
-      mapReady = true;
-    } finally {
-      hideMapLoading();
     }
-  };
+    const mapCanvasWrap = document.querySelector<HTMLElement>("#map-canvas-wrap");
+    if (mapCanvasWrap) {
+      routeMapExpand?.dispose();
+      routeMapExpand = mapApp.enableMapExpand(map, mapCanvasWrap);
+      if (typeof ResizeObserver !== "undefined") {
+        mapResizeObserver?.disconnect();
+        mapResizeObserver = new ResizeObserver(() => {
+          if (!map || !mapApp) return;
+          try {
+            mapApp.resizeMapSoon(map);
+          } catch {
+            try {
+              map.resize();
+            } catch {
+              /* mid-teardown */
+            }
+          }
+        });
+        mapResizeObserver.observe(mapCanvasWrap);
+      }
+    }
+    // Tools pill is wired in mountRoute (before MapLibre) — reuse that handle.
+    document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
+    document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
+    const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
+    if (locateBtn) mapApp.enableLocate(map, locateBtn);
 
-  // Prefer style.load so overlays are not held until first tiles finish painting.
-  if (map.isStyleLoaded()) void onStyleReady();
-  else map.once("style.load", () => void onStyleReady());
+    // whenStyleReady closes the race where style.load fires between isStyleLoaded()
+    // and once("style.load") — that miss left the "Loading map…" veil forever.
+    await mapApp.whenStyleReady(map);
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
+    try {
+      mapApp.resizeMapSoon(map);
+    } catch {
+      try {
+        map.resize();
+      } catch {
+        /* continue */
+      }
+    }
+    await reapplyLayers();
+
+    const { resolveMilestones } = await import("../lib/milestones");
+    const milestones = resolveMilestones(stages).map((m) => ({
+      label: m.label,
+      lat: m.lat,
+      lon: m.lon,
+      onClick: () => {
+        const stage = stages.find((s) => String(s.id) === m.stageId);
+        if (stage) void selectStage(stage, true);
+      },
+    }));
+    progressive?.destroy();
+    progressive = new mapApp.ProgressiveMarkers(
+      map,
+      stages,
+      milestones,
+      (s) => void selectStage(s, true),
+    );
+
+    const focus = params.get("id");
+
+    if (initialRegion) {
+      applyRegion(initialRegion, { updateUrl: false, animate: false });
+    } else if (overviewFc) {
+      mapApp.fitToCollection(map, overviewFc, 48, false);
+    }
+    if (focus) {
+      const stage = stages.find((s) => String(s.id) === focus);
+      if (stage) void selectStage(stage, true);
+    }
+
+    mapReady = true;
+  } finally {
+    hideMapLoading();
+  }
 }
 
 function cancelDeferredMapBoot(): void {
@@ -1159,6 +1205,8 @@ function unmountRoute(): void {
   cancelDeferredMapBoot();
   if (resizeHandler) window.removeEventListener("resize", resizeHandler);
   resizeHandler = null;
+  mapResizeObserver?.disconnect();
+  mapResizeObserver = null;
 
   // Capture handles then defer teardown so Route → Planner can paint
   // `#start-stage` before Chart/Marker/WebGL cleanup burns the main thread

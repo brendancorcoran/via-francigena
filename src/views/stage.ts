@@ -964,8 +964,8 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       }
     };
 
-    if (map.isStyleLoaded()) void onStyleReady();
-    else map.once("style.load", () => void onStyleReady());
+    // whenStyleReady closes the isStyleLoaded → once("style.load") race.
+    void mapApp.whenStyleReady(map).then(() => onStyleReady());
 
     void elevChart;
     void (0 as unknown as GeoJSONSource);

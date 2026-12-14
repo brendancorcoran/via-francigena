@@ -15,7 +15,7 @@ const outPath = join(root, "public/images/hero-route.svg");
 
 const WIDTH = 520;
 const HEIGHT = 680;
-const PAD = { top: 40, right: 44, bottom: 52, left: 72 };
+const PAD = { top: 40, right: 56, bottom: 52, left: 44 };
 
 const overview = JSON.parse(
   readFileSync(join(root, "public/data/geojson/stages-overview.geojson"), "utf8"),
@@ -41,13 +41,13 @@ const markers = [
   { id: "aigle", lines: ["Aigle"], lon: 6.97005, lat: 46.31791, anchor: "right", dx: 14, dy: -18 },
   {
     id: "gsb",
-    // West of the pin (route runs SE) — two lines keep width inside the left pad.
-    lines: ["Gt St", "Bernard"],
+    // One line to the right of the pin, above the SE bend — fully inside the viewBox.
+    lines: ["Gt St Bernard"],
     lon: 7.17063,
     lat: 45.86896,
-    anchor: "left",
-    dx: -22,
-    dy: 0,
+    anchor: "right",
+    dx: 16,
+    dy: -22,
   },
   { id: "siena", lines: ["Siena"], lon: 11.33201, lat: 43.31841, anchor: "left", dx: -14, dy: -6 },
   { id: "rome", lines: ["Rome"], lon: 12.45741, lat: 41.90236, anchor: "left", dx: -14, dy: -2 },

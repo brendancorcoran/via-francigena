@@ -656,8 +656,7 @@ function assertSitewidePerfStaticBudgets() {
         /height="680"/.test(svg) &&
         /Aigle/.test(svg) &&
         /Rome/.test(svg) &&
-        /Gt St/.test(svg) &&
-        /Bernard/.test(svg) &&
+        /Gt St Bernard/.test(svg) &&
         /Siena/.test(svg),
     );
   }
@@ -665,7 +664,7 @@ function assertSitewidePerfStaticBudgets() {
     const desk = readFileSync(heroRouteDesktopSvg, "utf8");
     check(
       "hero-route-desktop.svg uses compact labels",
-      /Gt St/.test(desk) && /Bernard/.test(desk) && /font-size="31"/.test(desk),
+      /Gt St Bernard/.test(desk) && /font-size="31"/.test(desk),
     );
   }
   if (existsSync(orderSrc)) {
@@ -3652,6 +3651,83 @@ async function runSuite() {
               regionSplash.slice(0, 120),
             );
 
+            // Map must leave the loading veil and paint basemap + route (not blank parchment).
+            const routePainted = await page
+              .waitForFunction(
+                () => {
+                  const host = document.querySelector("#map");
+                  const loading = document.querySelector("#map-loading");
+                  const map = host?.__vfMap;
+                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
+                  if (!map || !canvas) return false;
+                  if (loading && !loading.hidden && !loading.classList.contains("is-done")) {
+                    return false;
+                  }
+                  if (canvas.width < 64 || canvas.height < 64) return false;
+                  if (!map.isStyleLoaded?.()) return false;
+                  const hasBasemap =
+                    Boolean(map.getLayer?.("ne2-shaded")) ||
+                    Boolean(map.getLayer?.("hillshade")) ||
+                    Boolean(map.getLayer?.("label_village"));
+                  const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
+                  if (!hasBasemap || !hasRoute) return false;
+                  const wrap = document.querySelector("#map-canvas-wrap") || host;
+                  const W = wrap.clientWidth;
+                  const H = wrap.clientHeight;
+                  if (W < 64 || H < 64) return false;
+                  let routeHits = 0;
+                  for (let y = 24; y < H - 24; y += 56) {
+                    for (let x = 24; x < W - 24; x += 56) {
+                      try {
+                        if (
+                          map.queryRenderedFeatures([x, y], {
+                            layers: ["vf-route-line", "vf-route-halo"],
+                          }).length
+                        ) {
+                          routeHits += 1;
+                        }
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                  }
+                  const markers = document.querySelectorAll(
+                    "#map-canvas-wrap .maplibregl-marker, #map .vf-marker",
+                  ).length;
+                  return routeHits > 0 || markers > 0;
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 20000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            const routePaintInfo = await page.evaluate(() => {
+              const host = document.querySelector("#map");
+              const map = host?.__vfMap;
+              const canvas = host?.querySelector("canvas");
+              const loading = document.querySelector("#map-loading");
+              return {
+                hasMap: Boolean(map),
+                cw: canvas?.width || 0,
+                ch: canvas?.height || 0,
+                styleLoaded: map?.isStyleLoaded?.() ?? false,
+                tiles: map?.areTilesLoaded?.() ?? false,
+                ne2: Boolean(map?.getLayer?.("ne2-shaded")),
+                hillshade: Boolean(map?.getLayer?.("hillshade")),
+                route: Boolean(map?.getLayer?.("vf-route-line")),
+                loadingDone:
+                  !loading || loading.hidden || loading.classList.contains("is-done"),
+                markers: document.querySelectorAll(
+                  "#map-canvas-wrap .maplibregl-marker, #map .vf-marker",
+                ).length,
+              };
+            });
+            check(
+              `${label} route map canvas paints (basemap+route)`,
+              routePainted,
+              JSON.stringify(routePaintInfo),
+            );
+
             // Clear to All before All-view assertions.
             await page.locator("#region-pills button.region-pills__all").click();
             await page.waitForTimeout(120);
@@ -3745,6 +3821,11 @@ async function runSuite() {
                   if (canvas.width < 64 || canvas.height < 64) return false;
                   if (canvas.clientWidth < 64 || canvas.clientHeight < 64) return false;
                   if (!map.isStyleLoaded?.() || !map.areTilesLoaded?.()) return false;
+                  const hasBasemap =
+                    Boolean(map.getLayer?.("ne2-shaded")) ||
+                    Boolean(map.getLayer?.("hillshade")) ||
+                    Boolean(map.getLayer?.("label_village"));
+                  if (!hasBasemap || !map.getLayer?.("vf-route-line")) return false;
                   const W = wrap.clientWidth;
                   const H = wrap.clientHeight;
                   if (W < 64 || H < 64) return false;
@@ -3787,13 +3868,16 @@ async function runSuite() {
                 wrapH: wrap?.clientHeight || 0,
                 styleLoaded: map?.isStyleLoaded?.() ?? false,
                 tiles: map?.areTilesLoaded?.() ?? false,
+                ne2: Boolean(map?.getLayer?.("ne2-shaded")),
+                hillshade: Boolean(map?.getLayer?.("hillshade")),
+                route: Boolean(map?.getLayer?.("vf-route-line")),
                 markers: document.querySelectorAll(
                   "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
                 ).length,
               };
             });
             check(
-              `${label} planner map canvas paints (tiles/route/markers)`,
+              `${label} planner map canvas paints (basemap+route/markers)`,
               painted,
               JSON.stringify(paintInfo),
             );
