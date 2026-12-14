@@ -74,6 +74,11 @@
   transition: transform 220ms ease, filter 220ms ease;
 }
 
+.home-hero__map picture {
+  display: block;
+  width: 100%;
+}
+
 .home-hero__map img {
   display: block;
   width: 100%;
@@ -146,13 +151,23 @@
   }
 }
 
+/* Desktop/tablet ≥900: ~200px map hugs the title column so the crest
+   watermark at bottom-right stays clear (1024–1920). Mobile ≤899 unchanged. */
 @media (min-width: 900px) {
+  .home-hero .hero-watermark {
+    /* Park the crest further into the corner; map/caption stay clear of it. */
+    inset: auto -10% -30% auto;
+    width: min(30vw, 13.5rem);
+  }
+
   .home-hero__layout {
-    grid-template-columns: minmax(0, 1.05fr) minmax(17rem, 0.9fr);
+    /* No 1fr — content+map pack left; free space is the crest gutter. */
+    grid-template-columns: minmax(0, 36rem) 12.5rem;
+    justify-content: start;
     grid-template-areas:
       "intro map"
       "actions map";
-    gap: clamp(0.85rem, 2.5vw, 1.5rem) clamp(1.25rem, 3.5vw, 2.5rem);
+    gap: clamp(0.75rem, 2vw, 1.15rem) clamp(0.75rem, 1.8vw, 1.25rem);
     align-items: center;
   }
 
@@ -161,13 +176,26 @@
   }
 
   .home-hero__map {
-    width: min(100%, 28rem);
-    justify-self: end;
+    width: 12.5rem;
+    max-width: 12.5rem;
+    justify-self: start;
     align-self: center;
   }
 
+  .home-hero__map img {
+    width: 100%;
+    max-width: 12.5rem;
+  }
+
   .home-hero__map-caption {
-    font-size: 0.72rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .home-hero__layout {
+    grid-template-columns: minmax(0, 28rem) 12.5rem;
   }
 }
 

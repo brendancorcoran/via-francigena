@@ -121,12 +121,34 @@ export function regionForStage(stage: Stage): RegionChapter {
   return REGIONS.find((r) => r.stageIds.includes(id)) || REGIONS[0];
 }
 
-/** Compact stage/km summary for region group headers. */
+/** Compact date span for a region (“4–9 Jun” / “29 May–3 Jun”). */
+export function formatRegionDateRange(regionStages: Stage[]): string {
+  const dates = regionStages
+    .map((s) => s.date)
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  if (!dates.length) return "";
+  const start = new Date(`${dates[0]}T12:00:00Z`);
+  const end = new Date(`${dates[dates.length - 1]}T12:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
+  const day = (d: Date) => d.getUTCDate();
+  const mon = (d: Date) =>
+    d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
+    if (day(start) === day(end)) return `${day(start)} ${mon(start)}`;
+    return `${day(start)}–${day(end)} ${mon(start)}`;
+  }
+  return `${day(start)} ${mon(start)}–${day(end)} ${mon(end)}`;
+}
+
+/** Compact stage/km (+ date range) summary for region group headers. */
 export function regionGroupSummary(regionStages: Stage[]): string {
   const walking = regionStages.filter((s) => !s.rest);
   const km = walking.reduce((sum, s) => sum + (Number.isFinite(s.distance) ? s.distance : 0), 0);
   const stageWord = walking.length === 1 ? "stage" : "stages";
-  return `${walking.length} ${stageWord} · ${Math.round(km)} km`;
+  const range = formatRegionDateRange(regionStages);
+  const base = `${walking.length} ${stageWord} · ${Math.round(km)} km`;
+  return range ? `${base} · ${range}` : base;
 }
 
 export function stagesInRegion(stages: Stage[], regionId: string): Stage[] {

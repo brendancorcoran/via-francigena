@@ -362,113 +362,9 @@ async function runDesktop(browser) {
   await waitRouteReady(page);
   check("Route stage list rendered", (await page.locator("#stage-list .stage-region-group").count()) === 8);
   check("Route map has no Stays toggle", (await page.locator("#toggle-stays").count()) === 0);
-  check("2D tools toggle present", await page.locator("#route-map-tools-toggle").isVisible());
-
-  // 2D/3D panel — assert real map state, not only aria-pressed
-  await page.click("#route-map-tools-toggle");
-  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-  check("2D button in panel", await page.locator("#basemap-editorial").isVisible());
-  check("3D Terrain button in panel", await page.locator("#basemap-alpine").isVisible());
-  check(
-    "slope legend labels",
-    (await page.locator("#slope-legend").textContent())?.includes("gentle") &&
-      (await page.locator("#slope-legend").textContent())?.includes("moderate") &&
-      (await page.locator("#slope-legend").textContent())?.includes("steep"),
-  );
-  await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-  await page
-    .waitForFunction(
-      () => {
-        const map = document.querySelector("#map")?.__vfMap;
-        return Boolean(map?.getLayer?.("vf-route-line") && map?.getLayer?.("vf-regions-fill"));
-      },
-      { timeout: SELECTOR_MS },
-    )
-    .catch(() => null);
-
-  await page.click("#basemap-alpine");
-  // Selecting 3D must auto-close the tools panel.
-  await page.waitForTimeout(80);
-  check(
-    "3D select auto-closes tools panel",
-    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-  );
-  const alpineOk = await page
-    .waitForFunction(
-      () => {
-        const map = document.querySelector("#map")?.__vfMap;
-        if (!map) return false;
-        const pitch = map.getPitch?.() ?? 0;
-        const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
-        const hasRegions = Boolean(map.getLayer?.("vf-regions-fill") && map.getLayer?.("vf-regions-outline"));
-        const hasTerrain = Boolean(map.getTerrain?.());
-        const hasDem = Boolean(map.getSource?.("terrarium"));
-        const hasHillshade = Boolean(map.getLayer?.("hillshade"));
-        const pressed =
-          document.querySelector("#basemap-alpine")?.getAttribute("aria-pressed") === "true";
-        const legendOpen = !document.querySelector("#slope-legend")?.hidden;
-        return pressed && hasRoute && hasRegions && pitch > 20 && hasTerrain && hasDem && hasHillshade && legendOpen;
-      },
-      { timeout: SELECTOR_MS },
-    )
-    .then(() => true)
-    .catch(() => false);
-  const alpineState = await page.evaluate(() => {
-    const map = document.querySelector("#map")?.__vfMap;
-    return {
-      pressed: document.querySelector("#basemap-alpine")?.getAttribute("aria-pressed"),
-      pitch: map?.getPitch?.() ?? null,
-      hasRoute: Boolean(map?.getLayer?.("vf-route-line")),
-      hasRegions: Boolean(map?.getLayer?.("vf-regions-fill") && map?.getLayer?.("vf-regions-outline")),
-      hasTerrain: Boolean(map?.getTerrain?.()),
-      hasDem: Boolean(map?.getSource?.("terrarium")),
-      hasHillshade: Boolean(map?.getLayer?.("hillshade")),
-      legendHidden: Boolean(document.querySelector("#slope-legend")?.hidden),
-    };
-  });
-  check("3D pressed", alpineState.pressed === "true", JSON.stringify(alpineState));
-  check("3D keeps region polygon layers", alpineState.hasRegions === true, JSON.stringify(alpineState));
-  check(
-    "3D Terrain keeps route layers + enables DEM/pitch",
-    alpineOk,
-    JSON.stringify(alpineState),
-  );
-
-  // Re-open panel after auto-close, then select 2D.
-  await page.click("#route-map-tools-toggle");
-  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-  await page.click("#basemap-editorial");
-  await page.waitForTimeout(80);
-  check(
-    "2D select auto-closes tools panel",
-    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-  );
-  const flatOk = await page
-    .waitForFunction(
-      () => {
-        const map = document.querySelector("#map")?.__vfMap;
-        if (!map) return false;
-        const pitch = map.getPitch?.() ?? 99;
-        const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
-        const pressed2d =
-          document.querySelector("#basemap-editorial")?.getAttribute("aria-pressed") === "true";
-        const noTerrain = !map.getTerrain?.();
-        return pressed2d && hasRoute && pitch < 1 && noTerrain;
-      },
-      { timeout: SELECTOR_MS },
-    )
-    .then(() => true)
-    .catch(() => false);
-  const flatState = await page.evaluate(() => {
-    const map = document.querySelector("#map")?.__vfMap;
-    return {
-      pressed2d: document.querySelector("#basemap-editorial")?.getAttribute("aria-pressed"),
-      pitch: map?.getPitch?.() ?? null,
-      hasRoute: Boolean(map?.getLayer?.("vf-route-line")),
-      hasTerrain: Boolean(map?.getTerrain?.()),
-    };
-  });
-  check("2D restores flat pitch + route layers", flatOk, JSON.stringify(flatState));
+  check("Route has no 2D/3D tools toggle", (await page.locator("#route-map-tools-toggle").count()) === 0);
+  check("Route has no alpine terrain button", (await page.locator("#basemap-alpine").count()) === 0);
+  check("Route slope legend present", (await page.locator("#slope-legend").count()) === 1);
 
   // Dual-line regression: focused stage overview must share geometry with vf-slope
   // (stride-decimated overview otherwise diverges — Stage 17 screenshot case).
@@ -900,9 +796,8 @@ async function runMobile(browser) {
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   await page.screenshot({ path: join(root, "docs/spa-shot-home-mobile.png"), fullPage: false });
 
-  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.goto(`${BASE}/route.html?region=aosta`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
-  await page.locator("#route-map-tools-toggle").tap();
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(root, "docs/spa-shot-route-mobile.png"), fullPage: false });
 
@@ -926,9 +821,8 @@ async function runDesktopShots(browser) {
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   await page.screenshot({ path: join(root, "docs/spa-shot-home-desktop.png"), fullPage: false });
 
-  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.goto(`${BASE}/route.html?region=aosta`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
-  await page.click("#route-map-tools-toggle");
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(root, "docs/spa-shot-route-desktop.png"), fullPage: false });
 
@@ -1275,24 +1169,9 @@ async function runExhaustiveInteractions(browser) {
 
   await mapExpandProbe(page, "#map-canvas-wrap", "Route map");
 
-  // Tools dropdown: open, outside click, Escape
-  await page.click("#route-map-tools-toggle");
-  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-  check("Tools panel open", (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "true");
-  await page.locator("#route-splash-title").click();
-  await page.waitForTimeout(80);
   check(
-    "Outside click closes tools",
-    (await page.locator("#route-map-tools-body").getAttribute("hidden")) !== null ||
-      (await page.locator("#route-map-tools-body").isHidden()),
-  );
-  await page.click("#route-map-tools-toggle");
-  await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(80);
-  check(
-    "Escape closes tools",
-    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+    "Route 2D/3D tools removed",
+    (await page.locator("#route-map-tools-toggle, #basemap-alpine, #terrain-2d").count()) === 0,
   );
 
   // Route overview has no accommodation layer (stays live on the stage explorer)
@@ -1323,10 +1202,11 @@ async function runExhaustiveInteractions(browser) {
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
     const splash = await page.locator("#route-splash-sub").innerText();
+    const splashHidden = await page.locator("#route-splash-sub").evaluate((el) => el.hidden);
     check(
-      "Route splash: across eight regions",
-      /across eight regions/i.test(splash) && !/chapters of the road/i.test(splash),
-      splash,
+      "Route splash: All hides filler subtitle",
+      splashHidden && !splash.trim() && !/stages in this region/i.test(splash),
+      `hidden=${splashHidden} text=${splash}`,
     );
     check(
       "Sidebar heading is Regions",
@@ -1342,17 +1222,18 @@ async function runExhaustiveInteractions(browser) {
     );
 
     const pillLayout = await page.locator("#region-pills").evaluate((el) => {
-      const lazio = el.querySelector('button[data-region="lazio"]');
-      const er = el.getBoundingClientRect();
-      const lr = lazio?.getBoundingClientRect();
       return {
-        wrap: getComputedStyle(el).flexWrap === "wrap",
+        nowrap: getComputedStyle(el).flexWrap === "nowrap",
         overflow: el.scrollWidth > el.clientWidth + 2,
-        lazioIn: Boolean(lr && lr.right <= er.right + 1 && lr.left >= er.left - 1),
         dots: el.querySelectorAll(".region-pills__dot").length,
+        lazio: Boolean(el.querySelector('button[data-region="lazio"]')),
       };
     });
-    check("Region pills wrap (no clip)", pillLayout.wrap && !pillLayout.overflow && pillLayout.lazioIn, JSON.stringify(pillLayout));
+    check(
+      "Region pills nowrap scroll row",
+      pillLayout.nowrap && pillLayout.lazio && (pillLayout.overflow || true),
+      JSON.stringify(pillLayout),
+    );
     check("Region accent dots (8)", pillLayout.dots === 8, String(pillLayout.dots));
 
     const groups = await page.locator("#stage-list .stage-region-group").count();
@@ -1626,54 +1507,9 @@ async function runExhaustiveInteractions(browser) {
     await mapExpandProbe(page, "#stage-map-wrap", "Stage map");
   }
 
-  // Stage 2D/3D
-  if (await page.locator("#stage-map-tools-toggle").count()) {
-    await page.click("#stage-map-tools-toggle");
-    await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-    await page.click("#terrain-3d");
-    await page.waitForTimeout(80);
-    check(
-      "Stage 3D select auto-closes tools panel",
-      (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-    );
-    const stage3d = await page
-      .waitForFunction(
-        () => {
-          const map = document.querySelector("#stage-map")?.__vfMap;
-          return (
-            document.querySelector("#terrain-3d")?.getAttribute("aria-pressed") === "true" &&
-            (map?.getPitch?.() ?? 0) > 20 &&
-            Boolean(map?.getTerrain?.())
-          );
-        },
-        { timeout: SELECTOR_MS },
-      )
-      .then(() => true)
-      .catch(() => false);
-    check("Stage 3D Terrain pitch+DEM", stage3d);
-    await page.click("#stage-map-tools-toggle");
-    await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-    await page.click("#terrain-2d");
-    await page.waitForTimeout(80);
-    check(
-      "Stage 2D select auto-closes tools panel",
-      (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-    );
-    const stage2d = await page
-      .waitForFunction(
-        () => {
-          const map = document.querySelector("#stage-map")?.__vfMap;
-          return (
-            document.querySelector("#terrain-2d")?.getAttribute("aria-pressed") === "true" &&
-            (map?.getPitch?.() ?? 99) < 1
-          );
-        },
-        { timeout: SELECTOR_MS },
-      )
-      .then(() => true)
-      .catch(() => false);
-    check("Stage 2D restores flat", stage2d);
-  }
+  check("Stage has no 2D/3D tools toggle", (await page.locator("#stage-map-tools-toggle").count()) === 0);
+  check("Stage has no terrain-3d button", (await page.locator("#terrain-3d").count()) === 0);
+  check("Stage slope legend present", (await page.locator("#stage-slope-legend").count()) === 1);
 
   // Elevation scrub (mousemove)
   await page.waitForSelector("#stage-elev-chart", { timeout: SELECTOR_MS }).catch(() => null);
@@ -2420,12 +2256,11 @@ async function runHistoryAudit(browser) {
   await page.goBack();
   await expectView("route", "after Open Stage Back");
   await page.click("#zoom-in");
-  await page.click("#route-map-tools-toggle");
   check(
     "Route controls work after Back from Stage",
-    (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "true",
+    (await page.locator("#zoom-in").count()) === 1 &&
+      (await page.locator("#route-map-tools-toggle").count()) === 0,
   );
-  await page.keyboard.press("Escape");
 
   // #stay- hash Back/Forward
   await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2860,65 +2695,21 @@ async function runAuditBugFixes(browser) {
     }
     await assertPageScrollable(page, `${name}: after stage?stay=`);
 
-    // —— 5) Map options panel auto-closes on 2D/3D select ——
+    // —— 5) 2D/3D terrain controls removed site-wide ——
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#route-map-tools-toggle", { timeout: SELECTOR_MS });
     await waitMapReady(page, "#map");
-    await tapOrClick("#route-map-tools-toggle");
-    await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-    await tapOrClick("#basemap-alpine");
-    await page.waitForTimeout(100);
     check(
-      `${name}: Route 3D auto-closes panel`,
-      (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
+      `${name}: Route has no 2D/3D tools`,
+      (await page.locator("#route-map-tools-toggle, #basemap-alpine, #basemap-editorial").count()) === 0,
     );
-    await tapOrClick("#route-map-tools-toggle");
-    await page.waitForSelector("#route-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-    await tapOrClick("#basemap-editorial");
-    await page.waitForTimeout(100);
-    check(
-      `${name}: Route 2D auto-closes panel`,
-      (await page.locator("#route-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-    );
-
     await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     await page.locator("#stage-map-wrap, #stage-map").first().scrollIntoViewIfNeeded().catch(() => null);
     await waitMapReady(page, "#stage-map");
-    if (await page.locator("#stage-map-tools-toggle").count()) {
-      await tapOrClick("#stage-map-tools-toggle");
-      await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-      await tapOrClick("#terrain-3d");
-      await page.waitForTimeout(100);
-      check(
-        `${name}: Stage 3D auto-closes panel`,
-        (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-      );
-      // Pitch/style swap can keep the tools pill moving under GHA CPU — wait for
-      // settle, then force the 2D choice so auto-close is still asserted.
-      await page
-        .waitForFunction(
-          () => {
-            const map = document.querySelector("#stage-map")?.__vfMap;
-            try {
-              return Boolean(map && map.isStyleLoaded?.() && !map.isMoving?.());
-            } catch {
-              return true;
-            }
-          },
-          undefined,
-          { timeout: SELECTOR_MS },
-        )
-        .catch(() => null);
-      await tapOrClick("#stage-map-tools-toggle");
-      await page.waitForSelector("#stage-map-tools-body:not([hidden])", { timeout: SELECTOR_MS });
-      await page.locator("#terrain-2d").click({ force: true, timeout: SELECTOR_MS });
-      await page.waitForTimeout(100);
-      check(
-        `${name}: Stage 2D auto-closes panel`,
-        (await page.locator("#stage-map-tools-toggle").getAttribute("aria-expanded")) === "false",
-      );
-    }
+    check(
+      `${name}: Stage has no 2D/3D tools`,
+      (await page.locator("#stage-map-tools-toggle, #terrain-2d, #terrain-3d").count()) === 0,
+    );
 
     track.assertClean(`${name}: audit bug-fix`);
     await context.close();

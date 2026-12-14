@@ -481,13 +481,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   // Rest days have no GPX / elevation — hide the panel before map boot so the
   // desktop map spans the full content width (no empty second column).
   const elevPanel = document.querySelector<HTMLElement>(".elev-panel");
-  const mapToolsPanel = document.querySelector<HTMLElement>(".stage-map-tools");
+  const slopeLegend = document.querySelector<HTMLElement>("#stage-slope-legend");
   if (stage.rest) {
     elevPanel?.setAttribute("hidden", "");
-    mapToolsPanel?.setAttribute("hidden", "");
+    slopeLegend?.setAttribute("hidden", "");
   } else {
     elevPanel?.removeAttribute("hidden");
-    mapToolsPanel?.removeAttribute("hidden");
+    slopeLegend?.removeAttribute("hidden");
   }
 
   // Hero JPEG from known local path — paints before any bundle / map.
@@ -609,7 +609,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   let mapApp: MapApp | null = null;
   let map: MapLibreMap | null = null;
   let mapExpand: ReturnType<MapApp["enableMapExpand"]> | null = null;
-  let mapTools: ReturnType<MapApp["enableCollapsibleMapTools"]> | null = null;
   let mapBootPromise: Promise<void> | null = null;
   let pendingFocusStay: Stay | null = null;
   let focusStayLive: ((stay: Stay) => void) | null = null;
@@ -728,37 +727,10 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       jumpToStayCard(stayId);
     });
 
-    const btn2d = document.querySelector<HTMLButtonElement>("#terrain-2d");
-    const btn3d = document.querySelector<HTMLButtonElement>("#terrain-3d");
-    const toolsPanel = document.querySelector<HTMLElement>("#stage-map-tools");
-    mapTools = toolsPanel ? mapApp.enableCollapsibleMapTools(toolsPanel) : null;
-
     async function ensureSlopeColouring(): Promise<void> {
       if (!map || !mapApp || !feature || !mapApp.featureHasElevations(feature)) return;
       await mapApp.addSlopeRoute(map, feature);
     }
-
-    async function applyTerrain(enabled: boolean): Promise<void> {
-      if (!map || !mapApp) return;
-      btn2d?.setAttribute("aria-pressed", enabled ? "false" : "true");
-      btn3d?.setAttribute("aria-pressed", enabled ? "true" : "false");
-      mapTools?.setModeLabel(enabled ? "3D" : "2D");
-      const { setTerrainMode } = await import("../lib/terrain");
-      await setTerrainMode(map, enabled);
-      if (feature) {
-        await ensureSlopeColouring();
-        // fitBounds resets pitch to 0 — re-apply 3D camera after the fit.
-        mapApp.fitToFeature(map, feature, 56, false);
-        if (enabled) {
-          map.jumpTo({ pitch: 60, bearing: map.getBearing() || -25 });
-        } else {
-          map.jumpTo({ pitch: 0, bearing: 0 });
-        }
-      }
-    }
-
-    btn2d?.addEventListener("click", () => void applyTerrain(false));
-    btn3d?.addEventListener("click", () => void applyTerrain(true));
 
     function clearConnector(): void {
       if (!map) return;
@@ -910,7 +882,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
         } else {
           map.jumpTo({ center: [stage.lon, stage.lat], zoom: 12 });
           document.querySelector(".elev-panel")?.setAttribute("hidden", "");
-          document.querySelector(".stage-map-tools")?.setAttribute("hidden", "");
+          document.querySelector("#stage-slope-legend")?.setAttribute("hidden", "");
         }
         addStayMarkers(map);
 
@@ -1056,11 +1028,9 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       mapExpand = null;
       clearMapExpandedLock();
       try {
-        mapTools?.destroy();
       } catch {
         /* ignore */
       }
-      mapTools = null;
       elevChart?.destroy();
       scrub?.remove();
       popup?.remove();
@@ -1095,12 +1065,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     }
     mapExpand = null;
     clearMapExpandedLock();
-    try {
-      mapTools?.destroy();
-    } catch {
-      /* ignore */
-    }
-    mapTools = null;
     elevChart?.destroy();
     scrub?.remove();
     popup?.remove();
