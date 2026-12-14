@@ -69,6 +69,7 @@ function primaryNavLinksHTML(): string {
         <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="join" href="./join.html">Join</a>
         <a data-page="pray" href="./pray.html">Pray</a>
+        <a data-page="follow" href="/follow.html">Follow</a>
         <div class="nav-submenu">
           <button type="button" id="nav-about-toggle" aria-expanded="false" aria-controls="nav-about">
             About

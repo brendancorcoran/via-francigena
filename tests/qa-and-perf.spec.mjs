@@ -4311,6 +4311,74 @@ async function runSuite() {
             );
           }
 
+          // Header nav: Follow after Pray, before About; root-relative /follow.html.
+          {
+            const nav = await page.evaluate(() => {
+              const links = [
+                ...document.querySelectorAll("#site-nav .site-nav__inner > a[data-page]"),
+              ].map((a) => ({
+                page: a.getAttribute("data-page"),
+                href: a.getAttribute("href") || "",
+                text: (a.textContent || "").trim(),
+              }));
+              const order = links.map((l) => l.page);
+              const follow = links.find((l) => l.page === "follow");
+              const prayIdx = order.indexOf("pray");
+              const followIdx = order.indexOf("follow");
+              const aboutBtn = document.querySelector("#nav-about-toggle");
+              const header = document.querySelector(".site-header__inner");
+              const sponsor = document.querySelector(".header-actions .btn-sponsor");
+              const navEl = document.querySelector(".site-nav__inner");
+              let crowded = false;
+              let wrapped = false;
+              if (header && sponsor && navEl && window.innerWidth >= 960) {
+                const hr = header.getBoundingClientRect();
+                const sr = sponsor.getBoundingClientRect();
+                const nr = navEl.getBoundingClientRect();
+                crowded = sr.left < nr.right - 1 || sr.top > hr.top + hr.height * 0.6;
+                const tops = [...navEl.querySelectorAll(":scope > a, :scope > .nav-submenu")].map(
+                  (el) => el.getBoundingClientRect().top,
+                );
+                wrapped = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8;
+              }
+              return {
+                order,
+                followHref: follow?.href || "",
+                followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
+                aboutPresent: Boolean(aboutBtn),
+                crowded,
+                wrapped,
+                followCurrent:
+                  document.querySelector('#site-nav a[data-page="follow"]')?.getAttribute(
+                    "aria-current",
+                  ) === "page",
+                path: location.pathname,
+              };
+            });
+            check(
+              `${label} header nav order Route…Pray·Follow·About`,
+              nav.followAfterPray &&
+                nav.aboutPresent &&
+                nav.order.join(",") === "route,planner,join,pray,follow" &&
+                /^\/follow\.html(\?|$)/.test(nav.followHref),
+              JSON.stringify(nav),
+            );
+            if (vp.name === "desktop") {
+              check(
+                `${label} desktop header nav does not wrap/crowd Sponsor`,
+                !nav.crowded && !nav.wrapped,
+                JSON.stringify(nav),
+              );
+            }
+            if (pageDef.id === "follow") {
+              check(
+                `${label} Follow nav aria-current=page`,
+                nav.followCurrent,
+                JSON.stringify(nav),
+              );
+            }
+          }
+
           const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
           const serious = axe.violations.filter((v) =>
             ["serious", "critical"].includes(v.impact || ""),
