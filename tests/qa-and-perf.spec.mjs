@@ -2097,6 +2097,12 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#elev-toggle", { timeout: SELECTOR_MS });
+        // Mobile defaults to collapsed elev; expand then assert the top strip.
+        await page.evaluate(() => {
+          const btn = document.querySelector("#elev-toggle");
+          if (btn?.getAttribute("aria-expanded") === "false") btn.click();
+        });
         await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
         check(
@@ -2109,9 +2115,10 @@ async function runSuite() {
           (await page.locator("#toggle-stays, .route-stays-toggle").count()) === 0,
         );
         check(
-          "mobile region elev strip present",
+          "mobile region elev strip present after expand",
           (await page.locator("#region-elev:not([hidden])").count()) === 1,
         );
+        check("mobile Route reset map control present", (await page.locator("#reset-map").count()) === 1);
       } finally {
         await context.close();
       }
