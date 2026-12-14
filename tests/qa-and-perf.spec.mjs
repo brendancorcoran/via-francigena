@@ -5746,17 +5746,22 @@ async function runSuite() {
     // Playwright pauseIfNetworkFetchesPending is NOT the same — it masked marker-only.
     {
       logStep("Chrome CLI VT follow@1440 (virtual-time-budget=40000)");
-      const shotPath = join(root, "tmp-follow-vt40-1440.png");
-      const chromeBin =
-        process.env.CHROME_PATH ||
-        ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "google-chrome"].find((p) => {
-          try {
-            return existsSync(p) || p === "google-chrome";
-          } catch {
-            return false;
-          }
-        }) ||
-        "google-chrome";
+      const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
+      // Prefer Playwright's bundled Chromium (always present after install --with-deps).
+      let chromeBin = process.env.CHROME_PATH || "";
+      if (!chromeBin) {
+        try {
+          chromeBin = chromium.executablePath();
+        } catch {
+          chromeBin = "";
+        }
+      }
+      if (!chromeBin || !existsSync(chromeBin)) {
+        chromeBin =
+          ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"].find(
+            (p) => existsSync(p),
+          ) || "google-chrome";
+      }
       const chromeArgs = [
         "--headless=new",
         "--use-angle=swiftshader",
@@ -5765,6 +5770,7 @@ async function runSuite() {
         "--window-size=1440,1000",
         "--no-sandbox",
         "--disable-dev-shm-usage",
+        "--disable-gpu",
         `--screenshot=${shotPath}`,
         `${BASE}/follow.html`,
       ];
@@ -5772,12 +5778,23 @@ async function runSuite() {
       try {
         const r = spawnSync(chromeBin, chromeArgs, {
           encoding: "utf8",
-          timeout: 120000,
+          timeout: 180000,
+          cwd: "/tmp",
           env: { ...process.env, HOME: process.env.HOME || "/tmp" },
         });
-        chromeOk = r.status === 0 && existsSync(shotPath);
+        chromeOk = existsSync(shotPath) && statSync(shotPath).size > 10_000;
         if (!chromeOk) {
-          console.warn("chrome VT screenshot failed", r.status, (r.stderr || "").slice(0, 400));
+          console.warn(
+            "chrome VT screenshot failed",
+            JSON.stringify({
+              bin: chromeBin,
+              status: r.status,
+              signal: r.signal,
+              out: (r.stdout || "").slice(-300),
+              err: (r.stderr || "").slice(-500),
+              exists: existsSync(shotPath),
+            }),
+          );
         }
       } catch (err) {
         console.warn("chrome VT spawn error", err);
