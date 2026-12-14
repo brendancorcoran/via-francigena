@@ -29,6 +29,9 @@
             <button type="button" id="locate-me" class="map-icon-btn" aria-label="Show my location">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.5v2.4M8 12.1v2.4M1.5 8h2.4M12.1 8h2.4"/></svg>
             </button>
+            <button type="button" id="reset-map" class="map-icon-btn" aria-label="Reset map" title="Reset map">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M5 10.2l2.1-3.2 1.7 2.2 1.9-3.2"/></svg>
+            </button>
           </div>
 
           <div class="route-map-tr-controls">
@@ -94,7 +97,21 @@
                 </select>
               </div>
             </form>
-            <div class="stage-list-toolbar" id="stage-list-toolbar" role="toolbar" aria-label="Expand or collapse region groups">
+            <div class="stage-list-toolbar" id="stage-list-toolbar" role="toolbar" aria-label="Elevation and region groups">
+              <button
+                type="button"
+                class="stage-list-toolbar__btn stage-list-toolbar__elev"
+                id="elev-toggle"
+                aria-expanded="true"
+                aria-controls="region-elev"
+              >
+                <span class="stage-list-toolbar__elev-icon" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/></svg>
+                </span>
+                Elevation
+                <span class="stage-list-toolbar__elev-chevron" aria-hidden="true">▾</span>
+              </button>
+              <span class="stage-list-toolbar__spacer" aria-hidden="true"></span>
               <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions">
                 Expand all
               </button>
@@ -105,16 +122,6 @@
             <div class="region-elev" id="region-elev" hidden></div>
           </div>
           <ul class="stage-list" id="stage-list"></ul>
-          <div class="elevation-dock" id="elevation-dock" hidden>
-            <div class="elevation-dock__head">
-              <h3 id="elev-title">Elevation</h3>
-              <button type="button" class="elevation-dock__close" id="elev-close" aria-label="Close elevation profile">
-                ×
-              </button>
-            </div>
-            <div class="elev-live" id="elev-live" aria-live="polite"></div>
-            <div class="chart-wrap"><canvas id="elev-chart" aria-label="Stage elevation profile"></canvas></div>
-          </div>
         </aside>
       </div>
     </main>

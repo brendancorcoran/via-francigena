@@ -2174,7 +2174,8 @@ async function runSuite() {
               inlineMax: layout?.style?.maxHeight || "",
               docOverflow:
                 document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-              elevHidden: document.querySelector("#elevation-dock")?.hasAttribute("hidden") !== false,
+              elevHidden: document.querySelector("#region-elev")?.hasAttribute("hidden") !== false,
+              hasBottomDock: Boolean(document.querySelector("#elevation-dock")),
             };
           });
           check(
@@ -2213,25 +2214,25 @@ async function runSuite() {
             }),
           );
           check(`${label} no horizontal overflow`, !geometry.docOverflow);
+          check(`${label} no bottom elevation dock`, geometry.hasBottomDock === false);
           return geometry;
         };
 
         await assertFooterClear(`${vp.name} Route initial`);
 
-        // Open elevation via the pin (“On map”) control — row body also zooms the map.
+        // Focus a stage via the pin (“On map”) — elev strip is top-only (#region-elev).
         const midCard = page.locator("#stage-list .stage-list__card").nth(10);
         await midCard.scrollIntoViewIfNeeded();
         await midCard.locator("[data-map-focus]").click();
-        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS }).catch(() => null);
         await page.waitForTimeout(SETTLE_MS);
         // Scroll to page end so footer + last cards are laid out for measurement.
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await page.waitForTimeout(120);
         const afterElev = await assertFooterClear(`${vp.name} Route with elevation`);
         check(
-          `${vp.name} Route elevation dock opened (or stage focused)`,
-          afterElev.elevHidden === false || afterElev.cardCount > 10,
-          JSON.stringify({ elevHidden: afterElev.elevHidden }),
+          `${vp.name} Route stage focus leaves list intact`,
+          afterElev.cardCount > 10,
+          JSON.stringify({ elevHidden: afterElev.elevHidden, cardCount: afterElev.cardCount }),
         );
       } finally {
         await context.close();
@@ -2428,31 +2429,32 @@ async function runSuite() {
           const s16 = cards.find((c) => c.getAttribute("data-id") === "16");
           return s16 ? '[data-id="16"]' : ".stage-list__card";
         });
+        // Ensure the top elev strip is expanded (desktop default; session may differ).
+        await page.evaluate(() => {
+          const btn = document.querySelector("#elev-toggle");
+          if (btn?.getAttribute("aria-expanded") === "false") btn.click();
+        });
         await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
-        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS });
-        await page.waitForSelector("#elev-chart", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForFunction(() => {
-          const canvas = document.querySelector("#elev-chart");
-          const dock = document.querySelector("#elevation-dock");
-          if (!canvas || !dock || dock.hasAttribute("hidden")) return false;
-          const cr = canvas.getBoundingClientRect();
-          return cr.height > 40 && cr.width > 40;
+          const strip = document.querySelector("#region-elev");
+          const svg = strip?.querySelector("svg.region-elev__svg");
+          if (!strip || strip.hasAttribute("hidden") || !svg) return false;
+          const cr = svg.getBoundingClientRect();
+          return cr.height > 30 && cr.width > 40;
         }, { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
-        // Ensure layout has been fitted after elevation opens.
         await page.evaluate(() => window.dispatchEvent(new Event("resize")));
         await page.waitForTimeout(80);
 
         const afterFocus = await page.evaluate(() => {
           const url = location.pathname + location.search;
-          const dock = document.querySelector("#elevation-dock");
-          const canvas = document.querySelector("#elev-chart");
-          const head = document.querySelector("#elev-title");
-          const close = document.querySelector("#elev-close");
+          const strip = document.querySelector("#region-elev");
+          const svg = strip?.querySelector("svg.region-elev__svg");
+          const head = strip?.querySelector(".region-elev__title");
+          const toggle = document.querySelector("#elev-toggle");
           const active = document.querySelector("#stage-list .stage-list__card.is-active");
           const list = document.querySelector("#stage-list");
-          // Playwright scrollIntoView on the focused card can leave the list mid-scroll;
-          // density is measured from the top of the list with the elevation dock still open.
           if (list) list.scrollTop = 0;
           const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
           const lr = list?.getBoundingClientRect();
@@ -2462,29 +2464,31 @@ async function runSuite() {
                 return r.top >= lr.top - 2 && r.bottom <= lr.bottom + 2 && r.height > 0;
               }).length
             : 0;
-          const dockRect = dock?.getBoundingClientRect();
-          const canvasRect = canvas?.getBoundingClientRect();
+          const stripRect = strip?.getBoundingClientRect();
+          const svgRect = svg?.getBoundingClientRect();
           const vh = window.innerHeight;
-          const dockFullyVisible = Boolean(
-            dock &&
-              !dock.hasAttribute("hidden") &&
-              dockRect &&
-              dockRect.top >= 0 &&
-              dockRect.bottom <= vh + 1,
+          const stripFullyVisible = Boolean(
+            strip &&
+              !strip.hasAttribute("hidden") &&
+              stripRect &&
+              stripRect.top >= 0 &&
+              stripRect.bottom <= vh + 1,
           );
           const chartFullyVisible = Boolean(
-            canvasRect && canvasRect.top >= 0 && canvasRect.bottom <= vh + 1,
+            svgRect && svgRect.top >= 0 && svgRect.bottom <= vh + 1,
           );
           return {
             url,
             hasActive: Boolean(active),
             activeId: active?.getAttribute("data-id") || "",
             elevTitle: head?.textContent?.trim() || "",
-            hasClose: Boolean(close),
-            dockFullyVisible,
+            hasToggle: Boolean(toggle),
+            toggleExpanded: toggle?.getAttribute("aria-expanded") || "",
+            hasBottomDock: Boolean(document.querySelector("#elevation-dock")),
+            stripFullyVisible,
             chartFullyVisible,
-            canvasBottom: canvasRect?.bottom || 0,
-            dockBottom: dockRect?.bottom || 0,
+            svgBottom: svgRect?.bottom || 0,
+            stripBottom: stripRect?.bottom || 0,
             vh,
             visibleCards,
           };
@@ -2496,45 +2500,45 @@ async function runSuite() {
         );
         check("v3.10 card body click marks card active", afterFocus.hasActive, afterFocus.activeId);
         check(
-          "v3.10 elevation dock opens with title",
-          /Elevation/i.test(afterFocus.elevTitle),
+          "v3.10 elevation strip shows stage label",
+          /Stage\s+\d+/i.test(afterFocus.elevTitle),
           afterFocus.elevTitle,
         );
-        check("v3.10 elevation dock has close control", afterFocus.hasClose);
+        check("v3.10 elevation toggle exists", afterFocus.hasToggle);
+        check("v3.10 no bottom elevation dock", afterFocus.hasBottomDock === false);
         check(
-          "v3.10 elevation dock fully in viewport",
-          afterFocus.dockFullyVisible,
+          "v3.10 elevation strip fully in viewport",
+          afterFocus.stripFullyVisible,
           JSON.stringify({
-            dockBottom: afterFocus.dockBottom,
+            stripBottom: afterFocus.stripBottom,
             vh: afterFocus.vh,
           }),
         );
         check(
-          "v3.10 elevation chart (axis) fully in viewport",
+          "v3.10 elevation SVG fully in viewport",
           afterFocus.chartFullyVisible,
           JSON.stringify({
-            canvasBottom: afterFocus.canvasBottom,
+            svgBottom: afterFocus.svgBottom,
             vh: afterFocus.vh,
           }),
         );
-        // Region group sticky headers + wrapped REGIONS pills use vertical space in the
-        // RHS panel; with the elevation dock open, ≥3 fully-visible cards is the floor.
         check(
           "v3.10 ≥3 stage cards still visible with elevation open",
           afterFocus.visibleCards >= 3,
           `visible=${afterFocus.visibleCards}`,
         );
 
-        await page.click("#elev-close");
+        await page.click("#elev-toggle");
         await page.waitForTimeout(120);
         const closed = await page.evaluate(
-          () => document.querySelector("#elevation-dock")?.hasAttribute("hidden") === true,
+          () => document.querySelector("#region-elev")?.hasAttribute("hidden") === true,
         );
-        check("v3.10 elevation close × dismisses dock", closed);
+        check("v3.10 elevation toggle collapses strip", closed);
 
-        // Re-open then follow View stage ›
+        // Re-expand, re-focus, then follow View stage ›
+        await page.click("#elev-toggle");
         await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
-        await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
         const stageHref = await page
           .locator(`#stage-list ${cardSel} a.stage-list__open`)
           .first()
