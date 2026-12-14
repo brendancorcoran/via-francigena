@@ -75,38 +75,15 @@
 .planner-fallback {
   margin: 0 0 1rem;
   border: 1px solid var(--color-border);
-  background: transparent;
-  padding: 0;
-}
-
-.planner-fallback[open] {
   background: var(--color-surface-alt);
-  padding: 0.35rem 0.65rem 0.55rem;
+  padding: 0.55rem 0.65rem 0.7rem;
 }
 
-.planner-fallback summary {
-  cursor: pointer;
+.planner-fallback__label {
+  margin: 0 0 0.45rem;
   font-weight: 700;
-  font-size: 0.88rem;
-  min-height: 2.4rem;
-  display: flex;
-  align-items: center;
-  padding: 0.25rem 0.55rem;
-  list-style: none;
-}
-
-.planner-fallback summary::-webkit-details-marker {
-  display: none;
-}
-
-.planner-fallback summary::after {
-  content: "▾";
-  margin-left: auto;
-  opacity: 0.7;
-}
-
-.planner-fallback[open] summary::after {
-  content: "▴";
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
 }
 
 .planner-fields {
