@@ -9,26 +9,24 @@ import { formatShortDate, getStages } from "../lib/stages";
 import { REGIONS, regionForStage, regionGroupSummary, regionView } from "../lib/regions";
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
-import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { MapExpandControl } from "../lib/map-app";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
-import { iconMapPin } from "../lib/map-icons";
+import { iconChevronRight, iconMapPin } from "../lib/map-icons";
 import {
   buildRegionElevationProfile,
   renderRegionElevationStrip,
 } from "../lib/region-elevation";
 import { wireSlopeLegend } from "../lib/slope-legend";
 
+const ELEV_EXPANDED_KEY = "vf.route.elevExpanded";
+
 let listEl!: HTMLUListElement;
 let layoutEl!: HTMLElement;
-let elevDock!: HTMLElement;
-let elevTitle!: HTMLElement;
-let elevCanvas!: HTMLCanvasElement;
-let elevLive: HTMLElement | null = null;
 let slopeLegend: HTMLElement | null = null;
 let unwireSlopeLegend: (() => void) | null = null;
 let regionElevEl: HTMLElement | null = null;
+let elevToggleBtn: HTMLButtonElement | null = null;
 let qInput!: HTMLInputElement;
 let typeSelect!: HTMLSelectElement;
 let diffSelect!: HTMLSelectElement;
@@ -38,18 +36,17 @@ let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
 let goFn: ViewContext["go"] | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
+/** Whether the top elevation strip is expanded (user preference / default). */
+let elevStripExpanded = true;
 
 function bindDom(): void {
   listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
   layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
-  elevDock = document.querySelector<HTMLElement>("#elevation-dock")!;
-  elevTitle = document.querySelector<HTMLElement>("#elev-title")!;
-  elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
-  elevLive = document.querySelector<HTMLElement>("#elev-live");
   slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
   unwireSlopeLegend?.();
   unwireSlopeLegend = wireSlopeLegend(slopeLegend);
   regionElevEl = document.querySelector<HTMLElement>("#region-elev");
+  elevToggleBtn = document.querySelector<HTMLButtonElement>("#elev-toggle");
   qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
   typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
   diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
@@ -100,8 +97,6 @@ let activeRegion: string | null = null;
 const collapsedRegions = new Set<string>();
 /** Canonical collapse set while search/type/difficulty filters are narrowing the list. */
 let collapseBeforeFilter: Set<string> | null = null;
-let elevChart: Chart | null = null;
-let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
 let overviewFc: GeoJSON.FeatureCollection | null = null;
 let stagePopup: Popup | null = null;
@@ -326,11 +321,6 @@ function applyRegion(
   const { updateUrl = true, animate = true, collapseOthers = true } = opts;
   activeRegion = regionId;
   activeId = null;
-  elevDock.hidden = true;
-  elevChart?.destroy();
-  elevChart = null;
-  scrubMarker?.remove();
-  scrubMarker = null;
 
   // Pill / All selection drives group expand/collapse; heading-to-All can leave other groups open.
   if (collapseOthers) applyRegionCollapseState(regionId);
@@ -341,8 +331,7 @@ function applyRegion(
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
-  void updateRegionElevStrip(activeRegion);
-  void updateRegionElevStrip(regionId);
+  void updateElevStrip();
 
   if (regionId) {
     // Scroll after paint so the sticky header target exists in the list.
@@ -453,43 +442,65 @@ function clearRegionElevStrip(): void {
   }
 }
 
-async function updateRegionElevStrip(regionId: string | null): Promise<void> {
-  if (!regionElevEl) return;
-  if (!regionId) {
-    clearRegionElevStrip();
+function isMobileElevBreakpoint(): boolean {
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
+function readElevExpandedPref(): boolean | null {
+  try {
+    const raw = sessionStorage.getItem(ELEV_EXPANDED_KEY);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+  } catch {
+    /* private mode */
+  }
+  return null;
+}
+
+function writeElevExpandedPref(expanded: boolean): void {
+  try {
+    sessionStorage.setItem(ELEV_EXPANDED_KEY, expanded ? "1" : "0");
+  } catch {
+    /* private mode */
+  }
+}
+
+function syncElevToggleUi(): void {
+  if (!elevToggleBtn) return;
+  elevToggleBtn.setAttribute("aria-expanded", String(elevStripExpanded));
+  const chev = elevToggleBtn.querySelector(".stage-list-toolbar__elev-chevron");
+  if (chev) chev.textContent = elevStripExpanded ? "▾" : "▸";
+}
+
+function setElevStripExpanded(expanded: boolean, persist = true): void {
+  elevStripExpanded = expanded;
+  if (persist) writeElevExpandedPref(expanded);
+  syncElevToggleUi();
+  if (!expanded) {
+    if (regionElevEl) regionElevEl.hidden = true;
     return;
   }
-  const gen = ++regionElevGen;
-  const regionStages = stagesInActiveRegion(regionId);
-  const walking = regionStages.filter((s) => !s.rest);
-  if (!walking.length) {
-    clearRegionElevStrip();
-    return;
-  }
+  void updateElevStrip();
+}
 
-  // Reserve strip height immediately so async feature loads do not shove the list.
-  regionElevEl.hidden = false;
-  if (!regionElevEl.querySelector(".region-elev__title")) {
-    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
-  }
+function stageElevLabel(stage: Stage): string {
+  const place = [stage.start, stage.end].filter(Boolean).join(" – ");
+  const id = String(stage.id);
+  return place ? `Stage ${id} · ${place}` : `Stage ${id}`;
+}
 
-  // Lazy-load stage GeoJSON elevations for this region only.
-  await Promise.all(walking.map((s) => loadStageFeature(s)));
-  if (gen !== regionElevGen || !regionElevEl) return;
-
-  const profile = buildRegionElevationProfile(regionStages, stageFeatures);
-  if (!profile) {
-    clearRegionElevStrip();
-    return;
-  }
-
-  regionElevDestroy?.();
-  regionElevDestroy = null;
-  const control = renderRegionElevationStrip(regionElevEl, profile, (detail) => {
+function bindElevScrub(): (detail: {
+  distanceKm: number;
+  elevation: number;
+  stageId: string;
+  stageDistanceKm: number;
+} | null) => void {
+  return (detail) => {
     if (!map || !mapApp || !MarkerCtor) return;
     if (!detail) {
       regionElevMarker?.remove();
       regionElevMarker = null;
+      restoreStageHighlight();
       return;
     }
     const feature = stageFeatures.get(detail.stageId);
@@ -503,7 +514,77 @@ async function updateRegionElevStrip(regionId: string | null): Promise<void> {
     }
     mapApp.highlightStageLine(map, detail.stageId);
     progressive?.setActiveStageId(detail.stageId);
+  };
+}
+
+/**
+ * Top elevation strip only:
+ * - All / reset / no region → whole pilgrimage (Aigle→Rome), region bands + ticks
+ * - Region selected → that region's stages with stage-number ticks
+ * - Stage selected → that stage with a small stage label
+ */
+async function updateElevStrip(): Promise<void> {
+  if (!regionElevEl) return;
+  if (!elevStripExpanded) {
+    regionElevEl.hidden = true;
+    return;
+  }
+
+  const gen = ++regionElevGen;
+  const focused = activeId ? stages.find((s) => String(s.id) === activeId) : null;
+  const regionId = focused ? null : activeRegion;
+  const sourceStages = focused
+    ? [focused]
+    : regionId
+      ? stagesInActiveRegion(regionId)
+      : stages;
+  const walking = sourceStages.filter((s) => !s.rest);
+  if (!walking.length) {
+    clearRegionElevStrip();
+    return;
+  }
+
+  // Reserve strip height immediately so async feature loads do not shove the list.
+  regionElevEl.hidden = false;
+  const pendingTitle = focused
+    ? stageElevLabel(focused)
+    : regionId
+      ? "Elevation"
+      : "Elevation · Aigle to Rome";
+  if (!regionElevEl.querySelector(".region-elev__title")) {
+    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(pendingTitle)}</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+  } else {
+    const titleEl = regionElevEl.querySelector(".region-elev__title");
+    if (titleEl) titleEl.textContent = pendingTitle;
+  }
+
+  await Promise.all(walking.map((s) => loadStageFeature(s)));
+  if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
+
+  const profile = buildRegionElevationProfile(sourceStages, stageFeatures, {
+    boundaryMode: focused || regionId ? "stage" : "region",
+    regions: REGIONS,
   });
+  if (!profile) {
+    clearRegionElevStrip();
+    return;
+  }
+
+  regionElevDestroy?.();
+  regionElevDestroy = null;
+  const control = renderRegionElevationStrip(
+    regionElevEl,
+    profile,
+    bindElevScrub(),
+    {
+      title: pendingTitle,
+      ariaLabel: focused
+        ? `Elevation profile for ${pendingTitle}`
+        : regionId
+          ? "Region elevation profile"
+          : "Full route elevation profile from Aigle to Rome",
+    },
+  );
   regionElevDestroy = control.destroy;
 }
 
@@ -546,7 +627,7 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
                 <span class="stage-list__map-btn-icon" aria-hidden="true">${iconMapPin(15)}</span>
                 <span class="stage-list__map-btn-label">On map</span>
               </button>
-              <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}" aria-label="View stage"><span class="stage-list__open-label">View stage </span>›</a>
+              <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}" aria-label="View stage"><span class="stage-list__open-label">View stage </span><span class="stage-list__open-arrow" aria-hidden="true">${iconChevronRight(20, 2.5)}</span><span class="stage-list__open-text">›</span></a>
             </span>
           </span>
           <span class="meta-row">${metaBits}</span>
@@ -555,6 +636,11 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
   const focusStage = (btn?: HTMLElement | null): void => {
     btn?.classList.add("is-busy");
     btn?.setAttribute("aria-busy", "true");
+    // Optimistic UI: mark the card + elev strip before MapLibre finishes booting.
+    activeId = String(stage.id);
+    ensureRegionExpanded(regionForStage(stage).id);
+    renderList();
+    void updateElevStrip();
     void (async () => {
       try {
         if (!mapReady) {
@@ -692,14 +778,17 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 }
 
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
-  if (!map || !mapApp || !PopupCtor) return;
+  // Mark selection + elev strip immediately so list/UI update even while the map boots.
   activeId = String(stage.id);
   ensureRegionExpanded(regionForStage(stage).id);
+  renderList();
+  scrollStageCardIntoView(activeId);
+  void updateElevStrip();
+
+  if (!map || !mapApp || !PopupCtor) return;
   progressive?.setForceDetail(true);
   progressive?.setActiveStageId(activeId);
   mapApp.highlightStageLine(map, activeId);
-  renderList();
-  scrollStageCardIntoView(activeId);
   // Always dismiss any open stage popup before focusing a new stage.
   closeAllMapPopups();
 
@@ -737,7 +826,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
       mapApp.removeSlopeRoute(map);
       if (slopeLegend) slopeLegend.hidden = true;
     }
-    await showElevation(stage, feature);
+    void updateElevStrip();
     if (mapApp.featureHasElevations(feature)) {
       mapApp.reassertSlopeOverlay(map);
     }
@@ -746,61 +835,8 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     mapApp.removeSlopeRoute(map);
     if (slopeLegend) slopeLegend.hidden = true;
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
-    clearElevationDock();
+    void updateElevStrip();
   }
-}
-
-function clearElevationDock(): void {
-  elevDock.hidden = true;
-  elevChart?.destroy();
-  elevChart = null;
-  if (elevLive) elevLive.innerHTML = "";
-  scrubMarker?.remove();
-  scrubMarker = null;
-}
-
-async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<void> {
-  if (!map || !mapApp || !MarkerCtor) return;
-  const { buildElevationPoints, renderElevationChart } = await import("../lib/elevation");
-  if (!map || !elevCanvas?.isConnected) return;
-  const props = feature.properties || {};
-  const points = buildElevationPoints(
-    (props.distances_m as number[]) || [],
-    (props.elevations as number[]) || [],
-  );
-  if (!points.length) {
-    clearElevationDock();
-    return;
-  }
-  elevDock.hidden = false;
-  elevTitle.textContent = `Elevation · ${stage.title}`;
-  fitMapLayoutToViewport();
-  elevChart?.destroy();
-  elevChart = renderElevationChart(elevCanvas, points, (detail) => {
-    if (elevLive) {
-      elevLive.innerHTML = detail
-        ? `<span><strong>${detail.distanceKm.toFixed(1)}</strong> km</span>
-             <span><strong>${Math.round(detail.elevation)}</strong> m</span>
-             <span><strong>${detail.gradePct >= 0 ? "+" : ""}${detail.gradePct}</strong>% grade</span>`
-        : "";
-    }
-    if (!detail) {
-      scrubMarker?.remove();
-      scrubMarker = null;
-      return;
-    }
-    const ll = mapApp!.pointAlongTrack(feature, detail.distanceKm);
-    if (!ll || !map || !MarkerCtor) return;
-    if (!scrubMarker) {
-      const el = document.createElement("div");
-      el.className = "scrub-dot";
-      scrubMarker = new MarkerCtor({ element: el }).setLngLat(ll).addTo(map);
-    } else scrubMarker.setLngLat(ll);
-  }, {
-    accent: "#062038",
-    fill: "rgba(6,32,56,0.18)",
-    compact: true,
-  });
 }
 
 /**
@@ -1031,8 +1067,6 @@ function resetRouteState(): void {
   activeRegion = null;
   collapseEveryRegion();
   collapseBeforeFilter = null;
-  elevChart = null;
-  scrubMarker = null;
   stageFeatures = new Map();
   overviewFc = null;
   stagePopup = null;
@@ -1074,8 +1108,13 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
-  // Reserve region elev strip before stages fetch when deep-linked (CLS).
-  if (activeRegion && regionElevEl) {
+  // Elevation strip: expanded on desktop by default, collapsed on mobile; session pref wins.
+  const elevPref = readElevExpandedPref();
+  elevStripExpanded = elevPref ?? !isMobileElevBreakpoint();
+  syncElevToggleUi();
+
+  // Reserve elev strip height before stages fetch when expanded (CLS).
+  if (elevStripExpanded && regionElevEl) {
     regionElevEl.hidden = false;
     regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
   }
@@ -1085,12 +1124,15 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   const focusId = params.get("id");
   if (focusId) {
     const focused = stages.find((s) => String(s.id) === focusId);
-    if (focused) collapsedRegions.delete(regionForStage(focused).id);
+    if (focused) {
+      activeId = String(focused.id);
+      collapsedRegions.delete(regionForStage(focused).id);
+    }
   }
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
-  void updateRegionElevStrip(activeRegion);
+  void updateElevStrip();
 
   const onFilterChange = (): void => {
     const narrowing = filtersNarrowStages();
@@ -1116,6 +1158,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   });
   document.querySelector<HTMLButtonElement>("#collapse-all-regions")?.addEventListener("click", () => {
     setAllVisibleRegionsExpanded(false);
+  });
+  elevToggleBtn?.addEventListener("click", () => {
+    setElevStripExpanded(!elevStripExpanded);
   });
 
   const filtersToggle = document.querySelector<HTMLButtonElement>("#filters-toggle");
@@ -1148,11 +1193,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   // Keep the field expanded while a query is active (e.g. after SPA update).
   if (qInput.value.trim()) openSearch(true);
 
-  document.querySelector("#elev-close")?.addEventListener("click", () => {
-    clearElevationDock();
-    fitMapLayoutToViewport();
-  });
-
   fitMapLayoutToViewport();
   resizeHandler = () => fitMapLayoutToViewport();
   window.addEventListener("resize", resizeHandler);
@@ -1167,6 +1207,18 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
+  document.querySelector("#reset-map")?.addEventListener("click", () => {
+    void (async () => {
+      cancelDeferredMapBoot();
+      showMapLoading();
+      try {
+        await initMap();
+        applyRegion(null, { updateUrl: true, animate: true });
+      } finally {
+        hideMapLoading();
+      }
+    })();
+  });
   document.querySelector("#map-canvas-wrap")?.addEventListener(
     "pointerdown",
     bootMapNow,
@@ -1220,14 +1272,10 @@ function unmountRoute(): void {
   mapResizeObserver = null;
 
   // Capture handles then defer teardown so Route → Planner can paint
-  // `#start-stage` before Chart/Marker/WebGL cleanup burns the main thread
+  // `#start-stage` before Marker/WebGL cleanup burns the main thread
   // (first cold hop was the only stress failure under 4× CPU in CI).
-  const chart = elevChart;
-  const scrub = scrubMarker;
   const prog = progressive;
   const popup = stagePopup;
-  elevChart = null;
-  scrubMarker = null;
   progressive = null;
   stagePopup = null;
 
@@ -1246,16 +1294,6 @@ function unmountRoute(): void {
   }
 
   const deferredCleanup = () => {
-    try {
-      chart?.destroy();
-    } catch {
-      /* ignore */
-    }
-    try {
-      scrub?.remove();
-    } catch {
-      /* ignore */
-    }
     try {
       popup?.remove();
     } catch {
