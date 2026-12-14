@@ -822,6 +822,10 @@ button.map-corner-pill.route-stays-toggle {
 
 .stage-list__map-btn-icon svg {
   display: block;
+  width: 15px;
+  height: 15px;
+  /* Filled pin — force paint even if markup attrs conflict */
+  fill: currentColor;
 }
 
 .stage-list__map-btn-label {
@@ -896,7 +900,7 @@ button.map-corner-pill.route-stays-toggle {
     margin-bottom: 0.08rem;
   }
 
-  /* Desktop: whole-row tap also zooms; keep a compact pin for explicit “show on map”. */
+  /* Desktop: row tap also zooms; keep a compact visible pin for explicit focus. */
   .stage-list__map-btn {
     width: 28px;
     min-width: 28px;

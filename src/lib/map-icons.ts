@@ -36,9 +36,13 @@ export function iconSearch(size = 16): string {
 </svg>`;
 }
 
-/** Compact map-pin for mobile stage rows. */
+/**
+ * Compact map-pin for stage rows.
+ * Do not reuse SVG_ATTRS here — that sets fill="none", and duplicate fill=
+ * attributes leave the first value (none) so a filled pin paints invisible.
+ */
 export function iconMapPin(size = 16): string {
-  return `<svg ${SVG_ATTRS} width="${size}" height="${size}" fill="currentColor">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
   <path d="M8 1.4c-2.6 0-4.7 2-4.7 4.5 0 3.2 4.1 8.3 4.4 8.7a.4.4 0 0 0 .6 0c.3-.4 4.4-5.5 4.4-8.7C12.7 3.4 10.6 1.4 8 1.4zm0 6.4a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8z"/>
 </svg>`;
 }
