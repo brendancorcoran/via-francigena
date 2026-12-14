@@ -129,6 +129,9 @@ export function createMap(
     maxPitch: 70,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
+    // Needed so QA / headless captures can sample navy route pixels from the canvas.
+    // Without this, WebGL readback is blank even when the route is painted.
+    canvasContextAttributes: { preserveDrawingBuffer: true },
   });
   trackMap(map);
   forceCollapsedAttribution(map);
@@ -280,6 +283,8 @@ export async function setBasemap(map: MapLibreMap, basemap: BasemapId): Promise<
   const zoom = map.getZoom();
   const bearing = map.getBearing();
   const pitch = map.getPitch();
+  // Style swap drops deferred hillshade — allow scheduleTerrariumHillshade again.
+  hillshadeArmed.delete(map);
   await new Promise<void>((resolve, reject) => {
     const onLoad = () => resolve();
     map.once("style.load", onLoad);
@@ -342,6 +347,8 @@ export async function addRouteLayers(
       );
     }
     ensureMapOverlayOrder(map);
+    // DEM after overlays — keeps GeoJSON worker ahead of terrarium decode.
+    scheduleTerrariumHillshade(map);
   } catch {
     /* map torn down mid-apply */
   }
@@ -440,6 +447,111 @@ function firstLabelLayerId(map: MapLibreMap): string | undefined {
   }
 }
 
+const TERRARIUM_SOURCE = "terrarium";
+const HILLSHADE_LAYER = "hillshade";
+
+const terrariumSourceSpec = {
+  type: "raster-dem" as const,
+  tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+  encoding: "terrarium" as const,
+  tileSize: 256,
+  maxzoom: 15,
+  attribution: "AWS Terrain Tiles (Terrarium)",
+};
+
+const hillshadeLayerSpec = {
+  id: HILLSHADE_LAYER,
+  type: "hillshade" as const,
+  source: TERRARIUM_SOURCE,
+  minzoom: 6,
+  paint: {
+    "hillshade-exaggeration": [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      6,
+      0.12,
+      9,
+      0.22,
+      12,
+      0.28,
+    ],
+    "hillshade-shadow-color": "#5c4a32",
+    "hillshade-highlight-color": "#f7f2e8",
+    "hillshade-accent-color": "#8a7355",
+    "hillshade-illumination-direction": 315,
+    "hillshade-illumination-anchor": "viewport" as const,
+  },
+};
+
+/** Insert terrarium DEM + hillshade above NE2, below vector fills / route / labels. */
+export function ensureTerrariumHillshade(map: MapLibreMap): void {
+  if (!mapStyleAlive(map)) return;
+  try {
+    if (!map.getSource(TERRARIUM_SOURCE)) {
+      map.addSource(TERRARIUM_SOURCE, terrariumSourceSpec);
+    }
+    if (!mapHasLayer(map, HILLSHADE_LAYER)) {
+      const before = [
+        "park",
+        "water",
+        "landcover_ice_shelf",
+        "landcover_glacier",
+        "landuse_residential",
+        "landcover_wood",
+        REGION_FILL_LAYER,
+        "vf-route-halo",
+        "vf-route-line",
+        firstLabelLayerId(map),
+      ].find((id) => id && mapHasLayer(map, id));
+      map.addLayer(hillshadeLayerSpec as never, before);
+    }
+    ensureMapOverlayOrder(map);
+  } catch {
+    /* style mid-teardown */
+  }
+}
+
+const hillshadeArmed = new WeakSet<object>();
+
+/**
+ * Add hillshade only after GeoJSON route is worker-ready (or a delayed
+ * fallback). Early terrarium DEM decode was starving route/region/label paint
+ * under headless + virtual-time captures (markers + blurry NE2 only).
+ */
+export function scheduleTerrariumHillshade(map: MapLibreMap): void {
+  if (!mapStyleAlive(map) || hillshadeArmed.has(map)) return;
+  hillshadeArmed.add(map);
+  let done = false;
+  const run = (): void => {
+    if (done || !mapStyleAlive(map)) return;
+    done = true;
+    try {
+      map.off("idle", onIdle);
+    } catch {
+      /* ignore */
+    }
+    ensureTerrariumHillshade(map);
+  };
+  const onIdle = (): void => {
+    try {
+      if (map.querySourceFeatures("vf-route").length > 0) run();
+    } catch {
+      /* ignore */
+    }
+  };
+  try {
+    map.on("idle", onIdle);
+  } catch {
+    /* ignore */
+  }
+  // Give OpenFreeMap vector + GeoJSON a multi-second head start before DEM.
+  window.setTimeout(run, 4500);
+  map.once("remove", () => {
+    done = true;
+  });
+}
+
 /**
  * Keep terrarium hillshade under vector landcover / regions / route / labels.
  * Never use hillshade as a region `beforeId` — that parks fills under the DEM.
@@ -455,8 +567,8 @@ export function ensureMapOverlayOrder(map: MapLibreMap): void {
       "landuse_residential",
       "landcover_wood",
     ].find((id) => mapHasLayer(map, id));
-    if (mapHasLayer(map, "hillshade") && aboveRelief) {
-      map.moveLayer("hillshade", aboveRelief);
+    if (mapHasLayer(map, HILLSHADE_LAYER) && aboveRelief) {
+      map.moveLayer(HILLSHADE_LAYER, aboveRelief);
     }
     const beforeLabels = firstLabelLayerId(map);
     for (const id of [
@@ -473,6 +585,94 @@ export function ensureMapOverlayOrder(map: MapLibreMap): void {
   } catch {
     /* style mid-teardown */
   }
+}
+
+/**
+ * Wait until the GeoJSON route has been ingested by the MapLibre worker and
+ * (when possible) appears in the rendered feature index. Hides the
+ * markers-only / blurry-NE2 race under heavy DEM+vector tile load.
+ */
+export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!mapStyleAlive(map)) {
+      resolve(false);
+      return;
+    }
+    const started = performance.now();
+    let settled = false;
+    let onIdle: (() => void) | null = null;
+
+    const probe = (): boolean => {
+      try {
+        if (!map.getLayer("vf-route-line")) return false;
+        // Worker ingestion — querySourceFeatures is 0 until GeoJSON is tiled.
+        if (map.querySourceFeatures("vf-route").length > 0) return true;
+        const wrap = map.getContainer();
+        const W = wrap.clientWidth;
+        const H = wrap.clientHeight;
+        if (W > 8 && H > 8) {
+          if (
+            map.queryRenderedFeatures(
+              [
+                [2, 2],
+                [Math.max(3, W - 2), Math.max(3, H - 2)],
+              ],
+              { layers: ["vf-route-line", "vf-route-halo"] },
+            ).length > 0
+          ) {
+            return true;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      return false;
+    };
+
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      if (onIdle) {
+        try {
+          map.off("idle", onIdle);
+          map.off("data", onIdle);
+        } catch {
+          /* ignore */
+        }
+      }
+      resolve(ok);
+    };
+
+    onIdle = () => {
+      if (probe()) finish(true);
+    };
+
+    if (probe()) {
+      finish(true);
+      return;
+    }
+    try {
+      map.on("idle", onIdle);
+      map.on("data", onIdle);
+    } catch {
+      /* ignore */
+    }
+    const tick = (): void => {
+      if (settled) return;
+      if (probe()) {
+        finish(true);
+        return;
+      }
+      if (performance.now() - started >= timeoutMs) {
+        finish(false);
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.setTimeout(() => finish(probe()), timeoutMs);
+    map.once("remove", () => finish(false));
+  });
 }
 
 /** Insert region fills under labels + the route so pins and the path stay sharp. */

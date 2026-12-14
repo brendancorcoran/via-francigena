@@ -944,6 +944,8 @@ async function doInitMap(): Promise<void> {
       }
     }
     await reapplyLayers();
+    // Don't lift the loading veil on markers-only / worker-not-ready GeoJSON.
+    await mapApp.waitForRoutePaint(map, 10000);
 
     const { resolveMilestones } = await import("../lib/milestones");
     const milestones = resolveMilestones(stages).map((m) => ({
