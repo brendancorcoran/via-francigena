@@ -570,23 +570,27 @@ p {
     width: auto;
     margin: 0;
     flex-direction: row;
-    flex-wrap: wrap;
+    /* Keep Route…About on one row so Sponsor is never crowded/wrapped. */
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.15rem 0.85rem;
-    padding: 0 0.5rem;
+    gap: 0.1rem 0.55rem;
+    padding: 0 0.35rem;
+    min-width: 0;
   }
 
   .site-nav a,
   .nav-submenu > button {
     width: auto;
     min-height: 2.5rem;
-    padding: 0.35rem 0.15rem;
+    padding: 0.35rem 0.1rem;
     justify-content: center;
     text-align: center;
     color: var(--color-primary-dark) !important;
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
+    font-size: 0.68rem;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
+    flex: 0 0 auto;
   }
 
   .site-nav a:hover,
@@ -818,6 +822,7 @@ p {
 
   .footer-lockup img {
     width: min(100%, 150px);
+    aspect-ratio: 220 / 80;
   }
 
   .footer-col .btn {
@@ -1022,6 +1027,8 @@ p {
 .footer-lockup img {
   width: min(100%, 220px);
   height: auto;
+  /* Reserve box before decode — eager lockup otherwise spikes CLS on short pages. */
+  aspect-ratio: 220 / 80;
   display: block;
 }
 

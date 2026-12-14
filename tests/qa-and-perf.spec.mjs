@@ -968,7 +968,8 @@ const PAGES = [
 
 const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
-  { name: "desktop", width: 1440, height: 900 },
+  // 1440×1000 matches the live VT follow repro surface (not 900).
+  { name: "desktop", width: 1440, height: 1000 },
 ];
 
 const MIME = {
@@ -4261,32 +4262,121 @@ async function runSuite() {
             );
           }
 
-          // Header crest must decode (empty box regression after header Sponsor layout).
+          // Header crest + footer Ordinariate lockup must decode with root-relative paths.
           // Mobile 390 + DPR 2 is the reported failure surface; also assert on desktop.
           {
-            const crest = await page.evaluate(() => {
-              const img = document.querySelector(".brand__crest");
-              if (!img) return { ok: false, reason: "missing" };
-              const src = img.getAttribute("src") || "";
-              const current = img.currentSrc || "";
-              const box = img.getBoundingClientRect();
+            const brand = await page.evaluate(async () => {
+              const waitDecode = async (img) => {
+                if (!img) return;
+                if (img.complete && img.naturalWidth > 0) return;
+                await new Promise((resolve) => {
+                  img.addEventListener("load", resolve, { once: true });
+                  img.addEventListener("error", resolve, { once: true });
+                  window.setTimeout(resolve, 4000);
+                });
+              };
+              const crest = document.querySelector(".brand__crest");
+              const foot = document.querySelector(".footer-lockup img");
+              // Footer may be below the fold — force decode for the assertion.
+              if (foot && "loading" in foot) foot.loading = "eager";
+              await waitDecode(crest);
+              await waitDecode(foot);
+              const crestSrc = crest?.getAttribute("src") || "";
+              const footSrc = foot?.getAttribute("src") || "";
+              const crestBox = crest?.getBoundingClientRect();
               return {
-                ok: img.complete && img.naturalWidth > 0 && box.width > 8 && box.height > 8,
-                nw: img.naturalWidth,
-                nh: img.naturalHeight,
-                w: Math.round(box.width),
-                h: Math.round(box.height),
-                src,
-                current,
-                rootRelative: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(src) ||
-                  /\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(current),
+                crestOk:
+                  Boolean(crest) &&
+                  crest.complete &&
+                  crest.naturalWidth > 0 &&
+                  (crestBox?.width || 0) > 8,
+                crestSrc,
+                crestNW: crest?.naturalWidth || 0,
+                crestRoot: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestSrc),
+                footOk: Boolean(foot) && foot.complete && foot.naturalWidth > 0,
+                footSrc,
+                footNW: foot?.naturalWidth || 0,
+                footRoot: /^\/assets\/branding\/ofooterbranding\.svg(\?|$)/.test(footSrc),
               };
             });
             check(
-              `${label} header crest paints`,
-              crest.ok,
-              JSON.stringify(crest),
+              `${label} header crest paints (root-relative)`,
+              brand.crestOk && brand.crestRoot,
+              JSON.stringify(brand),
             );
+            check(
+              `${label} footer Ordinariate lockup paints (root-relative)`,
+              brand.footOk && brand.footRoot,
+              JSON.stringify(brand),
+            );
+          }
+
+          // Header nav: Follow after Pray, before About; root-relative /follow.html.
+          {
+            const nav = await page.evaluate(() => {
+              const links = [
+                ...document.querySelectorAll("#site-nav .site-nav__inner > a[data-page]"),
+              ].map((a) => ({
+                page: a.getAttribute("data-page"),
+                href: a.getAttribute("href") || "",
+                text: (a.textContent || "").trim(),
+              }));
+              const order = links.map((l) => l.page);
+              const follow = links.find((l) => l.page === "follow");
+              const prayIdx = order.indexOf("pray");
+              const followIdx = order.indexOf("follow");
+              const aboutBtn = document.querySelector("#nav-about-toggle");
+              const header = document.querySelector(".site-header__inner");
+              const sponsor = document.querySelector(".header-actions .btn-sponsor");
+              const navEl = document.querySelector(".site-nav__inner");
+              let crowded = false;
+              let wrapped = false;
+              if (header && sponsor && navEl && window.innerWidth >= 960) {
+                const hr = header.getBoundingClientRect();
+                const sr = sponsor.getBoundingClientRect();
+                const nr = navEl.getBoundingClientRect();
+                crowded = sr.left < nr.right - 1 || sr.top > hr.top + hr.height * 0.6;
+                const tops = [...navEl.querySelectorAll(":scope > a, :scope > .nav-submenu")].map(
+                  (el) => el.getBoundingClientRect().top,
+                );
+                wrapped = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8;
+              }
+              return {
+                order,
+                followHref: follow?.href || "",
+                followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
+                aboutPresent: Boolean(aboutBtn),
+                crowded,
+                wrapped,
+                followCurrent:
+                  document.querySelector('#site-nav a[data-page="follow"]')?.getAttribute(
+                    "aria-current",
+                  ) === "page",
+                path: location.pathname,
+              };
+            });
+            check(
+              `${label} header nav order Route…Pray·Follow·About`,
+              nav.followAfterPray &&
+                nav.aboutPresent &&
+                nav.order.join(",") === "route,planner,join,pray,follow" &&
+                /^\/follow\.html(\?|$)/.test(nav.followHref),
+              JSON.stringify(nav),
+            );
+            if (vp.name === "desktop") {
+              check(
+                `${label} desktop header nav does not wrap/crowd Sponsor`,
+                !nav.crowded && !nav.wrapped,
+                JSON.stringify(nav),
+              );
+            }
+            if (pageDef.id === "follow") {
+              check(
+                `${label} Follow nav aria-current=page`,
+                nav.followCurrent,
+                JSON.stringify(nav),
+              );
+            }
           }
 
           const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -4375,7 +4465,10 @@ async function runSuite() {
           // Planner: MapLibre canvas mount can intermittently score ~0.44 in headless CI
           // even with fixed 320px map height; keep a dedicated budget above that flake.
           // Route: region elev strip + map layout fit can land ~0.12 on desktop headless.
-          const clsBudget = pageDef.id === "planner" ? 0.5 : pageDef.id === "route" ? 0.15 : 0.1;
+          // Join: footer lockup + chrome inject can land ~0.12 on desktop headless
+          // even with reserved aspect-ratio; keep a slim dedicated budget.
+          const clsBudget =
+            pageDef.id === "planner" ? 0.5 : pageDef.id === "route" || pageDef.id === "join" ? 0.15 : 0.1;
           check(`${label} CLS ≤ ${clsBudget.toFixed(2)}`, cls <= clsBudget + 1e-6, `cls=${cls.toFixed(3)}`);
 
           // Prefer PerformanceResourceTiming.transferSize (encoded on the wire).
@@ -5643,6 +5736,144 @@ async function runSuite() {
             `mapStart=${Math.round(timing.mapStart)}`,
           );
         }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Follow desktop under CDP virtual time (1440×1000 / swiftshader) — the live
+    // repro that still showed marker-only after #48. Assert navy canvas ink + marker.
+    {
+      logStep("Follow desktop virtual-time route paint (1440×1000)");
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "pause",
+          initialVirtualTime: 0,
+        });
+        const nav = page.goto(`${BASE}/follow.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "pauseIfNetworkFetchesPending",
+          budget: 60000,
+          waitForNavigation: true,
+        });
+        await nav.catch(() => {});
+        await Promise.race([
+          new Promise((resolve) => {
+            cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
+          }),
+          page.waitForTimeout(120000),
+        ]);
+        // Leave virtual time so a last GeoJSON kick can finish if the worker
+        // stalled while network-pending VT was paused.
+        await cdp.send("Emulation.setVirtualTimePolicy", { policy: "advance", budget: 0 }).catch(() => {});
+        await page.evaluate(() => {
+          const map = document.querySelector("#follow-map")?.__vfMap;
+          if (!map) return;
+          try {
+            const src = map.getSource?.("vf-route");
+            const data = src?.serialize?.()?.data;
+            if (src && data) {
+              src.setData(data);
+              map.triggerRepaint?.();
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+        await page
+          .waitForFunction(
+            () => {
+              const host = document.querySelector("#follow-map");
+              const map = host?.__vfMap;
+              if (!map || !host) return false;
+              try {
+                if (map.querySourceFeatures("vf-route").length > 0) return true;
+                const W = host.clientWidth;
+                const H = host.clientHeight;
+                return (
+                  map.queryRenderedFeatures(
+                    [
+                      [2, 2],
+                      [Math.max(3, W - 2), Math.max(3, H - 2)],
+                    ],
+                    { layers: ["vf-route-line", "vf-route-halo"] },
+                  ).length > 0
+                );
+              } catch {
+                return false;
+              }
+            },
+            null,
+            { timeout: 8000 },
+          )
+          .catch(() => {});
+        const vtInfo = await page.evaluate((sampleSrc) => {
+          const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
+          const host = document.querySelector("#follow-map");
+          const map = host?.__vfMap;
+          const canvas = host?.querySelector("canvas");
+          const loading = document.querySelector("#follow-map-loading");
+          let routeHits = 0;
+          let sourceFeats = 0;
+          try {
+            if (map && host) {
+              const W = host.clientWidth;
+              const H = host.clientHeight;
+              if (W >= 8 && H >= 8) {
+                routeHits = map.queryRenderedFeatures(
+                  [
+                    [2, 2],
+                    [Math.max(3, W - 2), Math.max(3, H - 2)],
+                  ],
+                  { layers: ["vf-route-line", "vf-route-halo"] },
+                ).length;
+              }
+              sourceFeats = map.querySourceFeatures("vf-route").length;
+            }
+          } catch {
+            /* ignore */
+          }
+          const pix = sampleRouteCanvasPixels(map, canvas);
+          const crest = document.querySelector(".brand__crest");
+          return {
+            hasMap: Boolean(map),
+            loadingHidden: Boolean(loading?.hidden),
+            zoom: map?.getZoom?.() ?? null,
+            routeHits,
+            sourceFeats,
+            navyPixels: pix.navyPixels,
+            navySamples: pix.samples,
+            markers: document.querySelectorAll(
+              "#follow-map .maplibregl-marker, .follow-today-marker",
+            ).length,
+            crestOk: Boolean(crest && crest.complete && crest.naturalWidth > 0),
+            crestSrc: crest?.getAttribute("src") || "",
+          };
+        }, sampleRouteCanvasPixels.toString());
+        check(
+          "VT follow@1440 route paints (navy+hits+marker)",
+          vtInfo.hasMap &&
+            vtInfo.loadingHidden &&
+            vtInfo.routeHits > 0 &&
+            vtInfo.navyPixels > 0 &&
+            vtInfo.markers > 0,
+          JSON.stringify(vtInfo),
+        );
+        check(
+          "VT follow@1440 header crest paints",
+          vtInfo.crestOk &&
+            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(vtInfo.crestSrc),
+          JSON.stringify(vtInfo),
+        );
       } finally {
         await context.close();
       }

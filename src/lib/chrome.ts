@@ -15,8 +15,9 @@ export type PageId =
 
 let chromeWired = false;
 
+/** Root-relative brand URLs — stable under SPA navigation and virtual-time loads. */
 function brandAsset(file: string): string {
-  return new URL(`./assets/branding/${file}`, location.href).href;
+  return `/assets/branding/${file}`;
 }
 
 function escapeAttr(s: string): string {
@@ -68,6 +69,7 @@ function primaryNavLinksHTML(): string {
         <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="join" href="./join.html">Join</a>
         <a data-page="pray" href="./pray.html">Pray</a>
+        <a data-page="follow" href="/follow.html">Follow</a>
         <div class="nav-submenu">
           <button type="button" id="nav-about-toggle" aria-expanded="false" aria-controls="nav-about">
             About
@@ -216,7 +218,7 @@ export function headerHTML(): string {
     </div>
     <div class="site-header__inner">
       <a class="brand" href="./index.html" aria-label="Pilgrimage to Rome 2027 Via Francigena — home">
-        <img class="brand__crest" src="${crest}" width="44" height="64" alt="" decoding="async" fetchpriority="high" />
+        <img class="brand__crest" src="${crest}" width="44" height="64" alt="" decoding="async" fetchpriority="high" loading="eager" />
         <span class="brand__text">
           <small>Pilgrimage to Rome 2027</small>
           <strong>Via Francigena</strong>
@@ -268,7 +270,7 @@ export function footerHTML(): string {
       <div class="wrap site-footer__grid site-footer__grid--slim">
         <div class="footer-col footer-col--brand">
           <a class="footer-lockup" href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
-            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="lazy" decoding="async" />
+            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="eager" decoding="async" fetchpriority="low" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
           <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
