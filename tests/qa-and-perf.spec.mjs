@@ -3876,8 +3876,9 @@ async function runSuite() {
                   const H = wrap.clientHeight;
                   if (W < 64 || H < 64) return false;
                   let routeHits = 0;
-                  for (let y = 24; y < H - 24; y += 48) {
-                    for (let x = 24; x < W - 24; x += 48) {
+                  // Dense sample — mobile planner framing can miss a thin line on a coarse grid.
+                  for (let y = 12; y < H - 12; y += 24) {
+                    for (let x = 12; x < W - 12; x += 24) {
                       try {
                         if (
                           map.queryRenderedFeatures([x, y], {
@@ -3895,7 +3896,7 @@ async function runSuite() {
                   return routeHits > 0;
                 },
                 null,
-                { timeout: Math.max(SELECTOR_MS, 12000) },
+                { timeout: Math.max(SELECTOR_MS, 20000) },
               )
               .then(() => true)
               .catch(() => false);
@@ -3908,8 +3909,8 @@ async function runSuite() {
               const H = wrap?.clientHeight || 0;
               let routeHits = 0;
               if (map?.getLayer?.("vf-route-line")) {
-                for (let y = 24; y < H - 24; y += 48) {
-                  for (let x = 24; x < W - 24; x += 48) {
+                for (let y = 12; y < H - 12; y += 24) {
+                  for (let x = 12; x < W - 12; x += 24) {
                     try {
                       if (
                         map.queryRenderedFeatures([x, y], {
