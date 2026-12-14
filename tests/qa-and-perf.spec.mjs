@@ -4489,16 +4489,14 @@ async function runSuite() {
           // Route: region elev strip + map layout fit can land ~0.12 on desktop headless.
           // Join: footer lockup + chrome inject can land ~0.12 on desktop headless
           // even with reserved aspect-ratio; keep a slim dedicated budget.
-          // Mobile route: Expand/Collapse-all + elev strip (#52) + Gradient legend
-          // can land ~0.51 CLS under headless — keep a slim budget above that flake.
+          // Route / join: slim dedicated budget for map layout + chrome. Mobile
+          // route deep-links reserve #stage-list height pre-paint (see route.html).
           const clsBudget =
             pageDef.id === "planner"
               ? 0.5
-              : (pageDef.id === "route" || pageDef.id === "route-all") && vp.name === "mobile"
-                ? 0.55
-                : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
-                  ? 0.15
-                  : 0.1;
+              : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
+                ? 0.15
+                : 0.1;
           check(`${label} CLS ≤ ${clsBudget.toFixed(2)}`, cls <= clsBudget + 1e-6, `cls=${cls.toFixed(3)}`);
 
           // Prefer PerformanceResourceTiming.transferSize (encoded on the wire).
@@ -6056,163 +6054,194 @@ async function runSuite() {
         }
       }
 
-      let best = { crestColorful: 0, routeDark: 0, shotOk: false, meta: null };
-      if (!chromeBin) {
-        check("Chrome VT follow@1440 chrome binary available", false, "no google-chrome/chromium");
-      } else {
-        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-        // Retry once — GHA can VT-advance before the GeoJSON worker finishes
-        // after a long suite; second pass usually matches local Chrome CLI.
-        for (let attempt = 1; attempt <= 2; attempt++) {
-          try {
-            unlinkSync(shotPath);
-          } catch {
-            /* ignore */
-          }
-          const userData = join("/tmp", `vf-chrome-vt-${process.pid}-${attempt}`);
-          try {
-            mkdirSync(userData, { recursive: true });
-          } catch {
-            /* ignore */
-          }
-          const cwdShot = join(process.cwd(), "screenshot.png");
-          try {
-            unlinkSync(cwdShot);
-          } catch {
-            /* ignore */
-          }
-          const args = [
-            "--headless=new",
-            "--no-sandbox",
-            "--disable-dev-shm-usage",
-            `--user-data-dir=${userData}`,
-            "--use-angle=swiftshader",
-            "--enable-unsafe-swiftshader",
-            "--virtual-time-budget=40000",
-            "--window-size=1440,1000",
-            `--screenshot=${shotPath}`,
-            `${BASE}/follow.html`,
-          ];
-          let stderrTail = "";
-          let shotOk = false;
-          const child = spawn(chromeBin, args, {
-            env: { ...process.env, HOME: process.env.HOME || "/tmp" },
-            stdio: ["ignore", "ignore", "pipe"],
-          });
-          child.stderr?.on("data", (chunk) => {
-            stderrTail = (stderrTail + String(chunk)).slice(-600);
-          });
-          const deadline = Date.now() + 240000;
-          while (Date.now() < deadline) {
-            if (existsSync(shotPath) && statSync(shotPath).size > 1000) {
-              shotOk = true;
-              break;
+      // Chrome VT + swiftshader occasionally screenshots before the navy route
+      // line paints (routeDark≈4). Retry with a longer virtual-time budget.
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const scoreFollowVtPng = (png) => {
+        const { width, height, data } = png;
+        let crestColorful = 0;
+        const crestX0 = Math.floor(width * 0.09);
+        const crestX1 = Math.floor(width * 0.15);
+        const crestY1 = Math.min(90, height);
+        for (let y = 0; y < crestY1; y += 1) {
+          for (let x = crestX0; x < crestX1; x += 1) {
+            const i = (width * y + x) << 2;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            const a = data[i + 3];
+            if (a < 200) continue;
+            if (Math.max(r, g, b) - Math.min(r, g, b) > 50 && Math.max(r, g, b) > 100) {
+              crestColorful += 1;
             }
-            if (existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
-              try {
-                renameSync(cwdShot, shotPath);
-              } catch {
-                /* ignore */
-              }
-              shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
-              break;
-            }
-            if (child.exitCode != null) break;
-            await sleep(1000);
-          }
-          try {
-            child.kill("SIGTERM");
-          } catch {
-            /* ignore */
-          }
-          await sleep(400);
-          try {
-            child.kill("SIGKILL");
-          } catch {
-            /* ignore */
-          }
-          shotOk = shotOk || (existsSync(shotPath) && statSync(shotPath).size > 1000);
-          best.meta = {
-            chromeBin,
-            attempt,
-            exitCode: child.exitCode,
-            err: stderrTail.slice(-400),
-            size: shotOk && existsSync(shotPath) ? statSync(shotPath).size : 0,
-          };
-          if (!shotOk) continue;
-          best.shotOk = true;
-          try {
-            const png = PNG.sync.read(readFileSync(shotPath));
-            const { width, height, data } = png;
-            let crestColorful = 0;
-            const crestX0 = Math.floor(width * 0.09);
-            const crestX1 = Math.floor(width * 0.15);
-            const crestY1 = Math.min(90, height);
-            for (let y = 0; y < crestY1; y += 1) {
-              for (let x = crestX0; x < crestX1; x += 1) {
-                const i = (width * y + x) << 2;
-                const r = data[i];
-                const g = data[i + 1];
-                const b = data[i + 2];
-                const a = data[i + 3];
-                if (a < 200) continue;
-                if (Math.max(r, g, b) - Math.min(r, g, b) > 50 && Math.max(r, g, b) > 100) {
-                  crestColorful += 1;
-                }
-              }
-            }
-            let routeDark = 0;
-            const mapY0 = Math.floor(height * 0.52);
-            const mapY1 = Math.floor(height * 0.92);
-            const mapX0 = Math.floor(width * 0.1);
-            const mapX1 = Math.floor(width * 0.9);
-            for (let y = mapY0; y < mapY1; y += 2) {
-              for (let x = mapX0; x < mapX1; x += 2) {
-                const i = (width * y + x) << 2;
-                const r = data[i];
-                const g = data[i + 1];
-                const b = data[i + 2];
-                const a = data[i + 3];
-                if (a < 200) continue;
-                if (r < 50 && g < 55 && b < 70) routeDark += 1;
-                else if (b > r + 15 && b > g + 10 && r < 80 && g < 90 && b < 130) routeDark += 1;
-              }
-            }
-            if (routeDark >= best.routeDark) {
-              best.crestColorful = crestColorful;
-              best.routeDark = routeDark;
-            }
-            if (crestColorful > 80 && routeDark > 40) break;
-          } catch {
-            /* decode fail — retry */
           }
         }
+        let routeDark = 0;
+        const mapY0 = Math.floor(height * 0.52);
+        const mapY1 = Math.floor(height * 0.92);
+        const mapX0 = Math.floor(width * 0.1);
+        const mapX1 = Math.floor(width * 0.9);
+        for (let y = mapY0; y < mapY1; y += 2) {
+          for (let x = mapX0; x < mapX1; x += 2) {
+            const i = (width * y + x) << 2;
+            const r = data[i];
+            const g = data[i + 1];
+            const b = data[i + 2];
+            const a = data[i + 3];
+            if (a < 200) continue;
+            if (r < 50 && g < 55 && b < 70) routeDark += 1;
+            else if (b > r + 15 && b > g + 10 && r < 80 && g < 90 && b < 130) routeDark += 1;
+          }
+        }
+        return { crestColorful, crestX0, crestX1, routeDark, mapY0, mapY1 };
+      };
+
+      const captureFollowVtShot = async (vtBudgetMs, attempt) => {
+        // Chrome often writes the PNG then hangs on exit under swiftshader; poll
+        // for the file and SIGTERM once it lands (GHA 120s spawnSync timed out
+        // before the write on a cold runner).
+        const userData = join("/tmp", `vf-chrome-vt-${process.pid}-a${attempt}`);
+        try {
+          mkdirSync(userData, { recursive: true });
+        } catch {
+          /* ignore */
+        }
+        const cwdShot = join(process.cwd(), "screenshot.png");
         try {
           unlinkSync(shotPath);
         } catch {
           /* ignore */
         }
+        try {
+          unlinkSync(cwdShot);
+        } catch {
+          /* ignore */
+        }
+        const args = [
+          "--headless=new",
+          "--no-sandbox",
+          "--disable-dev-shm-usage",
+          `--user-data-dir=${userData}`,
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+          `--virtual-time-budget=${vtBudgetMs}`,
+          "--window-size=1440,1000",
+          `--screenshot=${shotPath}`,
+          `${BASE}/follow.html`,
+        ];
+        let stderrTail = "";
+        const child = spawn(chromeBin, args, {
+          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
+          stdio: ["ignore", "ignore", "pipe"],
+        });
+        child.stderr?.on("data", (chunk) => {
+          stderrTail = (stderrTail + String(chunk)).slice(-600);
+        });
+        const deadline = Date.now() + 240000;
+        let shotOk = false;
+        while (Date.now() < deadline) {
+          if (existsSync(shotPath) && statSync(shotPath).size > 1000) {
+            shotOk = true;
+            break;
+          }
+          if (existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
+            try {
+              renameSync(cwdShot, shotPath);
+            } catch {
+              /* keep cwd path */
+            }
+            if (existsSync(shotPath) && statSync(shotPath).size > 1000) shotOk = true;
+            break;
+          }
+          if (child.exitCode != null && child.exitCode !== undefined) break;
+          await sleep(1000);
+        }
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          /* ignore */
+        }
+        await sleep(500);
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          /* ignore */
+        }
+        if (!shotOk && existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
+          try {
+            renameSync(cwdShot, shotPath);
+          } catch {
+            /* ignore */
+          }
+        }
+        shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
+        return {
+          shotOk,
+          exitCode: child.exitCode,
+          err: stderrTail.slice(-400),
+          size: shotOk ? statSync(shotPath).size : 0,
+          vtBudgetMs,
+          attempt,
+        };
+      };
+
+      let shotOk = false;
+      let lastScore = null;
+      let lastCaptureMeta = null;
+      if (!chromeBin) {
+        check("Chrome VT follow@1440 chrome binary available", false, "no google-chrome/chromium");
+      } else {
+        const budgets = [40000, 60000, 80000];
+        for (let attempt = 0; attempt < budgets.length; attempt += 1) {
+          lastCaptureMeta = await captureFollowVtShot(budgets[attempt], attempt + 1);
+          shotOk = lastCaptureMeta.shotOk;
+          if (!shotOk) continue;
+          let png;
+          try {
+            png = PNG.sync.read(readFileSync(shotPath));
+          } catch (err) {
+            lastScore = { decodeError: String(err) };
+            try {
+              unlinkSync(shotPath);
+            } catch {
+              /* ignore */
+            }
+            continue;
+          }
+          try {
+            unlinkSync(shotPath);
+          } catch {
+            /* ignore */
+          }
+          lastScore = scoreFollowVtPng(png);
+          if (lastScore.routeDark > 40 && lastScore.crestColorful > 80) break;
+        }
         check(
           "Chrome VT follow@1440 screenshot written",
-          best.shotOk,
-          JSON.stringify(best.meta),
+          shotOk,
+          JSON.stringify({
+            chromeBin,
+            ...lastCaptureMeta,
+            shotPath,
+            score: lastScore,
+          }),
         );
-        if (best.shotOk) {
+        if (shotOk && lastScore && !lastScore.decodeError) {
           check(
             "Chrome VT follow@1440 crest paints (colorful pixels)",
-            best.crestColorful > 80,
-            JSON.stringify({ crestColorful: best.crestColorful }),
+            lastScore.crestColorful > 80,
+            JSON.stringify(lastScore),
           );
           check(
             "Chrome VT follow@1440 route pixels present",
-            best.routeDark > 40,
-            JSON.stringify({ routeDark: best.routeDark }),
+            lastScore.routeDark > 40,
+            JSON.stringify(lastScore),
           );
+        } else if (shotOk && lastScore?.decodeError) {
+          check("Chrome VT follow@1440 PNG decode", false, lastScore.decodeError);
         }
       }
-    }
-
-  } finally {
+    }  } finally {
     logStep("Closing browser + server");
     try {
       await browser.close();
