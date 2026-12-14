@@ -10,7 +10,15 @@
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
-import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+} from "node:fs";
 import { PNG } from "pngjs";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -5814,10 +5822,26 @@ async function runSuite() {
 
       let shotOk = false;
       if (chromeBin) {
+        // Chrome often writes the PNG then hangs on exit under swiftshader; poll
+        // for the file and SIGTERM once it lands (GHA 120s spawnSync timed out
+        // before the write on a cold runner).
+        const userData = join("/tmp", `vf-chrome-vt-${process.pid}`);
+        try {
+          mkdirSync(userData, { recursive: true });
+        } catch {
+          /* ignore */
+        }
+        const cwdShot = join(process.cwd(), "screenshot.png");
+        try {
+          unlinkSync(cwdShot);
+        } catch {
+          /* ignore */
+        }
         const args = [
           "--headless=new",
           "--no-sandbox",
           "--disable-dev-shm-usage",
+          `--user-data-dir=${userData}`,
           "--use-angle=swiftshader",
           "--enable-unsafe-swiftshader",
           "--virtual-time-budget=40000",
@@ -5825,21 +5849,73 @@ async function runSuite() {
           `--screenshot=${shotPath}`,
           `${BASE}/follow.html`,
         ];
-        const result = spawnSync(chromeBin, args, {
-          encoding: "utf8",
-          timeout: 120000,
+        let stderrTail = "";
+        const child = spawn(chromeBin, args, {
           env: { ...process.env, HOME: process.env.HOME || "/tmp" },
+          stdio: ["ignore", "ignore", "pipe"],
         });
-        shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
+        child.stderr?.on("data", (chunk) => {
+          stderrTail = (stderrTail + String(chunk)).slice(-600);
+        });
+        const deadline = Date.now() + 240000;
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        while (Date.now() < deadline) {
+          if (existsSync(shotPath) && statSync(shotPath).size > 1000) {
+            shotOk = true;
+            break;
+          }
+          if (existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
+            try {
+              renameSync(cwdShot, shotPath);
+            } catch {
+              /* keep cwd path */
+            }
+            shotOk =
+              (existsSync(shotPath) && statSync(shotPath).size > 1000) ||
+              (existsSync(cwdShot) && statSync(cwdShot).size > 1000);
+            if (shotOk && !existsSync(shotPath) && existsSync(cwdShot)) {
+              // rename failed — read from cwd later
+              try {
+                renameSync(cwdShot, shotPath);
+              } catch {
+                /* ignore */
+              }
+            }
+            if (existsSync(shotPath) && statSync(shotPath).size > 1000) shotOk = true;
+            break;
+          }
+          if (child.exitCode != null && child.exitCode !== undefined) break;
+          await sleep(1000);
+        }
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          /* ignore */
+        }
+        await sleep(500);
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          /* ignore */
+        }
+        if (!shotOk && existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
+          try {
+            renameSync(cwdShot, shotPath);
+          } catch {
+            /* ignore */
+          }
+          shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
+        }
+        shotOk = shotOk || (existsSync(shotPath) && statSync(shotPath).size > 1000);
         check(
           "Chrome VT follow@1440 screenshot written",
           shotOk,
           JSON.stringify({
             chromeBin,
-            status: result.status,
-            signal: result.signal,
-            err: (result.stderr || "").slice(-400),
-            size: shotOk ? statSync(shotPath).size : 0,
+            exitCode: child.exitCode,
+            err: stderrTail.slice(-400),
+            size: shotOk && existsSync(shotPath) ? statSync(shotPath).size : 0,
+            shotPath,
           }),
         );
       } else {
