@@ -968,7 +968,8 @@ const PAGES = [
 
 const VIEWPORTS = [
   { name: "mobile", width: 390, height: 844 },
-  { name: "desktop", width: 1440, height: 900 },
+  // 1440×1000 matches the live VT follow repro surface (not 900).
+  { name: "desktop", width: 1440, height: 1000 },
 ];
 
 const MIME = {
@@ -4261,31 +4262,52 @@ async function runSuite() {
             );
           }
 
-          // Header crest must decode (empty box regression after header Sponsor layout).
+          // Header crest + footer Ordinariate lockup must decode with root-relative paths.
           // Mobile 390 + DPR 2 is the reported failure surface; also assert on desktop.
           {
-            const crest = await page.evaluate(() => {
-              const img = document.querySelector(".brand__crest");
-              if (!img) return { ok: false, reason: "missing" };
-              const src = img.getAttribute("src") || "";
-              const current = img.currentSrc || "";
-              const box = img.getBoundingClientRect();
+            const brand = await page.evaluate(async () => {
+              const waitDecode = async (img) => {
+                if (!img) return;
+                if (img.complete && img.naturalWidth > 0) return;
+                await new Promise((resolve) => {
+                  img.addEventListener("load", resolve, { once: true });
+                  img.addEventListener("error", resolve, { once: true });
+                  window.setTimeout(resolve, 4000);
+                });
+              };
+              const crest = document.querySelector(".brand__crest");
+              const foot = document.querySelector(".footer-lockup img");
+              // Footer may be below the fold — force decode for the assertion.
+              if (foot && "loading" in foot) foot.loading = "eager";
+              await waitDecode(crest);
+              await waitDecode(foot);
+              const crestSrc = crest?.getAttribute("src") || "";
+              const footSrc = foot?.getAttribute("src") || "";
+              const crestBox = crest?.getBoundingClientRect();
               return {
-                ok: img.complete && img.naturalWidth > 0 && box.width > 8 && box.height > 8,
-                nw: img.naturalWidth,
-                nh: img.naturalHeight,
-                w: Math.round(box.width),
-                h: Math.round(box.height),
-                src,
-                current,
-                rootRelative: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(src) ||
-                  /\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(current),
+                crestOk:
+                  Boolean(crest) &&
+                  crest.complete &&
+                  crest.naturalWidth > 0 &&
+                  (crestBox?.width || 0) > 8,
+                crestSrc,
+                crestNW: crest?.naturalWidth || 0,
+                crestRoot: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestSrc),
+                footOk: Boolean(foot) && foot.complete && foot.naturalWidth > 0,
+                footSrc,
+                footNW: foot?.naturalWidth || 0,
+                footRoot: /^\/assets\/branding\/ofooterbranding\.svg(\?|$)/.test(footSrc),
               };
             });
             check(
-              `${label} header crest paints`,
-              crest.ok,
-              JSON.stringify(crest),
+              `${label} header crest paints (root-relative)`,
+              brand.crestOk && brand.crestRoot,
+              JSON.stringify(brand),
+            );
+            check(
+              `${label} footer Ordinariate lockup paints (root-relative)`,
+              brand.footOk && brand.footRoot,
+              JSON.stringify(brand),
             );
           }
 
@@ -5643,6 +5665,100 @@ async function runSuite() {
             `mapStart=${Math.round(timing.mapStart)}`,
           );
         }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // Follow desktop under CDP virtual time (1440×1000 / swiftshader) — the live
+    // repro that still showed marker-only after #48. Assert navy canvas ink + marker.
+    {
+      logStep("Follow desktop virtual-time route paint (1440×1000)");
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "pause",
+          initialVirtualTime: 0,
+        });
+        const nav = page.goto(`${BASE}/follow.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await cdp.send("Emulation.setVirtualTimePolicy", {
+          policy: "pauseIfNetworkFetchesPending",
+          budget: 40000,
+          waitForNavigation: true,
+        });
+        await nav.catch(() => {});
+        await Promise.race([
+          new Promise((resolve) => {
+            cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
+          }),
+          page.waitForTimeout(90000),
+        ]);
+        const vtInfo = await page.evaluate((sampleSrc) => {
+          const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
+          const host = document.querySelector("#follow-map");
+          const map = host?.__vfMap;
+          const canvas = host?.querySelector("canvas");
+          const loading = document.querySelector("#follow-map-loading");
+          let routeHits = 0;
+          let sourceFeats = 0;
+          try {
+            if (map && host) {
+              const W = host.clientWidth;
+              const H = host.clientHeight;
+              if (W >= 8 && H >= 8) {
+                routeHits = map.queryRenderedFeatures(
+                  [
+                    [2, 2],
+                    [Math.max(3, W - 2), Math.max(3, H - 2)],
+                  ],
+                  { layers: ["vf-route-line", "vf-route-halo"] },
+                ).length;
+              }
+              sourceFeats = map.querySourceFeatures("vf-route").length;
+            }
+          } catch {
+            /* ignore */
+          }
+          const pix = sampleRouteCanvasPixels(map, canvas);
+          const crest = document.querySelector(".brand__crest");
+          return {
+            hasMap: Boolean(map),
+            loadingHidden: Boolean(loading?.hidden),
+            zoom: map?.getZoom?.() ?? null,
+            routeHits,
+            sourceFeats,
+            navyPixels: pix.navyPixels,
+            navySamples: pix.samples,
+            markers: document.querySelectorAll(
+              "#follow-map .maplibregl-marker, .follow-today-marker",
+            ).length,
+            crestOk: Boolean(crest && crest.complete && crest.naturalWidth > 0),
+            crestSrc: crest?.getAttribute("src") || "",
+          };
+        }, sampleRouteCanvasPixels.toString());
+        check(
+          "VT follow@1440 route paints (navy+hits+marker)",
+          vtInfo.hasMap &&
+            vtInfo.loadingHidden &&
+            vtInfo.routeHits > 0 &&
+            vtInfo.navyPixels > 0 &&
+            vtInfo.markers > 0,
+          JSON.stringify(vtInfo),
+        );
+        check(
+          "VT follow@1440 header crest paints",
+          vtInfo.crestOk &&
+            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(vtInfo.crestSrc),
+          JSON.stringify(vtInfo),
+        );
       } finally {
         await context.close();
       }

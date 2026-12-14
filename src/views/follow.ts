@@ -100,13 +100,30 @@ export const followView: ViewModule = {
     try {
       const mapApp = await import("../lib/map-app");
       if (signal.aborted) return;
-      // Same boot sequence as Route / Planner (#39/#41): createMap → resizeMapSoon →
-      // whenStyleReady → resizeMapSoon → addRouteLayers (shared map-app, no private init).
-      // Boot at overview zoom; jumpTo after route paint (high-zoom createMap + DEM
-      // during waitForRoutePaint deadlocked under virtual-time headless).
+      // Boot at the *final* camera — a post-paint jumpTo left desktop VT captures
+      // with the start marker on a faint NE2 plate and no route ink (GeoJSON had
+      // painted at overview zoom, then the worker never re-drew after jumpTo).
+      // DEM is gated at zoom ≥ 8, so pre-walk z7.2 stays DEM-free during paint.
+      let bootCenter: [number, number] = [10.2, 44.2];
+      let bootZoom = 5.5;
+      let markerTitle = "";
+      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
+        bootCenter = [focusStage.lon, focusStage.lat];
+        bootZoom = 9.2;
+        markerTitle = "Where Fr Nicholas is today";
+      } else if (focusStage && today < WALK_START_ISO) {
+        bootCenter = [focusStage.lon, focusStage.lat];
+        bootZoom = 7.2;
+        markerTitle = "Walk starts here (Aigle)";
+      } else if (focusStage) {
+        bootCenter = [focusStage.lon, focusStage.lat];
+        bootZoom = 7.2;
+        markerTitle = "End of the stage calendar";
+      }
+
       const map = mapApp.createMap(mapEl, "editorial", {
-        center: [10.2, 44.2],
-        zoom: 5.5,
+        center: bootCenter,
+        zoom: bootZoom,
       });
       mapDestroy = () => {
         map.remove();
@@ -143,8 +160,21 @@ export const followView: ViewModule = {
         mapDestroy?.();
         return;
       }
-      // Paint at overview zoom first — never arm DEM until after the line is queryable.
-      const painted = await mapApp.waitForRoutePaint(map, 12000);
+
+      if (focusStage && markerTitle) {
+        const el = document.createElement("div");
+        el.className = "follow-today-marker";
+        el.title = markerTitle;
+        el.setAttribute("aria-hidden", "true");
+        new mapApp.Marker({ element: el, anchor: "center" })
+          .setLngLat([focusStage.lon, focusStage.lat])
+          .addTo(map);
+      } else if (overview) {
+        mapApp.fitToCollection(map, overview, 48, false);
+      }
+
+      // Paint at the settled camera, then arm hillshade (only if zoom ≥ 8).
+      const painted = await mapApp.settleEditorialOverlays(map, { timeoutMs: 12000 });
       if (signal.aborted) {
         mapDestroy?.();
         return;
@@ -152,38 +182,11 @@ export const followView: ViewModule = {
       if (!painted) {
         console.warn("Follow map: route GeoJSON did not paint before timeout");
       }
-
-      const placeFocusMarker = (stage: Stage, title: string): void => {
-        const el = document.createElement("div");
-        el.className = "follow-today-marker";
-        el.title = title;
-        el.setAttribute("aria-hidden", "true");
-        new mapApp.Marker({ element: el, anchor: "center" })
-          .setLngLat([stage.lon, stage.lat])
-          .addTo(map);
-      };
-
-      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
-        placeFocusMarker(focusStage, "Where Fr Nicholas is today");
-        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2 });
-      } else if (focusStage && today < WALK_START_ISO) {
-        // Pre-walk: show the start pin so the map is not markers-empty.
-        placeFocusMarker(focusStage, "Walk starts here (Aigle)");
-        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2 });
-      } else if (focusStage) {
-        placeFocusMarker(focusStage, "End of the stage calendar");
-        map.jumpTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2 });
-      } else if (overview) {
-        mapApp.fitToCollection(map, overview, 48, false);
-      }
-      // Hillshade only arms if/when zoom ≥ 8 — avoids DEM starve at follow overview.
-      mapApp.scheduleTerrariumHillshade(map);
       try {
         mapApp.resizeMapSoon(map);
       } catch {
         /* mid-teardown */
       }
-      // Force one more paint frame after jumpTo so VT captures see the line.
       try {
         map.triggerRepaint?.();
       } catch {
