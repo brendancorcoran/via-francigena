@@ -3731,14 +3731,82 @@ async function runSuite() {
             );
           }
 
-          if (pageDef.id === "planner" && vp.name === "desktop") {
-            await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
-            const liguria = page.locator("#region-pills button", { hasText: /Liguria/i });
-            if ((await liguria.count()) > 0) {
-              await liguria.first().click();
-              await page.waitForTimeout(CI ? 500 : 900);
-              const canvasReady = await page.locator("#planner-map .maplibregl-canvas").count();
-              check(`${label} planner map canvas ready after region`, canvasReady > 0);
+          if (pageDef.id === "planner") {
+            // Planner map boot is deferred (~1.6–3.2s) and must actually paint —
+            // a grey #planner-map-wrap with only the caption is a regression.
+            const painted = await page
+              .waitForFunction(
+                () => {
+                  const host = document.querySelector("#planner-map");
+                  const wrap = document.querySelector("#planner-map-wrap");
+                  const map = host?.__vfMap;
+                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
+                  if (!map || !canvas || !wrap) return false;
+                  if (canvas.width < 64 || canvas.height < 64) return false;
+                  if (canvas.clientWidth < 64 || canvas.clientHeight < 64) return false;
+                  if (!map.isStyleLoaded?.() || !map.areTilesLoaded?.()) return false;
+                  const W = wrap.clientWidth;
+                  const H = wrap.clientHeight;
+                  if (W < 64 || H < 64) return false;
+                  let routeHits = 0;
+                  for (let y = 24; y < H - 24; y += 48) {
+                    for (let x = 24; x < W - 24; x += 48) {
+                      try {
+                        if (
+                          map.queryRenderedFeatures([x, y], {
+                            layers: ["vf-route-line", "vf-route-halo"],
+                          }).length
+                        ) {
+                          routeHits += 1;
+                        }
+                      } catch {
+                        /* ignore transient style swaps */
+                      }
+                    }
+                  }
+                  const markers = document.querySelectorAll(
+                    "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
+                  ).length;
+                  return routeHits > 0 || markers > 0;
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 12000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            const paintInfo = await page.evaluate(() => {
+              const host = document.querySelector("#planner-map");
+              const wrap = document.querySelector("#planner-map-wrap");
+              const map = host?.__vfMap;
+              const canvas = host?.querySelector("canvas");
+              return {
+                hasMap: Boolean(map),
+                cw: canvas?.width || 0,
+                ch: canvas?.height || 0,
+                wrapW: wrap?.clientWidth || 0,
+                wrapH: wrap?.clientHeight || 0,
+                styleLoaded: map?.isStyleLoaded?.() ?? false,
+                tiles: map?.areTilesLoaded?.() ?? false,
+                markers: document.querySelectorAll(
+                  "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
+                ).length,
+              };
+            });
+            check(
+              `${label} planner map canvas paints (tiles/route/markers)`,
+              painted,
+              JSON.stringify(paintInfo),
+            );
+
+            if (vp.name === "desktop") {
+              await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
+              const liguria = page.locator("#region-pills button", { hasText: /Liguria/i });
+              if ((await liguria.count()) > 0) {
+                await liguria.first().click();
+                await page.waitForTimeout(CI ? 500 : 900);
+                const canvasReady = await page.locator("#planner-map .maplibregl-canvas").count();
+                check(`${label} planner map canvas ready after region`, canvasReady > 0);
+              }
             }
           }
 
