@@ -632,6 +632,11 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
   const focusStage = (btn?: HTMLElement | null): void => {
     btn?.classList.add("is-busy");
     btn?.setAttribute("aria-busy", "true");
+    // Optimistic UI: mark the card + elev strip before MapLibre finishes booting.
+    activeId = String(stage.id);
+    ensureRegionExpanded(regionForStage(stage).id);
+    renderList();
+    void updateElevStrip();
     void (async () => {
       try {
         if (!mapReady) {
@@ -769,14 +774,17 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 }
 
 async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
-  if (!map || !mapApp || !PopupCtor) return;
+  // Mark selection + elev strip immediately so list/UI update even while the map boots.
   activeId = String(stage.id);
   ensureRegionExpanded(regionForStage(stage).id);
+  renderList();
+  scrollStageCardIntoView(activeId);
+  void updateElevStrip();
+
+  if (!map || !mapApp || !PopupCtor) return;
   progressive?.setForceDetail(true);
   progressive?.setActiveStageId(activeId);
   mapApp.highlightStageLine(map, activeId);
-  renderList();
-  scrollStageCardIntoView(activeId);
   // Always dismiss any open stage popup before focusing a new stage.
   closeAllMapPopups();
 

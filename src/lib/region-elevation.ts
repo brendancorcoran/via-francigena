@@ -1,6 +1,6 @@
 import type { Stage } from "./types";
 import type { RegionChapter } from "./regions";
-import { buildElevationPoints, type ElevationPoint } from "./elevation";
+import { buildElevationPoints, type ElevationPoint } from "./elevation-points";
 
 export type RegionElevSample = ElevationPoint & {
   /** Stage id owning this sample. */
