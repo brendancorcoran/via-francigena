@@ -21,6 +21,7 @@ import { loadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { plannerTemplate } from "./templates/planner";
 import { getTravelHubs, townTravel, type TravelHubsFile, type TownTravel } from "../lib/travel-hubs";
+import { wireSlopeLegend } from "../lib/slope-legend";
 
 type MapApp = typeof import("../lib/map-app");
 type MapLibreMap = import("maplibre-gl").Map;
@@ -47,6 +48,8 @@ let mapResizeObserver: ResizeObserver | null = null;
 let elevChart: ElevChart | null = null;
 let travelHubs: TravelHubsFile | null = null;
 let ctxRef: ViewContext | null = null;
+let unwireSlopeLegend: (() => void) | null = null;
+let plannerSlopeLegend: HTMLElement | null = null;
 /** Bumped on every mount/unmount so stale async callbacks become silent no-ops. */
 let sessionGen = 0;
 /** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
@@ -539,6 +542,24 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   paintMarkerSelection(leg);
   progressive?.setForceDetail(true);
 
+  const features = await Promise.all(
+    leg.walking.map((s) => loadStageFeature(s, abort?.signal)),
+  );
+  if (!sessionAlive(gen) || map !== liveMap || !mapReady) return;
+
+  // Grade colour for every walking stage that has elevations (partial OK).
+  const slopeTracks = features.filter(
+    (f): f is GeoJSON.Feature => Boolean(f && liveApp.featureHasElevations(f)),
+  );
+  if (slopeTracks.length) {
+    const ok = await liveApp.addSlopeRoutes(liveMap, slopeTracks);
+    if (plannerSlopeLegend) plannerSlopeLegend.hidden = !ok;
+    liveApp.reassertSlopeOverlay(liveMap);
+  } else {
+    liveApp.removeSlopeRoute(liveMap);
+    if (plannerSlopeLegend) plannerSlopeLegend.hidden = true;
+  }
+
   if (!fitMap) {
     requestAnimationFrame(() => {
       if (sessionAlive(gen) && map === liveMap) {
@@ -554,11 +575,6 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   }
 
   const bounds = new liveApp.LngLatBounds();
-  const features = await Promise.all(
-    leg.walking.map((s) => loadStageFeature(s, abort?.signal)),
-  );
-  if (!sessionAlive(gen) || map !== liveMap || !mapReady) return;
-
   features.forEach((f, i) => {
     const s = leg.walking[i];
     if (f?.geometry.type === "LineString") {
@@ -659,6 +675,7 @@ async function bootMap(): Promise<void> {
     if (!sessionAlive(gen) || map !== liveMap) return;
     // DEM after selection fitBounds so hillshade tiles match the viewport.
     liveApp.scheduleTerrariumHillshade(liveMap);
+    liveApp.reassertSlopeOverlay(liveMap);
     requestAnimationFrame(() => {
       if (sessionAlive(gen) && map === liveMap) {
         paintMarkerSelection(currentSelection());
@@ -843,6 +860,10 @@ export const plannerView: ViewModule = {
     stages = await getStages();
     if (abort.signal.aborted) return;
 
+    plannerSlopeLegend = q<HTMLElement>("#planner-slope-legend");
+    unwireSlopeLegend?.();
+    unwireSlopeLegend = wireSlopeLegend(plannerSlopeLegend);
+
     const fromUrl = parseUrlSelection(ctx.params);
     fillSelects(fromUrl.start, fromUrl.end);
     renderRegionPills();
@@ -959,6 +980,9 @@ export const plannerView: ViewModule = {
     abort?.abort();
     abort = null;
     ctxRef = null;
+    unwireSlopeLegend?.();
+    unwireSlopeLegend = null;
+    plannerSlopeLegend = null;
     if (mapBootTimer != null) {
       window.clearTimeout(mapBootTimer);
       mapBootTimer = null;

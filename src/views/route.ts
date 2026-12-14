@@ -17,12 +17,14 @@ import {
   buildRegionElevationProfile,
   renderRegionElevationStrip,
 } from "../lib/region-elevation";
+import { wireSlopeLegend } from "../lib/slope-legend";
 
 const ELEV_EXPANDED_KEY = "vf.route.elevExpanded";
 
 let listEl!: HTMLUListElement;
 let layoutEl!: HTMLElement;
 let slopeLegend: HTMLElement | null = null;
+let unwireSlopeLegend: (() => void) | null = null;
 let regionElevEl: HTMLElement | null = null;
 let elevToggleBtn: HTMLButtonElement | null = null;
 let qInput!: HTMLInputElement;
@@ -41,6 +43,8 @@ function bindDom(): void {
   listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
   layoutEl = document.querySelector<HTMLElement>("#map-layout")!;
   slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
+  unwireSlopeLegend?.();
+  unwireSlopeLegend = wireSlopeLegend(slopeLegend);
   regionElevEl = document.querySelector<HTMLElement>("#region-elev");
   elevToggleBtn = document.querySelector<HTMLButtonElement>("#elev-toggle");
   qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
@@ -828,13 +832,18 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     mapApp.fitToFeature(map, feature, 64, true);
     // Colour the focused stage by grade whenever elevs exist.
     if (mapApp.featureHasElevations(feature)) {
-      await mapApp.addSlopeRoute(map, feature);
-      if (slopeLegend) slopeLegend.hidden = false;
+      const ok = await mapApp.addSlopeRoute(map, feature);
+      if (slopeLegend) slopeLegend.hidden = !ok;
+      // Elevation chart import can yield; reassert stack after async gap.
+      mapApp.reassertSlopeOverlay(map);
     } else {
       mapApp.removeSlopeRoute(map);
       if (slopeLegend) slopeLegend.hidden = true;
     }
     void updateElevStrip();
+    if (mapApp.featureHasElevations(feature)) {
+      mapApp.reassertSlopeOverlay(map);
+    }
   } else {
     restoreOverviewGeometries();
     mapApp.removeSlopeRoute(map);
@@ -1272,6 +1281,8 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
 function unmountRoute(): void {
   viewAbort?.abort();
   viewAbort = null;
+  unwireSlopeLegend?.();
+  unwireSlopeLegend = null;
   cancelDeferredMapBoot();
   if (resizeHandler) window.removeEventListener("resize", resizeHandler);
   resizeHandler = null;

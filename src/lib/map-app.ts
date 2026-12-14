@@ -511,6 +511,8 @@ export function ensureTerrariumHillshade(map: MapLibreMap): void {
       map.addLayer(hillshadeLayerSpec as never, before);
     }
     ensureMapOverlayOrder(map);
+    // Hillshade insert used to bury vf-slope under navy — reassert grade paint.
+    reassertSlopeOverlay(map);
   } catch {
     /* style mid-teardown */
   }
@@ -657,12 +659,17 @@ export function ensureMapOverlayOrder(map: MapLibreMap): void {
       map.moveLayer(HILLSHADE_LAYER, aboveRelief);
     }
     const beforeLabels = firstLabelLayerId(map);
+    // Order bottom→top among editorial overlays. `vf-slope` MUST sit above the
+    // navy route/stage lines — ensureTerrariumHillshade used to move `vf-route-line`
+    // after `vf-slope`, which painted plain navy over grade colours (Mode A).
     for (const id of [
       REGION_FILL_LAYER,
       REGION_LINE_LAYER,
-      "vf-slope",
       "vf-route-halo",
       "vf-route-line",
+      "vf-stage-halo",
+      "vf-stage-line",
+      "vf-slope",
     ]) {
       if (!mapHasLayer(map, id)) continue;
       if (beforeLabels && beforeLabels !== id) map.moveLayer(id, beforeLabels);
@@ -937,57 +944,120 @@ export function featureHasElevations(feature: GeoJSON.Feature | null | undefined
   return Array.isArray(elevs) && elevs.length > 1;
 }
 
-export async function addSlopeRoute(
-  map: MapLibreMap,
-  feature: GeoJSON.Feature,
-): Promise<void> {
-  if (feature.geometry.type !== "LineString") return;
+function slopeFeaturesFromTrack(feature: GeoJSON.Feature): GeoJSON.Feature[] {
+  if (feature.geometry?.type !== "LineString") return [];
   const elevs = (feature.properties?.elevations as number[]) || [];
-  if (elevs.length < 2) return;
-  const coords = feature.geometry.coordinates;
+  if (elevs.length < 2) return [];
   // sampleEvery=1 keeps short steep pitches (Alpine pitches vanish if over-smoothed)
-  const fc = slopeSegments(coords, elevs, 1);
-  if (!fc.features.length) return;
-  if (!mapStyleAlive(map)) return;
-  try {
-    if (map.getSource("vf-slope")) {
-      (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
-    } else {
-      map.addSource("vf-slope", { type: "geojson", data: fc });
-      map.addLayer({
-        id: "vf-slope",
-        type: "line",
-        source: "vf-slope",
-        paint: {
-          "line-color": slopeColorExpression(),
-          "line-width": 5,
-          "line-opacity": 0.95,
-        },
-        layout: { "line-join": "round", "line-cap": "round" },
-      });
-    }
-  } catch {
-    return;
-  }
+  return slopeSegments(feature.geometry.coordinates, elevs, 1).features;
+}
 
-  // Test hooks + legend sync: grade counts for the active slope layer
+function markSlopeHost(map: MapLibreMap, fc: GeoJSON.FeatureCollection): void {
   let ge9 = 0;
   let ge13 = 0;
+  let gentle = 0;
+  let moderate = 0;
+  let steep = 0;
   for (const feat of fc.features) {
     const abs = Math.abs(Number(feat.properties?.slope) || 0);
+    if (abs < 6) gentle += 1;
+    else if (abs < 13) moderate += 1;
+    else steep += 1;
     if (abs >= 9) ge9 += 1;
     if (abs >= 13) ge13 += 1;
   }
   try {
-    const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+    // Prefer #map-layout over #map-canvas-wrap so SPA/QA that query layout
+    // (or #map.closest("#map-layout")) still see data-slope=ready.
+    const host =
+      map
+        .getContainer()
+        .closest(
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+        ) || map.getContainer();
     if (host instanceof HTMLElement) {
       host.dataset.slope = "ready";
       host.dataset.slopeSegments = String(fc.features.length);
       host.dataset.slopeGe9 = String(ge9);
       host.dataset.slopeGe13 = String(ge13);
+      host.dataset.slopeGentle = String(gentle);
+      host.dataset.slopeModerate = String(moderate);
+      host.dataset.slopeSteep = String(steep);
     }
   } catch {
     /* map gone */
+  }
+}
+
+/** Apply (or refresh) the grade-coloured overlay and keep it above navy lines. */
+function applySlopeFeatureCollection(map: MapLibreMap, fc: GeoJSON.FeatureCollection): boolean {
+  if (!fc.features.length || !mapStyleAlive(map)) return false;
+  try {
+    const before = firstLabelLayerId(map);
+    if (map.getSource("vf-slope")) {
+      (map.getSource("vf-slope") as GeoJSONSource).setData(fc);
+      if (mapHasLayer(map, "vf-slope")) {
+        map.setPaintProperty("vf-slope", "line-color", slopeColorExpression());
+        map.setPaintProperty("vf-slope", "line-width", 5.5);
+        map.setPaintProperty("vf-slope", "line-opacity", 0.95);
+      }
+    } else {
+      map.addSource("vf-slope", { type: "geojson", data: fc });
+      map.addLayer(
+        {
+          id: "vf-slope",
+          type: "line",
+          source: "vf-slope",
+          paint: {
+            "line-color": slopeColorExpression(),
+            "line-width": 5.5,
+            "line-opacity": 0.95,
+          },
+          layout: { "line-join": "round", "line-cap": "round" },
+        },
+        before,
+      );
+    }
+    // Re-assert stack after every apply — hillshade / region inserts reorder layers.
+    ensureMapOverlayOrder(map);
+    markSlopeHost(map, fc);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function addSlopeRoute(
+  map: MapLibreMap,
+  feature: GeoJSON.Feature,
+): Promise<boolean> {
+  const features = slopeFeaturesFromTrack(feature);
+  if (!features.length) return false;
+  return applySlopeFeatureCollection(map, { type: "FeatureCollection", features });
+}
+
+/** Colour one or more stage tracks (planner multi-stage selection). */
+export async function addSlopeRoutes(
+  map: MapLibreMap,
+  tracks: GeoJSON.Feature[],
+): Promise<boolean> {
+  const features: GeoJSON.Feature[] = [];
+  for (const track of tracks) {
+    features.push(...slopeFeaturesFromTrack(track));
+  }
+  if (!features.length) return false;
+  return applySlopeFeatureCollection(map, { type: "FeatureCollection", features });
+}
+
+/** Re-stack + re-paint slope after deferred hillshade / style churn. */
+export function reassertSlopeOverlay(map: MapLibreMap): void {
+  if (!mapStyleAlive(map) || !mapHasLayer(map, "vf-slope")) return;
+  try {
+    map.setPaintProperty("vf-slope", "line-color", slopeColorExpression());
+    map.setPaintProperty("vf-slope", "line-opacity", 0.95);
+    ensureMapOverlayOrder(map);
+  } catch {
+    /* style mid-teardown */
   }
 }
 
@@ -996,12 +1066,20 @@ export function removeSlopeRoute(map: MapLibreMap): void {
   try {
     if (map.getLayer("vf-slope")) map.removeLayer("vf-slope");
     if (map.getSource("vf-slope")) map.removeSource("vf-slope");
-    const host = map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") || map.getContainer();
+    const host =
+      map
+        .getContainer()
+        .closest(
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+        ) || map.getContainer();
     if (host instanceof HTMLElement) {
       delete host.dataset.slope;
       delete host.dataset.slopeSegments;
       delete host.dataset.slopeGe9;
       delete host.dataset.slopeGe13;
+      delete host.dataset.slopeGentle;
+      delete host.dataset.slopeModerate;
+      delete host.dataset.slopeSteep;
     }
   } catch {
     /* map gone */
@@ -1380,8 +1458,11 @@ export function setRouteOverviewData(
     const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
     src.setData(aligned);
     const host =
-      map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
-      map.getContainer();
+      map
+        .getContainer()
+        .closest(
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+        ) || map.getContainer();
     if (host instanceof HTMLElement) {
       if (replaceId && detailed?.geometry?.type === "LineString") {
         host.dataset.overviewAligned = replaceId;

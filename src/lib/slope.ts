@@ -19,7 +19,11 @@ function haversineM(a: [number, number], b: [number, number]): number {
   return 2 * r * Math.asin(Math.sqrt(h));
 }
 
-/** Coordinates are [lon, lat]; elevations parallel array. */
+/**
+ * Coordinates are [lon, lat]; elevations parallel array.
+ * Segments with missing/non-finite elevation are skipped — neighbouring
+ * segments with valid elevs still colour (never fail the whole stage).
+ */
 export function slopeSegments(
   coordinates: number[][],
   elevations: number[],
@@ -31,17 +35,21 @@ export function slopeSegments(
     const j = Math.min(n - 1, i + sampleEvery);
     const a = coordinates[i] as [number, number];
     const b = coordinates[j] as [number, number];
+    if (!a || !b || a.length < 2 || b.length < 2) continue;
+    const e0 = elevations[i];
+    const e1 = elevations[j];
+    if (!Number.isFinite(e0) || !Number.isFinite(e1)) continue;
     const dist = haversineM(a, b);
     if (dist < 1) continue;
-    const rise = elevations[j] - elevations[i];
+    const rise = e1 - e0;
     const slope = (rise / dist) * 100; // percent grade
     features.push({
       type: "Feature",
       properties: {
         slope: Math.round(slope * 10) / 10,
         distance_m: Math.round(dist),
-        elev0: elevations[i],
-        elev1: elevations[j],
+        elev0: e0,
+        elev1: e1,
       } satisfies SlopeSegmentProps,
       geometry: { type: "LineString", coordinates: [a, b] },
     });

@@ -382,10 +382,12 @@ async function runDesktop(browser) {
     await page
       .waitForFunction(
         () => {
+          // Prefer stamped hosts (#map-layout / #map-canvas-wrap) over .map-shell —
+          // map-app marks the layout wrap, not the outer shell.
           const host =
-            document.querySelector("#map-wrap") ||
-            document.querySelector(".map-shell") ||
-            document.querySelector("#map")?.closest(".map-shell, #map-layout");
+            document.querySelector("#map-layout[data-overview-aligned], #map-canvas-wrap[data-overview-aligned], #map-wrap[data-overview-aligned], [data-overview-aligned]") ||
+            document.querySelector("#map-layout, #map-canvas-wrap, #map-wrap") ||
+            document.querySelector("#map")?.closest("#map-layout, #map-canvas-wrap, .map-shell");
           const map = document.querySelector("#map")?.__vfMap;
           return (
             host?.getAttribute("data-overview-aligned") === "17" &&
@@ -399,9 +401,9 @@ async function runDesktop(browser) {
       .catch(() => null);
     const dual = await page.evaluate(async () => {
       const host =
-        document.querySelector("#map-wrap") ||
-        document.querySelector(".map-shell") ||
-        document.querySelector("#map")?.closest(".map-shell, #map-layout");
+        document.querySelector("#map-layout[data-overview-aligned], #map-canvas-wrap[data-overview-aligned], #map-wrap[data-overview-aligned], [data-overview-aligned]") ||
+        document.querySelector("#map-layout, #map-canvas-wrap, #map-wrap") ||
+        document.querySelector("#map")?.closest("#map-layout, #map-canvas-wrap, .map-shell");
       const map = document.querySelector("#map")?.__vfMap;
       const alignedId = host?.getAttribute("data-overview-aligned");
       const alignedPts = Number(host?.getAttribute("data-overview-aligned-pts") || 0);
