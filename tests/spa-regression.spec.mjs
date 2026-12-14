@@ -1890,6 +1890,44 @@ async function runExhaustiveInteractions(browser) {
     "Follow page countdown or today banner",
     /Starts 29 May 2027|Rome · 27 July 2027|Stage /i.test((await page.locator("#follow-banner").textContent()) || ""),
   );
+  const followMapOk = await page
+    .waitForFunction(
+      () => {
+        const loading = document.querySelector("#follow-map-loading");
+        if (loading && !loading.hidden && /could not be loaded/i.test(loading.textContent || "")) {
+          return false;
+        }
+        const map = document.querySelector("#follow-map")?.__vfMap;
+        const canvas = document.querySelector("#follow-map canvas.maplibregl-canvas");
+        return Boolean(
+          map &&
+            canvas &&
+            canvas.width >= 64 &&
+            map.isStyleLoaded?.() &&
+            map.getLayer?.("vf-route-line") &&
+            (loading?.hidden ?? true),
+        );
+      },
+      null,
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Follow map paints route via shared map-app", followMapOk);
+  await page.goto(`${BASE}/follow.html?date=2027-06-15`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  const followToday = await page
+    .waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector("#follow-map")?.__vfMap?.getLayer?.("vf-route-line") &&
+            document.querySelector(".follow-today-marker"),
+        ),
+      null,
+      { timeout: SELECTOR_MS },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Follow today marker with ?date= during walk", followToday);
   await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#history-page-title", { timeout: SELECTOR_MS });
   check("History page title", /History of the Via Francigena/i.test((await page.locator("#history-page-title").textContent()) || ""));

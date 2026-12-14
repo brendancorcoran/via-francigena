@@ -100,6 +100,8 @@ export const followView: ViewModule = {
     try {
       const mapApp = await import("../lib/map-app");
       if (signal.aborted) return;
+      // Same boot sequence as Route / Planner (#39/#41): createMap → resizeMapSoon →
+      // whenStyleReady → resizeMapSoon → addRouteLayers (shared map-app, no private init).
       const map = mapApp.createMap(mapEl, "editorial", {
         center: focusStage ? [focusStage.lon, focusStage.lat] : [10.2, 44.2],
         zoom: focusStage ? 8.2 : 5.6,
@@ -108,10 +110,28 @@ export const followView: ViewModule = {
         map.remove();
         mapDestroy = null;
       };
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        try {
+          map.resize();
+        } catch {
+          /* continue */
+        }
+      }
       await mapApp.whenStyleReady(map);
       if (signal.aborted) {
         mapDestroy?.();
         return;
+      }
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        try {
+          map.resize();
+        } catch {
+          /* continue */
+        }
       }
       await mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson"));
       if (signal.aborted) {
@@ -129,6 +149,11 @@ export const followView: ViewModule = {
         map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 9.2, essential: true });
       } else if (focusStage) {
         map.flyTo({ center: [focusStage.lon, focusStage.lat], zoom: 7.2, essential: true });
+      }
+      try {
+        mapApp.resizeMapSoon(map);
+      } catch {
+        /* mid-teardown */
       }
       if (loading) loading.hidden = true;
     } catch (err) {

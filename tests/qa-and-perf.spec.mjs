@@ -3894,6 +3894,172 @@ async function runSuite() {
             }
           }
 
+          if (pageDef.id === "follow") {
+            // Follow must leave "Loading map…" / never stick on "Map could not be loaded."
+            // and paint basemap + route via the shared map-app boot (same as Route/Planner).
+            const followPainted = await page
+              .waitForFunction(
+                () => {
+                  const host = document.querySelector("#follow-map");
+                  const loading = document.querySelector("#follow-map-loading");
+                  const map = host?.__vfMap;
+                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
+                  if (!map || !canvas) return false;
+                  if (loading && !loading.hidden) {
+                    const t = (loading.textContent || "").toLowerCase();
+                    if (/could not be loaded/.test(t)) return false;
+                    if (!loading.hidden) return false;
+                  }
+                  if (canvas.width < 64 || canvas.height < 64) return false;
+                  if (!map.isStyleLoaded?.()) return false;
+                  const hasBasemap =
+                    Boolean(map.getLayer?.("ne2-shaded")) ||
+                    Boolean(map.getLayer?.("hillshade")) ||
+                    Boolean(map.getLayer?.("label_village"));
+                  const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
+                  if (!hasBasemap || !hasRoute) return false;
+                  const W = host.clientWidth;
+                  const H = host.clientHeight;
+                  if (W < 64 || H < 64) return false;
+                  let routeHits = 0;
+                  for (let y = 16; y < H - 16; y += 40) {
+                    for (let x = 16; x < W - 16; x += 40) {
+                      try {
+                        if (
+                          map.queryRenderedFeatures([x, y], {
+                            layers: ["vf-route-line", "vf-route-halo"],
+                          }).length
+                        ) {
+                          routeHits += 1;
+                        }
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                  }
+                  const markers = document.querySelectorAll(
+                    "#follow-map .maplibregl-marker, #follow-map-shell .follow-today-marker",
+                  ).length;
+                  // Pre-walk: flyTo Aigle with route on map (no today marker yet).
+                  // During walk: today marker + route. Either routeHits or layers+canvas is enough
+                  // once layers exist; prefer hits when the camera frames the line.
+                  return routeHits > 0 || (hasBasemap && hasRoute && markers >= 0 && map.areTilesLoaded?.());
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 20000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            const followInfo = await page.evaluate(() => {
+              const host = document.querySelector("#follow-map");
+              const loading = document.querySelector("#follow-map-loading");
+              const map = host?.__vfMap;
+              const canvas = host?.querySelector("canvas");
+              let routeHits = 0;
+              try {
+                if (map && host) {
+                  const W = host.clientWidth;
+                  const H = host.clientHeight;
+                  for (let y = 16; y < H - 16; y += 40) {
+                    for (let x = 16; x < W - 16; x += 40) {
+                      try {
+                        if (
+                          map.queryRenderedFeatures([x, y], {
+                            layers: ["vf-route-line", "vf-route-halo"],
+                          }).length
+                        ) {
+                          routeHits += 1;
+                        }
+                      } catch {
+                        /* ignore */
+                      }
+                    }
+                  }
+                }
+              } catch {
+                /* ignore */
+              }
+              return {
+                hasMap: Boolean(map),
+                loadingText: loading?.textContent || null,
+                loadingHidden: Boolean(loading?.hidden),
+                cw: canvas?.width || 0,
+                ch: canvas?.height || 0,
+                styleLoaded: map?.isStyleLoaded?.() ?? false,
+                tiles: map?.areTilesLoaded?.() ?? false,
+                ne2: Boolean(map?.getLayer?.("ne2-shaded")),
+                hillshade: Boolean(map?.getLayer?.("hillshade")),
+                route: Boolean(map?.getLayer?.("vf-route-line")),
+                routeHits,
+                markers: document.querySelectorAll(
+                  "#follow-map .maplibregl-marker, .follow-today-marker",
+                ).length,
+              };
+            });
+            check(
+              `${label} follow map not failed`,
+              !/could not be loaded/i.test(followInfo.loadingText || ""),
+              JSON.stringify(followInfo),
+            );
+            check(
+              `${label} follow map canvas paints (basemap+route)`,
+              followPainted && followInfo.hasMap && followInfo.route && followInfo.cw >= 64,
+              JSON.stringify(followInfo),
+            );
+
+            // During-walk today marker via ?date= override (shared calendar helper).
+            await page.goto(`${BASE}/follow.html?date=2027-06-15`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
+            const todayMarker = await page
+              .waitForFunction(
+                () => {
+                  const map = document.querySelector("#follow-map")?.__vfMap;
+                  const marker = document.querySelector(".follow-today-marker");
+                  const route = Boolean(map?.getLayer?.("vf-route-line"));
+                  return Boolean(map && route && marker);
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 20000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            check(
+              `${label} follow today marker + route (?date=2027-06-15)`,
+              todayMarker,
+            );
+          }
+
+          // Header crest must decode (empty box regression after header Sponsor layout).
+          // Mobile 390 + DPR 2 is the reported failure surface; also assert on desktop.
+          {
+            const crest = await page.evaluate(() => {
+              const img = document.querySelector(".brand__crest");
+              if (!img) return { ok: false, reason: "missing" };
+              const src = img.getAttribute("src") || "";
+              const current = img.currentSrc || "";
+              const box = img.getBoundingClientRect();
+              return {
+                ok: img.complete && img.naturalWidth > 0 && box.width > 8 && box.height > 8,
+                nw: img.naturalWidth,
+                nh: img.naturalHeight,
+                w: Math.round(box.width),
+                h: Math.round(box.height),
+                src,
+                current,
+                rootRelative: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(src) ||
+                  /\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(current),
+              };
+            });
+            check(
+              `${label} header crest paints`,
+              crest.ok,
+              JSON.stringify(crest),
+            );
+          }
+
           const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
           const serious = axe.violations.filter((v) =>
             ["serious", "critical"].includes(v.impact || ""),
