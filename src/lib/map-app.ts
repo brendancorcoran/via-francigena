@@ -465,7 +465,9 @@ const hillshadeLayerSpec = {
   id: HILLSHADE_LAYER,
   type: "hillshade" as const,
   source: TERRARIUM_SOURCE,
-  minzoom: 6,
+  // z8+ — below that NE2 + vector cover the overview; sparse DEM tiles at
+  // z6–7 flash as pale rectangles over overzoomed NE2 (planner/follow VT).
+  minzoom: 8,
   // Start at 0 — scheduleTerrariumHillshade reveals after idle to avoid
   // single-tile pale rectangles over overzoomed NE2.
   paint: {
@@ -512,12 +514,12 @@ const HILLSHADE_EXAGGERATION = [
   "interpolate",
   ["linear"],
   ["zoom"],
-  6,
-  0.12,
-  9,
-  0.22,
+  8,
+  0.1,
+  10,
+  0.2,
   12,
-  0.28,
+  0.26,
 ] as unknown as never;
 
 /**
