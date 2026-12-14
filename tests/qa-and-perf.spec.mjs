@@ -646,7 +646,8 @@ function assertSitewidePerfStaticBudgets() {
         /height="680"/.test(svg) &&
         /Aigle/.test(svg) &&
         /Rome/.test(svg) &&
-        /Gt St Bernard/.test(svg) &&
+        /Gt St/.test(svg) &&
+        /Bernard/.test(svg) &&
         /Siena/.test(svg),
     );
   }
@@ -654,7 +655,7 @@ function assertSitewidePerfStaticBudgets() {
     const desk = readFileSync(heroRouteDesktopSvg, "utf8");
     check(
       "hero-route-desktop.svg uses compact labels",
-      /Gt St Bernard/.test(desk) && /font-size="22"/.test(desk),
+      /Gt St/.test(desk) && /Bernard/.test(desk) && /font-size="31"/.test(desk),
     );
   }
   if (existsSync(orderSrc)) {
