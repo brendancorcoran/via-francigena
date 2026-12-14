@@ -1458,8 +1458,11 @@ export function setRouteOverviewData(
     const aligned = alignOverviewFeatureCollection(overview, replaceId, detailed);
     src.setData(aligned);
     const host =
-      map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
-      map.getContainer();
+      map
+        .getContainer()
+        .closest(
+          "#stage-map-wrap, #map-layout, #map-canvas-wrap, #map-wrap, #planner-map-wrap, .stage-map, .map-shell",
+        ) || map.getContainer();
     if (host instanceof HTMLElement) {
       if (replaceId && detailed?.geometry?.type === "LineString") {
         host.dataset.overviewAligned = replaceId;
