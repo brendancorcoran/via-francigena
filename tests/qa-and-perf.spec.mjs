@@ -3691,10 +3691,30 @@ async function runSuite() {
                       }
                     }
                   }
-                  const markers = document.querySelectorAll(
-                    "#map-canvas-wrap .maplibregl-marker, #map .vf-marker",
-                  ).length;
-                  return routeHits > 0 || markers > 0;
+                  // Markers alone must NOT pass — they are HTML and hide a missing route line.
+                  if (routeHits < 1) return false;
+                  const labelHits = (() => {
+                    const labs = ["label_village", "label_town", "label_city"].filter((id) =>
+                      map.getLayer?.(id),
+                    );
+                    if (!labs.length) return 0;
+                    let n = 0;
+                    for (let y = 24; y < H - 24; y += 56) {
+                      for (let x = 24; x < W - 24; x += 56) {
+                        try {
+                          if (map.queryRenderedFeatures([x, y], { layers: labs }).length) n += 1;
+                        } catch {
+                          /* ignore */
+                        }
+                      }
+                    }
+                    return n;
+                  })();
+                  // Labels may be sparse at some zooms; require the layer + either hits or hillshade under route.
+                  return (
+                    Boolean(map.getLayer?.("label_village") || map.getLayer?.("label_city")) &&
+                    (labelHits > 0 || Boolean(map.getLayer?.("hillshade")))
+                  );
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
@@ -3706,6 +3726,28 @@ async function runSuite() {
               const map = host?.__vfMap;
               const canvas = host?.querySelector("canvas");
               const loading = document.querySelector("#map-loading");
+              const wrap = document.querySelector("#map-canvas-wrap") || host;
+              const W = wrap?.clientWidth || 0;
+              const H = wrap?.clientHeight || 0;
+              let routeHits = 0;
+              if (map?.getLayer?.("vf-route-line")) {
+                for (let y = 24; y < H - 24; y += 56) {
+                  for (let x = 24; x < W - 24; x += 56) {
+                    try {
+                      if (
+                        map.queryRenderedFeatures([x, y], {
+                          layers: ["vf-route-line", "vf-route-halo"],
+                        }).length
+                      ) {
+                        routeHits += 1;
+                      }
+                    } catch {
+                      /* ignore */
+                    }
+                  }
+                }
+              }
+              const ids = (map?.getStyle?.()?.layers || []).map((l) => l.id);
               return {
                 hasMap: Boolean(map),
                 cw: canvas?.width || 0,
@@ -3714,7 +3756,11 @@ async function runSuite() {
                 tiles: map?.areTilesLoaded?.() ?? false,
                 ne2: Boolean(map?.getLayer?.("ne2-shaded")),
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
+                hillIdx: ids.indexOf("hillshade"),
+                routeIdx: ids.indexOf("vf-route-line"),
+                labelIdx: ids.indexOf("label_village"),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
+                routeHits,
                 loadingDone:
                   !loading || loading.hidden || loading.classList.contains("is-done"),
                 markers: document.querySelectorAll(
@@ -3724,7 +3770,7 @@ async function runSuite() {
             });
             check(
               `${label} route map canvas paints (basemap+route)`,
-              routePainted,
+              routePainted && routePaintInfo.routeHits > 0 && routePaintInfo.routeIdx > routePaintInfo.hillIdx,
               JSON.stringify(routePaintInfo),
             );
 
@@ -3845,10 +3891,8 @@ async function runSuite() {
                       }
                     }
                   }
-                  const markers = document.querySelectorAll(
-                    "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
-                  ).length;
-                  return routeHits > 0 || markers > 0;
+                  // Markers are HTML — require the WebGL route line itself.
+                  return routeHits > 0;
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 12000) },
@@ -3860,17 +3904,42 @@ async function runSuite() {
               const wrap = document.querySelector("#planner-map-wrap");
               const map = host?.__vfMap;
               const canvas = host?.querySelector("canvas");
+              const W = wrap?.clientWidth || 0;
+              const H = wrap?.clientHeight || 0;
+              let routeHits = 0;
+              if (map?.getLayer?.("vf-route-line")) {
+                for (let y = 24; y < H - 24; y += 48) {
+                  for (let x = 24; x < W - 24; x += 48) {
+                    try {
+                      if (
+                        map.queryRenderedFeatures([x, y], {
+                          layers: ["vf-route-line", "vf-route-halo"],
+                        }).length
+                      ) {
+                        routeHits += 1;
+                      }
+                    } catch {
+                      /* ignore */
+                    }
+                  }
+                }
+              }
+              const ids = (map?.getStyle?.()?.layers || []).map((l) => l.id);
               return {
                 hasMap: Boolean(map),
                 cw: canvas?.width || 0,
                 ch: canvas?.height || 0,
-                wrapW: wrap?.clientWidth || 0,
-                wrapH: wrap?.clientHeight || 0,
+                wrapW: W,
+                wrapH: H,
                 styleLoaded: map?.isStyleLoaded?.() ?? false,
                 tiles: map?.areTilesLoaded?.() ?? false,
                 ne2: Boolean(map?.getLayer?.("ne2-shaded")),
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
+                hillIdx: ids.indexOf("hillshade"),
+                routeIdx: ids.indexOf("vf-route-line"),
+                labelIdx: ids.indexOf("label_village"),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
+                routeHits,
                 markers: document.querySelectorAll(
                   "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
                 ).length,
@@ -3878,7 +3947,7 @@ async function runSuite() {
             });
             check(
               `${label} planner map canvas paints (basemap+route/markers)`,
-              painted,
+              painted && paintInfo.routeHits > 0 && paintInfo.routeIdx > paintInfo.hillIdx,
               JSON.stringify(paintInfo),
             );
 
