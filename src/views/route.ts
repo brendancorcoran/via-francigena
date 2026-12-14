@@ -434,6 +434,9 @@ function clearRegionElevStrip(): void {
   regionElevMarker = null;
   if (regionElevEl) {
     regionElevEl.hidden = true;
+    regionElevEl.classList.remove("is-expanded");
+    regionElevEl.classList.add("is-collapsed");
+    regionElevEl.setAttribute("aria-hidden", "true");
     regionElevEl.innerHTML = "";
   }
 }
@@ -461,11 +464,20 @@ function writeElevExpandedPref(expanded: boolean): void {
   }
 }
 
+function syncElevStripDom(): void {
+  if (!regionElevEl) return;
+  regionElevEl.classList.toggle("is-expanded", elevStripExpanded);
+  regionElevEl.classList.toggle("is-collapsed", !elevStripExpanded);
+  regionElevEl.hidden = !elevStripExpanded;
+  regionElevEl.setAttribute("aria-hidden", elevStripExpanded ? "false" : "true");
+}
+
 function syncElevToggleUi(): void {
   if (!elevToggleBtn) return;
   elevToggleBtn.setAttribute("aria-expanded", String(elevStripExpanded));
   const chev = elevToggleBtn.querySelector(".stage-list-toolbar__elev-chevron");
   if (chev) chev.textContent = elevStripExpanded ? "▾" : "▸";
+  syncElevStripDom();
 }
 
 function setElevStripExpanded(expanded: boolean, persist = true): void {
@@ -473,7 +485,9 @@ function setElevStripExpanded(expanded: boolean, persist = true): void {
   if (persist) writeElevExpandedPref(expanded);
   syncElevToggleUi();
   if (!expanded) {
-    if (regionElevEl) regionElevEl.hidden = true;
+    if (regionElevEl) {
+      regionElevEl.innerHTML = "";
+    }
     return;
   }
   void updateElevStrip();
@@ -1100,14 +1114,18 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   }
 
   // Elevation strip: expanded on desktop by default, collapsed on mobile; session pref wins.
+  // Pre-paint (route.html + template inline script) already applied collapsed/expanded
+  // classes so first paint matches — only sync state here, do not flip visibility late.
   const elevPref = readElevExpandedPref();
   elevStripExpanded = elevPref ?? !isMobileElevBreakpoint();
   syncElevToggleUi();
 
-  // Reserve elev strip height before stages fetch when expanded (CLS).
+  // Desktop: keep reserved strip shell before stages fetch (CLS). Mobile collapsed
+  // uses html.vf-route-list-reserve min-height on #stage-list for region/id deep links.
   if (elevStripExpanded && regionElevEl) {
-    regionElevEl.hidden = false;
-    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+    if (!regionElevEl.querySelector(".region-elev__title")) {
+      regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+    }
   }
 
   stages = await getStages();

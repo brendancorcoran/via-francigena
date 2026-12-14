@@ -27,11 +27,47 @@
     <link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />
     <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
+    <script>
+      /* Pre-paint route layout hints — before app modules / elev toggle JS. */
+      (function () {
+        try {
+          var mobile = window.matchMedia("(max-width: 639px)").matches;
+          if (mobile) {
+            document.documentElement.classList.add("vf-route-mobile");
+            var q = new URLSearchParams(location.search);
+            /* Region/stage deep links expand cards into an empty list; reserve
+               height until #stage-list[data-ready] so footer/map-layout do not jump. */
+            if (q.get("region") || q.get("id")) {
+              document.documentElement.classList.add("vf-route-list-reserve");
+            }
+          } else {
+            document.documentElement.classList.add("vf-route-desktop");
+          }
+        } catch (e) { /* ignore */ }
+      })();
+    </script>
     <style>
       .page-splash--compact { min-height: 0; }
       #route-breadcrumb { min-height: 0; }
       .map-canvas-wrap { height: clamp(280px, 42vh, 400px); position: relative; }
       #stage-list { min-height: 14rem; }
+      /* Desktop: elev strip participates in first paint (min-height), not inserted later. */
+      html.vf-route-desktop #region-elev {
+        display: flex;
+        flex-direction: column;
+        min-height: 5.85rem;
+      }
+      html.vf-route-desktop #region-elev[hidden] {
+        display: flex !important;
+      }
+      html.vf-route-desktop #region-elev.is-collapsed,
+      html.vf-route-desktop #region-elev[hidden].is-collapsed {
+        display: none !important;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
       .map-loading {
         position: absolute; inset: 0; z-index: 6;
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
@@ -51,6 +87,17 @@
         .page-splash--compact { min-height: 11.5rem; }
         #route-breadcrumb { min-height: 3.1rem; }
         .page-splash--compact .splash-sub { min-height: 2.9em; }
+        /* Mobile default: elev collapsed out of flow from first paint. */
+        html.vf-route-mobile #region-elev:not(.is-expanded) {
+          display: none !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          border: 0 !important;
+        }
+        html.vf-route-list-reserve #stage-list:not([data-ready="1"]) {
+          min-height: 41rem;
+        }
       }
       @media (max-width: 959px) {
         .map-layout, .stage-panel, #stage-list {

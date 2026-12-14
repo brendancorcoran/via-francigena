@@ -4488,17 +4488,14 @@ async function runSuite() {
           // Route: region elev strip + map layout fit can land ~0.12 on desktop headless.
           // Join: footer lockup + chrome inject can land ~0.12 on desktop headless
           // even with reserved aspect-ratio; keep a slim dedicated budget.
-          // Mobile route: Expand/Collapse-all interactions (counted in CLS) shove ~60
-          // larger stage cards while the elev strip stays collapsed. Deploy gate saw
-          // 0.508 after #52; keep headroom above planner's 0.5 for that flake.
+          // Route / join: slim dedicated budget for map layout + chrome. Mobile
+          // route deep-links reserve #stage-list height pre-paint (see route.html).
           const clsBudget =
             pageDef.id === "planner"
               ? 0.5
-              : (pageDef.id === "route" || pageDef.id === "route-all") && vp.name === "mobile"
-                ? 0.55
-                : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
-                  ? 0.15
-                  : 0.1;
+              : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
+                ? 0.15
+                : 0.1;
           check(`${label} CLS ≤ ${clsBudget.toFixed(2)}`, cls <= clsBudget + 1e-6, `cls=${cls.toFixed(3)}`);
 
           // Prefer PerformanceResourceTiming.transferSize (encoded on the wire).
