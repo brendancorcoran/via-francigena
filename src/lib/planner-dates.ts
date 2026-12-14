@@ -1,0 +1,146 @@
+/**
+ * Date ↔ stage helpers for the Pilgrimage Planner.
+ * Pure functions so unit tests can exercise rest days and boundaries.
+ *
+ * Keep scripts/lib/planner-dates.mjs in sync when changing behaviour.
+ */
+import { WALK_END_ISO as WALK_END, WALK_START_ISO as WALK_START } from "./site-config";
+import type { Stage } from "./types";
+
+export const WALK_START_ISO = WALK_START;
+export const WALK_END_ISO = WALK_END;
+
+export type DateRangeResult =
+  | { ok: true; start: Stage; end: Stage; startId: string; endId: string }
+  | { ok: false; reason: "invalid" | "out_of_range" | "empty" | "reversed" };
+
+export type SelectionSummary = { lead: string; climbing: string };
+
+/** Weekday + day + month, e.g. "Saturday 6 June" (UTC calendar day). */
+export function formatPlannerDay(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}
+
+export function stageForDate(stages: Stage[], iso: string): Stage | undefined {
+  return stages.find((s) => s.date === iso);
+}
+
+export function isIsoWithinWalk(iso: string): boolean {
+  return Boolean(iso) && iso >= WALK_START_ISO && iso <= WALK_END_ISO;
+}
+
+/** Clamp an ISO date string into the walk window (or return "" if empty/invalid shape). */
+export function clampIsoToWalk(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  if (iso < WALK_START_ISO) return WALK_START_ISO;
+  if (iso > WALK_END_ISO) return WALK_END_ISO;
+  return iso;
+}
+
+/**
+ * Map a free-from / free-until date window onto Fr Nicholas's stages.
+ * Rest days are first-class calendar entries and are included when they fall in range.
+ */
+export function selectionFromDateRange(
+  stages: Stage[],
+  fromIso: string,
+  toIso: string,
+): DateRangeResult {
+  if (!fromIso || !toIso) return { ok: false, reason: "empty" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromIso) || !/^\d{4}-\d{2}-\d{2}$/.test(toIso)) {
+    return { ok: false, reason: "invalid" };
+  }
+  if (!isIsoWithinWalk(fromIso) || !isIsoWithinWalk(toIso)) {
+    return { ok: false, reason: "out_of_range" };
+  }
+  if (fromIso > toIso) return { ok: false, reason: "reversed" };
+
+  const start = stageForDate(stages, fromIso);
+  const end = stageForDate(stages, toIso);
+  if (!start || !end) return { ok: false, reason: "invalid" };
+
+  return {
+    ok: true,
+    start,
+    end,
+    startId: String(start.id),
+    endId: String(end.id),
+  };
+}
+
+/** Town shown for "Where will you start?" — arrival / start town that day. */
+export function placeStartLabel(stage: Stage): string {
+  return `${stage.start} – ${formatPlannerDay(stage.date)}`;
+}
+
+/** Town shown for "Where will you finish?" — destination / stay town that day. */
+export function placeFinishLabel(stage: Stage): string {
+  return `${stage.end} – ${formatPlannerDay(stage.date)}`;
+}
+
+/**
+ * Plain English for the date-mode confirmation line.
+ * Rest-only windows are handled without implying walking days.
+ */
+export function describeJoinWindow(start: Stage, end: Stage, walkingCount: number): string {
+  if (walkingCount === 0) {
+    if (String(start.id) === String(end.id)) {
+      return `Fr Nicholas is resting in ${start.start} on ${formatPlannerDay(start.date)}. That day is a rest day with no walking.`;
+    }
+    return `Those dates fall on rest days (${start.start} to ${end.end}). There is no walking between them.`;
+  }
+  return `You would join at ${start.start} on ${formatPlannerDay(start.date)} and finish at ${end.end} on ${formatPlannerDay(end.date)}.`;
+}
+
+function pluralDays(n: number, singular: string, plural: string): string {
+  return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
+}
+
+/** Lead sentence + optional climbing line for the results panel. */
+export function summarizeSelection(input: {
+  startDate: string;
+  endDate: string;
+  walkingDays: number;
+  restDays: number;
+  totalKm: number;
+  totalMiles: number;
+  totalAscent: number;
+  totalDescent: number;
+}): SelectionSummary {
+  const { startDate, endDate, walkingDays, restDays, totalKm, totalMiles, totalAscent, totalDescent } =
+    input;
+  const dateSpan =
+    startDate === endDate
+      ? formatPlannerDay(startDate)
+      : `${formatPlannerDay(startDate)} to ${formatPlannerDay(endDate)}`;
+
+  if (walkingDays === 0) {
+    const restPart = pluralDays(Math.max(restDays, 1), "rest day", "rest days");
+    return {
+      lead: `${dateSpan}: ${restPart}, no walking.`,
+      climbing: "",
+    };
+  }
+
+  const walkPart = pluralDays(walkingDays, "day walking", "days walking");
+  const restPart =
+    restDays === 0 ? "no rest days" : pluralDays(restDays, "rest day", "rest days");
+  const km = Number.isInteger(totalKm) ? String(totalKm) : String(totalKm);
+  const miles = Number.isInteger(totalMiles) ? String(totalMiles) : String(totalMiles);
+  const lead = `${dateSpan}: ${walkPart}, ${restPart}, ${km} km (${miles} miles).`;
+  const climbing = `Climbing: ${totalAscent.toLocaleString("en-GB")} m up, ${totalDescent.toLocaleString("en-GB")} m down`;
+  return { lead, climbing };
+}
+
+/** End index for a "one week" stretch starting at startIdx (7 calendar entries). */
+export function oneWeekEndIndex(stagesLength: number, startIdx: number): number {
+  const i0 = startIdx >= 0 ? startIdx : 0;
+  return Math.min(stagesLength - 1, i0 + 6);
+}

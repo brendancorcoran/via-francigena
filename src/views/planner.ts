@@ -2,11 +2,22 @@ import "../styles/base.css";
 import "../styles/planner.css";
 import "../styles/map.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
-import { formatShortDate, getStages } from "../lib/stages";
-import { REGIONS } from "../lib/regions";
+import { getStages } from "../lib/stages";
+import { REGIONS, regionForStage } from "../lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob, type LegStats } from "../lib/gpx";
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
+import {
+  describeJoinWindow,
+  formatPlannerDay,
+  oneWeekEndIndex,
+  placeFinishLabel,
+  placeStartLabel,
+  selectionFromDateRange,
+  summarizeSelection,
+  WALK_END_ISO,
+  WALK_START_ISO,
+} from "../lib/planner-dates";
 import {
   categoryLabel,
   getAccommodationsForStage,
@@ -28,13 +39,13 @@ type MapLibreMap = import("maplibre-gl").Map;
 type MapExpandControl = import("../lib/map-app").MapExpandControl;
 type ProgressiveMarkers = import("../lib/map-app").ProgressiveMarkers;
 type ElevChart = import("chart.js").Chart;
+type PlannerMode = "dates" | "places";
 
 let stages: Stage[] = [];
 let mapApp: MapApp | null = null;
 let map: MapLibreMap | null = null;
 let plannerMapExpand: MapExpandControl | null = null;
 let progressive: ProgressiveMarkers | null = null;
-let activeRegion: string | null = null;
 let mapReady = false;
 let mapBootPromise: Promise<void> | null = null;
 let resizeHandler: (() => void) | null = null;
@@ -52,6 +63,8 @@ let unwireSlopeLegend: (() => void) | null = null;
 let plannerSlopeLegend: HTMLElement | null = null;
 /** Bumped on every mount/unmount so stale async callbacks become silent no-ops. */
 let sessionGen = 0;
+let syncingControls = false;
+let plannerMode: PlannerMode = "dates";
 /** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
 const MAP_BOOT_DELAY_MS = 1600;
 /** Absolute backstop if IntersectionObserver never reports the in-view map shell. */
@@ -102,74 +115,94 @@ function writeUrlSelection(startId: string, endId: string): void {
   ctxRef.replaceUrl(`${url.pathname}${url.search}${url.hash}`);
 }
 
-function fillSelects(preferredStart?: string, preferredEnd?: string): void {
+function optionsGrouped(stagesList: Stage[], labelFn: (s: Stage) => string): string {
+  const byRegion = new Map<string, Stage[]>();
+  for (const region of REGIONS) {
+    byRegion.set(region.id, []);
+  }
+  for (const s of stagesList) {
+    const region = regionForStage(s);
+    const list = byRegion.get(region.id);
+    if (list) list.push(s);
+    else byRegion.set(region.id, [s]);
+  }
+  const parts: string[] = [];
+  for (const region of REGIONS) {
+    const list = byRegion.get(region.id) || [];
+    if (!list.length) continue;
+    parts.push(`<optgroup label="${escapeHtml(region.name)}">`);
+    for (const s of list) {
+      parts.push(`<option value="${escapeHtml(String(s.id))}">${escapeHtml(labelFn(s))}</option>`);
+    }
+    parts.push("</optgroup>");
+  }
+  return parts.join("");
+}
+
+function rebuildStartOptions(preferredStart?: string): void {
   const startSel = q<HTMLSelectElement>("#start-stage");
-  const endSel = q<HTMLSelectElement>("#end-stage");
-  if (!startSel || !endSel) return;
-  const opts = stages
-    .map(
-      (s) =>
-        `<option value="${s.id}">${s.rest ? "Rest · " : ""}${escapeHtml(s.title)} (${formatShortDate(s.date)})</option>`,
-    )
-    .join("");
-  startSel.innerHTML = opts;
-  endSel.innerHTML = opts;
+  if (!startSel) return;
+  startSel.innerHTML = optionsGrouped(stages, placeStartLabel);
   const start = preferredStart && stageIndex(preferredStart) >= 0 ? preferredStart : "1";
-  let end = preferredEnd && stageIndex(preferredEnd) >= 0 ? preferredEnd : "5";
-  if (compareStageOrder(start, end) > 0) end = start;
   startSel.value = start;
+}
+
+function rebuildEndOptions(startId: string, preferredEnd?: string): void {
+  const endSel = q<HTMLSelectElement>("#end-stage");
+  if (!endSel) return;
+  const i0 = stageIndex(startId);
+  const allowed = i0 >= 0 ? stages.slice(i0) : stages;
+  endSel.innerHTML = optionsGrouped(allowed, placeFinishLabel);
+  let end = preferredEnd && allowed.some((s) => String(s.id) === String(preferredEnd)) ? preferredEnd : startId;
+  if (compareStageOrder(startId, end) > 0) end = startId;
   endSel.value = end;
 }
 
-function renderRegionPills(): void {
-  const host = q<HTMLElement>("#region-pills");
-  if (!host) return;
-  const allPressed = activeRegion == null;
-  const allBtn = `<button type="button" data-region="" class="region-pills__all" aria-pressed="${allPressed}">All</button>`;
-  const regionBtns = REGIONS.map(
-    (r) =>
-      `<button type="button" data-region="${r.id}" aria-pressed="${activeRegion === r.id}" style="--region-accent:${r.accent}">` +
-      `<span class="region-pills__dot" aria-hidden="true"></span>${escapeHtml(r.short)}</button>`,
-  ).join("");
-  host.innerHTML = allBtn + regionBtns;
-  host.querySelectorAll("button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const id = btn.getAttribute("data-region") || "";
-      if (!id) {
-        activeRegion = null;
-        renderRegionPills();
-        void ensureMap().then(() => showSelection({ fitMap: true }));
-        return;
-      }
-      const next = activeRegion === id ? null : id;
-      activeRegion = next;
-      renderRegionPills();
-      if (mapBootTimer != null) {
-        window.clearTimeout(mapBootTimer);
-        mapBootTimer = null;
-      }
-      if (activeRegion) {
-        applyRegionPreset(activeRegion);
-      } else {
-        void ensureMap().then(() => showSelection({ fitMap: true }));
-      }
-    });
-  });
+function fillSelects(preferredStart?: string, preferredEnd?: string): void {
+  const start = preferredStart && stageIndex(preferredStart) >= 0 ? preferredStart : "1";
+  let end = preferredEnd && stageIndex(preferredEnd) >= 0 ? preferredEnd : "5";
+  if (compareStageOrder(start, end) > 0) end = start;
+  rebuildStartOptions(start);
+  rebuildEndOptions(start, end);
+  syncDateInputsFromSelection();
 }
 
-function applyRegionPreset(regionId: string): void {
-  const region = REGIONS.find((r) => r.id === regionId);
-  if (!region) return;
-  const regionStages = region.stageIds
-    .map((sid) => stages.find((x) => String(x.id) === sid))
-    .filter((s): s is Stage => Boolean(s));
-  if (!regionStages.length) return;
+function syncDateInputsFromSelection(): void {
   const startSel = q<HTMLSelectElement>("#start-stage");
   const endSel = q<HTMLSelectElement>("#end-stage");
-  if (!startSel || !endSel) return;
-  startSel.value = String(regionStages[0].id);
-  endSel.value = String(regionStages[regionStages.length - 1].id);
-  void ensureMap().then(() => showSelection({ fitMap: true }));
+  const fromInput = q<HTMLInputElement>("#free-from");
+  const untilInput = q<HTMLInputElement>("#free-until");
+  if (!startSel || !endSel || !fromInput || !untilInput) return;
+  const start = stages.find((s) => String(s.id) === startSel.value);
+  const end = stages.find((s) => String(s.id) === endSel.value);
+  if (!start || !end) return;
+  syncingControls = true;
+  fromInput.value = start.date;
+  untilInput.value = end.date;
+  fromInput.min = WALK_START_ISO;
+  fromInput.max = WALK_END_ISO;
+  untilInput.min = start.date;
+  untilInput.max = WALK_END_ISO;
+  syncingControls = false;
+}
+
+function setMode(mode: PlannerMode): void {
+  plannerMode = mode;
+  const tabDates = q<HTMLButtonElement>("#tab-dates");
+  const tabPlaces = q<HTMLButtonElement>("#tab-places");
+  const panelDates = q<HTMLElement>("#panel-dates");
+  const panelPlaces = q<HTMLElement>("#panel-places");
+  const datesOn = mode === "dates";
+  if (tabDates) {
+    tabDates.setAttribute("aria-selected", datesOn ? "true" : "false");
+    tabDates.tabIndex = datesOn ? 0 : -1;
+  }
+  if (tabPlaces) {
+    tabPlaces.setAttribute("aria-selected", datesOn ? "false" : "true");
+    tabPlaces.tabIndex = datesOn ? -1 : 0;
+  }
+  if (panelDates) panelDates.hidden = !datesOn;
+  if (panelPlaces) panelPlaces.hidden = datesOn;
 }
 
 function currentSelection(): LegStats | null {
@@ -180,13 +213,11 @@ function currentSelection(): LegStats | null {
 }
 
 function setSelection(startId: string, endId: string, opts: { fitMap?: boolean } = {}): void {
-  const startSel = q<HTMLSelectElement>("#start-stage");
-  const endSel = q<HTMLSelectElement>("#end-stage");
-  if (!startSel || !endSel) return;
   if (stageIndex(startId) < 0 || stageIndex(endId) < 0) return;
   if (compareStageOrder(startId, endId) > 0) return;
-  startSel.value = startId;
-  endSel.value = endId;
+  rebuildStartOptions(startId);
+  rebuildEndOptions(startId, endId);
+  syncDateInputsFromSelection();
   void showSelection(opts);
 }
 
@@ -203,26 +234,35 @@ function hardestWalkingDay(leg: LegStats): Stage | null {
   });
 }
 
-function updateSelectionChrome(leg: LegStats | null): void {
-  const selEl = q<HTMLElement>("#planner-selection");
-  const hint = q<HTMLElement>("#planner-tap-hint");
-  const mapHint = q<HTMLElement>("#planner-map-hint");
+function updateJoinLine(leg: LegStats | null): void {
+  const joinLine = q<HTMLElement>("#planner-join-line");
+  if (!joinLine) return;
   if (!leg) {
-    if (selEl) selEl.textContent = "Choose an end stage on or after the start stage.";
+    joinLine.textContent = "Choose dates within the walk (29 May to 27 July 2027).";
     return;
   }
-  const startLabel = `${leg.start.rest ? "Rest · " : ""}${leg.start.title}`;
-  const endLabel = `${leg.end.rest ? "Rest · " : ""}${leg.end.title}`;
-  if (selEl) {
-    selEl.textContent = `Start: ${startLabel}  ·  End: ${endLabel}`;
+  joinLine.textContent = describeJoinWindow(leg.start, leg.end, leg.walking.length);
+}
+
+function renderCalendarStrip(leg: LegStats | null): void {
+  const host = q<HTMLElement>("#planner-calendar-days");
+  const wrap = q<HTMLElement>("#planner-calendar-strip");
+  if (!host || !wrap) return;
+  if (!stages.length) {
+    wrap.hidden = true;
+    return;
   }
-  if (hint) {
-    hint.textContent =
-      "Tap a marker to set start, then another for end. Dropdowns remain as a fallback.";
-  }
-  if (mapHint) {
-    mapHint.textContent = "Gold markers mark your start and end.";
-  }
+  wrap.hidden = false;
+  const i0 = leg ? stageIndex(String(leg.start.id)) : -1;
+  const i1 = leg ? stageIndex(String(leg.end.id)) : -1;
+  host.innerHTML = stages
+    .map((s, idx) => {
+      const region = regionForStage(s);
+      const selected = i0 >= 0 && i1 >= 0 && idx >= i0 && idx <= i1;
+      const title = `${formatPlannerDay(s.date)} · ${s.rest ? `Rest in ${s.start}` : `${s.start} to ${s.end}`}`;
+      return `<span class="planner-cal-day${selected ? " is-selected" : ""}${s.rest ? " is-rest" : ""}" style="--cal-accent:${region.accent}" title="${escapeHtml(title)}"></span>`;
+    })
+    .join("");
 }
 
 function paintMarkerSelection(leg: LegStats | null): void {
@@ -247,24 +287,7 @@ function paintMarkerSelection(leg: LegStats | null): void {
 }
 
 function onStageMarkerTap(stage: Stage): void {
-  const startSel = q<HTMLSelectElement>("#start-stage");
-  const endSel = q<HTMLSelectElement>("#end-stage");
-  if (!startSel || !endSel) return;
-  const tapped = String(stage.id);
-  const start = startSel.value;
-  const end = endSel.value;
-  // If current range is invalid or user taps before start → new start.
-  if (!start || compareStageOrder(start, end) > 0 || compareStageOrder(tapped, start) < 0) {
-    setSelection(tapped, tapped, { fitMap: false });
-    return;
-  }
-  // Same as start: keep single-day selection.
-  if (tapped === start) {
-    setSelection(tapped, tapped, { fitMap: false });
-    return;
-  }
-  // Otherwise extend / set end.
-  setSelection(start, tapped, { fitMap: true });
+  ctxRef?.go(`./stage.html?id=${encodeURIComponent(String(stage.id))}`);
 }
 
 async function recommendStay(stage: Stage): Promise<Stay | null> {
@@ -294,12 +317,22 @@ async function renderItinerary(leg: LegStats | null): Promise<void> {
 
   list.innerHTML = rows
     .map(({ stage: s, stay }) => {
+      const hubs = travelHubs ? townTravel(travelHubs, s.rest ? s.start : s.end) : undefined;
+      const travelBits: string[] = [];
+      if (hubs?.railway?.name) travelBits.push(`Station: ${escapeHtml(hubs.railway.name)}`);
+      if (hubs?.airport?.name) {
+        const code = hubs.airport.code ? ` (${escapeHtml(hubs.airport.code)})` : "";
+        travelBits.push(`Airport: ${escapeHtml(hubs.airport.name)}${code}`);
+      }
       const towns = s.rest
         ? escapeHtml(s.start)
         : `${escapeHtml(s.start)} → ${escapeHtml(s.end)}`;
       const meta = s.rest
         ? `<span>Rest day</span>`
-        : `<span>${s.distance} km</span><span>${s.ascent} m ascent</span><span>${escapeHtml(s.difficulty)}</span>`;
+        : `<span>${s.distance} km</span><span>${s.ascent} m up</span><span>${escapeHtml(s.difficulty)}</span>`;
+      const travelHtml = travelBits.length
+        ? `<div class="planner-day__travel">${travelBits.join(" · ")}</div>`
+        : "";
       const stayHtml = stay
         ? `<div class="planner-day__stay">
             <strong>${escapeHtml(stay.name)}</strong>
@@ -310,11 +343,12 @@ async function renderItinerary(leg: LegStats | null): Promise<void> {
             <a class="planner-day__link" href="./stage.html?id=${encodeURIComponent(String(s.id))}">Open stage explorer ›</a></div>`;
       return `<li class="planner-day${s.rest ? " is-rest" : ""}">
         <div class="planner-day__head">
-          <span class="planner-day__date">${escapeHtml(formatShortDate(s.date))}</span>
+          <span class="planner-day__date">${escapeHtml(formatPlannerDay(s.date))}</span>
           <a class="planner-day__link" href="./stage.html?id=${encodeURIComponent(String(s.id))}">View stage ›</a>
         </div>
         <p class="planner-day__towns">${towns}</p>
         <div class="planner-day__meta">${meta}</div>
+        ${travelHtml}
         ${stayHtml}
       </li>`;
     })
@@ -446,16 +480,13 @@ function buildIcs(leg: LegStats): string {
   ];
   for (const s of leg.stages) {
     const day = s.date.replaceAll("-", "");
-    // All-day events use exclusive DTEND (next calendar day).
     const endDate = new Date(`${s.date}T12:00:00Z`);
     endDate.setUTCDate(endDate.getUTCDate() + 1);
     const endDay = endDate.toISOString().slice(0, 10).replaceAll("-", "");
-    const summary = s.rest
-      ? `Rest · ${s.start}`
-      : `${s.start} → ${s.end}`;
+    const summary = s.rest ? `Rest · ${s.start}` : `${s.start} → ${s.end}`;
     const descParts = [
       s.title,
-      s.rest ? "Rest day" : `${s.distance} km · ${s.ascent} m ascent · ${s.difficulty}`,
+      s.rest ? "Rest day" : `${s.distance} km · ${s.ascent} m up · ${s.difficulty}`,
       `https://threescoreyearsandten.org/stage.html?id=${encodeURIComponent(String(s.id))}`,
     ];
     lines.push(
@@ -478,13 +509,16 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   const startSel = q<HTMLSelectElement>("#start-stage");
   const endSel = q<HTMLSelectElement>("#end-stage");
   const summary = q<HTMLElement>("#planner-summary");
+  const climbing = q<HTMLElement>("#planner-climbing");
   const dlBtn = q<HTMLButtonElement>("#download-gpx");
   if (!startSel || !endSel || !summary || !dlBtn) return;
 
   const leg = computeLeg(stages, startSel.value, endSel.value);
-  updateSelectionChrome(leg);
+  updateJoinLine(leg);
+  renderCalendarStrip(leg);
   if (!leg) {
-    summary.textContent = "Choose an end stage on or after the start stage.";
+    summary.textContent = "Choose a finish on or after your start.";
+    if (climbing) climbing.textContent = "";
     dlBtn.disabled = true;
     paintMarkerSelection(null);
     await renderItinerary(null);
@@ -497,9 +531,7 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
 
   const hardest = hardestWalkingDay(leg);
   const avgKm =
-    leg.walking.length > 0
-      ? Math.round((leg.totalKm / leg.walking.length) * 10) / 10
-      : 0;
+    leg.walking.length > 0 ? Math.round((leg.totalKm / leg.walking.length) * 10) / 10 : 0;
   const set = (id: string, v: string) => {
     const el = q<HTMLElement>(id);
     if (el) el.textContent = v;
@@ -519,7 +551,19 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
         : `${hardest.id} · ${hardest.start}–${hardest.end}`
       : "—",
   );
-  summary.textContent = `${leg.start.title} → ${leg.end.title} · ${leg.walking.length} walking stages`;
+
+  const plain = summarizeSelection({
+    startDate: leg.start.date,
+    endDate: leg.end.date,
+    walkingDays: leg.walking.length,
+    restDays: leg.restDays,
+    totalKm: leg.totalKm,
+    totalMiles: leg.totalMiles,
+    totalAscent: leg.totalAscent,
+    totalDescent: leg.totalDescent,
+  });
+  summary.textContent = plain.lead;
+  if (climbing) climbing.textContent = plain.climbing;
 
   void renderItinerary(leg);
   void renderElevation(leg);
@@ -542,12 +586,9 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   paintMarkerSelection(leg);
   progressive?.setForceDetail(true);
 
-  const features = await Promise.all(
-    leg.walking.map((s) => loadStageFeature(s, abort?.signal)),
-  );
+  const features = await Promise.all(leg.walking.map((s) => loadStageFeature(s, abort?.signal)));
   if (!sessionAlive(gen) || map !== liveMap || !mapReady) return;
 
-  // Grade colour for every walking stage that has elevations (partial OK).
   const slopeTracks = features.filter(
     (f): f is GeoJSON.Feature => Boolean(f && liveApp.featureHasElevations(f)),
   );
@@ -583,14 +624,12 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
       bounds.extend([s.lon, s.lat]);
     }
   });
-  // Include rest-day towns in the selection bounds.
   for (const s of leg.stages) {
     if (s.rest) bounds.extend([s.lon, s.lat]);
   }
   if (!bounds.isEmpty()) {
     try {
       if (!liveApp.mapStyleAlive(liveMap)) return;
-      // Size the WebGL canvas before fitBounds so the first camera isn't computed at 0×0.
       try {
         liveApp.resizeMapSoon(liveMap);
       } catch {
@@ -631,7 +670,6 @@ async function bootMap(): Promise<void> {
     center: [10.2, 44.2],
     zoom: 5.4,
   });
-  // Prefer one-finger pan on planner (match concurrent route map direction).
   try {
     map.cooperativeGestures?.disable();
   } catch {
@@ -653,7 +691,7 @@ async function bootMap(): Promise<void> {
       try {
         liveMap.resize();
       } catch {
-        /* continue — a failed resize must not leave the grey shell forever */
+        /* continue */
       }
     }
     await liveApp.addRouteLayers(liveMap, dataUrl("data/geojson/stages-overview.geojson"));
@@ -673,7 +711,6 @@ async function bootMap(): Promise<void> {
     mapReady = true;
     await showSelection({ fitMap: true });
     if (!sessionAlive(gen) || map !== liveMap) return;
-    // DEM after selection fitBounds so hillshade tiles match the viewport.
     liveApp.scheduleTerrariumHillshade(liveMap);
     liveApp.reassertSlopeOverlay(liveMap);
     requestAnimationFrame(() => {
@@ -687,7 +724,6 @@ async function bootMap(): Promise<void> {
       }
     });
   };
-  // whenStyleReady closes the isStyleLoaded → once("style.load") race.
   void mapApp.whenStyleReady(map).then(() => onStyleReady());
 
   resizeHandler = () => {
@@ -712,7 +748,6 @@ async function bootMap(): Promise<void> {
     }
   }, 400);
 
-  // Recover when the sticky / mobile-first shell changes size after first paint.
   const shell = plannerShell || host;
   if (typeof ResizeObserver !== "undefined" && shell) {
     mapResizeObserver?.disconnect();
@@ -733,7 +768,6 @@ function ensureMap(): Promise<void> {
   return mapBootPromise;
 }
 
-/** True when the map shell intersects (or nearly intersects) the viewport. */
 function plannerMapNearViewport(el: HTMLElement): boolean {
   const rect = el.getBoundingClientRect();
   if (rect.width < 8 || rect.height < 8) return false;
@@ -765,8 +799,6 @@ function lazyLoadPlannerMap(): void {
       bootNow();
       return;
     }
-    // Prefer an immediate geometry check — IntersectionObserver alone can miss
-    // sticky shells or never fire, leaving the grey #planner-map-wrap forever.
     if (plannerMapNearViewport(host)) {
       bootNow();
       return;
@@ -784,7 +816,6 @@ function lazyLoadPlannerMap(): void {
     io.observe(host);
   }, MAP_BOOT_DELAY_MS);
 
-  // Absolute backstop: even if IO stays silent, still boot the map.
   mapBootFallbackTimer = window.setTimeout(() => {
     mapBootFallbackTimer = null;
     if (!sessionAlive(gen) || map || mapBootPromise) return;
@@ -792,43 +823,54 @@ function lazyLoadPlannerMap(): void {
   }, MAP_BOOT_FALLBACK_MS);
 }
 
-function applyPreset(kind: string): void {
+function applyShortcut(kind: string): void {
   const startSel = q<HTMLSelectElement>("#start-stage");
-  const endSel = q<HTMLSelectElement>("#end-stage");
-  if (!startSel || !endSel || !stages.length) return;
+  if (!startSel || !stages.length) return;
 
   if (kind === "reset") {
-    activeRegion = null;
-    renderRegionPills();
     setSelection("1", "5", { fitMap: true });
     return;
   }
   if (kind === "whole") {
-    activeRegion = null;
-    renderRegionPills();
     setSelection(String(stages[0].id), String(stages[stages.length - 1].id), { fitMap: true });
     return;
   }
-  if (kind === "week") {
-    const i0 = stageIndex(startSel.value);
-    const startIdx = i0 >= 0 ? i0 : 0;
-    const endIdx = Math.min(stages.length - 1, startIdx + 6);
-    setSelection(String(stages[startIdx].id), String(stages[endIdx].id), { fitMap: true });
+  const i0 = stageIndex(startSel.value);
+  const startIdx = i0 >= 0 ? i0 : 0;
+  if (kind === "day") {
+    setSelection(String(stages[startIdx].id), String(stages[startIdx].id), { fitMap: true });
     return;
   }
-  if (kind === "region") {
-    if (activeRegion) {
-      applyRegionPreset(activeRegion);
-      return;
-    }
-    const startStage = stages.find((s) => String(s.id) === startSel.value);
-    if (!startStage) return;
-    const region = REGIONS.find((r) => r.stageIds.includes(String(startStage.id)));
-    if (!region) return;
-    activeRegion = region.id;
-    renderRegionPills();
-    applyRegionPreset(region.id);
+  if (kind === "week") {
+    const endIdx = oneWeekEndIndex(stages.length, startIdx);
+    setSelection(String(stages[startIdx].id), String(stages[endIdx].id), { fitMap: true });
   }
+}
+
+function applyDatesFromInputs(): void {
+  if (syncingControls) return;
+  const fromInput = q<HTMLInputElement>("#free-from");
+  const untilInput = q<HTMLInputElement>("#free-until");
+  const summary = q<HTMLElement>("#planner-summary");
+  if (!fromInput || !untilInput) return;
+  const from = fromInput.value;
+  const until = untilInput.value;
+  const result = selectionFromDateRange(stages, from, until);
+  if (!result.ok) {
+    if (summary) {
+      if (result.reason === "reversed") {
+        summary.textContent = "The end date needs to be on or after the start date.";
+      } else if (result.reason === "out_of_range") {
+        summary.textContent = "Please choose dates between 29 May and 27 July 2027.";
+      } else {
+        summary.textContent = "Choose dates within the walk (29 May to 27 July 2027).";
+      }
+    }
+    updateJoinLine(null);
+    return;
+  }
+  if (untilInput.min !== result.start.date) untilInput.min = result.start.date;
+  setSelection(result.startId, result.endId, { fitMap: true });
 }
 
 export const plannerView: ViewModule = {
@@ -846,8 +888,8 @@ export const plannerView: ViewModule = {
     mapReady = false;
     mapBootPromise = null;
     progressive = null;
-    activeRegion = null;
     elevChart = null;
+    plannerMode = "dates";
 
     const crumb = q("#planner-breadcrumb");
     if (crumb) {
@@ -866,10 +908,9 @@ export const plannerView: ViewModule = {
 
     const fromUrl = parseUrlSelection(ctx.params);
     fillSelects(fromUrl.start, fromUrl.end);
-    renderRegionPills();
+    setMode("dates");
     void ensureTravelHubs();
 
-    const form = q<HTMLFormElement>("#planner-form");
     const startSel = q<HTMLSelectElement>("#start-stage");
     const endSel = q<HTMLSelectElement>("#end-stage");
     const dlBtn = q<HTMLButtonElement>("#download-gpx");
@@ -877,34 +918,48 @@ export const plannerView: ViewModule = {
     const copyBtn = q<HTMLButtonElement>("#copy-link");
     const calBtn = q<HTMLButtonElement>("#add-calendar");
     const printBtn = q<HTMLButtonElement>("#print-itinerary");
+    const fromInput = q<HTMLInputElement>("#free-from");
+    const untilInput = q<HTMLInputElement>("#free-until");
 
-    form?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      void showSelection({ fitMap: true });
-    });
-    startSel?.addEventListener("change", () => {
-      if (endSel && compareStageOrder(startSel.value, endSel.value) > 0) {
-        endSel.value = startSel.value;
+    q("#tab-dates")?.addEventListener("click", () => setMode("dates"));
+    q("#tab-places")?.addEventListener("click", () => setMode("places"));
+    q("#tab-dates")?.addEventListener("keydown", (ev) => {
+      const e = ev as KeyboardEvent;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        setMode("places");
+        q<HTMLButtonElement>("#tab-places")?.focus();
       }
-      activeRegion = null;
-      renderRegionPills();
+    });
+    q("#tab-places")?.addEventListener("keydown", (ev) => {
+      const e = ev as KeyboardEvent;
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setMode("dates");
+        q<HTMLButtonElement>("#tab-dates")?.focus();
+      }
+    });
+
+    fromInput?.addEventListener("change", () => applyDatesFromInputs());
+    untilInput?.addEventListener("change", () => applyDatesFromInputs());
+
+    startSel?.addEventListener("change", () => {
+      if (!endSel) return;
+      const start = startSel.value;
+      const prevEnd = endSel.value;
+      rebuildEndOptions(start, prevEnd);
+      syncDateInputsFromSelection();
       void showSelection({ fitMap: true });
     });
     endSel?.addEventListener("change", () => {
-      if (startSel && compareStageOrder(startSel.value, endSel.value) > 0) {
-        summaryInvalid();
-        void showSelection({ fitMap: false });
-        return;
-      }
-      activeRegion = null;
-      renderRegionPills();
+      syncDateInputsFromSelection();
       void showSelection({ fitMap: true });
     });
 
-    q("#preset-whole")?.addEventListener("click", () => applyPreset("whole"));
-    q("#preset-week")?.addEventListener("click", () => applyPreset("week"));
-    q("#preset-region")?.addEventListener("click", () => applyPreset("region"));
-    q("#preset-reset")?.addEventListener("click", () => applyPreset("reset"));
+    q("#shortcut-whole")?.addEventListener("click", () => applyShortcut("whole"));
+    q("#shortcut-day")?.addEventListener("click", () => applyShortcut("day"));
+    q("#shortcut-week")?.addEventListener("click", () => applyShortcut("week"));
+    q("#shortcut-reset")?.addEventListener("click", () => applyShortcut("reset"));
 
     dlBtn?.addEventListener("click", async () => {
       if (!startSel || !endSel || !gpxStatus || !dlBtn) return;
@@ -1030,8 +1085,3 @@ export const plannerView: ViewModule = {
     destroyAllMaps();
   },
 };
-
-function summaryInvalid(): void {
-  const summary = q<HTMLElement>("#planner-summary");
-  if (summary) summary.textContent = "Choose an end stage on or after the start stage.";
-}

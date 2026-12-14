@@ -573,8 +573,9 @@ async function runDesktop(browser) {
 
   // Planner
   await page.goto(`${BASE}/planner.html?from=6&to=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
-  check("Planner form", await page.locator("#planner-form").isVisible());
+  await page.waitForSelector("#start-stage, #free-from", { timeout: SELECTOR_MS });
+  check("Planner date controls", await page.locator("#free-from").isVisible());
+  check("Planner form present", (await page.locator("#planner-form").count()) === 1);
   await assertMapCanvasAlive(page, "#planner-map", "Planner direct load");
   const plannerPainted = await page
     .waitForFunction(
@@ -596,6 +597,7 @@ async function runDesktop(browser) {
     .then(() => true)
     .catch(() => false);
   check("Planner map paints tiles + markers", plannerPainted);
+  await page.click("#tab-places");
   await page.selectOption("#end-stage", "10");
   await page.waitForTimeout(200);
   check("Planner stats update", (await page.locator("#stat-km").textContent()) !== "—");
@@ -1836,14 +1838,19 @@ async function runExhaustiveInteractions(browser) {
   // —— Planner ——
   await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+  check("Planner has date/places tabs", (await page.locator("#tab-dates").count()) === 1);
+  check("Planner has no region pills", (await page.locator("#region-pills").count()) === 0);
+  check("Planner has no preset wording", !/preset/i.test((await page.locator(".planner-controls").innerText()) || ""));
+  await page.click("#tab-places");
   await page.selectOption("#start-stage", "5");
-  await page.selectOption("#end-stage", "3");
-  await page.waitForTimeout(100);
-  const badMsg = ((await page.locator("#planner-summary").textContent()) || "").toLowerCase();
+  await page.waitForTimeout(80);
+  const endOptions = await page.locator("#end-stage option").evaluateAll((opts) =>
+    opts.map((o) => o.value),
+  );
   check(
-    "Planner start>end edge message",
-    /choose|on or after|end stage/i.test(badMsg) || (await page.locator("#download-gpx").isDisabled()),
-    badMsg,
+    "Planner finish options on/after start",
+    endOptions.includes("5") && endOptions.includes("12") && !endOptions.includes("3"),
+    endOptions.slice(0, 8).join(","),
   );
   await page.selectOption("#end-stage", "5");
   await page.waitForTimeout(100);
@@ -1851,11 +1858,17 @@ async function runExhaustiveInteractions(browser) {
   await page.selectOption("#end-stage", "12");
   await page.waitForTimeout(150);
   check("Planner stats km numeric", /^\d/.test(((await page.locator("#stat-km").textContent()) || "").trim()));
-  const chapter = page.locator("#region-pills button").filter({ hasText: /Aosta|CH|Piedmont/i }).first();
-  await chapter.click();
+  check(
+    "Planner lead sentence has dates",
+    /june|may|july/i.test((await page.locator("#planner-summary").textContent()) || ""),
+  );
+  await page.click("#shortcut-week");
   await page.waitForTimeout(150);
-  check("Chapter preset sets selects", (await page.locator("#start-stage").inputValue()) !== "");
-  // GPX download via blob
+  check("One week shortcut sets selects", (await page.locator("#start-stage").inputValue()) !== "");
+  // GPX download via blob (inside More options)
+  await page.locator("#planner-more").evaluate((el) => {
+    el.open = true;
+  });
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: SELECTOR_MS }).catch(() => null),
     page.click("#download-gpx"),
