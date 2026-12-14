@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13",
+  "generated": "2026-12-14",
   "license_note": "OSM-derived fields (c) OpenStreetMap contributors, ODbL 1.0",
   "fields": [
     "id",
@@ -296,7 +296,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.96 km from stage centre; FIXED phone: phone format",
       "details_source": "https://www.campingdelapiscine.ch/",
       "details_gathered_at": "2026-12-13"
@@ -511,7 +511,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 3.14 km from stage centre; FIXED phone: outdated phone",
       "details_source": "https://www.campingduboisnoir.ch/; https://www.campingduboisnoir.ch/tarifs",
       "details_gathered_at": "2026-12-13"
@@ -554,7 +554,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 0.15 km from stage centre; FIXED phone: phone format; FIXED email: email typo",
       "details_source": "",
       "details_gathered_at": ""
@@ -683,7 +683,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 1.09 km from stage centre; FIXED phone: outdated phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -856,7 +856,7 @@
       "credential_required": "",
       "website_status": "bot_blocked_live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.52 km from stage centre; FIXED phone: phone format; Website shows 'temporarily unavailable' (13 Dec 2026)",
       "details_source": "https://www.hoteldelapostemartigny.ch/",
       "details_gathered_at": "2026-12-13"
@@ -1329,7 +1329,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 0.43 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": "",
@@ -1760,7 +1760,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 1.57 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -2191,7 +2191,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.03 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -2277,7 +2277,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.42 km from stage centre; FIXED phone: outdated phone",
       "details_source": "https://www.leverger.it/en/prices",
       "details_gathered_at": "2026-12-13"
@@ -2363,7 +2363,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone host-supplied, no online contradiction found; pin 0.12 km from stage centre; FIXED name: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -2751,7 +2751,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.51 km from stage centre; FIXED phone: fax listed as phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -3095,7 +3095,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 2.71 km from stage centre; FIXED phone: phone typo",
       "details_source": "https://www.lecoeurdupont.com/en/",
       "details_gathered_at": "2026-12-13"
@@ -3353,7 +3353,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.0 km from stage centre; FIXED phone: wrong-business phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -3613,7 +3613,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.32 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -3742,7 +3742,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 0.81 km from stage centre; FIXED email: email typo",
       "details_source": "",
       "details_gathered_at": ""
@@ -3828,7 +3828,7 @@
       "credential_required": "",
       "website_status": "bot_blocked_live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.15 km from stage centre; FIXED phone: phone format; Website is behind a bot-verification page; could not read details",
       "details_source": "https://www.santhiasullaviafrancigena.it/l-ostello/",
       "details_gathered_at": "2026-12-13"
@@ -3871,7 +3871,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.13 km from stage centre; FIXED phone: phone format; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -3958,7 +3958,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.59 km from stage centre; FIXED phone: wrong phone",
       "details_source": "https://www.ilgiardinodeicedri.com/; https://www.ilgiardinodeicedri.com/prezzi/",
       "details_gathered_at": "2026-12-13"
@@ -4001,7 +4001,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.71 km from stage centre; FIXED phone: phone missing digit",
       "details_source": "",
       "details_gathered_at": ""
@@ -4132,7 +4132,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.17 km from stage centre; FIXED phone: phone format",
       "details_source": "",
       "details_gathered_at": ""
@@ -4479,8 +4479,8 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
-      "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin OSM node 8261913389 Cascina Miradolo; FIXED phone: phone format",
+      "verification_status": "corrected",
+      "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; no coordinates; FIXED phone: phone format",
       "details_source": "",
       "details_gathered_at": ""
     },
@@ -4565,7 +4565,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.45 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -6290,7 +6290,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; pin 1.68 km from stage centre; FIXED website: aggregator (TripAdvisor)",
       "details_source": "",
       "details_gathered_at": ""
@@ -6376,7 +6376,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; pin 3.47 km from stage centre; FIXED booking_url: booking link moved; FIXED website: aggregator in website column",
       "details_source": "",
       "details_gathered_at": ""
@@ -7065,7 +7065,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.44 km from stage centre; FIXED phone: phone format (missing 0)",
       "details_source": "",
       "details_gathered_at": ""
@@ -7280,7 +7280,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.21 km from stage centre; FIXED phone: outdated phone; FIXED website: website added",
       "details_source": "https://luccahostel.com/",
       "details_gathered_at": "2026-12-13"
@@ -7409,7 +7409,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.38 km from stage centre; FIXED phone: outdated phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -8057,7 +8057,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.84 km from stage centre; FIXED phone: outdated phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -8531,7 +8531,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 2.3 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: invalid placeholder phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -8574,7 +8574,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 0.3 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: wrong-business phone (OSM mix-up)",
       "details_source": "",
       "details_gathered_at": ""
@@ -9178,7 +9178,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.54 km from stage centre; FIXED phone: wrong phone; FIXED email: wrong email",
       "details_source": "",
       "details_gathered_at": ""
@@ -9393,7 +9393,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.74 km from stage centre; FIXED website: spam/aggregator domain",
       "details_source": "",
       "details_gathered_at": ""
@@ -9565,7 +9565,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; pin 0.23 km from stage centre; FIXED website: aggregator in website column; FIXED booking_url: booking link moved",
       "details_source": "",
       "details_gathered_at": ""
@@ -9694,7 +9694,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 0.64 km from stage centre; FIXED phone: outdated phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -10253,7 +10253,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.24 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -10469,7 +10469,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; pin 0.68 km from stage centre; FIXED website: spam/aggregator domain",
       "details_source": "",
       "details_gathered_at": ""
@@ -10685,7 +10685,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 1.57 km from stage centre; FIXED booking_url: booking link moved; FIXED website: aggregator in website column",
       "details_source": "",
       "details_gathered_at": ""
@@ -10943,7 +10943,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone confirmed in web listings; pin 1.02 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: phone completed; FIXED email: wrong-business email (OSM mix-up)",
       "details_source": "",
       "details_gathered_at": ""
@@ -11203,7 +11203,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 1.96 km from stage centre; FIXED phone: wrong phone; FIXED website: not a website (Google Maps link)",
       "details_source": "",
       "details_gathered_at": ""
@@ -11418,7 +11418,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.47 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -12020,7 +12020,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; pin 4.48 km from stage centre; FIXED website: aggregator domain",
       "details_source": "",
       "details_gathered_at": ""
@@ -12322,7 +12322,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 3.55 km from stage centre; FIXED website: aggregator domain",
       "details_source": "",
       "details_gathered_at": ""
@@ -12451,7 +12451,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.9 km from stage centre; FIXED phone: phone typo",
       "details_source": "https://www.palazzocesi.it/en/",
       "details_gathered_at": "2026-12-13"
@@ -12911,7 +12911,7 @@
       "notes": "with Full kitchen. Pets allowed.",
       "opening_hours": "Open all year round",
       "photo_url": "https://backend.viefrancigene.org/media/019b35ea-a3f3-78d6-a7b6-086ccb502062/019b4680-63e9-7717-ac2e-675aa0b8462d.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Un%20Passo%20Dalle%20Torri%2C%20San%20Gimignano",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=UN%20PASSO%20DALLE%20TORRI%2C%20San%20Gimignano",
       "osm_url": "https://www.openstreetmap.org/?mlat=43.471344&mlon=11.045454#map=16/43.471344/11.045454",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -12924,7 +12924,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; email matches official site; pin 0.35 km from stage centre; FIXED website: website replaced; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -13139,7 +13139,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 1.12 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -13311,7 +13311,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.21 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -13639,7 +13639,7 @@
       "website": "https://hotelbastimento.com/",
       "beds": "20",
       "cost_note": "Overnight stay with breakfast in a single room: €40 Overnight stay with breakfast in a double/twin room: €70 Overnight stay with breakfast in a triple room: €90 Overnight stay with breakfast in a quadruple room: €110 Via Francigena stamp",
-      "notes": "Bike storage Luggage storage Luggage transfer available Free Wi-Fi Air conditioning In-room bathroom Hair dryer Washing machine and dryer The Bastimento Hotel has a shared kitchen. The Bastimento Hotel also has an agreement with the Mathis restaurant, just 100m",
+      "notes": "Hostel, Bike storage Luggage storage Luggage transfer available Free Wi-Fi Air conditioning In-room bathroom Hair dryer Washing machine and dryer The Bastimento Hotel has a shared kitchen. The Bastimento Hotel also has an agreement with the Mathis restaurant, just 100m",
       "opening_hours": "You can find us open all year round",
       "photo_url": "https://backend.viefrancigene.org/media/0a37ac37-3255-48f2-b96b-1c5ca7ee00ed/dfcfbe13-78e9-47e2-a97f-31e08800b0cb.jpg",
       "booking_search_url": "https://www.booking.com/searchresults.html?ss=Affittacamere%20Bastimento%2C%20Fiorenzuola%20d'Arda",
@@ -13913,7 +13913,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.28 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -14085,7 +14085,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 1.67 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -14128,7 +14128,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 1.44 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -14244,7 +14244,7 @@
       "notes": "4 double/twin rooms with linens, private bathroom Free services: breakfast, Wi-Fi, bike storage, e-bike charging, stamp. Extra services: washing machine, dryer, dinner, luggage transport or taxi.",
       "opening_hours": "All year",
       "photo_url": "https://backend.viefrancigene.org/media/019bd5c3-eb19-7b99-972f-366eb561e937/019bd5c7-29a3-7904-8479-5fff776f8e80.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Le%20Spine%2C%20Cassio",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=LE%20SPINE%2C%20Cassio",
       "osm_url": "https://www.openstreetmap.org/?mlat=44.56174729186348&mlon=10.015123135951454#map=16/44.56174729186348/10.015123135951454",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -14330,7 +14330,7 @@
       "notes": "1 double bed () + 1 single bed (upon request) Room only - Bed linen and towels provided - Bike storage - Private garden Pets NOT allowed",
       "opening_hours": "Every day from 1st of March to the 31st of October",
       "photo_url": "https://backend.viefrancigene.org/media/019d1b33-ff56-7803-94ab-36b8dcd6cd1a/019d2420-bbad-7984-bc2a-810289b150c2.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Casa%20dei%20Fichi%2C%20Gambassi%20Terme",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=CASA%20DEI%20FICHI%2C%20Gambassi%20Terme",
       "osm_url": "https://www.openstreetmap.org/?mlat=43.53933248840648&mlon=10.956361565675987#map=16/43.53933248840648/10.956361565675987",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -14386,7 +14386,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 0.34 km from stage centre; FIXED email: email typo",
       "details_source": "https://www.bnb-aigle.ch/index.php/chambres; https://www.bnb-aigle.ch/index.php/chambres/details",
       "details_gathered_at": "2026-12-13"
@@ -14429,7 +14429,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone host-supplied, no online contradiction found; pin 0.54 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -14472,7 +14472,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site content checked; phone corrected/verified via official site or web listings; pin 0.18 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -14515,7 +14515,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 2.7 km from stage centre; FIXED phone: phone truncated",
       "details_source": "",
       "details_gathered_at": ""
@@ -14558,7 +14558,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 3.63 km from stage centre; shares contact with related stay (same operator, checked); FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -14601,7 +14601,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 1.89 km from stage centre; FIXED phone: phone completed",
       "details_source": "https://www.lachoume.com/reservations",
       "details_gathered_at": "2026-12-13"
@@ -14773,7 +14773,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.1 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -14859,7 +14859,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 2.21 km from stage centre; FIXED phone: phone format (missing 0)",
       "details_source": "",
       "details_gathered_at": ""
@@ -14945,7 +14945,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 1.15 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -15031,7 +15031,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.11 km from stage centre; FIXED phone: phone completed",
       "details_source": "https://viefrancigene.com/collegiata-di-san-quirico-dorcia/",
       "details_gathered_at": "2026-12-13"
@@ -15246,7 +15246,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.41 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -15332,7 +15332,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 0.54 km from stage centre; FIXED email: email typo",
       "details_source": "",
       "details_gathered_at": ""
@@ -15375,7 +15375,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.13 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -15461,7 +15461,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.25 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: phone completed",
       "details_source": "https://cappuccinipontremoli.it/ospitalita/",
       "details_gathered_at": "2026-12-13"
@@ -15547,7 +15547,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.06 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -15590,7 +15590,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 0.0 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -16321,7 +16321,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 1.86 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -16364,7 +16364,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.0 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -16450,7 +16450,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.26 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -16579,7 +16579,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.31 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -16622,7 +16622,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.0 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -16751,7 +16751,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone host-supplied, no online contradiction found; pin 0.2 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -16953,7 +16953,7 @@
       "notes": ": sofa bed The house is equipped with numerous comforts: Breakfast, Aperitif, Fully equipped kitchen, Fridge with drinks and snacks, Oven, microwave oven, espresso machine, herbal teas and kettle, TV in the kitchen and in the bedrooms, wifi, independent heating, bed linen a; Pilgrim credential required/accepted",
       "opening_hours": "All year round",
       "photo_url": "https://backend.viefrancigene.org/media/5b37c3e9-0617-4d3a-abfb-8ec7b393dbbf/712af165-63fd-49be-9a94-e170b8e32f11.jpg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Platea%20Oche%2C%20Sutri",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=PLATEA%20OCHE%2C%20Sutri",
       "osm_url": "https://www.openstreetmap.org/?mlat=42.241344&mlon=12.224017#map=16/42.241344/12.224017",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -17052,7 +17052,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 1.0 km from stage centre; FIXED phone: wrong phone",
       "details_source": "",
       "details_gathered_at": ""
@@ -17513,7 +17513,7 @@
       "notes": "Sleeps up to 10, washing machine, bike storage, coffee machine and kettle, breakfast snacks, bed linens and towels, TV, kitchen with induction hop and oven, free WI-FI and official stamp. Small pets allowed .",
       "opening_hours": "All year round",
       "photo_url": "https://backend.viefrancigene.org/media/019b376a-05b4-72e3-87c8-9bd1a63a610a/019be011-b20c-7918-a2a9-b250205867ec.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Sotto%20la%20Torre%20%26%20la%20Torre%2C%20Acquapendente",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=SOTTO%20LA%20TORRE%20%26%20LA%20TORRE%2C%20Acquapendente",
       "osm_url": "https://www.openstreetmap.org/?mlat=42.744641&mlon=11.866915#map=16/42.744641/11.866915",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -17526,7 +17526,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.13 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -17612,7 +17612,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.01 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -17642,7 +17642,7 @@
       "notes": ". Additional services: Coffee machine and tea kettle, refrigerator, Wi-Fi, air conditioning, bike parking. At the moment, pets are not allowed.",
       "opening_hours": "All year round",
       "photo_url": "https://backend.viefrancigene.org/media/019b3676-518c-7146-b44a-a1a693db6747/019b4671-1042-758f-a195-0568883f07b8.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Cozyplace%2026%2C%20Vercelli",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=COZYPLACE%2026%2C%20Vercelli",
       "osm_url": "https://www.openstreetmap.org/?mlat=45.32553&mlon=8.425382#map=16/45.32553/8.425382",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -17655,7 +17655,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.15 km from stage centre; shares contact with related stay (same operator, checked); FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -17784,7 +17784,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.53 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -17913,7 +17913,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.68 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -17956,7 +17956,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.04 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: wrong-business phone (copied from La Selvella)",
       "details_source": "",
       "details_gathered_at": ""
@@ -18171,7 +18171,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.41 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -18386,7 +18386,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; pin 3.03 km from stage centre; FIXED email: email typo",
       "details_source": "",
       "details_gathered_at": "",
@@ -18761,7 +18761,7 @@
       "notes": "1 double bedroom with en-suite bathroom, 1 double bedroom with shared bathroom, 1 large living room with fireplace and 1 queen-size sofa bed, television, 1 large kitchen with fireplace, washing machine, dishwasher, 1 large entrance hall. Pets not allowed. Breakfast service (in a partner bar) availab",
       "opening_hours": "24h/24h - 365g/365g",
       "photo_url": "https://backend.viefrancigene.org/media/019cf63d-c391-79e1-9eea-ca16b2b9746f/019cf63e-0723-7f4c-9fbd-20376a3fda78.jpeg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=La%20Casa%20di%20Nonno%20Bino%2C%20Vetralla",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=LA%20CASA%20DI%20NONNO%20BINO%2C%20Vetralla",
       "osm_url": "https://www.openstreetmap.org/?mlat=42.31729686850105&mlon=12.06094072213188#map=16/42.31729686850105/12.06094072213188",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -18860,7 +18860,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.2 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -18989,7 +18989,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 1.32 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -19032,7 +19032,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 3.99 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -19333,7 +19333,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 0.07 km from stage centre; FIXED phone: phone completed; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -19462,7 +19462,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 2.34 km from stage centre; shares contact with related stay (same operator, checked); FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -19720,7 +19720,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 0.71 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -19806,7 +19806,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "verified_direct",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; email matches official site; pin 2.12 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -20051,7 +20051,7 @@
       "notes": "Washing machine (5€) Covered space for bicycles Via Francigena stamp Luggage and people transport Foot reflexology treatments (35€) Possibility of dinner and breakfast service, with genuine products from our small farm and from nearby businesses. Please; Pilgrim credential required/accepted; Book ahead",
       "opening_hours": "All year round (reservations strongly recommended).",
       "photo_url": "https://backend.viefrancigene.org/media/299fef08-0b53-4d13-ae26-e2a2b7f49389/2f341927-8e80-48d9-856e-52e0d34397a8.jpg",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Pop%20Biutiful%2C%20Cassio",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=POP%20BIUTIFUL%2C%20Cassio",
       "osm_url": "https://www.openstreetmap.org/?mlat=44.560768&mlon=10.014017#map=16/44.560768/10.014017",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -20107,7 +20107,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone confirmed in web listings; pin 0.55 km from stage centre; FIXED name: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -20180,7 +20180,7 @@
       "notes": "internal parking",
       "opening_hours": "from March to December",
       "photo_url": "",
-      "booking_search_url": "https://www.booking.com/searchresults.html?ss=Bed%20and%20Breakfast%20la%20Casa%20dei%20Frutti%20di%20Bosco%2C%20Garlasco",
+      "booking_search_url": "https://www.booking.com/searchresults.html?ss=BED%20AND%20BREAKFAST%20LA%20CASA%20DEI%20FRUTTI%20DI%20BOSCO%2C%20Garlasco",
       "osm_url": "https://www.openstreetmap.org/?mlat=45.19891&mlon=8.936684#map=16/45.19891/8.936684",
       "source": "viefrancigene.org",
       "geocode_method": "viefrancigene.org published lat/lon",
@@ -20220,7 +20220,7 @@
       "website": "https://www.affittacameresanminiato.it/",
       "beds": "8",
       "cost_note": "Price per night: 20 Euro",
-      "notes": "with double, triple and quadruple rooms with double or single beds and each with a private bathroom inside and air conditioning. The services are Wi-Fi and linen.",
+      "notes": "Bed and breakfast with double, triple and quadruple rooms with double or single beds and each with a private bathroom inside and air conditioning. The services are Wi-Fi and linen.",
       "opening_hours": "Check-in 14:30; check-out 10:00–10:30",
       "photo_url": "https://backend.viefrancigene.org/media/ff06756a-c1b3-4c78-acb2-e82f86e7d991/4bb7007e-252e-4041-bd67-238c9208d797.jpg",
       "booking_search_url": "https://www.booking.com/searchresults.html?ss=Affittacamere%20San%20Miniato%2C%20San%20Miniato",
@@ -20408,7 +20408,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 2.99 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -20967,7 +20967,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone matches official site; email matches official site; pin 3.97 km from stage centre; FIXED address: whitespace/encoding",
       "details_source": "",
       "details_gathered_at": ""
@@ -21139,7 +21139,7 @@
       "credential_required": "",
       "website_status": "live",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; site matches name; phone corrected/verified via official site or web listings; pin 0.19 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -21569,7 +21569,7 @@
       "credential_required": "",
       "website_status": "none",
       "booking_status": "none",
-      "verification_status": "verified",
+      "verification_status": "corrected",
       "check_notes": "Full audit 2026-12-12; phone corrected/verified via official site or web listings; pin 1.24 km from stage centre; FIXED phone: phone completed",
       "details_source": "",
       "details_gathered_at": ""
@@ -21897,7 +21897,7 @@
       "website": "",
       "beds": "8",
       "cost_note": "Overnight stay + breakfast (basic price) MIN 25.00 / MAX 30 per person (minimum two people) MIN 30.00 / MAX 40 per person in a double or twin room for single use MIN 35.00 / MAX 98 for a quadruple room (from 1 to 4 people) Euro 20.00 for each single bed added Overnight stay + ½ board from Euro 15.00 to 20.00 for a full meal, in addition to the basic price Via Francigena stamp",
-      "notes": "3 rooms: 1 double or triple + external bathroom (with shower) with 2 single beds or double bed (it is possible to add 1 single bed) 1 double + external bathroom (with shower) with double bed or 2 single beds 1 quadruple or family r; Pilgrim credential required/accepted; Listed in the EAVF Via Francigene Italy services PDF",
+      "notes": "B&B, No. of places available: 8/10, 3 rooms: 1 double or triple + external bathroom (with shower) with 2 single beds or double bed (it is possible to add 1 single bed) 1 double + external bathroom (with shower) with double bed or 2 single beds 1 quadruple or family r; Pilgrim credential required/accepted; Listed in the EAVF Via Francigene Italy services PDF",
       "opening_hours": "Opening period: 1 MARCH - 25 OCTOBER / 5 DECEMBER - 6 JANUARY",
       "photo_url": "https://backend.viefrancigene.org/media/7cb99c78-6549-4d35-90d9-167e78608a0d/8aed8b69-6122-4486-a9b2-3b73952cc333.jpg",
       "booking_search_url": "https://www.booking.com/searchresults.html?ss=Casa%20Marc%C3%A8%20a%20'sonno'%2C%20Altopascio",
