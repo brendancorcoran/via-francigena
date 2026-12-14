@@ -24,7 +24,11 @@ const stages = JSON.parse(readFileSync(join(publicData, "stages.json"), "utf8"))
 const byId = new Map(stages.map((s) => [String(s.id), s]));
 const seen = new Set();
 const combined = [];
-for (const img of [...(bundle.stages || []), ...(Array.isArray(heroStrip) ? heroStrip : [])]) {
+for (const img of [
+  ...(bundle.stages || []),
+  ...(bundle.region_photos || []),
+  ...(Array.isArray(heroStrip) ? heroStrip : []),
+]) {
   const key = (img.commons_url || `${img.stage_number}:${img.author}:${img.landmark_name}`).trim();
   if (!key || seen.has(key)) continue;
   seen.add(key);
@@ -36,13 +40,17 @@ const heroIds = new Set([
   ...(bundle.hero_highlights || []),
   ...(Array.isArray(heroStrip) ? heroStrip.map((h) => h.stage_number) : []),
 ]);
+const regionCount = (bundle.region_photos || []).length;
 
-const summary = `${combined.length} photographs · ${heroIds.size} featured on the Home strip · ${bundle.stages.length} stage pages`;
+const summary = `${combined.length} photographs · ${heroIds.size} featured on the Home strip · ${bundle.stages.length} stage pages${regionCount ? ` · ${regionCount} Home region cards` : ""}`;
 
 const cards = combined
   .map((img) => {
     const stage = byId.get(String(img.stage_number));
-    const title = (stage?.title || "").replace(/^\d+\.\s*/, "") || img.town || img.landmark_name;
+    const isRegion = Boolean(img.region_id || img.region_name);
+    const title = isRegion
+      ? img.region_name || img.town || img.landmark_name
+      : (stage?.title || "").replace(/^\d+\.\s*/, "") || img.town || img.landmark_name;
     const subject =
       img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
         ? `${img.landmark_name} — ${img.caption}`
@@ -50,8 +58,11 @@ const cards = combined
     const license = img.license_url
       ? `<a href="${esc(img.license_url)}" target="_blank" rel="noopener noreferrer">${esc(img.license || "See Commons")}</a>`
       : esc(img.license || "See Commons");
-    return `<article class="credit-card" data-stage="${img.stage_number}">
-  <h2><a href="./stage.html?id=${encodeURIComponent(String(img.stage_number))}">Stage ${img.stage_number} · ${esc(title)}</a></h2>
+    const heading = isRegion
+      ? `Home · ${esc(title)}`
+      : `<a href="./stage.html?id=${encodeURIComponent(String(img.stage_number))}">Stage ${img.stage_number} · ${esc(title)}</a>`;
+    return `<article class="credit-card"${img.stage_number != null ? ` data-stage="${img.stage_number}"` : ""}${img.region_id ? ` data-region="${esc(img.region_id)}"` : ""}>
+  <h2>${heading}</h2>
   <p class="credit-subject">${esc(subject)}</p>
   <dl class="credit-meta">
     <div><dt>Author</dt><dd>${esc(img.author || "Unknown")}</dd></div>

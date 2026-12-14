@@ -12,14 +12,14 @@ import type { Stage } from "../lib/types";
 let abort: AbortController | null = null;
 let galleryCleanup: (() => void) | null = null;
 
-/** Representative stage photo per region (local images under /images/stages/). */
+/** Representative photo per region (local images under /images/). */
 const REGION_PHOTOS: Record<string, { src: string; alt: string }> = {
   switzerland: { src: "./images/stages/stage-01.jpg", alt: "Aigle, Switzerland" },
   aosta: { src: "./images/stages/stage-06.jpg", alt: "Aosta Valley" },
   piedmont: { src: "./images/stages/stage-11.jpg", alt: "Piedmont" },
   lombardy: { src: "./images/stages/stage-18.jpg", alt: "Lombardy" },
-  emilia: { src: "./images/stages/stage-24.jpg", alt: "Emilia-Romagna" },
-  liguria: { src: "./images/stages/stage-27.jpg", alt: "Liguria" },
+  emilia: { src: "./images/regions/emilia-romagna.jpg", alt: "Berceto, Emilia-Romagna" },
+  liguria: { src: "./images/regions/liguria.jpg", alt: "Brunella fortress, Aulla" },
   tuscany: { src: "./images/stages/stage-36.jpg", alt: "San Gimignano, Tuscany" },
   lazio: { src: "./images/stages/stage-50.jpg", alt: "St Peter’s Square, Rome" },
 };
