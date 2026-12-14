@@ -542,7 +542,7 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
                 <span class="stage-list__map-btn-icon" aria-hidden="true">${iconMapPin(15)}</span>
                 <span class="stage-list__map-btn-label">On map</span>
               </button>
-              <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
+              <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}" aria-label="View stage"><span class="stage-list__open-label">View stage </span>›</a>
             </span>
           </span>
           <span class="meta-row">${metaBits}</span>
