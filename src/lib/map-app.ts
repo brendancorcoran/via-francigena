@@ -11,7 +11,6 @@ import {
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
-import { alpineStyle } from "./terrain";
 import { dataUrl } from "./paths";
 import { REGIONS } from "./regions";
 import { slopeColorExpression, slopeSegments } from "./slope";
@@ -44,11 +43,10 @@ setWorkerUrl(new URL("maplibre-gl/dist/maplibre-gl-csp-worker.js", import.meta.u
 // Default is 16 — dual Esri layers + glyphs saturate mobile Chrome. Cap hard.
 setMaxParallelImageRequests(6);
 
-export type BasemapId = "editorial" | "topo" | "alpine";
+export type BasemapId = "editorial" | "topo";
 
 export function styleFor(basemap: BasemapId): StyleSpecification {
   if (basemap === "topo") return topoStyle();
-  if (basemap === "alpine") return alpineStyle();
   return editorialStyle();
 }
 
@@ -124,7 +122,8 @@ export function createMap(
     pitch: opts.pitch ?? 0,
     bearing: opts.bearing ?? 0,
     attributionControl: { compact: true },
-    cooperativeGestures: true,
+    // One-finger pan / scroll-zoom on all maps (no cooperative-gesture overlay).
+    cooperativeGestures: false,
     maxPitch: 70,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
@@ -183,17 +182,6 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   let expanded = false;
   let disposed = false;
 
-  const setCooperativeGestures = (enabled: boolean): void => {
-    try {
-      const handler = map.cooperativeGestures;
-      if (!handler) return;
-      if (enabled) handler.enable();
-      else handler.disable();
-    } catch {
-      /* map mid-teardown */
-    }
-  };
-
   const setExpanded = (next: boolean): void => {
     if (disposed) return;
     if (expanded === next) return;
@@ -204,8 +192,6 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     // Belt-and-suspenders: never leave html lock on after collapse even if
     // another expand instance raced body.className replacement.
     if (!next) clearMapExpandedLock();
-    // Expanded = one-finger pan; collapsed = restore two-finger / ctrl+scroll.
-    setCooperativeGestures(!next);
     btn.setAttribute("aria-expanded", String(next));
     btn.setAttribute("aria-label", next ? "Close full-screen map" : "Expand map to full screen");
     btn.innerHTML = next
@@ -245,7 +231,6 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
       if (expanded) {
         expanded = false;
         shell.classList.remove(MAP_EXPANDED_SHELL);
-        setCooperativeGestures(true);
       }
       clearMapExpandedLock();
       btn.remove();
@@ -282,9 +267,9 @@ export function whenStyleReady(map: MapLibreMap): Promise<void> {
 /**
  * Swap basemap and restore camera once the new style is ready.
  *
- * Critical: attach `style.load` BEFORE `setStyle`. Object styles (editorial /
- * alpine) can emit `style.load` synchronously during `setStyle`, so a listener
- * registered afterwards never runs and overlays/terrain never come back.
+ * Critical: attach `style.load` BEFORE `setStyle`. Object styles (editorial)
+ * can emit `style.load` synchronously during `setStyle`, so a listener
+ * registered afterwards never runs and overlays never come back.
  * `diff: false` forces a full style swap so `style.load` is reliable.
  */
 export async function setBasemap(map: MapLibreMap, basemap: BasemapId): Promise<void> {

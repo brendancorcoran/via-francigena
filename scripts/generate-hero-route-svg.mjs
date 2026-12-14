@@ -15,7 +15,7 @@ const outPath = join(root, "public/images/hero-route.svg");
 
 const WIDTH = 520;
 const HEIGHT = 680;
-const PAD = { top: 40, right: 44, bottom: 52, left: 40 };
+const PAD = { top: 40, right: 44, bottom: 52, left: 72 };
 
 const overview = JSON.parse(
   readFileSync(join(root, "public/data/geojson/stages-overview.geojson"), "utf8"),
@@ -41,12 +41,13 @@ const markers = [
   { id: "aigle", lines: ["Aigle"], lon: 6.97005, lat: 46.31791, anchor: "right", dx: 14, dy: -18 },
   {
     id: "gsb",
-    lines: ["Gt St Bernard"],
+    // West of the pin (route runs SE) — two lines keep width inside the left pad.
+    lines: ["Gt St", "Bernard"],
     lon: 7.17063,
     lat: 45.86896,
-    anchor: "right",
-    dx: 18,
-    dy: 16,
+    anchor: "left",
+    dx: -22,
+    dy: 0,
   },
   { id: "siena", lines: ["Siena"], lon: 11.33201, lat: 43.31841, anchor: "left", dx: -14, dy: -6 },
   { id: "rome", lines: ["Rome"], lon: 12.45741, lat: 41.90236, anchor: "left", dx: -14, dy: -2 },
@@ -215,8 +216,8 @@ mkdirSync(dirname(outPath), { recursive: true });
 
 // Mobile/narrow (~140–180px): larger type so labels stay ~10–11px on-screen.
 const mobileSvg = buildSvg(buildLabelEls(36, 3.2, 40));
-// Desktop (~300px): ~12–13px labels with a light halo.
-const desktopSvg = buildSvg(buildLabelEls(22, 2.2, 26));
+// Desktop (~200px): ~12px labels with a light halo (font≈31 at 520 viewBox).
+const desktopSvg = buildSvg(buildLabelEls(31, 2.6, 34));
 const desktopPath = join(dirname(outPath), "hero-route-desktop.svg");
 
 writeFileSync(outPath, mobileSvg);

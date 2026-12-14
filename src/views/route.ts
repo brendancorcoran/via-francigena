@@ -11,14 +11,13 @@ import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import type { BasemapId, MapExpandControl } from "../lib/map-app";
-import {
-  enableCollapsibleMapTools,
-  type CollapsibleMapTools,
-} from "../lib/map-tools-ui";
+import type { MapExpandControl } from "../lib/map-app";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { iconMapPin } from "../lib/map-icons";
-import { fetchJsonOrNull } from "../runtime/fetch";
+import {
+  buildRegionElevationProfile,
+  renderRegionElevationStrip,
+} from "../lib/region-elevation";
 
 let listEl!: HTMLUListElement;
 let layoutEl!: HTMLElement;
@@ -27,6 +26,7 @@ let elevTitle!: HTMLElement;
 let elevCanvas!: HTMLCanvasElement;
 let elevLive: HTMLElement | null = null;
 let slopeLegend: HTMLElement | null = null;
+let regionElevEl: HTMLElement | null = null;
 let qInput!: HTMLInputElement;
 let typeSelect!: HTMLSelectElement;
 let diffSelect!: HTMLSelectElement;
@@ -45,6 +45,7 @@ function bindDom(): void {
   elevCanvas = document.querySelector<HTMLCanvasElement>("#elev-chart")!;
   elevLive = document.querySelector<HTMLElement>("#elev-live");
   slopeLegend = document.querySelector<HTMLElement>("#slope-legend");
+  regionElevEl = document.querySelector<HTMLElement>("#region-elev");
   qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
   typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
   diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
@@ -87,7 +88,6 @@ let elevChart: Chart | null = null;
 let scrubMarker: Marker | null = null;
 let stageFeatures = new Map<string, GeoJSON.Feature>();
 let overviewFc: GeoJSON.FeatureCollection | null = null;
-let alpineMode = false;
 let stagePopup: Popup | null = null;
 let mapReady = false;
 let mapInitPromise: Promise<void> | null = null;
@@ -97,8 +97,10 @@ let PopupCtor: typeof Popup | null = null;
 let mapBootTimer: ReturnType<typeof setTimeout> | null = null;
 /** Last map-control gesture (performance.now()) while settle boot is armed. */
 let lastMapBootInteractionMs = 0;
-let routeMapTools: CollapsibleMapTools | null = null;
 let routeMapExpand: MapExpandControl | null = null;
+let regionElevDestroy: (() => void) | null = null;
+let regionElevMarker: Marker | null = null;
+let regionElevGen = 0;
 /**
  * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
  * paints. Profile of stress `route→planner ×1` under 4× CPU showed the hop
@@ -260,7 +262,7 @@ function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
 
 function renderRouteBreadcrumb(): void {
   const host = document.querySelector("#route-breadcrumb");
-  const sub = document.querySelector("#route-splash-sub");
+  const sub = document.querySelector<HTMLElement>("#route-splash-sub");
   if (!host) return;
   const items: Crumb[] = [
     { label: "Home", href: "./index.html" },
@@ -270,10 +272,13 @@ function renderRouteBreadcrumb(): void {
     const region = REGIONS.find((r) => r.id === activeRegion);
     if (region) items.push({ label: region.name });
     if (sub && region) {
-      sub.textContent = `${region.name} — stages in this region of the road.`;
+      sub.textContent = region.name;
+      sub.hidden = false;
     }
   } else if (sub) {
-    sub.textContent = "Fifty walking stages and ten rest days across eight regions.";
+    // No filler subtitle when viewing all regions — title already says Aigle to Rome.
+    sub.textContent = "";
+    sub.hidden = true;
   }
   host.innerHTML = breadcrumbHTML(items);
   host.querySelectorAll("a[href='./route.html']").forEach((a) => {
@@ -319,6 +324,8 @@ function applyRegion(
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
+  void updateRegionElevStrip(activeRegion);
+  void updateRegionElevStrip(regionId);
 
   if (regionId) {
     // Scroll after paint so the sticky header target exists in the list.
@@ -404,6 +411,85 @@ function isNarrowTouchViewport(): boolean {
   return window.matchMedia("(max-width: 959px), (hover: none)").matches;
 }
 
+function stagesInActiveRegion(regionId: string): Stage[] {
+  const region = REGIONS.find((r) => r.id === regionId);
+  if (!region) return [];
+  const ids = new Set(region.stageIds);
+  return stages.filter((s) => ids.has(String(s.id)));
+}
+
+function scrollMapIntoView(): void {
+  document
+    .querySelector<HTMLElement>("#map-canvas-wrap")
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function clearRegionElevStrip(): void {
+  regionElevGen += 1;
+  regionElevDestroy?.();
+  regionElevDestroy = null;
+  regionElevMarker?.remove();
+  regionElevMarker = null;
+  if (regionElevEl) {
+    regionElevEl.hidden = true;
+    regionElevEl.innerHTML = "";
+  }
+}
+
+async function updateRegionElevStrip(regionId: string | null): Promise<void> {
+  if (!regionElevEl) return;
+  if (!regionId) {
+    clearRegionElevStrip();
+    return;
+  }
+  const gen = ++regionElevGen;
+  const regionStages = stagesInActiveRegion(regionId);
+  const walking = regionStages.filter((s) => !s.rest);
+  if (!walking.length) {
+    clearRegionElevStrip();
+    return;
+  }
+
+  // Reserve strip height immediately so async feature loads do not shove the list.
+  regionElevEl.hidden = false;
+  if (!regionElevEl.querySelector(".region-elev__title")) {
+    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+  }
+
+  // Lazy-load stage GeoJSON elevations for this region only.
+  await Promise.all(walking.map((s) => loadStageFeature(s)));
+  if (gen !== regionElevGen || !regionElevEl) return;
+
+  const profile = buildRegionElevationProfile(regionStages, stageFeatures);
+  if (!profile) {
+    clearRegionElevStrip();
+    return;
+  }
+
+  regionElevDestroy?.();
+  regionElevDestroy = null;
+  const control = renderRegionElevationStrip(regionElevEl, profile, (detail) => {
+    if (!map || !mapApp || !MarkerCtor) return;
+    if (!detail) {
+      regionElevMarker?.remove();
+      regionElevMarker = null;
+      return;
+    }
+    const feature = stageFeatures.get(detail.stageId);
+    if (!feature) return;
+    const ll = mapApp.pointAlongTrack(feature, detail.stageDistanceKm);
+    if (!ll) return;
+    if (!regionElevMarker) {
+      regionElevMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
+    } else {
+      regionElevMarker.setLngLat(ll);
+    }
+    mapApp.highlightStageLine(map, detail.stageId);
+    progressive?.setActiveStageId(detail.stageId);
+  });
+  regionElevDestroy = control.destroy;
+}
+
 function restoreStageHighlight(): void {
   if (!map || !mapApp) return;
   if (activeId) {
@@ -426,7 +512,7 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
   const card = document.createElement("article");
   card.dataset.id = String(stage.id);
   card.className = "stage-list__card";
-  // Slim row: badge + title/meta + View stage link; mobile pin focuses the map.
+  // Slim row: badge + title/meta + View stage link; row/pin zoom the map.
   // (avoid role=button here — nested controls trip axe nested-interactive).
   if (activeId === String(stage.id)) card.classList.add("is-active");
   const metaBits = stage.rest
@@ -459,6 +545,7 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
           await initMap();
         }
         await selectStage(stage, true);
+        if (isNarrowTouchViewport()) scrollMapIntoView();
       } finally {
         btn?.classList.remove("is-busy");
         btn?.removeAttribute("aria-busy");
@@ -478,13 +565,10 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
   });
   card.addEventListener("click", (e) => {
     const target = e.target as Element | null;
-    if (target?.closest?.("a.stage-list__open, [data-map-focus]")) return;
+    // Only “View stage ›” navigates; everything else zooms the map.
+    if (target?.closest?.("a.stage-list__open")) return;
+    if (target?.closest?.("[data-map-focus]")) return;
     e.preventDefault();
-    // Mobile / touch: row opens the stage explorer. Desktop: zoom the map.
-    if (isNarrowTouchViewport()) {
-      goFn?.(`./stage.html?id=${encodeURIComponent(stage.id)}`);
-      return;
-    }
     focusStage();
   });
   card.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
@@ -626,21 +710,19 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
       mapApp.setRouteOverviewData(map, overviewFc, activeId, feature);
     }
     mapApp.fitToFeature(map, feature, 64, true);
-    // Colour the focused stage by grade whenever elevs exist (Editorial or Alpine).
+    // Colour the focused stage by grade whenever elevs exist.
     if (mapApp.featureHasElevations(feature)) {
       await mapApp.addSlopeRoute(map, feature);
       if (slopeLegend) slopeLegend.hidden = false;
-    } else if (!alpineMode) {
+    } else {
       mapApp.removeSlopeRoute(map);
       if (slopeLegend) slopeLegend.hidden = true;
     }
     await showElevation(stage, feature);
   } else {
     restoreOverviewGeometries();
-    if (!alpineMode) {
-      mapApp.removeSlopeRoute(map);
-      if (slopeLegend) slopeLegend.hidden = true;
-    }
+    mapApp.removeSlopeRoute(map);
+    if (slopeLegend) slopeLegend.hidden = true;
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
     clearElevationDock();
   }
@@ -693,8 +775,8 @@ async function showElevation(stage: Stage, feature: GeoJSON.Feature): Promise<vo
       scrubMarker = new MarkerCtor({ element: el }).setLngLat(ll).addTo(map);
     } else scrubMarker.setLngLat(ll);
   }, {
-    accent: alpineMode ? "#e76f51" : "#062038",
-    fill: alpineMode ? "rgba(231,111,81,0.18)" : "rgba(6,32,56,0.18)",
+    accent: "#062038",
+    fill: "rgba(6,32,56,0.18)",
     compact: true,
   });
 }
@@ -726,11 +808,7 @@ async function redirectLegacyStayDeepLink(
 async function reapplyLayers(): Promise<void> {
   if (!map || !mapApp) return;
   const [fc] = await Promise.all([
-    mapApp.addRouteLayers(
-      map,
-      dataUrl("data/geojson/stages-overview.geojson"),
-      alpineMode ? { line: "#e76f51", halo: "#1b4332" } : undefined,
-    ),
+    mapApp.addRouteLayers(map, dataUrl("data/geojson/stages-overview.geojson")),
     mapApp.addRegionLayers(map, dataUrl("data/geojson/regions.geojson"), activeRegion),
   ]);
   overviewFc = fc;
@@ -738,23 +816,7 @@ async function reapplyLayers(): Promise<void> {
     const id = String(f.properties?.id ?? "");
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
-  if (alpineMode) {
-    const { enableTerrain } = await import("../lib/terrain");
-    enableTerrain(map);
-    slopeLegend!.hidden = false;
-    // Prefer the focused stage's detailed track (aligned with overview swap).
-    // Otherwise full-route slope diverges from stride-decimated overview — hide it.
-    const focused = activeId ? stages.find((s) => String(s.id) === activeId) : null;
-    const feat = focused ? await loadStageFeature(focused) : null;
-    if (feat && mapApp.featureHasElevations(feat)) {
-      mapApp.setRouteOverviewData(map, fc, activeId, feat);
-      await mapApp.addSlopeRoute(map, feat);
-    } else {
-      const full = await fetchJsonOrNull<GeoJSON.Feature>(dataUrl("data/geojson/full-route.geojson"));
-      if (full) await mapApp.addSlopeRoute(map, full);
-      mapApp.concealOverviewRoute(map);
-    }
-  } else if (activeId) {
+  if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
     const feat = focused ? await loadStageFeature(focused) : null;
     if (feat) {
@@ -778,7 +840,7 @@ async function reapplyLayers(): Promise<void> {
   else if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
     if (region) mapApp.highlightRegionStages(map, region.stageIds);
-  } else if (!alpineMode) {
+  } else {
     mapApp.highlightStageLine(map, null);
   }
   paintRegionEmphasis();
@@ -871,53 +933,6 @@ async function doInitMap(): Promise<void> {
   // Prefer style.load so overlays are not held until first tiles finish painting.
   if (map.isStyleLoaded()) void onStyleReady();
   else map.once("style.load", () => void onStyleReady());
-
-  let modeGen = 0;
-  const setMode = async (id: BasemapId) => {
-    if (!map || !mapApp) return;
-    // Route map exposes 2D | 3D Terrain only (same labels as Stage maps).
-    const next: BasemapId = id === "alpine" ? "alpine" : "editorial";
-    const gen = ++modeGen;
-    alpineMode = next === "alpine";
-    document.querySelector("#basemap-editorial")!.setAttribute("aria-pressed", next === "editorial" ? "true" : "false");
-    document.querySelector("#basemap-alpine")!.setAttribute("aria-pressed", next === "alpine" ? "true" : "false");
-    routeMapTools?.setModeLabel(next === "alpine" ? "3D" : "2D");
-    // Await setBasemap's whenStyleReady — do NOT attach a second style.load
-    // after setStyle (object styles can finish before once() is registered).
-    await mapApp.setBasemap(map, next);
-    if (gen !== modeGen || !map || !mapApp) return;
-    await reapplyLayers();
-    if (gen !== modeGen || !map || !mapApp) return;
-    progressive?.destroy();
-    const { resolveMilestones } = await import("../lib/milestones");
-    const milestones = resolveMilestones(stages).map((m) => ({
-      label: m.label,
-      lat: m.lat,
-      lon: m.lon,
-      onClick: () => {
-        const stage = stages.find((s) => String(s.id) === m.stageId);
-        if (stage) void selectStage(stage, true);
-      },
-    }));
-    progressive = new mapApp.ProgressiveMarkers(
-      map,
-      stages,
-      milestones,
-      (s) => void selectStage(s, true),
-    );
-    const { setTerrainMode } = await import("../lib/terrain");
-    await setTerrainMode(map, alpineMode);
-    if (gen !== modeGen || !map || !mapApp) return;
-    if (activeId) {
-      const stage = stages.find((s) => String(s.id) === activeId);
-      if (stage) void selectStage(stage, false);
-    } else if (activeRegion) {
-      applyRegion(activeRegion, { updateUrl: false, animate: false });
-    }
-  };
-
-  document.querySelector("#basemap-editorial")!.addEventListener("click", () => void setMode("editorial"));
-  document.querySelector("#basemap-alpine")!.addEventListener("click", () => void setMode("alpine"));
 }
 
 function cancelDeferredMapBoot(): void {
@@ -953,12 +968,7 @@ function resetRouteState(): void {
   }
   routeMapExpand = null;
   clearMapExpandedLock();
-  try {
-    routeMapTools?.destroy();
-  } catch {
-    /* ignore */
-  }
-  routeMapTools = null;
+  clearRegionElevStrip();
   stages = [];
   map = null;
   progressive = null;
@@ -970,7 +980,6 @@ function resetRouteState(): void {
   scrubMarker = null;
   stageFeatures = new Map();
   overviewFc = null;
-  alpineMode = false;
   stagePopup = null;
   mapReady = false;
   mapInitPromise = null;
@@ -1010,6 +1019,12 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
+  // Reserve region elev strip before stages fetch when deep-linked (CLS).
+  if (activeRegion && regionElevEl) {
+    regionElevEl.hidden = false;
+    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+  }
+
   stages = await getStages();
   if (viewAbort.signal.aborted) return;
   const focusId = params.get("id");
@@ -1020,6 +1035,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   renderRouteBreadcrumb();
   renderRegionPills();
   renderList();
+  void updateRegionElevStrip(activeRegion);
 
   const onFilterChange = (): void => {
     const narrowing = filtersNarrowStages();
@@ -1089,11 +1105,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   setTimeout(fitMapLayoutToViewport, 120);
 
   // Eager map controls: first interaction should not wait for the settle delay.
-  // Wire 2D▾ panel immediately — must not wait on MapLibre (QA + SPA click it
-  // before the deferred map boot; a once-boot listener ate that click before).
-  const toolsPanel = document.querySelector<HTMLElement>("#route-map-tools");
-  routeMapTools = toolsPanel ? enableCollapsibleMapTools(toolsPanel) : null;
-
   const bootMapNow = () => {
     cancelDeferredMapBoot();
     void initMap();
@@ -1101,10 +1112,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
-  // Opening terrain controls should warm the map, but never replace the toggle handler.
-  document.querySelector("#route-map-tools-toggle")?.addEventListener("click", () => {
-    void initMap();
-  });
   document.querySelector("#map-canvas-wrap")?.addEventListener(
     "pointerdown",
     bootMapNow,
