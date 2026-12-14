@@ -3196,6 +3196,9 @@ async function runSuite() {
           const gapX = b.left - a.right;
           const gapY = b.top - a.bottom;
           const separation = Math.max(gapX, gapY);
+          const pinSvg = mapBtn.querySelector("svg");
+          const pinPath = pinSvg?.querySelector("path");
+          const pinFill = pinSvg ? getComputedStyle(pinSvg).fill : "";
           return {
             ok: true,
             mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
@@ -3207,6 +3210,11 @@ async function runSuite() {
             gapY,
             separation,
             overlaps,
+            pinHasSvg: Boolean(pinSvg),
+            pinHasPath: Boolean(pinPath),
+            pinFill,
+            pinW: pinSvg?.getBoundingClientRect().width || 0,
+            pinH: pinSvg?.getBoundingClientRect().height || 0,
             map: { left: a.left, right: a.right, top: a.top, bottom: a.bottom },
             open: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
           };
@@ -3233,6 +3241,16 @@ async function runSuite() {
         check(
           "v3.12.2 mobile action buttons ≥36px tall",
           Boolean(layout.ok) && Number(layout.mapH) >= 36 && Number(layout.openH) >= 36,
+          JSON.stringify(layout),
+        );
+        check(
+          "v3.12.2 mobile On map pin SVG is visible (not empty circle)",
+          Boolean(layout.ok) &&
+            layout.pinHasSvg &&
+            layout.pinHasPath &&
+            Number(layout.pinW) >= 10 &&
+            Number(layout.pinH) >= 10 &&
+            !/none/i.test(String(layout.pinFill || "")),
           JSON.stringify(layout),
         );
 
