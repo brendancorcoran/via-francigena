@@ -61,7 +61,8 @@
   gap: 0.65rem;
   position: relative;
   z-index: 2;
-  align-items: center;
+  /* Top-align Join/Pray with Sponsor; Route sits under Sponsor in its column. */
+  align-items: flex-start;
 }
 
 .hero-actions .btn {
@@ -69,19 +70,17 @@
   white-space: nowrap;
 }
 
-.home-hero__route-link {
-  flex: 1 1 100%;
-  margin-top: 0.15rem;
-  color: var(--color-accent) !important;
-  font: 700 0.78rem/1.35 var(--font-body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-decoration: none;
+/* Sponsor + The Route share one column so Route matches Sponsor width. */
+.hero-actions__sponsor-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  align-items: stretch;
 }
 
-.home-hero__route-link:hover {
-  color: var(--hero-cream) !important;
-  text-decoration: underline;
+.hero-actions__sponsor-col .btn {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .home-hero__map {
@@ -142,9 +141,15 @@
   }
 
   .hero-actions {
+    display: flex;
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
+    gap: 0.45rem;
+  }
+
+  /* DOM order: Sponsor → The Route → Join → Pray (Route sits under Sponsor). */
+  .hero-actions__sponsor-col {
     gap: 0.45rem;
   }
 

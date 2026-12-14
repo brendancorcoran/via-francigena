@@ -674,8 +674,10 @@ function assertSitewidePerfStaticBudgets() {
       /~1,105 km/i.test(html) && /50 stages/i.test(html) && /home-hero__map-caption/.test(html),
     );
     check(
-      "home hero has Route map text link",
-      /home-hero__route-link[\s\S]*Route map/i.test(html) || /Route map →/.test(html),
+      "home hero has The Route button (outlined, under Sponsor)",
+      /hero-actions__route[\s\S]*The Route/i.test(html) &&
+        /btn-on-dark-outline[^>]*hero-actions__route|hero-actions__route[^>]*btn-on-dark-outline/i.test(html) &&
+        !/home-hero__route-link/.test(html),
     );
     check(
       "home hero tagline mentions Clergy Support Fund",
@@ -3373,7 +3375,13 @@ async function runSuite() {
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
-                routeTextLink: document.querySelector(".home-hero__route-link")?.getAttribute("href") || "",
+                routeTextLink: document.querySelector(".hero-actions__route")?.getAttribute("href") || "",
+                routeIsOutlineBtn: Boolean(
+                  document.querySelector(".hero-actions__route.btn-on-dark-outline"),
+                ),
+                routeNotGoldFilled: !document
+                  .querySelector(".hero-actions__route")
+                  ?.classList.contains("btn-on-dark"),
                 locatorSrc: locImg?.getAttribute("src") || "",
                 locatorLazy: locImg?.getAttribute("loading") || "",
                 locatorHref: document.querySelector(".home-locator__map")?.getAttribute("href") || "",
@@ -3418,6 +3426,19 @@ async function runSuite() {
                 src: letterTop?.heroRouteSrc,
                 alt: letterTop?.heroRouteAlt,
                 href: letterTop?.heroLink,
+              }),
+            );
+            check(
+              `${label} hero The Route outlined button`,
+              Boolean(
+                letterTop?.routeIsOutlineBtn &&
+                  letterTop?.routeNotGoldFilled &&
+                  /route\.html/i.test(letterTop?.routeTextLink || ""),
+              ),
+              JSON.stringify({
+                href: letterTop?.routeTextLink,
+                outline: letterTop?.routeIsOutlineBtn,
+                notGold: letterTop?.routeNotGoldFilled,
               }),
             );
 
@@ -3950,6 +3971,167 @@ async function runSuite() {
                 check(`${label} planner map canvas ready after region`, canvasReady > 0);
               }
             }
+          }
+
+          if (pageDef.id === "follow") {
+            // Follow must leave "Loading map…" / never stick on "Map could not be loaded."
+            // and paint basemap + route via the shared map-app boot (same as Route/Planner).
+            const followPainted = await page
+              .waitForFunction(
+                () => {
+                  const host = document.querySelector("#follow-map");
+                  const loading = document.querySelector("#follow-map-loading");
+                  const map = host?.__vfMap;
+                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
+                  if (!map || !canvas) return false;
+                  if (loading && !loading.hidden) {
+                    const t = (loading.textContent || "").toLowerCase();
+                    if (/could not be loaded/.test(t)) return false;
+                    if (!loading.hidden) return false;
+                  }
+                  if (canvas.width < 64 || canvas.height < 64) return false;
+                  if (!map.isStyleLoaded?.()) return false;
+                  const hasBasemap =
+                    Boolean(map.getLayer?.("ne2-shaded")) ||
+                    Boolean(map.getLayer?.("hillshade")) ||
+                    Boolean(map.getLayer?.("label_village"));
+                  const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
+                  if (!hasBasemap || !hasRoute) return false;
+                  const W = host.clientWidth;
+                  const H = host.clientHeight;
+                  if (W < 64 || H < 64) return false;
+                  let routeHits = 0;
+                  try {
+                    routeHits = map.queryRenderedFeatures(
+                      [
+                        [2, 2],
+                        [Math.max(3, W - 2), Math.max(3, H - 2)],
+                      ],
+                      { layers: ["vf-route-line", "vf-route-halo"] },
+                    ).length;
+                  } catch {
+                    /* ignore */
+                  }
+                  // Require actual route pixels (hillshade must sit under the line).
+                  return routeHits > 0;
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 20000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            const followInfo = await page.evaluate(() => {
+              const host = document.querySelector("#follow-map");
+              const loading = document.querySelector("#follow-map-loading");
+              const map = host?.__vfMap;
+              const canvas = host?.querySelector("canvas");
+              let routeHits = 0;
+              try {
+                if (map && host) {
+                  const W = host.clientWidth;
+                  const H = host.clientHeight;
+                  if (W >= 8 && H >= 8) {
+                    routeHits = map.queryRenderedFeatures(
+                      [
+                        [2, 2],
+                        [Math.max(3, W - 2), Math.max(3, H - 2)],
+                      ],
+                      { layers: ["vf-route-line", "vf-route-halo"] },
+                    ).length;
+                  }
+                }
+              } catch {
+                /* ignore */
+              }
+              const layers = map?.getStyle?.()?.layers?.map((l) => l.id) || [];
+              const hillIdx = layers.indexOf("hillshade");
+              const routeIdx = layers.indexOf("vf-route-line");
+              return {
+                hasMap: Boolean(map),
+                loadingText: loading?.textContent || null,
+                loadingHidden: Boolean(loading?.hidden),
+                cw: canvas?.width || 0,
+                ch: canvas?.height || 0,
+                styleLoaded: map?.isStyleLoaded?.() ?? false,
+                tiles: map?.areTilesLoaded?.() ?? false,
+                ne2: Boolean(map?.getLayer?.("ne2-shaded")),
+                hillshade: Boolean(map?.getLayer?.("hillshade")),
+                route: Boolean(map?.getLayer?.("vf-route-line")),
+                routeHits,
+                hillIdx,
+                routeIdx,
+                markers: document.querySelectorAll(
+                  "#follow-map .maplibregl-marker, .follow-today-marker",
+                ).length,
+              };
+            });
+            check(
+              `${label} follow map not failed`,
+              !/could not be loaded/i.test(followInfo.loadingText || ""),
+              JSON.stringify(followInfo),
+            );
+            check(
+              `${label} follow map canvas paints (basemap+route)`,
+              followPainted &&
+                followInfo.hasMap &&
+                followInfo.route &&
+                followInfo.routeHits > 0 &&
+                followInfo.cw >= 64 &&
+                (followInfo.hillIdx < 0 || followInfo.routeIdx > followInfo.hillIdx),
+              JSON.stringify(followInfo),
+            );
+
+            // During-walk today marker via ?date= override (shared calendar helper).
+            await page.goto(`${BASE}/follow.html?date=2027-06-15`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
+            const todayMarker = await page
+              .waitForFunction(
+                () => {
+                  const map = document.querySelector("#follow-map")?.__vfMap;
+                  const marker = document.querySelector(".follow-today-marker");
+                  const route = Boolean(map?.getLayer?.("vf-route-line"));
+                  return Boolean(map && route && marker);
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 20000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            check(
+              `${label} follow today marker + route (?date=2027-06-15)`,
+              todayMarker,
+            );
+          }
+
+          // Header crest must decode (empty box regression after header Sponsor layout).
+          // Mobile 390 + DPR 2 is the reported failure surface; also assert on desktop.
+          {
+            const crest = await page.evaluate(() => {
+              const img = document.querySelector(".brand__crest");
+              if (!img) return { ok: false, reason: "missing" };
+              const src = img.getAttribute("src") || "";
+              const current = img.currentSrc || "";
+              const box = img.getBoundingClientRect();
+              return {
+                ok: img.complete && img.naturalWidth > 0 && box.width > 8 && box.height > 8,
+                nw: img.naturalWidth,
+                nh: img.naturalHeight,
+                w: Math.round(box.width),
+                h: Math.round(box.height),
+                src,
+                current,
+                rootRelative: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(src) ||
+                  /\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(current),
+              };
+            });
+            check(
+              `${label} header crest paints`,
+              crest.ok,
+              JSON.stringify(crest),
+            );
           }
 
           const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
