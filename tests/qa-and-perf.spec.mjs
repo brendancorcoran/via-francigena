@@ -42,6 +42,81 @@ async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
   );
 }
 
+/**
+ * Sample canvas pixels along vf-route GeoJSON midpoints for navy/halo ink.
+ * Requires MapLibre preserveDrawingBuffer (createMap). Injected into page.evaluate.
+ */
+function sampleRouteCanvasPixels(map, canvas) {
+  if (!map || !canvas) return { navyPixels: 0, samples: 0 };
+  let data = null;
+  try {
+    data = map.getSource?.("vf-route")?.serialize?.()?.data;
+  } catch {
+    /* ignore */
+  }
+  const feats = data?.features || [];
+  const pts = [];
+  for (const f of feats) {
+    const g = f.geometry;
+    if (!g) continue;
+    const lines =
+      g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+    for (const line of lines) {
+      if (!line?.length) continue;
+      pts.push(line[Math.floor(line.length / 2)]);
+      if (line.length > 8) {
+        pts.push(line[Math.floor(line.length / 4)], line[Math.floor((3 * line.length) / 4)]);
+      }
+    }
+  }
+  const c2 = document.createElement("canvas");
+  c2.width = canvas.width;
+  c2.height = canvas.height;
+  const ctx = c2.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return { navyPixels: 0, samples: 0 };
+  try {
+    ctx.drawImage(canvas, 0, 0);
+  } catch {
+    return { navyPixels: 0, samples: 0, err: "drawImage" };
+  }
+  const cssW = map.getContainer()?.clientWidth || canvas.clientWidth || 1;
+  const dpr = canvas.width / cssW;
+  let navyPixels = 0;
+  let samples = 0;
+  for (const ll of pts.slice(0, 80)) {
+    let p;
+    try {
+      p = map.project(ll);
+    } catch {
+      continue;
+    }
+    const x = Math.round(p.x * dpr);
+    const y = Math.round(p.y * dpr);
+    if (x < 3 || y < 3 || x >= c2.width - 3 || y >= c2.height - 3) continue;
+    samples += 1;
+    let hit = false;
+    for (let dy = -2; dy <= 2 && !hit; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const img = ctx.getImageData(x + dx, y + dy, 1, 1).data;
+        const r = img[0];
+        const g = img[1];
+        const b = img[2];
+        const a = img[3];
+        if (a < 180) continue;
+        // Route navy #062038 and near-neighbours; halo #c7ad73
+        const isNavy = b >= r + 15 && b >= g + 8 && r < 90 && g < 100 && b < 140 && r + g + b < 220;
+        const isHalo = r > 130 && g > 110 && b < 150 && Math.abs(r - g) < 50;
+        if (isNavy || isHalo) {
+          hit = true;
+          break;
+        }
+      }
+    }
+    if (hit) navyPixels += 1;
+  }
+  return { navyPixels, samples };
+}
+
 /** All pill can miss Playwright hit-testing at 390px × DPR 2 after Expand all rebuilds ~60 cards. */
 async function clickAllAndWaitCollapsed(page) {
   const collapsedFn = () =>
@@ -3731,18 +3806,18 @@ async function runSuite() {
                       /* ignore */
                     }
                   }
-                  // Labels may be sparse at some zooms; require the layer + either hits or hillshade under route.
-                  return (
-                    Boolean(map.getLayer?.("label_village") || map.getLayer?.("label_city")) &&
-                    (labelHits > 0 || Boolean(map.getLayer?.("hillshade")))
-                  );
+                  // Labels may be sparse at some zooms; require the layer stack exists.
+                  // Hillshade is deferred after route paint — do not treat it as a label stand-in.
+                  return Boolean(map.getLayer?.("label_village") || map.getLayer?.("label_city"));
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
               )
               .then(() => true)
               .catch(() => false);
-            const routePaintInfo = await page.evaluate(() => {
+            // preserveDrawingBuffer — sample navy along route midpoints (not just queryRenderedFeatures).
+            const routePaintInfo = await page.evaluate((sampleSrc) => {
+              const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
               const host = document.querySelector("#map");
               const map = host?.__vfMap;
               const canvas = host?.querySelector("canvas");
@@ -3751,6 +3826,7 @@ async function runSuite() {
               const W = wrap?.clientWidth || 0;
               const H = wrap?.clientHeight || 0;
               let routeHits = 0;
+              let sourceFeats = 0;
               if (map?.getLayer?.("vf-route-line") && W >= 8 && H >= 8) {
                 try {
                   routeHits = map.queryRenderedFeatures(
@@ -3763,8 +3839,16 @@ async function runSuite() {
                 } catch {
                   /* ignore */
                 }
+                try {
+                  sourceFeats = map.querySourceFeatures("vf-route").length;
+                } catch {
+                  /* ignore */
+                }
               }
+              const pix = sampleRouteCanvasPixels(map, canvas);
               const ids = (map?.getStyle?.()?.layers || []).map((l) => l.id);
+              const hillIdx = ids.indexOf("hillshade");
+              const routeIdx = ids.indexOf("vf-route-line");
               return {
                 hasMap: Boolean(map),
                 cw: canvas?.width || 0,
@@ -3773,21 +3857,28 @@ async function runSuite() {
                 tiles: map?.areTilesLoaded?.() ?? false,
                 ne2: Boolean(map?.getLayer?.("ne2-shaded")),
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
-                hillIdx: ids.indexOf("hillshade"),
-                routeIdx: ids.indexOf("vf-route-line"),
+                hillIdx,
+                routeIdx,
                 labelIdx: ids.indexOf("label_village"),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
                 routeHits,
+                sourceFeats,
+                navyPixels: pix.navyPixels,
+                navySamples: pix.samples,
+                orderOk: routeIdx > 0 && (hillIdx < 0 || routeIdx > hillIdx),
                 loadingDone:
                   !loading || loading.hidden || loading.classList.contains("is-done"),
                 markers: document.querySelectorAll(
                   "#map-canvas-wrap .maplibregl-marker, #map .vf-marker",
                 ).length,
               };
-            });
+            }, sampleRouteCanvasPixels.toString());
             check(
               `${label} route map canvas paints (basemap+route)`,
-              routePainted && routePaintInfo.routeHits > 0 && routePaintInfo.routeIdx > routePaintInfo.hillIdx,
+              routePainted &&
+                routePaintInfo.routeHits > 0 &&
+                routePaintInfo.orderOk &&
+                routePaintInfo.navyPixels > 0,
               JSON.stringify(routePaintInfo),
             );
 
@@ -3873,6 +3964,7 @@ async function runSuite() {
           if (pageDef.id === "planner") {
             // Planner map boot is deferred (~1.6–3.2s) and must actually paint —
             // a grey #planner-map-wrap with only the caption is a regression.
+            // Do NOT require areTilesLoaded — deferred DEM can keep that false.
             const painted = await page
               .waitForFunction(
                 () => {
@@ -3883,7 +3975,6 @@ async function runSuite() {
                   if (!map || !canvas || !wrap) return false;
                   if (canvas.width < 64 || canvas.height < 64) return false;
                   if (canvas.clientWidth < 64 || canvas.clientHeight < 64) return false;
-                  if (!map.isStyleLoaded?.() || !map.areTilesLoaded?.()) return false;
                   const hasBasemap =
                     Boolean(map.getLayer?.("ne2-shaded")) ||
                     Boolean(map.getLayer?.("hillshade")) ||
@@ -3892,7 +3983,6 @@ async function runSuite() {
                   const W = wrap.clientWidth;
                   const H = wrap.clientHeight;
                   if (W < 64 || H < 64) return false;
-                  // Full-viewport bbox — point grids miss thin lines on small mobile canvases.
                   let routeHits = 0;
                   try {
                     routeHits = map.queryRenderedFeatures(
@@ -3905,15 +3995,25 @@ async function runSuite() {
                   } catch {
                     /* ignore transient style swaps */
                   }
-                  // Markers are HTML — require the WebGL route line itself.
-                  return routeHits > 0;
+                  if (routeHits < 1) {
+                    try {
+                      if (map.querySourceFeatures("vf-route").length > 0) {
+                        /* source ready — keep waiting for a rendered frame */
+                      }
+                    } catch {
+                      /* ignore */
+                    }
+                    return false;
+                  }
+                  return true;
                 },
                 null,
                 { timeout: Math.max(SELECTOR_MS, 20000) },
               )
               .then(() => true)
               .catch(() => false);
-            const paintInfo = await page.evaluate(() => {
+            const paintInfo = await page.evaluate((sampleSrc) => {
+              const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
               const host = document.querySelector("#planner-map");
               const wrap = document.querySelector("#planner-map-wrap");
               const map = host?.__vfMap;
@@ -3921,6 +4021,7 @@ async function runSuite() {
               const W = wrap?.clientWidth || 0;
               const H = wrap?.clientHeight || 0;
               let routeHits = 0;
+              let sourceFeats = 0;
               if (map?.getLayer?.("vf-route-line") && W >= 8 && H >= 8) {
                 try {
                   routeHits = map.queryRenderedFeatures(
@@ -3933,8 +4034,16 @@ async function runSuite() {
                 } catch {
                   /* ignore */
                 }
+                try {
+                  sourceFeats = map.querySourceFeatures("vf-route").length;
+                } catch {
+                  /* ignore */
+                }
               }
+              const pix = sampleRouteCanvasPixels(map, canvas);
               const ids = (map?.getStyle?.()?.layers || []).map((l) => l.id);
+              const hillIdx = ids.indexOf("hillshade");
+              const routeIdx = ids.indexOf("vf-route-line");
               return {
                 hasMap: Boolean(map),
                 cw: canvas?.width || 0,
@@ -3945,19 +4054,26 @@ async function runSuite() {
                 tiles: map?.areTilesLoaded?.() ?? false,
                 ne2: Boolean(map?.getLayer?.("ne2-shaded")),
                 hillshade: Boolean(map?.getLayer?.("hillshade")),
-                hillIdx: ids.indexOf("hillshade"),
-                routeIdx: ids.indexOf("vf-route-line"),
+                hillIdx,
+                routeIdx,
                 labelIdx: ids.indexOf("label_village"),
                 route: Boolean(map?.getLayer?.("vf-route-line")),
                 routeHits,
+                sourceFeats,
+                navyPixels: pix.navyPixels,
+                navySamples: pix.samples,
+                orderOk: routeIdx > 0 && (hillIdx < 0 || routeIdx > hillIdx),
                 markers: document.querySelectorAll(
                   "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
                 ).length,
               };
-            });
+            }, sampleRouteCanvasPixels.toString());
             check(
               `${label} planner map canvas paints (basemap+route/markers)`,
-              painted && paintInfo.routeHits > 0 && paintInfo.routeIdx > paintInfo.hillIdx,
+              painted &&
+                paintInfo.routeHits > 0 &&
+                paintInfo.orderOk &&
+                paintInfo.navyPixels > 0,
               JSON.stringify(paintInfo),
             );
 
