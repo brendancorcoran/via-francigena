@@ -1,5 +1,6 @@
 import type { Stage } from "./types";
-import { buildElevationPoints, type ElevationPoint } from "./elevation";
+import type { RegionChapter } from "./regions";
+import { buildElevationPoints, type ElevationPoint } from "./elevation-points";
 
 export type RegionElevSample = ElevationPoint & {
   /** Stage id owning this sample. */
@@ -14,25 +15,66 @@ export type RegionElevBoundary = {
   label: string;
 };
 
+export type RegionElevBand = {
+  startKm: number;
+  endKm: number;
+  accent: string;
+  label: string;
+};
+
 export type RegionElevProfile = {
   points: RegionElevSample[];
   boundaries: RegionElevBoundary[];
+  bands: RegionElevBand[];
   totalKm: number;
   minElev: number;
   maxElev: number;
 };
 
-/** Build a concatenated elevation profile for walking stages in a region. */
+export type BuildElevProfileOpts = {
+  /**
+   * `stage` (default): tick + number at each walking stage start.
+   * `region`: tick at each region start (for the full Aigle→Rome profile).
+   */
+  boundaryMode?: "stage" | "region";
+  regions?: readonly RegionChapter[];
+};
+
+function regionIdForStage(stage: Stage, regions: readonly RegionChapter[]): string | null {
+  const id = String(stage.id);
+  for (const r of regions) {
+    if (r.stageIds.includes(id)) return r.id;
+  }
+  return null;
+}
+
+/** Build a concatenated elevation profile for walking stages (rest days skipped). */
 export function buildRegionElevationProfile(
   stages: Stage[],
   featuresById: Map<string, GeoJSON.Feature | null | undefined>,
+  opts: BuildElevProfileOpts = {},
 ): RegionElevProfile | null {
+  const boundaryMode = opts.boundaryMode ?? "stage";
+  const regions = opts.regions ?? [];
   const walking = stages.filter((s) => !s.rest);
   const points: RegionElevSample[] = [];
   const boundaries: RegionElevBoundary[] = [];
+  const bands: RegionElevBand[] = [];
   let offsetKm = 0;
   let minElev = Infinity;
   let maxElev = -Infinity;
+  let bandStartKm = 0;
+  let bandRegion: RegionChapter | null = null;
+
+  const flushBand = (endKm: number): void => {
+    if (!bandRegion || endKm <= bandStartKm) return;
+    bands.push({
+      startKm: bandStartKm,
+      endKm,
+      accent: bandRegion.accent,
+      label: bandRegion.short,
+    });
+  };
 
   for (const stage of walking) {
     const id = String(stage.id);
@@ -43,11 +85,27 @@ export function buildRegionElevationProfile(
     const stagePts = buildElevationPoints(dists, elevs);
     if (!stagePts.length) continue;
 
-    boundaries.push({
-      distanceKm: offsetKm,
-      stageId: id,
-      label: id,
-    });
+    const rid = regions.length ? regionIdForStage(stage, regions) : null;
+    const region = rid ? regions.find((r) => r.id === rid) ?? null : null;
+
+    if (boundaryMode === "region" && region) {
+      if (!bandRegion || bandRegion.id !== region.id) {
+        flushBand(offsetKm);
+        bandRegion = region;
+        bandStartKm = offsetKm;
+        boundaries.push({
+          distanceKm: offsetKm,
+          stageId: id,
+          label: region.short,
+        });
+      }
+    } else {
+      boundaries.push({
+        distanceKm: offsetKm,
+        stageId: id,
+        label: id,
+      });
+    }
 
     for (const p of stagePts) {
       const elevation = p.elevation;
@@ -66,10 +124,13 @@ export function buildRegionElevationProfile(
     offsetKm += last?.distanceKm ?? (Number(stage.distance) || 0);
   }
 
+  flushBand(offsetKm);
+
   if (points.length < 2 || !Number.isFinite(minElev)) return null;
   return {
     points,
     boundaries,
+    bands: boundaryMode === "region" ? bands : [],
     totalKm: offsetKm,
     minElev,
     maxElev,
@@ -83,16 +144,24 @@ export type RegionElevScrub = {
   stageDistanceKm: number;
 } | null;
 
+export type RenderElevStripOpts = {
+  title?: string;
+  ariaLabel?: string;
+};
+
 /**
- * Compact SVG elevation strip with stage boundary ticks.
+ * Compact SVG elevation strip with stage/region boundary ticks.
  * Returns destroy() to remove listeners.
  */
 export function renderRegionElevationStrip(
   host: HTMLElement,
   profile: RegionElevProfile,
   onScrub?: (detail: RegionElevScrub) => void,
+  opts: RenderElevStripOpts = {},
 ): { destroy: () => void } {
-  const { points, boundaries, totalKm, minElev, maxElev } = profile;
+  const { points, boundaries, bands, totalKm, minElev, maxElev } = profile;
+  const title = opts.title ?? "Elevation";
+  const ariaLabel = opts.ariaLabel ?? "Elevation profile";
   const padX = 8;
   const padY = 10;
   const w = 320;
@@ -108,6 +177,15 @@ export function renderRegionElevationStrip(
     .join(" ");
   const areaD = `${pathD} L${xAt(points[points.length - 1].distanceKm).toFixed(1)} ${(padY + plotH).toFixed(1)} L${xAt(points[0].distanceKm).toFixed(1)} ${(padY + plotH).toFixed(1)} Z`;
 
+  const bandRects = bands
+    .map((b) => {
+      const x1 = xAt(b.startKm);
+      const x2 = xAt(b.endKm);
+      const width = Math.max(0.5, x2 - x1);
+      return `<rect class="region-elev__band" x="${x1.toFixed(1)}" y="${padY}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeXml(b.accent)}" opacity="0.22" />`;
+    })
+    .join("");
+
   const ticks = boundaries
     .map((b) => {
       const x = xAt(b.distanceKm);
@@ -118,10 +196,11 @@ export function renderRegionElevationStrip(
 
   host.innerHTML = `
     <div class="region-elev__head">
-      <span class="region-elev__title">Elevation</span>
+      <span class="region-elev__title">${escapeXml(title)}</span>
       <span class="region-elev__live" aria-live="polite"></span>
     </div>
-    <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Region elevation profile" preserveAspectRatio="none">
+    <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none">
+      ${bandRects}
       <path class="region-elev__area" d="${areaD}" />
       <path class="region-elev__line" d="${pathD}" fill="none" />
       ${ticks}
@@ -196,5 +275,5 @@ export function renderRegionElevationStrip(
 }
 
 function escapeXml(s: string): string {
-  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
