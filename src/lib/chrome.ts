@@ -265,12 +265,12 @@ export function footerHTML(): string {
     </div>
     <div class="site-footer__body">
       <div class="site-footer__watermark" aria-hidden="true">
-        <img src="${watermark}" alt="" width="280" height="270" decoding="async" />
+        <img src="${watermark}" alt="" width="280" height="270" loading="lazy" decoding="async" />
       </div>
       <div class="wrap site-footer__grid site-footer__grid--slim">
         <div class="footer-col footer-col--brand">
           <a class="footer-lockup" href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
-            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" decoding="async" fetchpriority="low" />
+            <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="eager" decoding="async" fetchpriority="low" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
           <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>

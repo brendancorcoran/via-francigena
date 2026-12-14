@@ -1026,6 +1026,8 @@ p {
 .footer-lockup img {
   width: min(100%, 220px);
   height: auto;
+  /* Reserve box before decode — eager lockup otherwise spikes CLS on short pages. */
+  aspect-ratio: 220 / 80;
   display: block;
 }
 
