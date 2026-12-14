@@ -23,6 +23,7 @@ import {
   walkingNeighbors,
 } from "../lib/stages";
 import { getTravelHubs, townTravel, type TownTravel } from "../lib/travel-hubs";
+import { wireSlopeLegend } from "../lib/slope-legend";
 import {
   bookingUrlWithDates,
   categoryLabel,
@@ -482,6 +483,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   // desktop map spans the full content width (no empty second column).
   const elevPanel = document.querySelector<HTMLElement>(".elev-panel");
   const slopeLegend = document.querySelector<HTMLElement>("#stage-slope-legend");
+  const unwireSlopeLegend = wireSlopeLegend(slopeLegend);
   if (stage.rest) {
     elevPanel?.setAttribute("hidden", "");
     slopeLegend?.setAttribute("hidden", "");
@@ -729,7 +731,9 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
     async function ensureSlopeColouring(): Promise<void> {
       if (!map || !mapApp || !feature || !mapApp.featureHasElevations(feature)) return;
-      await mapApp.addSlopeRoute(map, feature);
+      const ok = await mapApp.addSlopeRoute(map, feature);
+      mapApp.reassertSlopeOverlay(map);
+      if (ok) slopeLegend?.removeAttribute("hidden");
     }
 
     function clearConnector(): void {
@@ -885,6 +889,8 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
           document.querySelector("#stage-slope-legend")?.setAttribute("hidden", "");
         }
         mapApp.scheduleTerrariumHillshade(map);
+        // Slope may already be painted; reassert above navy after DEM insert.
+        mapApp.reassertSlopeOverlay(map);
         addStayMarkers(map);
 
         // Prefer pending deep-link / card focus (from ?stay= or Show on map).
@@ -1019,6 +1025,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     io.observe(mapHost);
     stageCleanup = () => {
       abort.abort();
+      unwireSlopeLegend();
       document.removeEventListener("click", onStayShowMap);
       io.disconnect();
       try {
@@ -1058,6 +1065,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
 
   stageCleanup = () => {
     abort.abort();
+    unwireSlopeLegend();
     document.removeEventListener("click", onStayShowMap);
     try {
       mapExpand?.dispose();

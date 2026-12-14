@@ -11,6 +11,7 @@ import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -5753,6 +5754,227 @@ async function runSuite() {
         }
       } finally {
         await context.close();
+      }
+    }
+
+    // Slope colour race: colours must survive hillshade/elevation settle.
+    // Mode A = colours then navy; Mode B = navy from the start. Repeat ×3.
+    {
+      logStep("Slope colours survive hillshade (route/stage/planner ×3 @1440+390)");
+      const pages = [
+        {
+          id: "route-aosta-7",
+          path: "/route.html?region=aosta&id=7",
+          host: "#map-canvas-wrap, #map-layout, #map",
+          legend: "#slope-legend",
+          ready: "#map-canvas-wrap[data-slope='ready'], #map-layout[data-slope='ready'], [data-slope='ready']",
+        },
+        {
+          id: "stage-6",
+          path: "/stage.html?id=6",
+          host: "#stage-map-wrap",
+          legend: "#stage-slope-legend",
+          ready: "#stage-map-wrap[data-slope='ready']",
+        },
+        {
+          id: "planner-6-12",
+          path: "/planner.html?from=6&to=12",
+          host: "#planner-map-wrap",
+          legend: "#planner-slope-legend",
+          ready: "#planner-map-wrap[data-slope='ready']",
+        },
+      ];
+      const viewports = [
+        { name: "desktop", width: 1440, height: 1000, expectLegendExpanded: true },
+        { name: "mobile", width: 390, height: 844, expectLegendExpanded: false },
+      ];
+
+      async function sampleSlopePixels(page, mapSelector) {
+        return page.evaluate((sel) => {
+          const host = document.querySelector(sel);
+          const canvas =
+            host?.querySelector?.("canvas.maplibregl-canvas") ||
+            document.querySelector("canvas.maplibregl-canvas");
+          const map =
+            canvas?.parentElement?.__vfMap ||
+            document.querySelector("#map")?.__vfMap ||
+            document.querySelector("#stage-map")?.__vfMap ||
+            document.querySelector("#planner-map")?.__vfMap;
+          if (!map || !canvas) return { ok: false, reason: "no-map" };
+          const wrap = map.getContainer();
+          const W = wrap.clientWidth;
+          const H = wrap.clientHeight;
+          let green = 0;
+          let orange = 0;
+          let crimson = 0;
+          let navy = 0;
+          try {
+            if (map.getLayer("vf-slope")) {
+              const feats = map.queryRenderedFeatures(
+                [
+                  [2, 2],
+                  [Math.max(3, W - 2), Math.max(3, H - 2)],
+                ],
+                { layers: ["vf-slope"] },
+              );
+              for (const f of feats) {
+                const abs = Math.abs(Number(f.properties?.slope) || 0);
+                if (abs < 6) green += 1;
+                else if (abs < 13) orange += 1;
+                else crimson += 1;
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+          // Pixel backup via preserveDrawingBuffer
+          try {
+            const c2 = document.createElement("canvas");
+            c2.width = canvas.width;
+            c2.height = canvas.height;
+            const ctx = c2.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(canvas, 0, 0);
+            const { data } = ctx.getImageData(0, 0, c2.width, c2.height);
+            const step = Math.max(2, Math.floor(Math.min(c2.width, c2.height) / 120));
+            for (let y = 0; y < c2.height; y += step) {
+              for (let x = 0; x < c2.width; x += step) {
+                const i = (c2.width * y + x) << 2;
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const a = data[i + 3];
+                if (a < 180) continue;
+                // gentle green family
+                if (g > r + 15 && g > b + 10 && g > 60 && r < 90) green += 1;
+                // moderate orange
+                else if (r > 180 && g > 100 && g < 200 && b < 120) orange += 1;
+                // steep crimson
+                else if (r > 120 && r > g + 40 && r > b + 40 && g < 100) crimson += 1;
+                // navy overview
+                else if (r < 50 && g < 55 && b < 90 && b > r) navy += 1;
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+          const hostEl = document.querySelector("[data-slope='ready']");
+          const meta = hostEl
+            ? {
+                gentle: Number(hostEl.getAttribute("data-slope-gentle") || 0),
+                moderate: Number(hostEl.getAttribute("data-slope-moderate") || 0),
+                steep: Number(hostEl.getAttribute("data-slope-steep") || 0),
+                segments: Number(hostEl.getAttribute("data-slope-segments") || 0),
+              }
+            : null;
+          const classes = [green > 0, orange > 0, crimson > 0].filter(Boolean).length;
+          const metaClasses = meta
+            ? [meta.gentle > 0, meta.moderate > 0, meta.steep > 0].filter(Boolean).length
+            : 0;
+          return {
+            ok: true,
+            green,
+            orange,
+            crimson,
+            navy,
+            classes: Math.max(classes, metaClasses),
+            meta,
+          };
+        }, mapSelector);
+      }
+
+      for (const vp of viewports) {
+        for (const pageDef of pages) {
+          for (let attempt = 1; attempt <= 3; attempt++) {
+            const context = await browser.newContext({
+              viewport: { width: vp.width, height: vp.height },
+              deviceScaleFactor: 1,
+            });
+            try {
+              const page = await context.newPage();
+              await installRouteGuards(page);
+              await page.goto(`${BASE}${pageDef.path}`, {
+                waitUntil: "domcontentloaded",
+                timeout: GOTO_MS,
+              });
+              if (pageDef.id.startsWith("route")) {
+                await waitRouteReady(page).catch(() => {});
+              }
+              await page
+                .waitForSelector(pageDef.ready, { timeout: 45000 })
+                .catch(() => {});
+              // Wait past deferred hillshade (2.8s schedule + idle reveals).
+              await page.waitForTimeout(Math.max(SETTLE_MS, 3500));
+              await page
+                .waitForFunction(
+                  () => {
+                    const map =
+                      document.querySelector("#map")?.__vfMap ||
+                      document.querySelector("#stage-map")?.__vfMap ||
+                      document.querySelector("#planner-map")?.__vfMap;
+                    return Boolean(map && map.areTilesLoaded?.());
+                  },
+                  null,
+                  { timeout: 30000 },
+                )
+                .catch(() => {});
+              await page.waitForTimeout(1500);
+              const sample = await sampleSlopePixels(page, pageDef.host);
+              check(
+                `Slope ≥2 colours ${pageDef.id} ${vp.name} ×${attempt}`,
+                Boolean(sample.ok) && sample.classes >= 2,
+                JSON.stringify(sample),
+              );
+
+              const legendMeta = await page.evaluate((sel) => {
+                const root = document.querySelector(sel);
+                const toggle = root?.querySelector(".slope-legend__toggle");
+                const body = root?.querySelector(".slope-legend__body");
+                return {
+                  hidden: root?.hasAttribute("hidden") || root?.hidden === true,
+                  expanded: toggle?.getAttribute("aria-expanded") === "true",
+                  bodyHidden: Boolean(body?.hidden),
+                  hasToggle: Boolean(toggle),
+                };
+              }, pageDef.legend);
+              if (!legendMeta.hidden) {
+                check(
+                  `Slope legend toggle ${pageDef.id} ${vp.name} ×${attempt}`,
+                  legendMeta.hasToggle &&
+                    legendMeta.expanded === vp.expectLegendExpanded &&
+                    legendMeta.bodyHidden === !vp.expectLegendExpanded,
+                  JSON.stringify(legendMeta),
+                );
+              }
+
+              if (attempt === 1) {
+                const shot = join(
+                  "/tmp",
+                  `vf-slope-${pageDef.id}-${vp.name}-${process.pid}.png`,
+                );
+                await page.screenshot({
+                  path: shot,
+                  fullPage: false,
+                  type: "png",
+                  animations: "disabled",
+                });
+                try {
+                  mkdirSync("/opt/cursor/artifacts", { recursive: true });
+                  copyFileSync(
+                    shot,
+                    join(
+                      "/opt/cursor/artifacts",
+                      `slope-legend-${pageDef.id}-${vp.name}.png`,
+                    ),
+                  );
+                } catch {
+                  /* artifacts dir optional */
+                }
+              }
+            } finally {
+              await context.close();
+            }
+          }
+        }
       }
     }
 

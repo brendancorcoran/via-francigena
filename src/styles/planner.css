@@ -210,6 +210,15 @@
   height: 100%;
 }
 
+.planner-slope-legend {
+  position: absolute;
+  z-index: 6;
+  top: 0.55rem;
+  right: 0.55rem;
+  max-width: min(17.5rem, calc(100% - 3.75rem));
+  padding: 0.35rem 0.5rem;
+}
+
 /* Do not put max-width/height on the WebGL canvas — it desyncs MapLibre's
    drawing buffer from the layout box and can leave a blank grey shell. */
 .planner-map .maplibregl-map {
