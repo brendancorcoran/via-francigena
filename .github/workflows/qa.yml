@@ -19,6 +19,8 @@ jobs:
       - run: npm ci
       - name: Accommodation classification + data validation
         run: npm run test:stay-quality && npm run validate:accommodations
+      - name: Planner date mapping unit tests
+        run: npm run test:planner-dates
       - run: npx playwright install --with-deps chromium
       - name: Install Google Chrome (exact VT screenshot QA)
         run: |
