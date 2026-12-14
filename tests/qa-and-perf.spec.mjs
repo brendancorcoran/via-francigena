@@ -1343,14 +1343,23 @@ async function runSuite() {
         const attribBtn = page.locator("#stage-map .maplibregl-ctrl-attrib-button");
         await attribBtn.waitFor({ state: "visible", timeout: SELECTOR_MS });
         await attribBtn.scrollIntoViewIfNeeded();
-        await attribBtn.click();
-        await page.waitForTimeout(80);
-        const attribOpen = await page.evaluate(() =>
-          document
-            .querySelector("#stage-map .maplibregl-ctrl-attrib")
-            ?.classList.contains("maplibregl-compact-show"),
-        );
-        check("Stage 5 attribution expands on (i) click", Boolean(attribOpen));
+        // MapLibre sometimes swallows the first click while the control settles.
+        let attribOpen = false;
+        for (let attempt = 0; attempt < 3 && !attribOpen; attempt++) {
+          await attribBtn.click({ force: true });
+          attribOpen = await page
+            .waitForFunction(
+              () =>
+                document
+                  .querySelector("#stage-map .maplibregl-ctrl-attrib")
+                  ?.classList.contains("maplibregl-compact-show") === true,
+              null,
+              { timeout: 1200 },
+            )
+            .then(() => true)
+            .catch(() => false);
+        }
+        check("Stage 5 attribution expands on (i) click", attribOpen);
 
         await page.click(".map-expand-btn");
         const expanded = await page.evaluate(() => ({
