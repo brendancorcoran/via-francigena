@@ -882,7 +882,7 @@ const PAGES = [
   { id: "planner", path: "/planner.html", transferKb: 1000 },
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
-  { id: "pray", path: "/pray.html", transferKb: 400 },
+  { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },
   { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },

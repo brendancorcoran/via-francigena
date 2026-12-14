@@ -486,13 +486,15 @@ async function runDesktop(browser) {
     (await page.locator('#region-pills button[data-region="switzerland"]').getAttribute("aria-pressed")) === "true",
   );
 
-  // About submenu (desktop may show panel)
+  // About submenu (desktop may show panel) — History is its own page
   const aboutBtn = page.locator("#nav-about-toggle");
   if (await aboutBtn.isVisible()) {
     await aboutBtn.click();
     await page.click('#nav-about a[href*="history.html"]');
     await page.waitForTimeout(300);
     check("About submenu → History no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
+    await navTo("route");
+    await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
   }
 
   // Rest-day On map
@@ -1840,7 +1842,7 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForTimeout(100);
   const copyStatus = ((await page.locator("#copy-status").textContent()) || "").toLowerCase();
   check("Copy email status", /cop|select|highlight/.test(copyStatus), copyStatus);
-  check("Join mailto CTA", await page.locator('a[href^="mailto:"]').first().isVisible());
+  check("Join mailto CTA", await page.locator("#join-email-cta").isVisible());
 
   // —— Pray / Follow / History ——
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2197,8 +2199,9 @@ async function runHistoryAudit(browser) {
   await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
   await navSpa(page, "join");
   await page.waitForSelector("#join-title", { timeout: SELECTOR_MS });
-  // Credits via footer
-  const creditsLink = page.locator('a[href*="credits.html"]').first();
+  // Credits via footer (About submenu also has a hidden credits link)
+  const creditsLink = page.locator('.site-footer a[href*="credits.html"]').first();
+  await creditsLink.scrollIntoViewIfNeeded();
   await creditsLink.click();
   await expectView("credits", "end of chain");
 
@@ -2589,15 +2592,28 @@ async function runAuditBugFixes(browser) {
     await page.waitForTimeout(300);
     check(`${name}: View details click not intercepted`, true);
 
-    // —— 2) Hamburger closes on same-page links + scroll unlocks ——
+    // —— 2) Nav: hamburger (mobile) or top links (desktop ≥960px) ——
+    // Desktop hides #nav-toggle; use visible top-nav links there.
+    const useHamburger = await page.locator("#nav-toggle").evaluate((el) => {
+      const s = getComputedStyle(el);
+      return s.display !== "none" && s.visibility !== "hidden" && s.opacity !== "0";
+    });
+
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
-    await tapOrClick("#nav-toggle");
-    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
-    check(
-      `${name}: menu opens`,
-      await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
-    );
+    if (useHamburger) {
+      await tapOrClick("#nav-toggle");
+      await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+      check(
+        `${name}: menu opens`,
+        await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
+      );
+    } else {
+      check(
+        `${name}: desktop top nav visible`,
+        await page.locator("#site-nav").evaluate((el) => getComputedStyle(el).display !== "none"),
+      );
+    }
     await tapOrClick("#nav-about-toggle");
     await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
     await tapOrClick('#nav-about a[href*="history.html"]');
@@ -2622,8 +2638,8 @@ async function runAuditBugFixes(browser) {
 
     await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#main, #app-view", { timeout: SELECTOR_MS });
-    await tapOrClick("#nav-toggle");
-    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    if (useHamburger) await tapOrClick("#nav-toggle");
+    if (useHamburger) await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
     await tapOrClick('#site-nav a[data-page="join"]');
     await page.waitForTimeout(200);
     const menuAfterJoin = await page.evaluate(() => ({
@@ -2649,18 +2665,24 @@ async function runAuditBugFixes(browser) {
       document.querySelector("#planner-map-wrap, #planner-map")?.scrollIntoView?.();
     });
     await page.waitForTimeout(200);
-    await tapOrClick("#nav-toggle");
-    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    if (useHamburger) {
+      await tapOrClick("#nav-toggle");
+      await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    }
     await tapOrClick("a.brand");
     await page.waitForSelector("#main, .hero, #app-view, #hero-title", { timeout: SELECTOR_MS });
     await page.waitForTimeout(400);
-    await tapOrClick("#nav-toggle");
-    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    if (useHamburger) {
+      await tapOrClick("#nav-toggle");
+      await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    }
     await tapOrClick('#site-nav a[data-page="planner"]');
     await page.waitForSelector("#start-stage, #planner-form", { timeout: SELECTOR_MS });
     await page.waitForTimeout(150);
-    await tapOrClick("#nav-toggle");
-    await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    if (useHamburger) {
+      await tapOrClick("#nav-toggle");
+      await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+    }
     await tapOrClick('#site-nav a[data-page="join"]');
     await page.waitForSelector("#main, #app-view", { timeout: SELECTOR_MS });
     await page.waitForTimeout(800);
