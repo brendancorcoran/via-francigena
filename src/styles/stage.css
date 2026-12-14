@@ -209,7 +209,7 @@
 
 .stage-map .map-glass {
   position: absolute;
-  z-index: 4;
+  z-index: 6; /* above canvas / gesture veil so 2D|3D stays clickable mid-pitch */
   top: 0.55rem;
   right: 0.55rem;
   /* Leave clear room for the top-left locate control on narrow phones */
