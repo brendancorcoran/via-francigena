@@ -309,10 +309,15 @@ export function mapStyleAlive(map: MapLibreMap | null | undefined): boolean {
 
 export async function addRouteLayers(
   map: MapLibreMap,
-  geojsonUrl = dataUrl("data/geojson/stages-overview.geojson"),
+  geojsonUrlOrData:
+    | string
+    | GeoJSON.FeatureCollection = dataUrl("data/geojson/stages-overview.geojson"),
   colors: { line?: string; halo?: string } = {},
 ): Promise<GeoJSON.FeatureCollection> {
-  const data = await fetchJson<GeoJSON.FeatureCollection>(geojsonUrl);
+  const data =
+    typeof geojsonUrlOrData === "string"
+      ? await fetchJson<GeoJSON.FeatureCollection>(geojsonUrlOrData)
+      : geojsonUrlOrData;
   // Navigation can destroy the map while fetchJson is in flight — getSource throws
   // when style is gone ("Cannot read properties of undefined (reading 'getSource')").
   if (!mapStyleAlive(map)) return data;
@@ -673,10 +678,13 @@ export function ensureMapOverlayOrder(map: MapLibreMap): void {
  * (when possible) appears in the rendered feature index. Hides the
  * markers-only / blurry-NE2 race under heavy DEM+vector tile load.
  *
- * Under Chrome `--virtual-time-budget` (time advances without pausing for
- * network), a short timeout resolves before the worker ever sees setData —
- * so we keep kicking until paint, and only start the fail clock once the
- * source actually holds FeatureCollection data.
+ * Under Chrome `--virtual-time-budget` / CDP `advance`, `setTimeout` fires in
+ * virtual time before the GeoJSON *worker thread* (real time) finishes tiling.
+ * Arming a fail clock on main-thread `serialize().data` alone therefore
+ * resolves false while the worker is still catching up — which is exactly the
+ * desktop follow@1440 marker-only failure. Only start the fail clock once
+ * `isSourceLoaded("vf-route")` (worker ack). Keep kicking; never use an
+ * absolute VT ceiling that can beat the worker.
  */
 export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<boolean> {
   return new Promise((resolve) => {
@@ -687,8 +695,9 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     let settled = false;
     let onIdle: (() => void) | null = null;
     let kicks = 0;
-    let dataSeenAt: number | null = null;
+    let workerAcked = false;
     let failTimer: ReturnType<typeof window.setTimeout> | null = null;
+    let wallWorker: Worker | null = null;
 
     const sourceHasData = (): boolean => {
       try {
@@ -696,6 +705,17 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
           | { features?: unknown[] }
           | undefined;
         return Boolean(data && Array.isArray(data.features) && data.features.length > 0);
+      } catch {
+        return false;
+      }
+    };
+
+    const sourceWorkerLoaded = (): boolean => {
+      try {
+        if (!sourceHasData()) return false;
+        // isSourceLoaded is the worker handshake; serialize().data alone is not.
+        if (typeof map.isSourceLoaded === "function" && map.isSourceLoaded("vf-route")) return true;
+        return map.querySourceFeatures("vf-route").length > 0;
       } catch {
         return false;
       }
@@ -747,6 +767,12 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
       if (settled) return;
       settled = true;
       if (failTimer != null) window.clearTimeout(failTimer);
+      try {
+        wallWorker?.terminate();
+      } catch {
+        /* ignore */
+      }
+      wallWorker = null;
       if (onIdle) {
         try {
           map.off("idle", onIdle);
@@ -761,7 +787,8 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
     };
 
     const armFailClock = (): void => {
-      if (failTimer != null || dataSeenAt == null) return;
+      // Only after the worker acks — never on main-thread data alone.
+      if (failTimer != null || !workerAcked) return;
       failTimer = window.setTimeout(() => finish(probe()), timeoutMs);
     };
 
@@ -770,11 +797,10 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
         finish(true);
         return;
       }
-      if (sourceHasData()) {
-        if (dataSeenAt == null) dataSeenAt = performance.now();
+      if (sourceHasData() && kicks < 64) kickGeoJson();
+      if (sourceWorkerLoaded()) {
+        workerAcked = true;
         armFailClock();
-        // Keep re-feeding the worker — early kicks are often ignored under VT.
-        if (kicks < 48) kickGeoJson();
       }
     };
 
@@ -797,22 +823,37 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
         finish(true);
         return;
       }
-      if (sourceHasData()) {
-        if (dataSeenAt == null) dataSeenAt = performance.now();
+      if (sourceHasData() && kicks < 64) kickGeoJson();
+      if (sourceWorkerLoaded()) {
+        workerAcked = true;
         armFailClock();
-        if (kicks < 48) kickGeoJson();
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
     // Staggered kicks — more than before so desktop VT can still land the line.
-    for (const ms of [200, 500, 1000, 2000, 4000, 8000]) {
+    for (const ms of [200, 500, 1000, 2000, 4000, 8000, 12000, 20000]) {
       window.setTimeout(() => {
         if (!settled) kickGeoJson();
       }, ms);
     }
-    // Absolute ceiling so a hung worker cannot stall the page forever (wall or VT).
-    window.setTimeout(() => finish(probe()), Math.max(timeoutMs * 3, 30000));
+    // Wall-clock ceiling via a Worker timer (workers are NOT virtual-time
+    // gated). A main-thread setTimeout under CDP `advance` fires in a few ms
+    // of wall time and beats the GeoJSON worker; this must not.
+    try {
+      const wallMs = Math.max(timeoutMs * 3, 45000);
+      const blob = new Blob(
+        [`setTimeout(() => postMessage("vf-route-paint-wall"), ${wallMs});`],
+        { type: "application/javascript" },
+      );
+      const url = URL.createObjectURL(blob);
+      wallWorker = new Worker(url);
+      URL.revokeObjectURL(url);
+      wallWorker.onmessage = () => finish(probe());
+    } catch {
+      // Worker unavailable — last-resort main-thread ceiling (VT-sensitive).
+      window.setTimeout(() => finish(probe()), Math.max(timeoutMs * 3, 45000));
+    }
     map.once("remove", () => finish(false));
   });
 }

@@ -7,7 +7,7 @@
  * - Always process.exit() — never leave the event loop hanging on child handles.
  * - Aborts slow third-party tile/font/image hosts so GHA IPs cannot stall waits.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import { existsSync, readFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
@@ -5746,60 +5746,110 @@ async function runSuite() {
       }
     }
 
-    // Same semantics as:
+    // Exact owner repro:
     //   google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader
     //     --virtual-time-budget=40000 --window-size=1440,1000 --screenshot …/follow.html
-    // CDP policy "advance" (NOT pauseIfNetworkFetchesPending) matches --virtual-time-budget.
+    // CDP Emulation.advance is NOT equivalent (burns setTimeout before the GeoJSON
+    // worker thread runs). Use system Chrome when present; Playwright Chromium path
+    // only checks crest DOM + a non-VT settle fallback.
     {
-      logStep("VT-advance follow@1440 route+crest pixels (virtual-time-budget semantics)");
-      const context = await browser.newContext({
-        viewport: { width: 1440, height: 1000 },
-        deviceScaleFactor: 1,
-      });
+      logStep("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)");
+      const chromeBin =
+        process.env.CHROME_PATH ||
+        ["google-chrome", "google-chrome-stable", "chromium-browser", "chromium"].find((bin) => {
+          try {
+            return spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 5000 }).status === 0;
+          } catch {
+            return false;
+          }
+        });
+      const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
       try {
-        const page = await context.newPage();
-        const cdp = await context.newCDPSession(page);
-        await cdp.send("Emulation.setVirtualTimePolicy", {
-          policy: "pause",
-          initialVirtualTime: 0,
+        unlinkSync(shotPath);
+      } catch {
+        /* ignore */
+      }
+
+      // Crest naturalWidth via Playwright (prerender + preload; not VT-sensitive).
+      {
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 1000 },
+          deviceScaleFactor: 1,
         });
-        const nav = page.goto(`${BASE}/follow.html`, {
-          waitUntil: "domcontentloaded",
-          timeout: GOTO_MS,
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/follow.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForFunction(
+            () => {
+              const crest = document.querySelector(".brand__crest");
+              return Boolean(crest && crest.complete && crest.naturalWidth > 0);
+            },
+            { timeout: 10000 },
+          ).catch(() => {});
+          const crestMeta = await page.evaluate(() => {
+            const crest = document.querySelector(".brand__crest");
+            return {
+              src: crest?.getAttribute("src") || "",
+              nw: crest?.naturalWidth || 0,
+              complete: Boolean(crest?.complete),
+            };
+          });
+          check(
+            "follow@1440 crest naturalWidth>0 (root-relative)",
+            crestMeta.nw > 0 &&
+              crestMeta.complete &&
+              /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
+            JSON.stringify(crestMeta),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+
+      let shotOk = false;
+      if (chromeBin) {
+        const args = [
+          "--headless=new",
+          "--no-sandbox",
+          "--disable-dev-shm-usage",
+          "--use-angle=swiftshader",
+          "--enable-unsafe-swiftshader",
+          "--virtual-time-budget=40000",
+          "--window-size=1440,1000",
+          `--screenshot=${shotPath}`,
+          `${BASE}/follow.html`,
+        ];
+        const result = spawnSync(chromeBin, args, {
+          encoding: "utf8",
+          timeout: 120000,
+          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
         });
-        await cdp.send("Emulation.setVirtualTimePolicy", {
-          policy: "advance",
-          budget: 40000,
-        });
-        await Promise.race([
-          new Promise((resolve) => {
-            cdp.on("Emulation.virtualTimeBudgetExpired", () => resolve(true));
-          }),
-          page.waitForTimeout(120000),
-        ]);
-        await nav.catch(() => {});
-        const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
-        await page.screenshot({ path: shotPath, fullPage: false, type: "png" });
-        const crestMeta = await page.evaluate(() => {
-          const crest = document.querySelector(".brand__crest");
-          return {
-            src: crest?.getAttribute("src") || "",
-            nw: crest?.naturalWidth || 0,
-            complete: Boolean(crest?.complete),
-          };
-        });
+        shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
         check(
-          "VT-advance follow@1440 crest naturalWidth>0 (root-relative)",
-          crestMeta.nw > 0 &&
-            crestMeta.complete &&
-            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
-          JSON.stringify(crestMeta),
+          "Chrome VT follow@1440 screenshot written",
+          shotOk,
+          JSON.stringify({
+            chromeBin,
+            status: result.status,
+            signal: result.signal,
+            err: (result.stderr || "").slice(-400),
+            size: shotOk ? statSync(shotPath).size : 0,
+          }),
         );
+      } else {
+        check("Chrome VT follow@1440 chrome binary available", false, "no google-chrome/chromium");
+      }
+
+      if (shotOk) {
         let png;
         try {
           png = PNG.sync.read(readFileSync(shotPath));
         } catch (err) {
-          check("VT-advance follow@1440 PNG decode", false, String(err));
+          check("Chrome VT follow@1440 PNG decode", false, String(err));
           png = null;
         }
         try {
@@ -5844,18 +5894,16 @@ async function runSuite() {
             }
           }
           check(
-            "VT-advance follow@1440 crest paints (colorful pixels)",
+            "Chrome VT follow@1440 crest paints (colorful pixels)",
             crestColorful > 80,
             JSON.stringify({ crestColorful, crestX0, crestX1 }),
           );
           check(
-            "VT-advance follow@1440 route pixels present",
+            "Chrome VT follow@1440 route pixels present",
             routeDark > 40,
             JSON.stringify({ routeDark, mapY0, mapY1 }),
           );
         }
-      } finally {
-        await context.close();
       }
     }
 

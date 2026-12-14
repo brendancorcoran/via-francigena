@@ -98,6 +98,17 @@ export const followView: ViewModule = {
     }
 
     try {
+      // Kick the overview GeoJSON fetch before map-app / style load so Chrome
+      // `--virtual-time-budget` (timers advance without waiting on network) still
+      // has FeatureCollection bytes ready when addRouteLayers runs.
+      const overviewUrl = dataUrl("data/geojson/stages-overview.geojson");
+      const overviewFetch = fetch(overviewUrl, { signal })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`overview ${res.status}`);
+          return (await res.json()) as GeoJSON.FeatureCollection;
+        })
+        .catch(() => null);
+
       const mapApp = await import("../lib/map-app");
       if (signal.aborted) return;
       // Two-phase boot (desktop VT / swiftshader):
@@ -153,10 +164,8 @@ export const followView: ViewModule = {
           /* continue */
         }
       }
-      const overview = await mapApp.addRouteLayers(
-        map,
-        dataUrl("data/geojson/stages-overview.geojson"),
-      );
+      const overviewData = (await overviewFetch) || overviewUrl;
+      const overview = await mapApp.addRouteLayers(map, overviewData);
       if (signal.aborted) {
         mapDestroy?.();
         return;
