@@ -98,6 +98,17 @@ export const followView: ViewModule = {
     }
 
     try {
+      // Kick the overview GeoJSON fetch before map-app / style load so Chrome
+      // `--virtual-time-budget` (timers advance without waiting on network) still
+      // has FeatureCollection bytes ready when addRouteLayers runs.
+      const overviewUrl = dataUrl("data/geojson/stages-overview.geojson");
+      const overviewFetch = fetch(overviewUrl, { signal })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`overview ${res.status}`);
+          return (await res.json()) as GeoJSON.FeatureCollection;
+        })
+        .catch(() => null);
+
       const mapApp = await import("../lib/map-app");
       if (signal.aborted) return;
       // Two-phase boot (desktop VT / swiftshader):
@@ -153,19 +164,27 @@ export const followView: ViewModule = {
           /* continue */
         }
       }
-      const overview = await mapApp.addRouteLayers(
-        map,
-        dataUrl("data/geojson/stages-overview.geojson"),
-      );
+      const overviewData = (await overviewFetch) || overviewUrl;
+      const overview = await mapApp.addRouteLayers(map, overviewData);
       if (signal.aborted) {
         mapDestroy?.();
         return;
       }
 
-      // Ingest GeoJSON at overview before moving the camera.
-      let painted = await mapApp.waitForRoutePaint(map, 12000);
+      // Never jumpTo / place the DOM marker until the route source has painted.
+      // Under Chrome `--virtual-time-budget` a premature jump left marker-only on
+      // a faint NE2 plate (desktop 1440) while mobile sometimes still finished.
+      let painted = await mapApp.waitForRoutePaint(map, 16000);
       if (signal.aborted) {
         mapDestroy?.();
+        return;
+      }
+      if (!painted) {
+        console.warn("Follow map: route GeoJSON did not paint at overview");
+        if (loading) {
+          loading.hidden = false;
+          loading.textContent = "Map could not be loaded.";
+        }
         return;
       }
 
@@ -178,18 +197,20 @@ export const followView: ViewModule = {
           .setLngLat([focusStage.lon, focusStage.lat])
           .addTo(map);
         map.jumpTo({ center: focusCenter, zoom: focusZoom });
+        painted = (await mapApp.waitForRoutePaint(map, 16000)) || painted;
       } else if (overview) {
         mapApp.fitToCollection(map, overview, 48, false);
+        painted = (await mapApp.waitForRoutePaint(map, 16000)) || painted;
       }
 
-      // Re-wait + soft-start hillshade at the settled camera.
-      painted = (await mapApp.settleEditorialOverlays(map, { timeoutMs: 12000 })) || painted;
+      // Soft-start hillshade only after the settled camera still has route ink.
+      mapApp.scheduleTerrariumHillshade(map);
       if (signal.aborted) {
         mapDestroy?.();
         return;
       }
       if (!painted) {
-        console.warn("Follow map: route GeoJSON did not paint before timeout");
+        console.warn("Follow map: route GeoJSON lost after camera move");
       }
       try {
         mapApp.resizeMapSoon(map);
@@ -201,7 +222,7 @@ export const followView: ViewModule = {
       } catch {
         /* ignore */
       }
-      if (loading) loading.hidden = true;
+      if (loading) loading.hidden = painted;
     } catch (err) {
       console.error("Follow map failed", err);
       if (loading) {

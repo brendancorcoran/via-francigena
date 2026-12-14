@@ -60,15 +60,20 @@ function spaShellPlugin(): Plugin {
         if (!viewId) return html;
         const viewHtml = readViewHtml(viewId);
         if (!viewHtml) return html;
-        // Prerender view markup for first paint. Chrome header is only inlined on
-        // credits — desktop credits CLS failed when the header injected after paint;
-        // other shells keep an empty header host so stage Slow4G stay budgets stay
-        // under 1500ms (full chrome in every shell pushed readyMs ~1500→1560).
+        // Prerender view markup for first paint. Inline chrome header on pages
+        // where crest decode under virtual-time screenshots matters (follow /
+        // credits / home). Stage shells stay empty so Slow4G stay budgets hold.
         let out = html.replace(
           '<div id="app-view"></div>',
           `<div id="app-view" data-spa-ssr="${viewId}">${viewHtml}</div>`,
         );
-        if (viewId === "credits") {
+        if (!out.includes("/assets/branding/ordinariate-crest.png")) {
+          out = out.replace(
+            '<link rel="preload" href="/data/stages.json" as="fetch" crossorigin />',
+            `<link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />\n    <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />`,
+          );
+        }
+        if (viewId === "credits" || viewId === "follow" || viewId === "home") {
           const header = readFileSync(join(root, "src/views/templates/chrome-header.html"), "utf8");
           out = out.replace(
             '<div id="app-chrome-header"></div>',
