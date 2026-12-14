@@ -560,9 +560,30 @@ async function runDesktop(browser) {
   await assertRestDayClean("G", "Lucca");
 
   // Planner
-  await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.goto(`${BASE}/planner.html?from=6&to=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
   check("Planner form", await page.locator("#planner-form").isVisible());
+  await assertMapCanvasAlive(page, "#planner-map", "Planner direct load");
+  const plannerPainted = await page
+    .waitForFunction(
+      () => {
+        const host = document.querySelector("#planner-map");
+        const map = host?.__vfMap;
+        const canvas = host?.querySelector("canvas");
+        if (!map || !canvas || canvas.width < 64 || canvas.height < 64) return false;
+        if (!map.isStyleLoaded?.() || !map.areTilesLoaded?.()) return false;
+        return (
+          document.querySelectorAll(
+            "#planner-map-wrap .maplibregl-marker, #planner-map .vf-marker",
+          ).length > 0
+        );
+      },
+      null,
+      { timeout: Math.max(SELECTOR_MS, 12000) },
+    )
+    .then(() => true)
+    .catch(() => false);
+  check("Planner map paints tiles + markers", plannerPainted);
   await page.selectOption("#end-stage", "10");
   await page.waitForTimeout(200);
   check("Planner stats update", (await page.locator("#stat-km").textContent()) !== "—");
@@ -1105,16 +1126,31 @@ async function runExhaustiveInteractions(browser) {
   // —— Route map controls ——
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
-  // Warm map via zoom (eager boot)
+  // Warm map via zoom (eager boot). Wait for MapLibre to finish moving so
+  // in-flight zoom animations cannot invert the out/in assertions.
+  const waitZoomIdle = async () => {
+    await page
+      .waitForFunction(
+        () => {
+          const map = document.querySelector("#map")?.__vfMap;
+          return Boolean(map) && !map.isMoving?.() && !map.isZooming?.();
+        },
+        null,
+        { timeout: SELECTOR_MS },
+      )
+      .catch(() => null);
+    await page.waitForTimeout(80);
+  };
   await page.click("#zoom-in");
   await waitMapReady(page, "#map");
+  await waitZoomIdle();
   const z0 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
   await page.click("#zoom-in");
-  await page.waitForTimeout(200);
+  await waitZoomIdle();
   const z1 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
   check("Zoom in changes zoom", z0 != null && z1 != null && z1 > z0, JSON.stringify({ z0, z1 }));
   await page.click("#zoom-out");
-  await page.waitForTimeout(200);
+  await waitZoomIdle();
   const z2 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
   check("Zoom out decreases zoom", z2 != null && z1 != null && z2 < z1, JSON.stringify({ z1, z2 }));
 
