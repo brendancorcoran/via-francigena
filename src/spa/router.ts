@@ -35,6 +35,9 @@ const VIEW_FILE: Record<ViewId, string> = {
   planner: "planner.html",
   stage: "stage.html",
   join: "join.html",
+  pray: "pray.html",
+  follow: "follow.html",
+  history: "history.html",
   credits: "credits.html",
 };
 
@@ -43,7 +46,10 @@ const TITLES: Record<ViewId, string> = {
   route: "Route map | Via Francigena 2027",
   planner: "Pilgrimage Planner | Via Francigena 2027",
   stage: "Stage details | Via Francigena 2027",
-  join: "How to join | Via Francigena 2027",
+  join: "Join the pilgrimage | Via Francigena 2027",
+  pray: "Pray | Via Francigena 2027",
+  follow: "Follow the walk | Via Francigena 2027",
+  history: "History of the Via Francigena | Via Francigena 2027",
   credits: "Photo Credits | Via Francigena 2027",
 };
 
@@ -65,6 +71,9 @@ export function parseLocation(url: URL = new URL(location.href)): RouteState {
   else if (/\/planner\.html$/i.test(path) || path.endsWith("/planner")) viewId = "planner";
   else if (/\/stage\.html$/i.test(path) || path.endsWith("/stage")) viewId = "stage";
   else if (/\/join\.html$/i.test(path) || path.endsWith("/join")) viewId = "join";
+  else if (/\/pray\.html$/i.test(path) || path.endsWith("/pray")) viewId = "pray";
+  else if (/\/follow\.html$/i.test(path) || path.endsWith("/follow")) viewId = "follow";
+  else if (/\/history\.html$/i.test(path) || path.endsWith("/history")) viewId = "history";
   else if (/\/credits\.html$/i.test(path) || path.endsWith("/credits")) viewId = "credits";
   else viewId = "home";
 
@@ -118,7 +127,7 @@ function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
 
   const path = stripBase(url.pathname);
   const isApp =
-    /\/(index|route|planner|stage|join|credits)\.html$/i.test(path) ||
+    /\/(index|route|planner|stage|join|pray|follow|history|credits)\.html$/i.test(path) ||
     path === "/" ||
     path === "";
   return isApp;

@@ -44,7 +44,7 @@ export const REGIONS: RegionChapter[] = [
     short: "Aosta",
     accent: "#b49b65", // oklch(0.70 0.078 86) pale bronze
     stageIds: ["6", "7", "B", "8", "9", "10"],
-    blurb: "Descend into Italy and walk the Valle d’Aosta to Pont-Saint-Martin.",
+    blurb: "Valle d’Aosta from the Great St Bernard Pass to Pont-Saint-Martin.",
     center: [7.45, 45.75],
     zoom: 9.2,
   },
@@ -77,7 +77,7 @@ export const REGIONS: RegionChapter[] = [
     short: "Emilia",
     accent: "#37718a", // oklch(0.52 0.072 228) steel blue
     stageIds: ["21", "22", "23", "E", "24", "25", "26"],
-    blurb: "Piacenza to the Cisa Pass — the climb toward Tuscany.",
+    blurb: "Piacenza to the Cisa Pass, then into Tuscany.",
     center: [10.0, 44.75],
     zoom: 8.8,
   },
@@ -88,7 +88,7 @@ export const REGIONS: RegionChapter[] = [
     short: "Liguria",
     accent: "#824249", // oklch(0.46 0.088 14) brick-wine
     stageIds: ["27", "F", "28", "29", "30"],
-    blurb: "Pontremoli, Aulla and Sarzana — the Lunigiana corridor.",
+    blurb: "Pontremoli, Aulla and Sarzana in the Lunigiana.",
     center: [9.95, 44.25],
     zoom: 9.4,
   },
@@ -110,7 +110,7 @@ export const REGIONS: RegionChapter[] = [
     short: "Lazio",
     accent: "#55253f", // oklch(0.34 0.080 348) deep burgundy
     stageIds: ["42", "43", "44", "45", "46", "47", "J", "48", "49", "50"],
-    blurb: "From Radicofani into Lazio and the final approach to St Peter’s.",
+    blurb: "From Radicofani through Lazio to St Peter’s.",
     center: [12.2, 42.3],
     zoom: 8.4,
   },

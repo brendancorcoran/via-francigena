@@ -314,6 +314,8 @@ p {
   color: var(--color-primary-dark);
   border-bottom: 1px solid var(--color-border);
   min-height: var(--header-h);
+  /* Containing block for the mobile nav drawer */
+  isolation: isolate;
 }
 
 .site-header__watermark {
@@ -343,8 +345,39 @@ p {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   min-height: var(--header-h);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+/* Gold Sponsor CTA — always visible in the sticky header */
+.btn-sponsor {
+  background: var(--color-accent);
+  color: var(--color-primary) !important;
+  border-color: var(--color-accent);
+  min-height: 2.75rem;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.btn-sponsor:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-primary) !important;
+}
+
+.btn-sponsor[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.92;
 }
 
 .brand {
@@ -422,11 +455,18 @@ p {
   color: #fff;
 }
 
+/* Mobile: drawer under the header bar (nav is a sibling flex child that drops out of flow) */
 .site-nav {
   display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 90;
   background: var(--color-primary-dark);
   color: #fff;
   border-top: var(--rule);
+  box-shadow: 0 12px 28px rgba(6, 32, 56, 0.28);
 }
 
 .site-nav.is-open {
@@ -466,7 +506,8 @@ p {
   color: var(--color-accent) !important;
 }
 
-.site-nav a[aria-current="page"] {
+.site-nav a[aria-current="page"],
+.nav-submenu > button.is-current {
   color: var(--color-accent) !important;
 }
 
@@ -475,6 +516,7 @@ p {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  position: relative;
 }
 
 .nav-submenu__panel {
@@ -501,6 +543,85 @@ p {
 
 .nav-submenu__panel a:hover {
   color: var(--color-accent-dark) !important;
+}
+
+/* Desktop: horizontal top nav visible; hamburger hidden */
+@media (min-width: 960px) {
+  .site-header__inner {
+    flex-wrap: nowrap;
+  }
+
+  .site-nav {
+    display: block;
+    position: static;
+    flex: 1 1 auto;
+    background: transparent;
+    color: inherit;
+    border: 0;
+    box-shadow: none;
+    min-width: 0;
+  }
+
+  .site-nav.is-open {
+    display: block;
+  }
+
+  .site-nav__inner {
+    width: auto;
+    margin: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.15rem 0.85rem;
+    padding: 0 0.5rem;
+  }
+
+  .site-nav a,
+  .nav-submenu > button {
+    width: auto;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.15rem;
+    justify-content: center;
+    text-align: center;
+    color: var(--color-primary-dark) !important;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+  }
+
+  .site-nav a:hover,
+  .nav-submenu > button:hover {
+    color: var(--color-accent-dark) !important;
+  }
+
+  .site-nav a[aria-current="page"],
+  .nav-submenu > button.is-current {
+    color: var(--color-accent-dark) !important;
+  }
+
+  .nav-submenu {
+    width: auto;
+    align-items: stretch;
+  }
+
+  .nav-submenu__panel {
+    position: absolute;
+    top: calc(100% + 0.15rem);
+    right: 0;
+    z-index: 95;
+    width: 14rem;
+    margin: 0;
+    border: 1px solid var(--color-border);
+    box-shadow: var(--shadow);
+  }
+
+  .nav-toggle {
+    display: none;
+  }
+
+  .site-footer__grid--slim {
+    grid-template-columns: 1.4fr 1fr 1.1fr;
+  }
 }
 
 /* —— Buttons —— */

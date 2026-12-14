@@ -17,6 +17,9 @@ import { routeView } from "./views/route";
 import { stageView } from "./views/stage";
 import { plannerView } from "./views/planner";
 import { joinView } from "./views/join";
+import { prayView } from "./views/pray";
+import { followView } from "./views/follow";
+import { historyView } from "./views/history";
 import { creditsView } from "./views/credits";
 
 const views: Record<ViewId, ViewModule> = {
@@ -25,6 +28,9 @@ const views: Record<ViewId, ViewModule> = {
   stage: stageView,
   planner: plannerView,
   join: joinView,
+  pray: prayView,
+  follow: followView,
+  history: historyView,
   credits: creditsView,
 };
 

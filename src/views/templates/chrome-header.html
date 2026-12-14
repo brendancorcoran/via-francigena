@@ -11,29 +11,28 @@
           <strong>Via Francigena</strong>
         </span>
       </a>
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
-        <span class="nav-toggle__bars" aria-hidden="true"><i></i><i></i><i></i></span>
-      </button>
-    </div>
-    <nav class="site-nav" id="site-nav" aria-label="Primary">
-      <div class="site-nav__inner">
-        <a data-page="home" href="./index.html">Home</a>
-        <a data-page="route" href="./route.html">Route Map</a>
-        <a data-page="planner" href="./planner.html">Pilgrimage Planner</a>
-        <div class="nav-submenu">
-          <button type="button" id="nav-regions-toggle" aria-expanded="false" aria-controls="nav-regions">Regions</button>
-          <div class="nav-submenu__panel" id="nav-regions" hidden>
-            <a href="./route.html?region=switzerland">Switzerland</a>
-            <a href="./route.html?region=aosta">Aosta Valley</a>
-            <a href="./route.html?region=piedmont">Piedmont</a>
-            <a href="./route.html?region=lombardy">Lombardy</a>
-            <a href="./route.html?region=emilia">Emilia-Romagna</a>
-            <a href="./route.html?region=liguria">Liguria</a>
-            <a href="./route.html?region=tuscany">Tuscany</a>
-            <a href="./route.html?region=lazio">Lazio / Rome</a>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <div class="site-nav__inner">
+          <a data-page="route" href="./route.html">The Route</a>
+          <a data-page="planner" href="./planner.html">Planner</a>
+          <a data-page="join" href="./join.html">Join</a>
+          <a data-page="pray" href="./pray.html">Pray</a>
+          <div class="nav-submenu">
+            <button type="button" id="nav-about-toggle" aria-expanded="false" aria-controls="nav-about">About</button>
+            <div class="nav-submenu__panel" id="nav-about" hidden>
+              <a href="./index.html#fr-nicholas">Letter</a>
+              <a data-page="history" href="./history.html">History</a>
+              <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
+              <a data-page="credits" href="./credits.html">Photo credits</a>
+            </div>
           </div>
         </div>
-        <a data-page="join" href="./join.html">Practical Info</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-sponsor" href="#" aria-disabled="true" title="Sponsorship page coming soon">Sponsor</a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span class="nav-toggle__bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
       </div>
-    </nav>
+    </div>
   </header>

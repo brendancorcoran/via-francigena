@@ -45,6 +45,15 @@
   margin-bottom: 0;
 }
 
+.home-hero__tagline {
+  margin: 0.65rem 0 0;
+  max-width: 36rem;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  line-height: 1.4;
+  color: var(--hero-cream);
+}
+
 .hero-actions {
   grid-area: actions;
   display: flex;
@@ -52,11 +61,27 @@
   gap: 0.65rem;
   position: relative;
   z-index: 2;
+  align-items: center;
 }
 
 .hero-actions .btn {
   flex: 0 1 auto;
   white-space: nowrap;
+}
+
+.home-hero__route-link {
+  flex: 1 1 100%;
+  margin-top: 0.15rem;
+  color: var(--color-accent) !important;
+  font: 700 0.78rem/1.35 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.home-hero__route-link:hover {
+  color: var(--hero-cream) !important;
+  text-decoration: underline;
 }
 
 .home-hero__map {
@@ -235,10 +260,14 @@
   z-index: 2;
 }
 
-/* Letter sits under the photo strip once the overview map is gone. */
-.photo-scroller + .letter--featured {
-  margin-top: clamp(1.75rem, 4vw, 2.5rem);
+/* Letter sits directly under the hero. */
+.home-hero + .letter--featured {
+  margin-top: clamp(1.5rem, 4vw, 2.35rem);
   margin-bottom: 0;
+}
+
+.letter--featured + .photo-scroller {
+  margin-top: clamp(1.75rem, 4vw, 2.5rem);
 }
 
 .home-locator {
@@ -589,6 +618,10 @@
   color: var(--color-text-muted);
 }
 
+.vf-history--teaser .vf-history__lede {
+  margin-bottom: 1.1rem;
+}
+
 .vf-history__beats {
   display: grid;
   gap: 1.35rem;
@@ -694,10 +727,12 @@
 .region-card {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 1rem 1.1rem;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
+  border-left: 5px solid var(--region-accent, var(--color-accent));
   color: inherit;
   min-height: 100%;
   transition: box-shadow 160ms ease, border-color 160ms ease;
@@ -706,6 +741,21 @@
 .region-card:hover {
   border-color: var(--color-accent);
   box-shadow: var(--shadow);
+}
+
+.region-card__photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: rgba(6, 32, 56, 0.06);
+}
+
+.region-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem 1rem;
 }
 
 .region-card strong {
@@ -724,4 +774,11 @@
 .region-card span {
   color: var(--color-text-muted);
   font-size: 0.92rem;
+}
+
+.region-card__meta {
+  font: 700 0.72rem/1.3 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-accent-dark) !important;
 }
