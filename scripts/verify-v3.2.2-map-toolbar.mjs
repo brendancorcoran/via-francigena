@@ -1,4 +1,4 @@
-/** Verify route map toolbar no longer shows GPX; stage/planner GPX intact. */
+/** Verify route map has no GPX/Stays/2D-3D toolbar chrome; stage/planner GPX intact. */
 import { chromium } from "playwright";
 
 const BASE = process.env.VF_BASE_URL || "http://127.0.0.1:4173";
@@ -21,42 +21,28 @@ for (const size of [
   page.on("pageerror", (e) => errors.push(String(e)));
 
   await page.goto(`${BASE}/route.html`, { waitUntil: "networkidle", timeout: 60000 });
-  await page.waitForSelector("#basemap-editorial", { state: "attached", timeout: 30000 });
+  await page.waitForSelector("#map", { state: "attached", timeout: 30000 });
 
   const toolbar = await page.evaluate(() => {
-    const tr = document.querySelector(".map-glass--tr");
-    const texts = [...(tr?.querySelectorAll("button, a") || [])].map((el) => el.textContent?.trim());
+    const tr = document.querySelector(".route-map-tr-controls");
     return {
-      texts,
-      hasGpx: !!document.querySelector("#dl-full-gpx") || texts.some((t) => /^GPX$/i.test(t || "")),
-      has2d: !!document.querySelector("#basemap-editorial"),
-      has3d: !!document.querySelector("#basemap-alpine"),
-      hasTopo: !!document.querySelector("#basemap-topo"),
+      hasGpx: !!document.querySelector("#dl-full-gpx"),
+      has2d: !!document.querySelector("#basemap-editorial, #terrain-2d, #route-map-tools-toggle"),
+      has3d: !!document.querySelector("#basemap-alpine, #terrain-3d"),
       hasStays: !!document.querySelector("#toggle-stays, .route-stays-toggle"),
-      trText: (document.querySelector(".route-map-tr-controls")?.textContent || "").replace(/\s+/g, " ").trim(),
-      modeLabel: (document.querySelector("#route-map-tools-mode")?.textContent || "").trim(),
-      hasEditorialLabel: texts.some((t) => /\bEditorial\b/i.test(t || "")),
-      separatePills: !!document.querySelector(".route-map-tr-controls"),
+      trText: (tr?.textContent || "").replace(/\s+/g, " ").trim(),
+      hasSlopeLegend: !!document.querySelector("#slope-legend"),
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     };
   });
 
-  check(`${size.name} route: no GPX toolbar button`, !toolbar.hasGpx, JSON.stringify(toolbar.texts));
+  check(`${size.name} route: no GPX toolbar button`, !toolbar.hasGpx);
   check(
-    `${size.name} route: 2D/3D terrain present, no Stays toggle`,
-    toolbar.has2d &&
-      toolbar.has3d &&
-      !toolbar.hasTopo &&
-      !toolbar.hasStays &&
-      !/\bStays\b/.test(toolbar.trText) &&
-      toolbar.separatePills,
+    `${size.name} route: no 2D/3D or Stays chrome`,
+    !toolbar.has2d && !toolbar.has3d && !toolbar.hasStays && !/\bStays\b/.test(toolbar.trText),
     JSON.stringify(toolbar),
   );
-  check(
-    `${size.name} route: no Editorial user label`,
-    !toolbar.hasEditorialLabel && toolbar.modeLabel === "2D",
-    JSON.stringify(toolbar),
-  );
+  check(`${size.name} route: slope legend present`, toolbar.hasSlopeLegend);
   check(`${size.name} route: no console/page errors`, errors.length === 0, errors.join(" | "));
   check(`${size.name} route: no horizontal overflow`, !toolbar.overflow);
 
@@ -68,7 +54,7 @@ for (const size of [
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto(`${BASE}/stage.html?id=1`, { waitUntil: "networkidle", timeout: 60000 });
-  const gpx = page.locator('a[download]', { hasText: /GPX/i });
+  const gpx = page.locator("a[download]", { hasText: /GPX/i });
   check("stage1: GPX download present", (await gpx.count()) >= 1);
   const href = await gpx.first().getAttribute("href");
   check("stage1: GPX href looks valid", !!href && /stage-1\.gpx/i.test(href), String(href));
@@ -79,9 +65,10 @@ for (const size of [
 
 // Planner GPX
 {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
   await page.goto(`${BASE}/planner.html`, { waitUntil: "networkidle", timeout: 60000 });
+  // Planner (#36) builds GPX via button, not a static <a download>.
   const btn = page.locator("#download-gpx");
   check("planner: GPX button present", (await btn.count()) === 1);
   check("planner: GPX button enabled label", /GPX/i.test((await btn.textContent()) || ""));
@@ -90,7 +77,7 @@ for (const size of [
 
 await browser.close();
 if (fail.length) {
-  console.error("FAILED", fail);
+  console.error(`\n${fail.length} failure(s)`);
   process.exit(1);
 }
-console.log(`\nALL PASSED`);
+console.log("\nAll map-toolbar checks passed.");

@@ -21,14 +21,17 @@
             href="./route.html"
             aria-label="View the full route map — about 1,105 kilometres in 50 stages from Aigle to Rome"
           >
-            <img
-              src="./images/hero-route.svg"
-              width="520"
-              height="680"
-              alt="Via Francigena route from Aigle to Rome over Switzerland and Italy"
-              decoding="async"
-              fetchpriority="high"
-            />
+            <picture>
+              <source media="(min-width: 900px)" srcset="./images/hero-route-desktop.svg" />
+              <img
+                src="./images/hero-route.svg"
+                width="520"
+                height="680"
+                alt="Via Francigena route from Aigle to Rome over Switzerland and Italy"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </picture>
             <span class="home-hero__map-caption">The route · ~1,105 km in 50 stages · tap to explore</span>
           </a>
         </div>
@@ -103,14 +106,14 @@
               src="./images/via-locator.svg"
               width="720"
               height="780"
-              alt="Western Europe map: historic Via Francigena from Canterbury to Rome, with Fr Nicholas walking from Aigle to Rome"
+              alt="Western Europe map: historic Via Francigena from Canterbury to Rome"
               loading="lazy"
               decoding="async"
             />
           </a>
           <div class="home-locator__copy">
             <p class="home-locator__caption">
-              Canterbury to Rome, the old English pilgrim road. Fr Nicholas walks from Aigle.
+              Canterbury to Rome, the old English pilgrim road.
             </p>
             <a class="btn btn-secondary home-locator__cta" href="./route.html">View the full route →</a>
           </div>

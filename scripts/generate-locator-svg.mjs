@@ -157,7 +157,7 @@ const labelEls = labels
 const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" role="img" aria-labelledby="locator-title locator-desc">
   <title id="locator-title">Where the Via Francigena sits in Western Europe</title>
-  <desc id="locator-desc">Map of Western Europe showing the historic pilgrim road from Canterbury to Rome as a faint dotted line, and Fr Nicholas's walk from Aigle to Rome in bold gold.</desc>
+  <desc id="locator-desc">Map of Western Europe showing the historic pilgrim road from Canterbury to Rome as a faint dotted line, with the Aigle to Rome stretch in bold gold.</desc>
   <defs>
     <linearGradient id="focusLand" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#e8dfd0"/>

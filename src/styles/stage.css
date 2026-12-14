@@ -199,29 +199,13 @@
   inset: 0;
 }
 
-.stage-map-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  margin-top: 0.65rem;
-}
-
-.stage-map .map-glass {
+.stage-slope-legend {
   position: absolute;
-  z-index: 6; /* above canvas / gesture veil so 2D|3D stays clickable mid-pitch */
+  z-index: 6;
   top: 0.55rem;
   right: 0.55rem;
-  /* Leave clear room for the top-left locate control on narrow phones */
   max-width: min(17.5rem, calc(100% - 3.75rem));
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.35rem;
-}
-
-.stage-map .map-glass.is-collapsed {
-  max-width: none;
-  padding: 0.25rem;
+  padding: 0.35rem 0.5rem;
 }
 
 .map-tools-toggle {
@@ -263,27 +247,15 @@
   display: none !important;
 }
 
-.stage-map .map-glass .segmented {
-  width: 100%;
-}
-
-.stage-map .map-glass .slope-legend {
-  justify-content: flex-start;
-}
-
 @media (max-width: 420px) {
-  .stage-map .map-glass:not(.is-collapsed) {
+  .stage-slope-legend {
     max-width: calc(100% - 3.75rem);
-    padding: 0.3rem;
-  }
-
-  .stage-map .map-glass .slope-legend {
     font-size: 0.68rem;
     gap: 0.28rem;
   }
 }
 
-.stage-map.is-map-expanded .map-glass {
+.stage-map.is-map-expanded .stage-slope-legend {
   top: calc(0.55rem + env(safe-area-inset-top, 0px));
   right: calc(0.55rem + env(safe-area-inset-right, 0px));
 }
