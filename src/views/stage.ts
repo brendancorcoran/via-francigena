@@ -645,7 +645,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     locateBtn.type = "button";
     locateBtn.className = "map-corner-btn";
     locateBtn.setAttribute("aria-label", "Show my location");
-    locateBtn.textContent = "⌖";
+    locateBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.5v2.4M8 12.1v2.4M1.5 8h2.4M12.1 8h2.4"/></svg>`;
     mapShell.appendChild(locateBtn);
     mapApp.enableLocate(map, locateBtn);
 

@@ -24,6 +24,7 @@ import {
   MAP_EXPANDED_LOCK,
   MAP_EXPANDED_SHELL,
 } from "./map-expand-lock";
+import { iconClose, iconExpand } from "./map-icons";
 import {
   STAGE_MARKER_PIN_PX,
   stageMarkerScaleForZoom,
@@ -57,11 +58,21 @@ export function styleFor(basemap: BasemapId): StyleSpecification {
  */
 export function forceCollapsedAttribution(map: MapLibreMap): void {
   let userExpanded = false;
+  let tries = 0;
 
   const collapse = (): void => {
     if (userExpanded) return;
     const el = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
     if (!(el instanceof HTMLElement)) return;
+    // Vector TileJSON attribution can populate after first paint — retry while empty
+    // so we do not leave the control expanded once text arrives.
+    if (el.classList.contains("maplibregl-attrib-empty")) {
+      if (tries < 40) {
+        tries += 1;
+        window.setTimeout(schedule, 100);
+      }
+      return;
+    }
     el.classList.add("maplibregl-compact");
     el.classList.remove("maplibregl-compact-show");
     // MapLibre compact-collapsed state keeps the <details open> attribute.
@@ -76,6 +87,7 @@ export function forceCollapsedAttribution(map: MapLibreMap): void {
   else map.once("load", schedule);
   // `_updateCompact` re-expands on resize — re-collapse unless the user opened `(i)`.
   map.on("resize", schedule);
+  map.once("idle", schedule);
 
   map.getContainer().addEventListener(
     "click",
@@ -166,10 +178,21 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-label", "Expand map to full screen");
   if (shell.id) btn.setAttribute("aria-controls", shell.id);
-  btn.innerHTML = `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
+  btn.innerHTML = `<span class="map-expand-btn__icon" aria-hidden="true">${iconExpand()}</span><span class="map-expand-btn__label">Expand</span>`;
 
   let expanded = false;
   let disposed = false;
+
+  const setCooperativeGestures = (enabled: boolean): void => {
+    try {
+      const handler = map.cooperativeGestures;
+      if (!handler) return;
+      if (enabled) handler.enable();
+      else handler.disable();
+    } catch {
+      /* map mid-teardown */
+    }
+  };
 
   const setExpanded = (next: boolean): void => {
     if (disposed) return;
@@ -181,11 +204,13 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     // Belt-and-suspenders: never leave html lock on after collapse even if
     // another expand instance raced body.className replacement.
     if (!next) clearMapExpandedLock();
+    // Expanded = one-finger pan; collapsed = restore two-finger / ctrl+scroll.
+    setCooperativeGestures(!next);
     btn.setAttribute("aria-expanded", String(next));
     btn.setAttribute("aria-label", next ? "Close full-screen map" : "Expand map to full screen");
     btn.innerHTML = next
-      ? `<span class="map-expand-btn__icon" aria-hidden="true">×</span><span class="map-expand-btn__label">Close</span>`
-      : `<span class="map-expand-btn__icon" aria-hidden="true">⛶</span><span class="map-expand-btn__label">Expand</span>`;
+      ? `<span class="map-expand-btn__icon" aria-hidden="true">${iconClose()}</span><span class="map-expand-btn__label">Close</span>`
+      : `<span class="map-expand-btn__icon" aria-hidden="true">${iconExpand()}</span><span class="map-expand-btn__label">Expand</span>`;
     try {
       resizeMapSoon(map);
     } catch {
@@ -220,6 +245,7 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
       if (expanded) {
         expanded = false;
         shell.classList.remove(MAP_EXPANDED_SHELL);
+        setCooperativeGestures(true);
       }
       clearMapExpandedLock();
       btn.remove();
@@ -392,6 +418,14 @@ function regionLineWidth(selectedId: string | null): unknown {
 /** Insert region fills under labels + the route so pins and the path stay sharp. */
 function regionLayerBeforeId(map: MapLibreMap): string | undefined {
   const prefer = [
+    // OpenFreeMap / OpenMapTiles label stack (editorial parchment basemap)
+    "waterway_line_label",
+    "water_name_point_label",
+    "label_other",
+    "label_village",
+    "label_town",
+    "label_city",
+    // Legacy Esri reference raster (kept for older style snapshots / alpine)
     "esri-gray-ref",
     "hillshade",
     "vf-slope",
@@ -401,6 +435,14 @@ function regionLayerBeforeId(map: MapLibreMap): string | undefined {
   ];
   for (const id of prefer) {
     if (mapHasLayer(map, id)) return id;
+  }
+  // Fall back to the first symbol layer so regions never paint over place names.
+  try {
+    const style = map.getStyle?.();
+    const firstSymbol = style?.layers?.find((l) => l.type === "symbol")?.id;
+    if (firstSymbol) return firstSymbol;
+  } catch {
+    /* style gone */
   }
   return undefined;
 }

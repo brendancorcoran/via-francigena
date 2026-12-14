@@ -172,14 +172,17 @@ function assertServiceWorkerBuildStamp() {
     check("local stage JPEGs = 50", stages.length === 50, String(stages.length));
   }
 
-  // Editorial basemap must include the Esri label reference overlay.
+  // Editorial basemap must ship labelled OpenFreeMap vector tiles (towns/rivers).
   let styleHit = false;
   try {
     const assets = join(root, "dist/assets");
     for (const f of readdirSync(assets)) {
       if (!f.endsWith(".js")) continue;
       const body = readFileSync(join(assets, f), "utf8");
-      if (body.includes("World_Light_Gray_Reference")) {
+      if (
+        body.includes("tiles.openfreemap.org/planet") &&
+        (body.includes("label_town") || body.includes("label_city"))
+      ) {
         styleHit = true;
         break;
       }
@@ -187,7 +190,7 @@ function assertServiceWorkerBuildStamp() {
   } catch {
     /* ignore */
   }
-  check("editorial style has Gray Reference labels", styleHit);
+  check("editorial style has OpenFreeMap labelled basemap", styleHit);
 
   const newmanPath = join(root, "dist/images/newman-portrait.jpg");
   check("dist/images/newman-portrait.jpg present", existsSync(newmanPath));
@@ -983,6 +986,79 @@ const PIXEL_PNG = Buffer.from(
   "base64",
 );
 
+/** OpenFreeMap planet TileJSON stub — CI must not fulfill this URL as a PNG. */
+const OPENFREEMAP_PLANET_TILEJSON = JSON.stringify({
+  tilejson: "3.0.0",
+  tiles: ["https://tiles.openfreemap.org/planet/ci-stub/{z}/{x}/{y}.pbf"],
+  attribution: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+  vector_layers: [
+    "water",
+    "waterway",
+    "landcover",
+    "landuse",
+    "park",
+    "boundary",
+    "transportation",
+    "transportation_name",
+    "place",
+    "building",
+    "water_name",
+    "poi",
+    "mountain_peak",
+    "aeroway",
+    "aerodrome_label",
+    "housenumber",
+  ].map((id) => ({ id, fields: {}, minzoom: 0, maxzoom: 14 })),
+  maxzoom: 14,
+  minzoom: 0,
+  name: "OpenFreeMap CI stub",
+});
+
+/** Stub hang-risk externals with the right content-type (vector ≠ PNG). */
+async function fulfillExternalHangRisk(route) {
+  const url = route.request().url();
+  if (/fonts\.googleapis\.com/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/css",
+      body: "/* fonts stubbed in CI */",
+    });
+    return;
+  }
+  if (/fonts\.gstatic\.com/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "font/woff2",
+      body: Buffer.alloc(0),
+    });
+    return;
+  }
+  // Vector TileJSON — required for attribution + source metadata.
+  if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: OPENFREEMAP_PLANET_TILEJSON,
+    });
+    return;
+  }
+  // Glyphs / vector tiles / sprite JSON
+  if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    return;
+  }
+  if (/\.pbf(\?|$)/i.test(url) || /openfreemap\.org\/fonts\//i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-protobuf",
+      body: Buffer.alloc(0),
+    });
+    return;
+  }
+  // Raster tiles, DEM, Wikimedia thumbs — instant tiny PNG.
+  await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+}
+
 async function installRouteGuards(page) {
   // Block SW during QA — install/claim + controllerchange reload spikes CLS
   // (images load on demand via vf-local-images CacheFirst — not SW precache).
@@ -994,31 +1070,11 @@ async function installRouteGuards(page) {
     }),
   );
 
-  // Prevent GHA stalls on Esri / Wikimedia / Google Fonts — fulfill stubs (don't abort:
-  // MapLibre logs noisy console errors on aborted tiles).
+  // Prevent GHA stalls on Esri / Wikimedia / Google Fonts / OpenFreeMap — fulfill stubs
+  // (don't abort: MapLibre logs noisy console errors on aborted tiles).
   await page.route(
     (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
-    async (route) => {
-      const url = route.request().url();
-      if (/fonts\.googleapis\.com/i.test(url)) {
-        await route.fulfill({
-          status: 200,
-          contentType: "text/css",
-          body: "/* fonts stubbed in CI */",
-        });
-        return;
-      }
-      if (/fonts\.gstatic\.com/i.test(url)) {
-        await route.fulfill({
-          status: 200,
-          contentType: "font/woff2",
-          body: Buffer.alloc(0),
-        });
-        return;
-      }
-      // Tiles, DEM, Wikimedia thumbs — instant tiny PNG.
-      await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
-    },
+    fulfillExternalHangRisk,
   );
 }
 
@@ -1310,7 +1366,10 @@ async function runSuite() {
           Boolean(attrib.compact && !attrib.show),
           JSON.stringify(attrib),
         );
-        await page.click("#stage-map .maplibregl-ctrl-attrib-button");
+        const attribBtn = page.locator("#stage-map .maplibregl-ctrl-attrib-button");
+        await attribBtn.waitFor({ state: "visible", timeout: SELECTOR_MS });
+        await attribBtn.scrollIntoViewIfNeeded();
+        await attribBtn.click();
         await page.waitForTimeout(80);
         const attribOpen = await page.evaluate(() =>
           document
@@ -2147,10 +2206,10 @@ async function runSuite() {
 
         await assertFooterClear(`${vp.name} Route initial`);
 
-        // Open elevation on a mid-list stage; footer must still clear the full list.
+        // Open elevation via the pin (“On map”) control — mobile row body opens Stage explorer.
         const midCard = page.locator("#stage-list .stage-list__card").nth(10);
         await midCard.scrollIntoViewIfNeeded();
-        await midCard.click({ position: { x: 40, y: 14 } });
+        await midCard.locator("[data-map-focus]").click();
         await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS }).catch(() => null);
         await page.waitForTimeout(SETTLE_MS);
         // Scroll to page end so footer + last cards are laid out for measurement.
@@ -3140,6 +3199,7 @@ async function runSuite() {
           return {
             ok: true,
             mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
+            mapAria: mapBtn.getAttribute("aria-label") || "",
             openText: (open.textContent || "").replace(/\s+/g, " ").trim(),
             mapH: a.height,
             openH: b.height,
@@ -3155,7 +3215,8 @@ async function runSuite() {
         check(
           "v3.12.2 mobile card has On map + View stage controls",
           Boolean(layout.ok) &&
-            /On map/i.test(String(layout.mapText || "")) &&
+            (/On map/i.test(String(layout.mapText || "")) ||
+              /on map/i.test(String(layout.mapAria || ""))) &&
             /View stage/i.test(String(layout.openText || "")),
           JSON.stringify(layout),
         );
@@ -4190,7 +4251,7 @@ async function runSuite() {
               await route.abort();
               return;
             }
-            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+            await fulfillExternalHangRisk(route);
           },
         );
 
@@ -4283,13 +4344,22 @@ async function runSuite() {
           },
           async (route) => {
             const url = route.request().url();
+            // Style metadata must resolve instantly; stall only raster/vector tile bodies.
+            if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
+              await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: OPENFREEMAP_PLANET_TILEJSON,
+              });
+              return;
+            }
             // Stall tiles — content/nav must never wait on them.
             if (/arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
               await new Promise((r) => setTimeout(r, 10000));
               await route.abort("timedout");
               return;
             }
-            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+            await fulfillExternalHangRisk(route);
           },
         );
 
@@ -4648,9 +4718,7 @@ async function runSuite() {
         });
         await page.route(
           (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
-          async (route) => {
-            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
-          },
+          fulfillExternalHangRisk,
         );
         const t0 = Date.now();
         await page.goto(`${BASE}/stage.html?id=9`, {
@@ -4691,6 +4759,14 @@ async function runSuite() {
           },
           async (route) => {
             const url = route.request().url();
+            if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
+              await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: OPENFREEMAP_PLANET_TILEJSON,
+              });
+              return;
+            }
             if (/fonts\.googleapis\.com/i.test(url)) {
               await route.fulfill({ status: 200, contentType: "text/css", body: "/*x*/" });
               return;
@@ -4704,12 +4780,12 @@ async function runSuite() {
               return;
             }
             // Stall map tiles 10s to prove stays/hero never wait on them.
-            if (/arcgisonline\.com|openstreetmap\.org|tile\.|basemaps/i.test(url)) {
+            if (/arcgisonline\.com|openstreetmap\.org|openfreemap\.org|tile\.|basemaps/i.test(url)) {
               await new Promise((r) => setTimeout(r, 10000));
-              await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+              await fulfillExternalHangRisk(route);
               return;
             }
-            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+            await fulfillExternalHangRisk(route);
           },
         );
         const client = await context.newCDPSession(page);
@@ -4848,18 +4924,7 @@ async function runSuite() {
         const page = await context.newPage();
         await page.route(
           (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
-          async (route) => {
-            const url = route.request().url();
-            if (/fonts\.googleapis\.com/i.test(url)) {
-              await route.fulfill({ status: 200, contentType: "text/css", body: "/*x*/" });
-              return;
-            }
-            if (/fonts\.gstatic\.com/i.test(url)) {
-              await route.fulfill({ status: 200, contentType: "font/woff2", body: Buffer.alloc(0) });
-              return;
-            }
-            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
-          },
+          fulfillExternalHangRisk,
         );
         const client = await context.newCDPSession(page);
         await client.send("Network.enable");

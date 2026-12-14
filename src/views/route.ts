@@ -17,6 +17,7 @@ import {
   type CollapsibleMapTools,
 } from "../lib/map-tools-ui";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
+import { iconMapPin } from "../lib/map-icons";
 import { fetchJsonOrNull } from "../runtime/fetch";
 
 let listEl!: HTMLUListElement;
@@ -399,29 +400,54 @@ function scrollStageCardIntoView(stageId: string): void {
   card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
+function isNarrowTouchViewport(): boolean {
+  return window.matchMedia("(max-width: 959px), (hover: none)").matches;
+}
+
+function restoreStageHighlight(): void {
+  if (!map || !mapApp) return;
+  if (activeId) {
+    mapApp.highlightStageLine(map, activeId);
+    progressive?.setActiveStageId(activeId);
+    return;
+  }
+  progressive?.setActiveStageId(null);
+  if (activeRegion) {
+    const region = REGIONS.find((r) => r.id === activeRegion);
+    if (region) mapApp.highlightRegionStages(map, region.stageIds);
+    else mapApp.highlightStageLine(map, null);
+  } else {
+    mapApp.highlightStageLine(map, null);
+  }
+}
+
 function appendStageCard(host: HTMLElement, stage: Stage): void {
   const li = document.createElement("li");
   const card = document.createElement("article");
   card.dataset.id = String(stage.id);
   card.className = "stage-list__card";
-  // Clickable card body focuses the map; interactive children are the map button + View stage link
+  // Slim row: badge + title/meta + View stage link; mobile pin focuses the map.
   // (avoid role=button here — nested controls trip axe nested-interactive).
   if (activeId === String(stage.id)) card.classList.add("is-active");
+  const metaBits = stage.rest
+    ? `${formatShortDate(stage.date)} · Rest day`
+    : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
   card.innerHTML = `
       <div class="stage-list__body">
         <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
         <span class="meta">
-          <strong>${escapeHtml(stage.title)}</strong>
-          <span class="meta-row">${formatShortDate(stage.date)}${
-            stage.rest
-              ? " · Rest day"
-              : ` · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`
-          }</span>
+          <span class="stage-list__title-row">
+            <strong>${escapeHtml(stage.title)}</strong>
+            <span class="stage-list__actions">
+              <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">
+                <span class="stage-list__map-btn-icon" aria-hidden="true">${iconMapPin(15)}</span>
+                <span class="stage-list__map-btn-label">On map</span>
+              </button>
+              <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
+            </span>
+          </span>
+          <span class="meta-row">${metaBits}</span>
         </span>
-      </div>
-      <div class="stage-list__actions">
-        <button type="button" class="stage-list__map-btn" data-map-focus aria-label="Show ${escapeHtml(stage.title)} on map" title="Show on map">⌖ On map</button>
-        <a class="stage-list__open" href="./stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>`;
   const focusStage = (btn?: HTMLElement | null): void => {
     btn?.classList.add("is-busy");
@@ -444,21 +470,21 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
     if (!map || !mapApp) return;
     if (!window.matchMedia("(hover: hover)").matches) return;
     mapApp.highlightStageLine(map, String(stage.id));
+    progressive?.setActiveStageId(String(stage.id));
   });
   card.addEventListener("mouseleave", () => {
-    if (!map || !mapApp) return;
     if (!window.matchMedia("(hover: hover)").matches) return;
-    if (activeId) mapApp.highlightStageLine(map, activeId);
-    else if (activeRegion) {
-      const region = REGIONS.find((r) => r.id === activeRegion);
-      if (region) mapApp.highlightRegionStages(map, region.stageIds);
-      else mapApp.highlightStageLine(map, null);
-    } else mapApp.highlightStageLine(map, null);
+    restoreStageHighlight();
   });
   card.addEventListener("click", (e) => {
     const target = e.target as Element | null;
     if (target?.closest?.("a.stage-list__open, [data-map-focus]")) return;
     e.preventDefault();
+    // Mobile / touch: row opens the stage explorer. Desktop: zoom the map.
+    if (isNarrowTouchViewport()) {
+      goFn?.(`./stage.html?id=${encodeURIComponent(stage.id)}`);
+      return;
+    }
     focusStage();
   });
   card.querySelector("[data-map-focus]")?.addEventListener("click", (e) => {
@@ -1031,6 +1057,25 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     const chev = filtersToggle.querySelector(".filters-toggle__chevron");
     if (chev) chev.textContent = open ? "▴" : "▾";
   });
+
+  const searchToggle = document.querySelector<HTMLButtonElement>("#search-toggle");
+  const searchWrap = document.querySelector<HTMLElement>("#filter-q-wrap");
+  const openSearch = (open: boolean): void => {
+    if (!searchToggle || !searchWrap) return;
+    searchWrap.toggleAttribute("hidden", !open);
+    searchToggle.setAttribute("aria-expanded", String(open));
+    searchToggle.classList.toggle("is-active", open);
+    if (open) {
+      // Defer focus until the search field is visible.
+      requestAnimationFrame(() => qInput.focus());
+    }
+  };
+  searchToggle?.addEventListener("click", () => {
+    if (!searchWrap || !searchToggle) return;
+    openSearch(searchWrap.hasAttribute("hidden"));
+  });
+  // Keep the field expanded while a query is active (e.g. after SPA update).
+  if (qInput.value.trim()) openSearch(true);
 
   document.querySelector("#elev-close")?.addEventListener("click", () => {
     clearElevationDock();
