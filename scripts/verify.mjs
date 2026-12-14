@@ -156,7 +156,7 @@ const pages = [
   ["index.html", "final-home-desktop", { width: 1440, height: 900 }, {}],
   ["index.html", "final-home-mobile", { width: 390, height: 844 }, {}],
   ["route.html", "final-route-editorial-desktop", { width: 1440, height: 900 }, {}],
-  ["route.html", "final-route-alpine3d-desktop", { width: 1440, height: 900 }, { alpine: true }],
+  ["route.html?region=aosta", "final-route-aosta-desktop", { width: 1440, height: 900 }, {}],
   ["route.html", "final-route-mobile", { width: 390, height: 844 }, {}],
   ["stage.html?id=5", "final-stage5-desktop", { width: 1440, height: 900 }, {}],
   ["stage.html?id=5", "final-stage5-mobile", { width: 390, height: 844 }, {}],

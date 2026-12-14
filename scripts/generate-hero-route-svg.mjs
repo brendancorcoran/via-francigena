@@ -37,19 +37,21 @@ const decimated = routePts.filter((_, i) => i % STRIDE === 0 || i === routePts.l
 
 /** @type {{id:string,lines:string[],lon:number,lat:number,anchor:"left"|"right",dx:number,dy:number}[]} */
 const markers = [
-  { id: "aigle", lines: ["Aigle"], lon: 6.97005, lat: 46.31791, anchor: "right", dx: 12, dy: -10 },
+  // Both labels sit right of the track; Aigle high, GSB lower — clear vertical gap.
+  { id: "aigle", lines: ["Aigle"], lon: 6.97005, lat: 46.31791, anchor: "right", dx: 14, dy: -18 },
   {
     id: "gsb",
-    lines: ["Great St", "Bernard"],
+    lines: ["Gt St Bernard"],
     lon: 7.17063,
     lat: 45.86896,
     anchor: "right",
-    dx: 12,
-    dy: 4,
+    dx: 18,
+    dy: 16,
   },
-  { id: "siena", lines: ["Siena"], lon: 11.33201, lat: 43.31841, anchor: "left", dx: -14, dy: -8 },
-  { id: "rome", lines: ["Rome"], lon: 12.45741, lat: 41.90236, anchor: "left", dx: -14, dy: -4 },
+  { id: "siena", lines: ["Siena"], lon: 11.33201, lat: 43.31841, anchor: "left", dx: -14, dy: -6 },
+  { id: "rome", lines: ["Rome"], lon: 12.45741, lat: 41.90236, anchor: "left", dx: -14, dy: -2 },
 ];
+
 
 /** Keep mainland ring only (drop Sicily/Sardinia/Corsica islands). */
 function mainlandRing(geom) {
@@ -142,37 +144,36 @@ function escapeXml(s) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-// ~11px at ~145px display width: font * 145/520 ≈ 11 → font ≈ 40
-const FONT = 40;
-const LINE_GAP = 42;
-
-const labelEls = markers
-  .map((m) => {
-    const [x, y] = project(m.lon, m.lat);
-    const isEndpoint = m.id === "aigle" || m.id === "rome";
-    const r = isEndpoint ? 8 : 6.5;
-    const anchor = m.anchor === "left" ? "end" : "start";
-    const tx = x + m.dx;
-    const startY = y + m.dy - ((m.lines.length - 1) * LINE_GAP) / 2;
-    const texts = m.lines
-      .map((line, i) => {
-        const ly = startY + i * LINE_GAP;
-        return `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle"
-        fill="#faf6ee" font-family="Georgia, 'Times New Roman', serif" font-size="${FONT}"
-        font-weight="${isEndpoint ? 700 : 600}"
-        stroke="#08131d" stroke-width="6" paint-order="stroke fill" stroke-linejoin="round">${escapeXml(line)}</text>`;
-      })
-      .join("\n      ");
-    return `
+function buildLabelEls(font, stroke, lineGap) {
+  return markers
+    .map((m) => {
+      const [x, y] = project(m.lon, m.lat);
+      const isEndpoint = m.id === "aigle" || m.id === "rome";
+      const r = isEndpoint ? 6.5 : 5.2;
+      const anchor = m.anchor === "left" ? "end" : "start";
+      const tx = x + m.dx;
+      const startY = y + m.dy - ((m.lines.length - 1) * lineGap) / 2;
+      const texts = m.lines
+        .map((line, i) => {
+          const ly = startY + i * lineGap;
+          return `<text class="hero-route-label" x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle"
+        fill="#faf6ee" font-family="Nunito, 'Segoe UI', system-ui, sans-serif" font-size="${font}"
+        font-weight="500" letter-spacing="0.08em"
+        stroke="#08131d" stroke-width="${stroke}" paint-order="stroke fill" stroke-linejoin="round">${escapeXml(line)}</text>`;
+        })
+        .join("\n      ");
+      return `
     <g class="marker marker--${escapeXml(m.id)}">
-      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 2.8}" fill="#08131d" opacity="0.55"/>
-      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#e0c789" stroke="#08131d" stroke-width="2"/>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r + 2}" fill="#08131d" opacity="0.45"/>
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#e0c789" stroke="#08131d" stroke-width="1.5"/>
       ${texts}
     </g>`;
-  })
-  .join("");
+    })
+    .join("");
+}
 
-const svg = `<?xml version="1.0" encoding="UTF-8"?>
+function buildSvg(labelEls) {
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" role="img" aria-labelledby="hero-route-title hero-route-desc">
   <title id="hero-route-title">Via Francigena route from Aigle to Rome</title>
   <desc id="hero-route-desc">Cropped map of the pilgrimage from Aigle through the Great St Bernard Pass and Siena to Rome, with Switzerland and nearby France for context.</desc>
@@ -208,9 +209,18 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
   </g>
 </svg>
 `;
+}
 
 mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, svg);
+
+// Mobile/narrow (~140–180px): larger type so labels stay ~10–11px on-screen.
+const mobileSvg = buildSvg(buildLabelEls(36, 3.2, 40));
+// Desktop (~300px): ~12–13px labels with a light halo.
+const desktopSvg = buildSvg(buildLabelEls(22, 2.2, 26));
+const desktopPath = join(dirname(outPath), "hero-route-desktop.svg");
+
+writeFileSync(outPath, mobileSvg);
+writeFileSync(desktopPath, desktopSvg);
 console.log(
-  `Wrote ${outPath} (${Buffer.byteLength(svg)} bytes, ${decimated.length} route pts, bbox ${minLon.toFixed(2)}..${maxLon.toFixed(2)}, ${minLat.toFixed(2)}..${maxLat.toFixed(2)})`,
+  `Wrote ${outPath} + ${desktopPath} (${decimated.length} route pts, bbox ${minLon.toFixed(2)}..${maxLon.toFixed(2)}, ${minLat.toFixed(2)}..${maxLat.toFixed(2)})`,
 );
