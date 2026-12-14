@@ -2206,10 +2206,10 @@ async function runSuite() {
 
         await assertFooterClear(`${vp.name} Route initial`);
 
-        // Open elevation on a mid-list stage; footer must still clear the full list.
+        // Open elevation via the pin (“On map”) control — mobile row body opens Stage explorer.
         const midCard = page.locator("#stage-list .stage-list__card").nth(10);
         await midCard.scrollIntoViewIfNeeded();
-        await midCard.click({ position: { x: 40, y: 14 } });
+        await midCard.locator("[data-map-focus]").click();
         await page.waitForSelector("#elevation-dock:not([hidden])", { timeout: SELECTOR_MS }).catch(() => null);
         await page.waitForTimeout(SETTLE_MS);
         // Scroll to page end so footer + last cards are laid out for measurement.
