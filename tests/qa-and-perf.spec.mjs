@@ -3901,11 +3901,17 @@ async function runSuite() {
               };
             }, sampleRouteCanvasPixels.toString());
             check(
+              `${label} route map left Loading map… veil`,
+              Boolean(routePaintInfo.loadingDone) && Boolean(routePaintInfo.hasMap),
+              JSON.stringify(routePaintInfo),
+            );
+            check(
               `${label} route map canvas paints (basemap+route)`,
               routePainted &&
                 routePaintInfo.routeHits > 0 &&
                 routePaintInfo.orderOk &&
-                routePaintInfo.navyPixels > 0,
+                routePaintInfo.navyPixels > 0 &&
+                routePaintInfo.loadingDone,
               JSON.stringify(routePaintInfo),
             );
 
@@ -5985,6 +5991,103 @@ async function runSuite() {
             } finally {
               await context.close();
             }
+          }
+        }
+      }
+    }
+
+    // Route map must leave #map-loading (not stay on grey "Loading map…").
+    // Regression: doInitMap awaited waitForRoutePaint before hideMapLoading; under
+    // Chrome VT the GeoJSON worker lag left the veil up with a canvas underneath.
+    {
+      logStep("Route map canvas renders (not Loading map… veil) @1440+390");
+      const routePaths = ["/route.html", "/route.html?region=aosta"];
+      const routeVps = [
+        { name: "desktop", width: 1440, height: 1000 },
+        { name: "mobile", width: 390, height: 844 },
+      ];
+      for (const vp of routeVps) {
+        for (const path of routePaths) {
+          const context = await browser.newContext({
+            viewport: { width: vp.width, height: vp.height },
+            deviceScaleFactor: 1,
+          });
+          try {
+            const page = await context.newPage();
+            await installRouteGuards(page);
+            await page.goto(`${BASE}${path}`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await waitRouteReady(page).catch(() => {});
+            const ready = await page
+              .waitForFunction(
+                () => {
+                  const host = document.querySelector("#map");
+                  const loading = document.querySelector("#map-loading");
+                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
+                  const map = host?.__vfMap;
+                  const loadingDone =
+                    !loading ||
+                    loading.hidden ||
+                    loading.classList.contains("is-done") ||
+                    loading.getAttribute("aria-busy") === "false";
+                  return Boolean(
+                    map &&
+                      canvas &&
+                      canvas.width >= 64 &&
+                      canvas.height >= 64 &&
+                      loadingDone &&
+                      map.getLayer?.("vf-route-line"),
+                  );
+                },
+                null,
+                { timeout: Math.max(SELECTOR_MS, 25000) },
+              )
+              .then(() => true)
+              .catch(() => false);
+            const info = await page.evaluate(() => {
+              const host = document.querySelector("#map");
+              const loading = document.querySelector("#map-loading");
+              const canvas = host?.querySelector("canvas.maplibregl-canvas");
+              const map = host?.__vfMap;
+              return {
+                hasMap: Boolean(map),
+                canvas: Boolean(canvas),
+                cw: canvas?.width || 0,
+                ch: canvas?.height || 0,
+                loadingHidden: Boolean(loading?.hidden),
+                loadingClass: loading?.className || "",
+                ariaBusy: loading?.getAttribute("aria-busy"),
+                route: Boolean(map?.getLayer?.("vf-route-line")),
+              };
+            });
+            check(
+              `Route map not stuck Loading ${path} ${vp.name}`,
+              ready &&
+                info.hasMap &&
+                info.canvas &&
+                info.cw >= 64 &&
+                info.route &&
+                (info.loadingHidden ||
+                  /is-done/.test(info.loadingClass) ||
+                  info.ariaBusy === "false"),
+              JSON.stringify(info),
+            );
+            if (path === "/route.html") {
+              const shot = join(
+                "/opt/cursor/artifacts",
+                `route-map-ready-${vp.name}.png`,
+              );
+              try {
+                mkdirSync("/opt/cursor/artifacts", { recursive: true });
+                await page.screenshot({ path: shot, type: "png", animations: "disabled" });
+              } catch {
+                /* optional */
+              }
+            }
+          } finally {
+            await context.close();
           }
         }
       }

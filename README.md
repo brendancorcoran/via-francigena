@@ -52,6 +52,23 @@ npm run preview
 
 GitHub Pages: the workflow in `.github/workflows/deploy-pages.yml` builds with base `/` and deploys `dist/` on pushes to `main`. Live site: https://threescoreyearsandten.org/
 
+## Live verification (real time — no virtual-time-budget)
+
+Headless Chrome `--virtual-time-budget` is **not** a reliable map harness: it advances timers without waiting for the MapLibre GeoJSON worker. Use Playwright against **wall-clock** time instead:
+
+```bash
+# System Chrome (Brendan's box)
+export VF_CHROME_PATH=/usr/bin/google-chrome
+export VF_BASE_URL=https://threescoreyearsandten.org
+export VF_OUT_DIR=/tmp/vf-verify-live
+
+npm run verify:live
+# equivalent:
+# node scripts/verify-live.mjs https://threescoreyearsandten.org
+```
+
+The script loads `route.html` (All / `?region=aosta` / `?region=aosta&id=7`), `stage.html?id=6`, `planner.html?from=6&to=12`, and `follow.html` at **1440×1000** and **390×844** (iPhone UA, DPR 2). It waits for map idle, asserts the loading veil is gone, the canvas is non-blank with route pixels, slope colours at region zoom, crest `naturalWidth>0`, and no horizontal overflow; writes screenshots + a PASS/FAIL table under `VF_OUT_DIR` (default `/opt/cursor/artifacts/verify-live`).
+
 ## Contact
 
 - Email: [OLWViaFrancigena@proton.me](mailto:OLWViaFrancigena@proton.me) (`CONTACT_EMAIL` in `src/lib/site-config.ts`)
