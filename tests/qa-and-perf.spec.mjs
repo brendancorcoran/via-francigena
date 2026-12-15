@@ -4069,13 +4069,13 @@ async function runSuite() {
                 .filter((x) => !x.ok);
               const h = fig.getBoundingClientRect().height;
               return {
-                ok: clipped.length === 0 && h >= 120 && h <= 150,
+                ok: clipped.length === 0 && h >= 88 && h <= 108,
                 height: h,
                 clipped,
               };
             });
             check(
-              `${label} stage elev y-labels inside svg + ~140px height`,
+              `${label} stage elev y-labels inside svg + ~90–100px height`,
               elevClip.ok === true,
               JSON.stringify(elevClip),
             );

@@ -218,35 +218,69 @@ function formatKm(km) {
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 
-function formatElevM(m) {
-  return `${Math.round(m).toLocaleString("en-GB")} m`;
+/** Approx glyph width for region-elev__label / axis (font-size 7.5), matching route strip. */
+function estimateStripLabelWidth(text, fontSize = 7.5) {
+  return Math.max(0, String(text).length) * fontSize * 0.58;
 }
 
-/** Estimate SVG user-unit width of a label (Nunito-ish sans digits). */
-function elevLabelWidth(text, fontSize) {
-  let w = 0;
-  for (const ch of String(text)) {
-    if (ch === "," || ch === "." || ch === " ") w += fontSize * 0.32;
-    else if (ch === "m" || ch === "k") w += fontSize * 0.72;
-    else w += fontSize * 0.62; // digits
+/**
+ * Place stage/region labels under the elev strip without overlap (same idea as
+ * layoutElevStripLabels in region-elevation.ts).
+ */
+function layoutStripLabels(items, yBase, yStagger, gap = 1.5) {
+  const candidates = items.map((item) => {
+    const bandW = Math.max(0, item.endX - item.startX);
+    const x = (item.startX + item.endX) / 2;
+    const full = String(item.label || "").trim();
+    if (!full || bandW < 4) return null;
+    let text = full;
+    let halfW = estimateStripLabelWidth(text) / 2;
+    if (halfW * 2 + gap > bandW) {
+      text = full.length <= 3 ? full : full.slice(0, 3);
+      halfW = estimateStripLabelWidth(text) / 2;
+    }
+    if (halfW * 2 + gap > bandW) return null;
+    return { text, x, halfW, bandW, y: yBase };
+  });
+  for (let i = 0; i < candidates.length; i += 1) {
+    const cur = candidates[i];
+    if (!cur) continue;
+    for (let j = 0; j < i; j += 1) {
+      const prev = candidates[j];
+      if (!prev) continue;
+      const sep = Math.abs(cur.x - prev.x);
+      const need = cur.halfW + prev.halfW + gap;
+      if (sep >= need) continue;
+      if (prev.y === cur.y) {
+        cur.y = yStagger;
+        if (sep >= need * 0.72) continue;
+      }
+      if (cur.bandW < prev.bandW) {
+        candidates[i] = null;
+        break;
+      }
+      candidates[j] = null;
+    }
   }
-  return w;
+  return candidates.filter(Boolean).map((c) => ({ text: c.text, x: c.x, y: c.y }));
 }
 
+/**
+ * Stage elev strip — same visual language as route.html #region-elev
+ * (compact viewBox, shared route scale, small bold ymin/ymax).
+ * CSS paints it ~90–100px tall.
+ */
 function elevSvgFromFeature(feature, opts = {}) {
-  // Compact viewBox (~140px tall at full column width on desktop; ~same on mobile).
-  const w = opts.width || 720;
-  const h = opts.height || 168;
-  const padR = 24;
-  const padTop = 22;
-  const padBot = 36;
-  // User-unit size; CSS overrides to ~13–14px screen size on the journey page.
-  const fontSize = opts.fontSize || 22;
+  const w = opts.width || 320;
+  const h = opts.height || 80;
+  const padL = 34;
+  const padR = 8;
+  const padY = 10;
   const elevs = feature.properties?.elevations || [];
   const dists = feature.properties?.distances_m || [];
   const n = Math.min(elevs.length, dists.length);
   if (n < 2) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Elevation unavailable" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Elevation unavailable" preserveAspectRatio="none" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>`;
   }
   const trackKm = Math.max(0.01, (dists[n - 1] || 0) / 1000);
   const sheetKm = Number.isFinite(opts.sheetKm) && opts.sheetKm > 0 ? opts.sheetKm : trackKm;
@@ -267,62 +301,50 @@ function elevSvgFromFeature(feature, opts = {}) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  // Shared vertical scale across all stages (opts.scaleMin/Max); fallback to this stage.
-  const yMin =
-    Number.isFinite(opts.scaleMin) ? opts.scaleMin : minE;
-  const yMax =
-    Number.isFinite(opts.scaleMax) ? opts.scaleMax : Math.max(minE + 180, maxE);
-  const span = Math.max(180, yMax - yMin);
+  const yMin = Number.isFinite(opts.scaleMin) ? opts.scaleMin : minE;
+  const yMax = Number.isFinite(opts.scaleMax)
+    ? opts.scaleMax
+    : Math.max(minE + 40, maxE);
+  const elevSpan = Math.max(40, yMax - yMin);
   const axisMin = Math.round(yMin);
   const axisMax = Math.round(yMax);
   const stageMin = Math.round(minE);
   const stageMax = Math.round(maxE);
-  const maxText = formatElevM(axisMax);
-  const minText = formatElevM(axisMin);
   const kmLabel = formatKm(totalKm);
-  // Left margin from widest y-label so "2,586 m" never clips at 360–1440 CSS widths.
-  const labelGap = 14;
-  const padL =
-    opts.padL ||
-    Math.max(
-      96,
-      Math.ceil(Math.max(elevLabelWidth(maxText, fontSize), elevLabelWidth(minText, fontSize))) +
-        labelGap +
-        8,
-    );
   const plotW = w - padL - padR;
-  const plotH = h - padTop - padBot;
-  const xAt = (km) => padL + (km / totalKm) * plotW;
-  const yAt = (e) => padTop + plotH - ((e - yMin) / span) * plotH;
+  const plotH = h - padY * 2 - 8;
+  const xAt = (km) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
+  const yAt = (e) => padY + plotH - ((e - yMin) / elevSpan) * plotH;
   const path = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const baseline = padTop + plotH;
+  const baseline = padY + plotH;
   const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
-  const accent = opts.accent || "#062038";
   const label = opts.label || "Elevation profile";
+  // Keep journey-elev-label--y for QA clip checks; style via region-elev__axis.
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
-  <rect width="${w}" height="${h}" fill="#faf6ee"/>
-  <path d="${area}" fill="${accent}" fill-opacity="0.32"/>
-  <path d="${path}" fill="none" stroke="#062038" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
-  <text class="journey-elev-label journey-elev-label--y" x="${padL - labelGap}" y="${padTop + 4}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#3d4a55">${escapeXml(maxText)}</text>
-  <text class="journey-elev-label journey-elev-label--y" x="${padL - labelGap}" y="${baseline}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#3d4a55">${escapeXml(minText)}</text>
-  <text class="journey-elev-label journey-elev-label--x" x="${padL}" y="${h - 10}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#5c6670">0 km</text>
-  <text class="journey-elev-label journey-elev-label--x" x="${w - padR}" y="${h - 10}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#5c6670">${escapeXml(kmLabel)} km</text>
+<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
+  <path class="region-elev__area" d="${area}" />
+  <path class="region-elev__line" d="${path}" fill="none" />
+  <text class="region-elev__axis journey-elev-label journey-elev-label--y" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
+  <text class="region-elev__axis journey-elev-label journey-elev-label--y" x="${padL - 4}" y="${baseline.toFixed(1)}" text-anchor="end">${axisMin} m</text>
 </svg>
 `;
 }
 
-function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
-  const w = 720;
-  const h = 260;
-  const padL = 56;
-  const padR = 28;
-  const padTop = 38;
-  const padBot = 72;
-  const fontSize = 26;
+/**
+ * Region elev strip matching route.html #region-elev (~64px viewBox, shared
+ * route scale, faint stage bands, dashed stage ticks, stage-number labels).
+ */
+function regionElevSvg(stageFeatures, sheetKmById, accent, label, scaleMin, scaleMax) {
+  const w = 320;
+  const h = 64;
+  const padL = 34;
+  const padR = 8;
+  const padY = 10;
   const series = [];
+  const bands = [];
+  const boundaries = [];
   let kmOffset = 0;
   for (const feat of stageFeatures) {
     if (!feat) continue;
@@ -335,6 +357,8 @@ function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
     const sheetKm =
       Number.isFinite(sheetKmById[id]) && sheetKmById[id] > 0 ? sheetKmById[id] : trackKm;
     const scale = sheetKm / trackKm;
+    const startKm = kmOffset;
+    boundaries.push({ distanceKm: startKm, label: id });
     const step = Math.max(1, Math.floor(n / 40));
     for (let i = 0; i < n; i += step) {
       series.push({ km: kmOffset + (dists[i] / 1000) * scale, elev: elevs[i] });
@@ -342,9 +366,10 @@ function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
     const last = n - 1;
     series.push({ km: kmOffset + sheetKm, elev: elevs[last] });
     kmOffset += sheetKm;
+    bands.push({ startKm, endKm: kmOffset, accent, label: id });
   }
   if (series.length < 2) {
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>\n`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" preserveAspectRatio="none" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>\n`;
   }
   const totalKm = kmOffset || series[series.length - 1].km || 0.01;
   let minE = Infinity,
@@ -353,42 +378,73 @@ function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  const rawSpan = Math.max(1, maxE - minE);
-  const span = Math.max(180, rawSpan * 1.08);
-  const mid = (minE + maxE) / 2;
-  const yMin = mid - span / 2;
+  const yMin = Number.isFinite(scaleMin) ? scaleMin : minE;
+  const yMax = Number.isFinite(scaleMax) ? scaleMax : Math.max(minE + 40, maxE);
+  const elevSpan = Math.max(40, yMax - yMin);
+  const axisMin = Math.round(yMin);
+  const axisMax = Math.round(yMax);
   const plotW = w - padL - padR;
-  const plotH = h - padTop - padBot;
-  const xAt = (km) => padL + (km / totalKm) * plotW;
-  const yAt = (e) => padTop + plotH - ((e - yMin) / span) * plotH;
+  const plotH = h - padY * 2 - 8;
+  const xAt = (km) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
+  const yAt = (e) => padY + plotH - ((e - yMin) / elevSpan) * plotH;
   const path = series
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const baseline = padTop + plotH;
+  const baseline = padY + plotH;
   const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
+  const bandRects = bands
+    .map((b) => {
+      const x1 = xAt(b.startKm);
+      const x2 = xAt(b.endKm);
+      const width = Math.max(0.5, x2 - x1);
+      return `<rect class="region-elev__band" x="${x1.toFixed(1)}" y="${padY}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeXml(b.accent)}" opacity="0.22" />`;
+    })
+    .join("");
+  const ticks = boundaries
+    .map((b) => {
+      const x = xAt(b.distanceKm);
+      return `<line class="region-elev__tick" x1="${x.toFixed(1)}" y1="${padY}" x2="${x.toFixed(1)}" y2="${baseline.toFixed(1)}" />`;
+    })
+    .join("");
+  const labelItems = bands.map((b) => ({
+    label: b.label,
+    startX: xAt(b.startKm),
+    endX: xAt(b.endKm),
+  }));
+  const placed = layoutStripLabels(labelItems, h - 1, h - 7);
+  const labelTexts = placed
+    .map(
+      (p) =>
+        `<text class="region-elev__label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="middle">${escapeXml(p.text)}</text>`,
+    )
+    .join("");
   const kmText = formatKm(totalKm);
   const minLabel = Math.round(minE);
   const maxLabel = Math.round(maxE);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${minLabel}" data-elev-max="${maxLabel}" data-elev-km="${kmText}" data-elev-range="${maxLabel - minLabel}">
-  <rect width="${w}" height="${h}" fill="#faf6ee"/>
-  <path d="${area}" fill="${accent}" fill-opacity="0.35"/>
-  <path d="${path}" fill="none" stroke="#062038" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="${padL}" y="${padTop - 12}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${maxLabel} m</text>
-  <text x="${padL}" y="${baseline + 28}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${minLabel} m</text>
-  <text x="${padL}" y="${h - 14}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">0 km</text>
-  <text x="${w - padR}" y="${h - 14}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">${kmText} km</text>
+<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${minLabel}" data-elev-max="${maxLabel}" data-elev-km="${kmText}" data-elev-range="${maxLabel - minLabel}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
+  ${bandRects}
+  <path class="region-elev__area" d="${area}" />
+  <path class="region-elev__line" d="${path}" fill="none" />
+  ${ticks}
+  ${labelTexts}
+  <text class="region-elev__axis" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
+  <text class="region-elev__axis" x="${padL - 4}" y="${baseline.toFixed(1)}" text-anchor="end">${axisMin} m</text>
 </svg>
 `;
 }
 
-function elevFigureHtml(svg, className, alt) {
+function elevFigureHtml(svg, className, alt, opts = {}) {
   // Inline SVG so Android Chrome always paints the profile (img+svg was blank for some owners).
-  const inline = svg.replace(/^<\?xml[^>]*>\s*/i, "").replace(
-    /role="img"/,
-    `role="img" aria-label="${escapeXml(alt)}"`,
-  );
-  return `<figure class="${className}">${inline}</figure>`;
+  const inline = svg
+    .replace(/^<\?xml[^>]*>\s*/i, "")
+    .replace(/\saria-label="[^"]*"/g, "")
+    .replace(/role="img"/, `role="img" aria-label="${escapeXml(alt)}"`);
+  const title = opts.title
+    ? `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(opts.title)}</span></div>`
+    : "";
+  // Wrap in route-style elev card chrome (shared .region-elev* classes).
+  return `<figure class="${className}"><div class="region-elev is-expanded">${title}${inline}</div></figure>`;
 }
 
 function slopeLegendHtml() {
@@ -762,7 +818,14 @@ async function main() {
     }
     writeFileSync(
       join(outDir, "elev", `region-${region.id}.svg`),
-      regionElevSvg(feats, sheetKmById, region.accent, `${region.name} elevation`),
+      regionElevSvg(
+        feats,
+        sheetKmById,
+        region.accent,
+        `${region.name} elevation`,
+        sharedScaleMin,
+        sharedScaleMax,
+      ),
     );
   }
   // Keep stage/region elev SVGs for QA; HTML inlines them for reliable mobile paint.
@@ -1003,10 +1066,6 @@ async function main() {
     const regionDates = formatRegionDateRange(regionStages);
     body += `
 <section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
-  <header class="journey-region__banner">
-    <h2>${escapeHtml(region.name)}</h2>
-    ${regionDates ? `<p class="journey-region__dates">${escapeHtml(regionDates)}</p>` : ""}
-  </header>
   <div class="wrap journey-region__body">
     ${pictureHtml(
       regionPhoto?.variants,
@@ -1015,28 +1074,36 @@ async function main() {
       false,
       photoOverlay(regionPhoto?.credit, region.name),
     )}
-    <div class="journey-region__copy">
-      ${blurb.map((s) => `<p>${escapeHtml(s)}</p>`).join("\n")}
-      <p class="journey-region__summary"><strong>${regionWalking.length} stages · ${km} km</strong> · from ${escapeHtml(from)} to ${escapeHtml(to)}</p>
+    <div class="journey-region__chapter">
+      <header class="journey-region__banner">
+        <h2>${escapeHtml(region.name)}</h2>
+        ${regionDates ? `<p class="journey-region__dates">${escapeHtml(regionDates)}</p>` : ""}
+      </header>
+      <div class="journey-region__copy">
+        ${blurb.map((s) => `<p>${escapeHtml(s)}</p>`).join("\n")}
+        <p class="journey-region__summary"><strong>${regionWalking.length} stages · ${km} km</strong> · from ${escapeHtml(from)} to ${escapeHtml(to)}</p>
+      </div>
+      ${(() => {
+        const m = mapManifest.get(`region-${region.id}`);
+        return (
+          mapFigureHtml({
+            srcJpg: `/images/journey/maps/${m.id}.jpg`,
+            srcWebp: `/images/journey/maps/${m.id}.webp`,
+            width: m.width,
+            height: m.height,
+            alt: `${region.name} stages map`,
+            className: "journey-region-map",
+            eager: false,
+            href: `/route.html?region=${encodeURIComponent(region.id)}`,
+          }) +
+          "\n      " +
+          slopeLegendHtml()
+        );
+      })()}
+      ${elevFigureHtml(regionElev, "journey-region-elev", `${region.name} elevation strip`, {
+        title: `Elevation · ${region.name}`,
+      })}
     </div>
-    ${(() => {
-      const m = mapManifest.get(`region-${region.id}`);
-      return (
-        mapFigureHtml({
-          srcJpg: `/images/journey/maps/${m.id}.jpg`,
-          srcWebp: `/images/journey/maps/${m.id}.webp`,
-          width: m.width,
-          height: m.height,
-          alt: `${region.name} stages map`,
-          className: "journey-region-map",
-          eager: false,
-          href: `/route.html?region=${encodeURIComponent(region.id)}`,
-        }) +
-        "\n    " +
-        slopeLegendHtml()
-      );
-    })()}
-    ${elevFigureHtml(regionElev, "journey-region-elev", `${region.name} elevation strip`)}
     <div class="journey-stage-stack">`;
 
     for (const s of regionStages) {
