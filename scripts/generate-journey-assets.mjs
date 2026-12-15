@@ -842,8 +842,8 @@ async function main() {
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
   <div class="journey-stickynav__inner wrap">
     <label class="journey-stickynav__jump" for="journey-region-select">
-      <span class="journey-stickynav__jump-label">Go to region</span>
-      <select id="journey-region-select">
+      <span class="sr-only">Go to region</span>
+      <select id="journey-region-select" aria-label="Go to region">
         <option value="">Choose a region…</option>
         ${regionSelectOptions}
       </select>
@@ -856,7 +856,7 @@ async function main() {
       </div>
       <span class="journey-stickynav__meta"></span>
     </div>
-    <a class="journey-stickynav__top" href="#journey-title">Back to top</a>
+    <a class="journey-stickynav__top" href="#journey-title" aria-label="Back to top"><span aria-hidden="true">↑</span> Top</a>
   </div>
 </nav>
 <section class="journey-open" aria-label="Journey overview">

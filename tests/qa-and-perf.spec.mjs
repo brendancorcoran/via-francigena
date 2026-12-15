@@ -1484,24 +1484,38 @@ async function runSuite() {
 
           const ui = await page.evaluate(() => {
             const sel = document.querySelector("#journey-region-select");
-            const label = document.querySelector(".journey-stickynav__jump-label")?.textContent?.trim();
-            const top = document.querySelector(".journey-stickynav__top")?.textContent?.trim();
+            const top = document.querySelector(".journey-stickynav__top");
             const opts = [...(sel?.options || [])].filter((o) => o.value);
+            const selBox = sel?.getBoundingClientRect();
+            const topBox = top?.getBoundingClientRect();
             return {
-              label,
-              top,
+              ariaLabel: sel?.getAttribute("aria-label") || "",
+              topText: top?.textContent?.replace(/\s+/g, " ").trim() || "",
+              topAria: top?.getAttribute("aria-label") || "",
               optCount: opts.length,
               values: opts.map((o) => o.value),
+              selectH: Math.round(selBox?.height || 0),
+              topH: Math.round(topBox?.height || 0),
+              selectTop: Math.round(selBox?.top || 0),
+              topTop: Math.round(topBox?.top || 0),
             };
           });
           check(
             `journey sticky (${vp.name}): Go to region label`,
-            /Go to region/i.test(ui.label || ""),
+            /Go to region/i.test(ui.ariaLabel || ""),
             JSON.stringify(ui),
           );
           check(
             `journey sticky (${vp.name}): Back to top control`,
-            /Back to top/i.test(ui.top || ""),
+            /Back to top/i.test(ui.topAria || "") || /Top/i.test(ui.topText || ""),
+            JSON.stringify(ui),
+          );
+          check(
+            `journey sticky (${vp.name}): Top aligned with select`,
+            Math.abs(ui.selectTop - ui.topTop) <= 3 &&
+              ui.selectH >= 44 &&
+              ui.topH >= 44 &&
+              Math.abs(ui.selectH - ui.topH) <= 4,
             JSON.stringify(ui),
           );
           check(
