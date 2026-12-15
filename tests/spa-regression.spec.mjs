@@ -889,12 +889,14 @@ async function runMobile(browser) {
     () => waitRouteReady(page),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
+    const header = page.locator(
+      `#stage-list .stage-region-group[data-region="${region}"] .stage-region-header`,
+    );
+    // Scroll into view outside the hop timer (Lazio sits far down the list).
+    await header.scrollIntoViewIfNeeded();
     await hop(
       `region ${region}`,
-      () =>
-        page
-          .locator(`#stage-list .stage-region-group[data-region="${region}"] .stage-region-header`)
-          .tap(),
+      () => header.tap(),
       async () => {
         await page.waitForTimeout(80);
       },
