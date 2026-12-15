@@ -50,17 +50,47 @@ function formatAxisNumber(n: number): string {
   return rounded.toLocaleString("en-GB");
 }
 
+/** Regular x-step so short (~80–110 km) and full (~1,100 km) profiles stay readable. */
+export function elevXStepKm(maxKm: number): number {
+  if (!(maxKm > 0)) return 1;
+  if (maxKm <= 40) return 10;
+  // Keep 20 km steps through one-week plans (~108 km), not only ≤100.
+  if (maxKm <= 150) return 20;
+  if (maxKm <= 250) return 50;
+  if (maxKm <= 600) return 100;
+  if (maxKm <= 1500) return 250;
+  return 500;
+}
+
 /**
- * Hide x-axis tick labels that sit so close to the profile end that they
- * collide with the last sensible tick (e.g. 1,000 next to a 1,105 end).
+ * Build x-axis tick values: 0, regular steps, and the profile end.
+ * Drop a regular tick only when it would sit too close to the end label
+ * (never a fixed 25 km floor that erased 60 on ~80 km).
  */
-function xTickLabel(n: number, maxKm: number): string {
-  if (!Number.isFinite(n)) return "";
-  if (maxKm > 0 && n < maxKm - 1e-6) {
-    const nearEndGap = Math.max(25, maxKm * 0.05);
-    if (maxKm - n < nearEndGap) return "";
+export function buildElevXTickValues(maxKm: number): number[] {
+  if (!(maxKm > 0) || !Number.isFinite(maxKm)) return [0];
+  const step = elevXStepKm(maxKm);
+  const ticks: number[] = [0];
+  // Use integer multiples to avoid 59.999999 drift.
+  const lastRegularIdx = Math.floor((maxKm - 1e-9) / step);
+  for (let i = 1; i <= lastRegularIdx; i += 1) {
+    ticks.push(i * step);
   }
-  return formatAxisNumber(n);
+  // Overlap: drop when closer than ~30% of a step, with a small floor so
+  // 100 does not collide with ~108 while 60 still remains before ~79.
+  const overlapGap = Math.max(step * 0.3, Math.min(12, step * 0.5));
+  while (ticks.length > 1) {
+    const lastRegular = ticks[ticks.length - 1];
+    if (maxKm - lastRegular < overlapGap - 1e-9) {
+      ticks.pop();
+    } else {
+      break;
+    }
+  }
+  if (Math.abs(ticks[ticks.length - 1] - maxKm) > 1e-6) {
+    ticks.push(maxKm);
+  }
+  return ticks;
 }
 
 export function renderElevationChart(
@@ -160,10 +190,19 @@ export function renderElevationChart(
           },
           ticks: {
             color: "#5c4638",
-            maxTicksLimit: compact ? 6 : 8,
+            autoSkip: false,
+            includeBounds: true,
             font: tickFont,
             padding: compact ? 2 : 3,
-            callback: (value) => xTickLabel(Number(value), maxKm),
+            callback: (value) => {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return "";
+              return formatAxisNumber(n);
+            },
+          },
+          afterBuildTicks: (axis) => {
+            const values = buildElevXTickValues(maxKm);
+            axis.ticks = values.map((value) => ({ value }));
           },
           grid: { color: "rgba(61, 42, 34, 0.08)" },
         },
@@ -212,8 +251,10 @@ export function renderElevationChart(
   const chart = new Chart(canvas, config);
 
   // Axis metadata for a11y/QA (Chart.js is module-scoped, not on window).
+  const xTickValues = buildElevXTickValues(maxKm);
   canvas.setAttribute("data-elev-x-min", "0");
   canvas.setAttribute("data-elev-x-max", maxKm > 0 ? String(maxKm) : "");
+  canvas.setAttribute("data-elev-x-ticks", xTickValues.map((v) => formatAxisNumber(v)).join("|"));
   canvas.setAttribute("data-elev-x-title", "Distance (km)");
   canvas.setAttribute("data-elev-y-title", "Height (m)");
 

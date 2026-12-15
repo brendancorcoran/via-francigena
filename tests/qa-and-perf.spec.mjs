@@ -4685,9 +4685,57 @@ async function runSuite() {
       }
     }
 
-    // Elevation charts: axis units + x-axis fitted to profile length (no dead right margin).
+    // Elevation charts: axis units + x fit + regular x ticks (short/full/stage).
     {
-      logStep("Elevation chart axis units + x fit (planner itinerary + stage)");
+      logStep("Elevation chart axis units + x ticks (planner short/full + stage)");
+      const parseElevTicks = (raw) =>
+        String(raw || "")
+          .split("|")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => Number(String(s).replace(/,/g, "")));
+
+      const assertRegularTicks = (ticks, maxKm) => {
+        if (!Array.isArray(ticks) || ticks.length < 2) {
+          return { ok: false, reason: "too-few", ticks, maxKm };
+        }
+        if (ticks[0] !== 0) return { ok: false, reason: "missing-0", ticks, maxKm };
+        const end = ticks[ticks.length - 1];
+        // data-elev-x-ticks rounds ≥100 to integers (en-GB), so allow ~0.6 km slack.
+        if (!(Math.abs(end - maxKm) < 0.6)) {
+          return { ok: false, reason: "end-mismatch", ticks, maxKm, end };
+        }
+        // Short / one-week plans (~70–150 km): 20 km steps through 60 (and 80 when end allows).
+        if (maxKm > 70 && maxKm <= 150) {
+          for (const need of [20, 40, 60]) {
+            if (!ticks.some((t) => Math.abs(t - need) < 0.05)) {
+              return { ok: false, reason: `missing-${need}`, ticks, maxKm };
+            }
+          }
+          if (maxKm > 90 && !ticks.some((t) => Math.abs(t - 80) < 0.05)) {
+            return { ok: false, reason: "missing-80", ticks, maxKm };
+          }
+        }
+        // Full route (~1,000+ km): keep 250 km steps including 1,000 when end ≥ ~1,075.
+        if (maxKm > 1000 && maxKm < 1200) {
+          for (const need of [250, 500, 750, 1000]) {
+            if (!ticks.some((t) => Math.abs(t - need) < 0.05)) {
+              return { ok: false, reason: `missing-${need}`, ticks, maxKm };
+            }
+          }
+        }
+        // No huge interior gap: consecutive regular spacing should not skip a full step.
+        const step =
+          maxKm <= 40 ? 10 : maxKm <= 150 ? 20 : maxKm <= 250 ? 50 : maxKm <= 600 ? 100 : maxKm <= 1500 ? 250 : 500;
+        for (let i = 1; i < ticks.length - 1; i += 1) {
+          const gap = ticks[i] - ticks[i - 1];
+          if (gap > step * 1.01) {
+            return { ok: false, reason: "skipped-regular", ticks, maxKm, gap, step };
+          }
+        }
+        return { ok: true, ticks, maxKm };
+      };
+
       for (const vp of [
         { name: "desktop-1440", width: 1440, height: 1000 },
         { name: "mobile-360", width: 360, height: 740 },
@@ -4700,66 +4748,113 @@ async function runSuite() {
           const page = await context.newPage();
           await installRouteGuards(page);
 
+          const readPlannerElev = async () =>
+            page.evaluate(() => {
+              const canvas = document.querySelector("#planner-elev-chart");
+              if (!canvas) return { ok: false, reason: "no-canvas" };
+              const xMin = Number(canvas.getAttribute("data-elev-x-min"));
+              const xMax = Number(canvas.getAttribute("data-elev-x-max"));
+              const xTicksRaw = canvas.getAttribute("data-elev-x-ticks") || "";
+              const xTitle = canvas.getAttribute("data-elev-x-title") || "";
+              const yTitle = canvas.getAttribute("data-elev-y-title") || "";
+              return {
+                ok: true,
+                xMin,
+                xMax,
+                xTicksRaw,
+                xTitle,
+                yTitle,
+                xTitleOk: /Distance\s*\(km\)/i.test(xTitle),
+                yTitleOk: /Height\s*\(m\)/i.test(yTitle),
+                overflowX:
+                  document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+              };
+            });
+
+          const waitPlannerElev = async () => {
+            await page.waitForSelector("#planner-elev-chart", { timeout: SELECTOR_MS });
+            await page.waitForFunction(
+              () => {
+                const c = document.querySelector("#planner-elev-chart");
+                return Boolean(
+                  c &&
+                    !c.hidden &&
+                    c.getAttribute("aria-label") &&
+                    c.getAttribute("data-elev-x-max") &&
+                    c.getAttribute("data-elev-x-ticks"),
+                );
+              },
+              null,
+              { timeout: SELECTOR_MS },
+            );
+            await page.waitForTimeout(SETTLE_MS);
+          };
+
           await page.goto(`${BASE}/planner.html`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await page.waitForSelector("#shortcut-whole", { timeout: SELECTOR_MS });
-          await page.locator("#shortcut-whole").click();
-          await page.waitForSelector("#planner-elev-chart", { timeout: SELECTOR_MS });
+          await page.waitForSelector("#shortcut-week", { timeout: SELECTOR_MS });
+          await page.locator("#shortcut-week").click();
+          await waitPlannerElev();
           await page.waitForFunction(
             () => {
               const c = document.querySelector("#planner-elev-chart");
-              return Boolean(c && !c.hidden && c.getAttribute("aria-label"));
+              const max = Number(c?.getAttribute("data-elev-x-max") || 0);
+              return max > 40 && max < 200;
             },
             null,
             { timeout: SELECTOR_MS },
           );
-          await page.waitForFunction(
-            () => {
-              const c = document.querySelector("#planner-elev-chart");
-              return Boolean(c && c.getAttribute("data-elev-x-max"));
-            },
-            null,
-            { timeout: SELECTOR_MS },
-          );
-          await page.waitForTimeout(SETTLE_MS);
-          const plannerElev = await page.evaluate(() => {
-            const canvas = document.querySelector("#planner-elev-chart");
-            if (!canvas) return { ok: false, reason: "no-canvas" };
-            const xMin = Number(canvas.getAttribute("data-elev-x-min"));
-            const xMax = Number(canvas.getAttribute("data-elev-x-max"));
-            const xTitle = canvas.getAttribute("data-elev-x-title") || "";
-            const yTitle = canvas.getAttribute("data-elev-y-title") || "";
-            return {
-              ok: true,
-              xMin,
-              xMax,
-              xTitle,
-              yTitle,
-              xFit:
-                Number.isFinite(xMax) &&
-                xMax > 900 &&
-                xMax < 1200 &&
-                xMin === 0,
-              xTitleOk: /Distance\s*\(km\)/i.test(xTitle),
-              yTitleOk: /Height\s*\(m\)/i.test(yTitle),
-              overflowX:
-                document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
-            };
-          });
+          const weekElev = await readPlannerElev();
+          const weekTicks = parseElevTicks(weekElev.xTicksRaw);
+          const weekTickCheck = assertRegularTicks(weekTicks, weekElev.xMax);
           check(
-            `planner elev (${vp.name}): Height (m) + Distance (km) titles`,
+            `planner elev week (${vp.name}): Height (m) + Distance (km)`,
+            weekElev.ok && weekElev.xTitleOk && weekElev.yTitleOk,
+            JSON.stringify(weekElev),
+          );
+          check(
+            `planner elev week (${vp.name}): regular x ticks include 60 before end`,
+            weekTickCheck.ok === true,
+            JSON.stringify({ ...weekTickCheck, xTicksRaw: weekElev.xTicksRaw }),
+          );
+
+          await page.locator("#shortcut-whole").click();
+          await waitPlannerElev();
+          await page.waitForFunction(
+            () => {
+              const c = document.querySelector("#planner-elev-chart");
+              const max = Number(c?.getAttribute("data-elev-x-max") || 0);
+              return max > 900 && max < 1200;
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          const plannerElev = await readPlannerElev();
+          const fullTicks = parseElevTicks(plannerElev.xTicksRaw);
+          const fullTickCheck = assertRegularTicks(fullTicks, plannerElev.xMax);
+          check(
+            `planner elev whole (${vp.name}): Height (m) + Distance (km) titles`,
             plannerElev.ok && plannerElev.xTitleOk && plannerElev.yTitleOk,
             JSON.stringify(plannerElev),
           );
           check(
-            `planner elev (${vp.name}): x-axis fits route length (no 1500 dead space)`,
-            plannerElev.ok && plannerElev.xFit === true,
+            `planner elev whole (${vp.name}): x-axis fits route length (no 1500 dead space)`,
+            plannerElev.ok &&
+              Number.isFinite(plannerElev.xMax) &&
+              plannerElev.xMax > 900 &&
+              plannerElev.xMax < 1200 &&
+              plannerElev.xMin === 0,
             JSON.stringify(plannerElev),
           );
           check(
-            `planner elev (${vp.name}): no horizontal overflow`,
+            `planner elev whole (${vp.name}): regular x ticks keep 250…1000 + end`,
+            fullTickCheck.ok === true,
+            JSON.stringify({ ...fullTickCheck, xTicksRaw: plannerElev.xTicksRaw }),
+          );
+          check(
+            `planner elev whole (${vp.name}): no horizontal overflow`,
             plannerElev.ok && plannerElev.overflowX === false,
             JSON.stringify({ overflowX: plannerElev.overflowX }),
           );
@@ -4772,7 +4867,9 @@ async function runSuite() {
           await page.waitForFunction(
             () => {
               const c = document.querySelector("#stage-elev-chart");
-              return Boolean(c && c.getAttribute("data-elev-x-max"));
+              return Boolean(
+                c && c.getAttribute("data-elev-x-max") && c.getAttribute("data-elev-x-ticks"),
+              );
             },
             null,
             { timeout: SELECTOR_MS },
@@ -4782,11 +4879,13 @@ async function runSuite() {
             const canvas = document.querySelector("#stage-elev-chart");
             if (!canvas) return { ok: false };
             const xMax = Number(canvas.getAttribute("data-elev-x-max"));
+            const xTicksRaw = canvas.getAttribute("data-elev-x-ticks") || "";
             const xTitle = canvas.getAttribute("data-elev-x-title") || "";
             const yTitle = canvas.getAttribute("data-elev-y-title") || "";
             return {
               ok: true,
               xMax,
+              xTicksRaw,
               xTitle,
               yTitle,
               xFit: Number.isFinite(xMax) && xMax > 5 && xMax < 40,
@@ -4794,10 +4893,17 @@ async function runSuite() {
               yTitleOk: /Height\s*\(m\)/i.test(yTitle),
             };
           });
+          const stageTicks = parseElevTicks(stageElev.xTicksRaw);
+          const stageTickCheck = assertRegularTicks(stageTicks, stageElev.xMax);
           check(
             `stage elev (${vp.name}): Height (m) + Distance (km) + x fit`,
             stageElev.ok && stageElev.xTitleOk && stageElev.yTitleOk && stageElev.xFit,
             JSON.stringify(stageElev),
+          );
+          check(
+            `stage elev (${vp.name}): regular x ticks + end value`,
+            stageTickCheck.ok === true,
+            JSON.stringify({ ...stageTickCheck, xTicksRaw: stageElev.xTicksRaw }),
           );
         } finally {
           await context.close();
