@@ -4701,15 +4701,19 @@ async function runSuite() {
         }
         if (ticks[0] !== 0) return { ok: false, reason: "missing-0", ticks, maxKm };
         const end = ticks[ticks.length - 1];
-        if (!(Math.abs(end - maxKm) < 0.05)) {
+        // data-elev-x-ticks rounds ≥100 to integers (en-GB), so allow ~0.6 km slack.
+        if (!(Math.abs(end - maxKm) < 0.6)) {
           return { ok: false, reason: "end-mismatch", ticks, maxKm, end };
         }
-        // Short plans (~40–100 km) must keep 20 km steps through 60 when end ≥ ~70.
-        if (maxKm > 70 && maxKm <= 100) {
+        // Short / one-week plans (~70–150 km): 20 km steps through 60 (and 80 when end allows).
+        if (maxKm > 70 && maxKm <= 150) {
           for (const need of [20, 40, 60]) {
             if (!ticks.some((t) => Math.abs(t - need) < 0.05)) {
               return { ok: false, reason: `missing-${need}`, ticks, maxKm };
             }
+          }
+          if (maxKm > 90 && !ticks.some((t) => Math.abs(t - 80) < 0.05)) {
+            return { ok: false, reason: "missing-80", ticks, maxKm };
           }
         }
         // Full route (~1,000+ km): keep 250 km steps including 1,000 when end ≥ ~1,075.
@@ -4722,7 +4726,7 @@ async function runSuite() {
         }
         // No huge interior gap: consecutive regular spacing should not skip a full step.
         const step =
-          maxKm <= 40 ? 10 : maxKm <= 100 ? 20 : maxKm <= 250 ? 50 : maxKm <= 600 ? 100 : maxKm <= 1500 ? 250 : 500;
+          maxKm <= 40 ? 10 : maxKm <= 150 ? 20 : maxKm <= 250 ? 50 : maxKm <= 600 ? 100 : maxKm <= 1500 ? 250 : 500;
         for (let i = 1; i < ticks.length - 1; i += 1) {
           const gap = ticks[i] - ticks[i - 1];
           if (gap > step * 1.01) {

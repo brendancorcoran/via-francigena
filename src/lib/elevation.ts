@@ -50,11 +50,12 @@ function formatAxisNumber(n: number): string {
   return rounded.toLocaleString("en-GB");
 }
 
-/** Regular x-step so short (~80 km) and full (~1,100 km) profiles stay readable. */
+/** Regular x-step so short (~80–110 km) and full (~1,100 km) profiles stay readable. */
 export function elevXStepKm(maxKm: number): number {
   if (!(maxKm > 0)) return 1;
   if (maxKm <= 40) return 10;
-  if (maxKm <= 100) return 20;
+  // Keep 20 km steps through one-week plans (~108 km), not only ≤100.
+  if (maxKm <= 150) return 20;
   if (maxKm <= 250) return 50;
   if (maxKm <= 600) return 100;
   if (maxKm <= 1500) return 250;
@@ -64,7 +65,7 @@ export function elevXStepKm(maxKm: number): number {
 /**
  * Build x-axis tick values: 0, regular steps, and the profile end.
  * Drop a regular tick only when it would sit too close to the end label
- * (fraction of the step — never a fixed 25 km floor that erased 60 on ~80 km).
+ * (never a fixed 25 km floor that erased 60 on ~80 km).
  */
 export function buildElevXTickValues(maxKm: number): number[] {
   if (!(maxKm > 0) || !Number.isFinite(maxKm)) return [0];
@@ -75,9 +76,9 @@ export function buildElevXTickValues(maxKm: number): number[] {
   for (let i = 1; i <= lastRegularIdx; i += 1) {
     ticks.push(i * step);
   }
-  // Overlap: drop the last regular tick only if closer than ~30% of a step to the end
-  // (keeps 60 on ~79 km and 1,000 on ~1,087 km; only drops when labels would collide).
-  const overlapGap = step * 0.3;
+  // Overlap: drop when closer than ~30% of a step, with a small floor so
+  // 100 does not collide with ~108 while 60 still remains before ~79.
+  const overlapGap = Math.max(step * 0.3, Math.min(12, step * 0.5));
   while (ticks.length > 1) {
     const lastRegular = ticks[ticks.length - 1];
     if (maxKm - lastRegular < overlapGap - 1e-9) {
