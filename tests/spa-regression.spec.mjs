@@ -940,8 +940,30 @@ async function assertActiveNav(page, pageId, label) {
   check(`${label}: nav aria-current=${pageId}`, cur === "page");
 }
 
+/** Browser-side probe: MapLibre cooperative gestures on a map host. */
+function coopGestureState(sel) {
+  const host = document.querySelector(sel);
+  const map = host?.__vfMap;
+  const canvas = host?.querySelector(".maplibregl-canvas-container");
+  const screen = host?.querySelector(".maplibregl-cooperative-gesture-screen");
+  const hint = (screen?.textContent || "").replace(/\s+/g, " ").trim();
+  return {
+    enabled: Boolean(map?.cooperativeGestures?.isEnabled?.()),
+    coopClass: Boolean(canvas?.classList.contains("maplibregl-cooperative-gestures")),
+    hasScreen: Boolean(screen),
+    hintHasTwoFingers: /two fingers/i.test(hint),
+    hintHasCtrl: /ctrl|⌘|cmd/i.test(hint),
+  };
+}
+
 async function mapExpandProbe(page, shellSel, label) {
   await page.waitForSelector(`${shellSel} .map-expand-btn`, { timeout: SELECTOR_MS });
+  const mapSel =
+    shellSel.includes("planner")
+      ? "#planner-map"
+      : shellSel.includes("stage")
+        ? "#stage-map"
+        : "#map";
   const before = await page.evaluate((sel) => {
     const shell = document.querySelector(sel);
     const r = shell?.getBoundingClientRect();
@@ -951,6 +973,17 @@ async function mapExpandProbe(page, shellSel, label) {
       expanded: shell?.classList.contains("is-map-expanded") || false,
     };
   }, shellSel);
+  const coopBefore = await page.evaluate(coopGestureState, mapSel);
+  check(
+    `${label}: cooperative gestures on when collapsed`,
+    coopBefore.enabled && coopBefore.coopClass && coopBefore.hasScreen,
+    JSON.stringify(coopBefore),
+  );
+  check(
+    `${label}: cooperative hint mentions two fingers / Ctrl`,
+    coopBefore.hintHasTwoFingers || coopBefore.hintHasCtrl,
+    JSON.stringify(coopBefore),
+  );
   await page.click(`${shellSel} .map-expand-btn`);
   const expanded = await page
     .waitForFunction(
@@ -982,12 +1015,18 @@ async function mapExpandProbe(page, shellSel, label) {
       aria: shell?.querySelector(".map-expand-btn")?.getAttribute("aria-expanded"),
       canvasH: shell?.querySelector("canvas")?.getBoundingClientRect().height || 0,
       mapContainerH: map?.getContainer?.()?.clientHeight ?? null,
+      coopEnabled: Boolean(map?.cooperativeGestures?.isEnabled?.()),
     };
   }, shellSel);
   check(
     `${label}: expand fills viewport + html/body lock`,
     expanded && mid.aria === "true" && mid.bodyLock && mid.htmlLock,
     JSON.stringify({ before, mid }),
+  );
+  check(
+    `${label}: cooperative gestures off when expanded`,
+    mid.coopEnabled === false,
+    JSON.stringify({ coopEnabled: mid.coopEnabled }),
   );
   await page.click(`${shellSel} .map-expand-btn`);
   const collapsed = await page
@@ -1007,6 +1046,12 @@ async function mapExpandProbe(page, shellSel, label) {
     .then(() => true)
     .catch(() => false);
   check(`${label}: collapse restores layout + clears html lock`, collapsed);
+  const coopAfter = await page.evaluate(coopGestureState, mapSel);
+  check(
+    `${label}: cooperative gestures restored after collapse`,
+    coopAfter.enabled && coopAfter.coopClass,
+    JSON.stringify(coopAfter),
+  );
 }
 
 /** Map canvas is present, sized, and MapLibre still owns it (never call getContext — steals WebGL). */
@@ -1993,6 +2038,14 @@ async function runExhaustiveInteractions(browser) {
     .then(() => true)
     .catch(() => false);
   check("Follow map paints route via shared map-app", followMapOk);
+  if (followMapOk) {
+    const followCoop = await page.evaluate(coopGestureState, "#follow-map");
+    check(
+      "Follow map keeps cooperative gestures (no expand)",
+      followCoop.enabled && followCoop.coopClass && followCoop.hasScreen,
+      JSON.stringify(followCoop),
+    );
+  }
   await page.goto(`${BASE}/follow.html?date=2027-06-15`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   const followToday = await page
     .waitForFunction(

@@ -677,11 +677,6 @@ async function bootMap(): Promise<void> {
     center: [10.2, 44.2],
     zoom: 5.4,
   });
-  try {
-    map.cooperativeGestures?.disable();
-  } catch {
-    /* ignore */
-  }
   const plannerShell = q<HTMLElement>("#planner-map-wrap");
   if (plannerShell) {
     plannerMapExpand?.dispose();
