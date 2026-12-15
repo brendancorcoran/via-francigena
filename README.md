@@ -19,11 +19,10 @@ Single source of truth: `src/lib/site-config.ts`
 
 | Constant | Purpose |
 | --- | --- |
-| `SPONSOR_URL` | Donation / sponsorship page URL. **Leave empty** until the page is ready. Every Sponsor button (header + hero) reads this; when empty they link to `#` with `aria-disabled` and title “Sponsorship page coming soon”. |
+| `SPONSOR_URL` | TotalGiving fundraising page (`https://www.totalgiving.co.uk/mypage/threescoreyearsandten`). Every Sponsor / give link (header, hero, footer, letter) reads this and opens in a new tab with `rel="noopener"`. |
 | `CONTACT_EMAIL` | Pilgrimage contact used by Join, Pray intentions, and mailto CTAs (currently `OLWViaFrancigena@proton.me`). |
 | `WHATSAPP_URL` | WhatsApp invite for companions. |
-
-Do not invent a donation URL — fill `SPONSOR_URL` when Brendan has the live page.
+| `EXTERNAL_LINK_CHECK_EXCLUDES` | Hosts that block bots (TotalGiving returns 403). Link checkers must skip these rather than fail CI. |
 
 ## Develop
 

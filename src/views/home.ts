@@ -89,12 +89,19 @@ async function initGallery(root: HTMLElement, signal: AbortSignal): Promise<void
 
 function syncSponsorCtas(root: HTMLElement): void {
   const s = sponsorLink();
-  root.querySelectorAll<HTMLAnchorElement>("a.btn-sponsor").forEach((a) => {
+  root.querySelectorAll<HTMLAnchorElement>("a.btn-sponsor, a[data-sponsor-link]").forEach((a) => {
     a.href = s.href;
     a.title = s.title;
-    a.textContent = s.label;
-    if (s.disabled) a.setAttribute("aria-disabled", "true");
-    else a.removeAttribute("aria-disabled");
+    if (a.classList.contains("btn-sponsor")) a.textContent = s.label;
+    if (s.disabled) {
+      a.setAttribute("aria-disabled", "true");
+      a.removeAttribute("target");
+      a.removeAttribute("rel");
+    } else {
+      a.removeAttribute("aria-disabled");
+      a.target = "_blank";
+      a.rel = "noopener";
+    }
   });
 }
 

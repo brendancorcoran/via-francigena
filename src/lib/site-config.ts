@@ -1,11 +1,16 @@
 /**
  * Site-wide constants — one place to fill later.
  *
- * SPONSOR_URL: leave empty until the donation / JustGiving (or similar) page is ready.
- * All Sponsor buttons read this; when empty they link to "#" with aria-disabled and a
- * “Sponsorship page coming soon” title/tooltip.
+ * SPONSOR_URL: TotalGiving fundraising page. All Sponsor / give links read this.
+ * When empty they fall back to "#" with aria-disabled (local/dev only).
  */
-export const SPONSOR_URL = "";
+export const SPONSOR_URL = "https://www.totalgiving.co.uk/mypage/threescoreyearsandten";
+
+/**
+ * External hosts that block automated fetches (e.g. 403 to bots).
+ * Exclude these from link checkers / CI probes — do not treat as a site failure.
+ */
+export const EXTERNAL_LINK_CHECK_EXCLUDES = ["totalgiving.co.uk"] as const;
 
 /** Pilgrimage contact — used by Join, Pray intentions, and mailto CTAs. */
 export const CONTACT_EMAIL = "OLWViaFrancigena@proton.me";
@@ -43,6 +48,18 @@ export function sponsorLink(): SponsorLink {
     title: "Sponsorship page coming soon",
     label,
   };
+}
+
+/** True when an absolute URL should be skipped by external link checkers. */
+export function skipExternalLinkCheck(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
+    return EXTERNAL_LINK_CHECK_EXCLUDES.some(
+      (ex) => host === ex || host.endsWith(`.${ex}`),
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function mailtoHref(subject: string, body?: string): string {

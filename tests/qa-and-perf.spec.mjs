@@ -160,6 +160,38 @@ function assertCustomDomainBuild() {
     const cname = readFileSync(cnamePath, "utf8").trim();
     check("dist/CNAME is threescoreyearsandten.org", cname === "threescoreyearsandten.org", cname);
   }
+  const siteConfig = readFileSync(join(root, "src/lib/site-config.ts"), "utf8");
+  check(
+    "SPONSOR_URL is TotalGiving fundraising page",
+    /SPONSOR_URL\s*=\s*"https:\/\/www\.totalgiving\.co\.uk\/mypage\/threescoreyearsandten"/.test(
+      siteConfig,
+    ),
+  );
+  check(
+    "TotalGiving excluded from external link checks",
+    /EXTERNAL_LINK_CHECK_EXCLUDES[\s\S]*totalgiving\.co\.uk/.test(siteConfig),
+  );
+  for (const page of ["index.html", "join.html", "pray.html", "credits.html"]) {
+    const htmlPath = join(root, "dist", page);
+    if (!existsSync(htmlPath)) continue;
+    const html = readFileSync(htmlPath, "utf8");
+    check(
+      `${page} has no sponsorship coming-soon wording`,
+      !/Sponsorship page coming soon|link to follow/i.test(html),
+    );
+    if (page === "index.html") {
+      check(
+        "index.html Sponsor CTAs point to TotalGiving",
+        (html.match(/https:\/\/www\.totalgiving\.co\.uk\/mypage\/threescoreyearsandten/g) || [])
+          .length >= 2,
+      );
+      check(
+        "index.html Sponsor links use target=_blank rel=noopener",
+        /btn-sponsor[^>]*target=["']_blank["'][^>]*rel=["']noopener["']/i.test(html) ||
+          /btn-sponsor[^>]*rel=["']noopener["'][^>]*target=["']_blank["']/i.test(html),
+      );
+    }
+  }
   const sitemapPath = join(root, "dist/sitemap.xml");
   if (existsSync(sitemapPath)) {
     const xml = readFileSync(sitemapPath, "utf8");
@@ -1243,7 +1275,8 @@ function isMapTile(url) {
 }
 
 function isExternalHangRisk(url) {
-  return /arcgisonline\.com|tile\.opentopomap\.org|openfreemap\.org|elevation-tiles-prod|amazonaws\.com|upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(
+  // totalgiving.co.uk returns 403 to bots — stub rather than fail CI.
+  return /arcgisonline\.com|tile\.opentopomap\.org|openfreemap\.org|elevation-tiles-prod|amazonaws\.com|upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|fonts\.googleapis\.com|fonts\.gstatic\.com|totalgiving\.co\.uk/.test(
     url,
   );
 }
@@ -1406,6 +1439,15 @@ async function fulfillExternalHangRisk(route) {
       status: 200,
       contentType: "application/x-protobuf",
       body: Buffer.alloc(0),
+    });
+    return;
+  }
+  // TotalGiving blocks bots with 403 — do not treat as a site failure.
+  if (/totalgiving\.co\.uk/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>TotalGiving stub</title>",
     });
     return;
   }
@@ -4130,6 +4172,28 @@ async function runSuite() {
               JSON.stringify(letterTop),
             );
             check(`${label} sticky header Sponsor button`, Boolean(letterTop?.hasSponsor));
+            const sponsorState = await page.evaluate(() => {
+              const links = [...document.querySelectorAll("a.btn-sponsor, a[data-sponsor-link]")];
+              return links.map((a) => ({
+                href: a.getAttribute("href") || "",
+                target: a.getAttribute("target") || "",
+                rel: a.getAttribute("rel") || "",
+                disabled: a.getAttribute("aria-disabled") === "true",
+                text: (a.textContent || "").trim(),
+              }));
+            });
+            check(
+              `${label} Sponsor links point to TotalGiving`,
+              sponsorState.length > 0 &&
+                sponsorState.every(
+                  (s) =>
+                    s.href === "https://www.totalgiving.co.uk/mypage/threescoreyearsandten" &&
+                    !s.disabled &&
+                    s.target === "_blank" &&
+                    /\bnoopener\b/.test(s.rel),
+                ),
+              JSON.stringify(sponsorState),
+            );
             check(
               `${label} Europe locator static SVG`,
               Boolean(
