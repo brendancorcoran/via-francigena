@@ -33,7 +33,8 @@
     "test:qa": "node tests/qa-and-perf.spec.mjs",
     "test:qa:ci": "CI=true VF_SKIP_BUILD=0 node tests/qa-and-perf.spec.mjs",
     "test:spa": "node tests/spa-regression.spec.mjs",
-    "test:spa:ci": "CI=true VF_SKIP_BUILD=0 node tests/spa-regression.spec.mjs"
+    "test:spa:ci": "CI=true VF_SKIP_BUILD=0 node tests/spa-regression.spec.mjs",
+    "generate:journey-maps": "node scripts/render-journey-maps.mjs"
   },
   "dependencies": {
     "@fontsource/lora": "^5.3.1",

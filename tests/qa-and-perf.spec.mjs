@@ -183,6 +183,48 @@ function assertCustomDomainBuild() {
       "journey.html stays out of primary nav",
       !/site-nav[^]*href=["'][^"']*journey\.html/i.test(journeyHtml),
     );
+    check(
+      "journey.html has sticky nav",
+      /id=["']journey-stickynav["']/.test(journeyHtml) && /id=["']journey-region-select["']/.test(journeyHtml),
+    );
+    check("journey.html has no walking-time fact", !/Walking time/i.test(journeyHtml));
+    check(
+      "journey.html lists pilgrim stays only",
+      /No pilgrim accommodation listed/i.test(journeyHtml) || /journey-stays/i.test(journeyHtml),
+    );
+  }
+  // Journey elevation profiles: present, non-empty path, non-trivial elev range
+  {
+    const elevDir = join(root, "dist/images/journey/elev");
+    check("dist/images/journey/elev present", existsSync(elevDir));
+    if (existsSync(elevDir)) {
+      const files = readdirSync(elevDir).filter((f) => f.endsWith(".svg"));
+      check("journey elev has region + stage SVGs", files.length >= 50, String(files.length));
+      let bad = 0;
+      const samples = [];
+      for (const f of files) {
+        const svg = readFileSync(join(elevDir, f), "utf8");
+        const min = Number(svg.match(/data-elev-min="([^"]+)"/)?.[1]);
+        const max = Number(svg.match(/data-elev-max="([^"]+)"/)?.[1]);
+        const range = Number(svg.match(/data-elev-range="([^"]+)"/)?.[1]);
+        const km = Number(svg.match(/data-elev-km="([^"]+)"/)?.[1]);
+        const hasPath = /<path\s[^>]*\sd="M[^"]{20,}"/i.test(svg);
+        const ok =
+          hasPath &&
+          Number.isFinite(min) &&
+          Number.isFinite(max) &&
+          Number.isFinite(range) &&
+          range >= 20 &&
+          max > min &&
+          Number.isFinite(km) &&
+          km > 0;
+        if (!ok) {
+          bad += 1;
+          if (samples.length < 5) samples.push(`${f}:${JSON.stringify({ min, max, range, km, hasPath })}`);
+        }
+      }
+      check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
+    }
   }
   check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
   const htmlPages = [
