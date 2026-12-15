@@ -5015,10 +5015,10 @@ async function runSuite() {
               };
             });
             check(
-              `${label} header nav order Route…Pray·Follow·About`,
+              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
               nav.followAfterPray &&
                 nav.aboutPresent &&
-                nav.order.join(",") === "route,planner,join,pray,follow" &&
+                nav.order.join(",") === "route,join,planner,pray,follow" &&
                 /^\/follow\.html(\?|$)/.test(nav.followHref),
               JSON.stringify(nav),
             );

@@ -66,8 +66,8 @@ function sponsorButtonHTML(extraClass = ""): string {
 function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
-        <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="join" href="./join.html">Join</a>
+        <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="pray" href="./pray.html">Pray</a>
         <a data-page="follow" href="/follow.html">Follow</a>
         <div class="nav-submenu">
@@ -256,8 +256,8 @@ export function footerHTML(): string {
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
         <a href="./journey.html">Route</a>
-        <a href="./planner.html">Planner</a>
         <a href="./join.html">Join</a>
+        <a href="./planner.html">Planner</a>
         <a href="./pray.html">Pray</a>
         <a href="./follow.html">Follow</a>
         <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
@@ -322,8 +322,8 @@ export function footerHTML(): string {
         <nav aria-label="Footer">
           <a href="./index.html">Home</a>
           <a href="./journey.html">Route</a>
-          <a href="./planner.html">Planner</a>
           <a href="./join.html">Join</a>
+          <a href="./planner.html">Planner</a>
           <a href="./pray.html">Pray</a>
           <a href="./follow.html">Follow</a>
           <a href="./credits.html">Photo credits</a>
