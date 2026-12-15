@@ -1699,7 +1699,8 @@ async function runSuite() {
           const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
           for (const hash of sampleHashes) {
             await page.selectOption("#journey-region-select", hash);
-            await page.waitForTimeout(120);
+            // Allow jump settle (rAF + 160ms re-park after late image layout).
+            await page.waitForTimeout(220);
             const jump = await page.evaluate((h) => {
               const sticky = document.querySelector("#journey-stickynav");
               const region = document.querySelector(h);
@@ -4111,13 +4112,13 @@ async function runSuite() {
                 .filter((x) => !x.ok);
               const h = fig.getBoundingClientRect().height;
               return {
-                ok: clipped.length === 0 && h >= 120 && h <= 150,
+                ok: clipped.length === 0 && h >= 88 && h <= 108,
                 height: h,
                 clipped,
               };
             });
             check(
-              `${label} stage elev y-labels inside svg + ~140px height`,
+              `${label} stage elev y-labels inside svg + ~90–100px height`,
               elevClip.ok === true,
               JSON.stringify(elevClip),
             );
