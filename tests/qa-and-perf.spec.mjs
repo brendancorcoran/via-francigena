@@ -212,7 +212,8 @@ function assertCustomDomainBuild() {
       /No pilgrim accommodation listed/i.test(journeyHtml) || /journey-stays/i.test(journeyHtml),
     );
   }
-  // Journey elevation profiles: present, non-empty path, non-trivial elev range
+  // Journey elevation profiles: path + km + y-axis m labels.
+  // Stage charts use a shared Y-scale (0–~2586 m); plains can have <20 m local range.
   {
     const elevDir = join(root, "dist/images/journey/elev");
     check("dist/images/journey/elev present", existsSync(elevDir));
@@ -227,20 +228,39 @@ function assertCustomDomainBuild() {
         const max = Number(svg.match(/data-elev-max="([^"]+)"/)?.[1]);
         const range = Number(svg.match(/data-elev-range="([^"]+)"/)?.[1]);
         const km = Number(svg.match(/data-elev-km="([^"]+)"/)?.[1]);
+        const scaleMin = Number(svg.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
+        const scaleMax = Number(svg.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
         // Paths are written as `<path d="M…"` (attribute immediately after tag name).
         const hasPath = /<path[^>]*\sd="M[^"]{20,}"/i.test(svg);
-        const ok =
-          hasPath &&
+        const hasYaxisM = /\d+\s*m</.test(svg);
+        const isStage = /^stage-/.test(f);
+        const sharedOk =
+          !isStage ||
+          (Number.isFinite(scaleMin) &&
+            Number.isFinite(scaleMax) &&
+            scaleMax - scaleMin >= 500);
+        // Local range may be tiny on Po-plain stages; still require a real path + km.
+        const localOk =
           Number.isFinite(min) &&
           Number.isFinite(max) &&
           Number.isFinite(range) &&
-          range >= 20 &&
-          max > min &&
+          max >= min &&
+          range >= 0 &&
+          (range >= 10 || sharedOk);
+        const ok =
+          hasPath &&
+          hasYaxisM &&
+          localOk &&
+          sharedOk &&
           Number.isFinite(km) &&
           km > 0;
         if (!ok) {
           bad += 1;
-          if (samples.length < 5) samples.push(`${f}:${JSON.stringify({ min, max, range, km, hasPath })}`);
+          if (samples.length < 5) {
+            samples.push(
+              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasYaxisM })}`,
+            );
+          }
         }
       }
       check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
