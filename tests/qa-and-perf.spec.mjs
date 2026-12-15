@@ -328,8 +328,8 @@ function assertCustomDomainBuild() {
       /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
     );
   }
-  // Journey elevation profiles: path + km + y-axis m labels.
-  // Stage charts share a Y-scale (floor = route min, matching route.html #63).
+  // Journey elevation profiles: path + km + per-profile scale (axis labels are
+  // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
   {
     const elevDir = join(root, "dist/images/journey/elev");
     check("dist/images/journey/elev present", existsSync(elevDir));
@@ -338,7 +338,6 @@ function assertCustomDomainBuild() {
       check("journey elev has region + stage SVGs", files.length >= 50, String(files.length));
       let bad = 0;
       const samples = [];
-      let minScaleFloor = Infinity;
       for (const f of files) {
         const svg = readFileSync(join(elevDir, f), "utf8");
         const min = Number(svg.match(/data-elev-min="([^"]+)"/)?.[1]);
@@ -347,56 +346,57 @@ function assertCustomDomainBuild() {
         const km = Number(svg.match(/data-elev-km="([^"]+)"/)?.[1]);
         const scaleMin = Number(svg.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
         const scaleMax = Number(svg.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
-        // Paths are written as `<path d="M…"` (attribute immediately after tag name).
-        const hasPath = /<path[^>]*\sd="M[^"]{20,}"/i.test(svg);
-        const hasYaxisM = /\d[\d,]*\s*m</.test(svg);
-        const isStage = /^stage-/.test(f);
-        if (isStage && Number.isFinite(scaleMin)) {
-          minScaleFloor = Math.min(minScaleFloor, scaleMin);
-        }
-        const sharedOk =
-          !isStage ||
-          (Number.isFinite(scaleMin) &&
-            Number.isFinite(scaleMax) &&
-            scaleMax - scaleMin >= 500);
+        // Area path and/or slope segments.
+        const hasPath =
+          /<path[^>]*\sd="M[^"]{20,}"/i.test(svg) || /class="region-elev__seg"/.test(svg);
+        // Labels live in HTML; SVG must still expose the labelled min/max.
+        const hasScaleAttrs =
+          Number.isFinite(scaleMin) &&
+          Number.isFinite(scaleMax) &&
+          scaleMin === min &&
+          scaleMax === max;
         // Local range may be tiny on Po-plain stages; still require a real path + km.
         const localOk =
           Number.isFinite(min) &&
           Number.isFinite(max) &&
           Number.isFinite(range) &&
           max >= min &&
-          range >= 0 &&
-          (range >= 10 || sharedOk);
+          range >= 0;
         const ok =
-          hasPath &&
-          hasYaxisM &&
-          localOk &&
-          sharedOk &&
-          Number.isFinite(km) &&
-          km > 0;
+          hasPath && hasScaleAttrs && localOk && Number.isFinite(km) && km > 0;
         if (!ok) {
           bad += 1;
           if (samples.length < 5) {
             samples.push(
-              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasYaxisM })}`,
+              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasScaleAttrs })}`,
             );
           }
         }
       }
       check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
+      const journeyHtml = readFileSync(join(root, "dist/journey.html"), "utf8");
       check(
-        "journey stage elev shared floor is route min (not padded down to 0)",
-        Number.isFinite(minScaleFloor) && minScaleFloor > 0,
-        String(minScaleFloor),
+        "journey elev axis labels are crisp HTML overlays with m",
+        /region-elev__axis-html/.test(journeyHtml) &&
+          /\d[\d,]*\s*m</.test(journeyHtml) &&
+          /region-elev__km-html/.test(journeyHtml),
       );
       const stage1 = readFileSync(join(elevDir, "stage-1.svg"), "utf8");
+      const scaleMin1 = Number(stage1.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
       const scaleMax1 = Number(stage1.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
       check(
-        "journey stage-1 elev max label keeps thousands digit",
-        !Number.isFinite(scaleMax1) ||
-          scaleMax1 < 1000 ||
-          /2,?586\s*m|2,?5\d{2}\s*m/.test(stage1),
-        String(scaleMax1),
+        "journey stage-1 elev uses per-stage scale (not full-route 2–2586)",
+        Number.isFinite(scaleMin1) &&
+          Number.isFinite(scaleMax1) &&
+          scaleMin1 > 200 &&
+          scaleMax1 < 900 &&
+          scaleMax1 - scaleMin1 < 500,
+        JSON.stringify({ scaleMin1, scaleMax1 }),
+      );
+      check(
+        "journey.html stage-1 elev label uses comma thousands when needed",
+        // Stage 1 max is <1000; stage 5 / region labels in the page use commas.
+        /1,?6\d{2}\s*m|2,?4\d{2}\s*m|2,?478\s*m/.test(journeyHtml),
       );
     }
   }

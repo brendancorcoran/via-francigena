@@ -169,6 +169,28 @@ function initJourneyStickyNav(): void {
     const regionProbe = y + regionSlack;
     const stageProbe = y + 20;
 
+    // Prefer the stage/rest card under the probe — keeps the last stage of a
+    // region active even when the next region's section top has entered view.
+    const allStageCards = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
+      ),
+    ];
+    let stageCard: HTMLElement | null = null;
+    for (let i = allStageCards.length - 1; i >= 0; i -= 1) {
+      if (allStageCards[i].getBoundingClientRect().top <= stageProbe) {
+        stageCard = allStageCards[i];
+        break;
+      }
+    }
+    if (stageCard) {
+      const regionFromStage = stageCard.closest<HTMLElement>(".journey-region[data-region-name]");
+      if (regionFromStage) {
+        paintFromRegion(regionFromStage, stageCard.dataset.stageLabel || "");
+        return;
+      }
+    }
+
     let regionHit: HTMLElement | null = null;
     for (let i = regions.length - 1; i >= 0; i -= 1) {
       if (regions[i].getBoundingClientRect().top <= regionProbe) {
@@ -181,23 +203,9 @@ function initJourneyStickyNav(): void {
       return;
     }
 
-    const regionStages = [
-      ...regionHit.querySelectorAll<HTMLElement>(
-        ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
-      ),
-    ];
-    let stageLabel = "";
-    for (let i = regionStages.length - 1; i >= 0; i -= 1) {
-      if (regionStages[i].getBoundingClientRect().top <= stageProbe) {
-        stageLabel = regionStages[i].dataset.stageLabel || "";
-        break;
-      }
-    }
     // Region opener in view (no stage past the probe yet): show date range on
     // the stage line so the sticky bar isn't blank until the first stage card.
-    if (!stageLabel) {
-      stageLabel = regionHit.dataset.regionDates?.trim() || "";
-    }
+    const stageLabel = regionHit.dataset.regionDates?.trim() || "";
     paintFromRegion(regionHit, stageLabel);
   };
 
