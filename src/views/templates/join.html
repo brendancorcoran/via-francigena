@@ -1,12 +1,24 @@
 <style>
       .join-hero { padding: 2rem 0 1rem; }
-      .join-sections { display: grid; gap: 1.25rem; margin: 1.5rem 0 3rem; }
+      .join-sections {
+        display: grid;
+        gap: 1.25rem;
+        margin: 1.5rem 0 3rem;
+        max-width: 100%;
+        min-width: 0;
+      }
       .join-card {
         background: var(--paper, var(--color-surface-alt));
         border: 1px solid var(--line, var(--color-border));
         border-radius: var(--radius, 0);
-        padding: 1.25rem 1.35rem;
+        padding: 1.25rem 1.1rem;
         box-shadow: var(--shadow);
+        max-width: 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      @media (min-width: 480px) {
+        .join-card { padding: 1.25rem 1.35rem; }
       }
       .join-card h2 {
         margin: 0 0 0.75rem;
@@ -72,21 +84,30 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.55rem;
-        align-items: center;
+        align-items: stretch;
         margin-top: 0.55rem;
+        max-width: 100%;
+        min-width: 0;
       }
       .join-step__actions .btn {
-        flex: 1 1 12rem;
+        flex: 1 1 10rem;
+        max-width: 100%;
+        min-width: 0;
         min-height: var(--touch);
         font-size: 0.85rem;
+        white-space: normal;
+        text-align: center;
+        overflow-wrap: anywhere;
       }
-      .contact-box { display: grid; gap: 0.75rem; }
+      .contact-box { display: grid; gap: 0.75rem; max-width: 100%; min-width: 0; }
       .email-row {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
         align-items: center;
         margin-top: 0.45rem;
+        max-width: 100%;
+        min-width: 0;
       }
       #contact-email,
       #steps-contact-email {
@@ -94,6 +115,9 @@
         font-weight: 700;
         color: var(--color-accent-dark);
         word-break: break-all;
+        overflow-wrap: anywhere;
+        max-width: 100%;
+        min-width: 0;
       }
       #copy-email,
       #copy-email-steps {
@@ -266,7 +290,7 @@
               </p>
               <div class="join-step__actions">
                 <a class="btn btn-primary" id="join-email-steps" href="mailto:OLWViaFrancigena@proton.me">
-                  Email OLWViaFrancigena@proton.me
+                  Email us
                 </a>
                 <a
                   class="btn btn-secondary"
@@ -408,7 +432,7 @@
           </p>
           <div class="join-step__actions">
             <a class="btn btn-primary" id="join-email-cta" href="mailto:OLWViaFrancigena@proton.me">
-              Email OLWViaFrancigena@proton.me
+              Email us
             </a>
             <a
               class="btn btn-secondary"

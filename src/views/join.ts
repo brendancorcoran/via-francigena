@@ -268,15 +268,17 @@ export const joinView: ViewModule = {
       a.href = WHATSAPP_URL;
     });
 
+    // Keep button labels short so long addresses do not force mobile overflow;
+    // the full address stays visible beside the copy control.
     const emailCta = root.querySelector<HTMLAnchorElement>("#join-email-cta");
     if (emailCta) {
       emailCta.href = mailtoHref("Via Francigena 2027 — I would like to join");
-      emailCta.textContent = `Email ${CONTACT_EMAIL}`;
+      emailCta.textContent = "Email us";
     }
     const emailSteps = root.querySelector<HTMLAnchorElement>("#join-email-steps");
     if (emailSteps) {
       emailSteps.href = mailtoHref("Via Francigena 2027 — I would like to join");
-      emailSteps.textContent = `Email ${CONTACT_EMAIL}`;
+      emailSteps.textContent = "Email us";
     }
 
     const emailEl = root.querySelector("#contact-email");
