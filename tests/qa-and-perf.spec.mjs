@@ -3174,6 +3174,55 @@ async function runSuite() {
                 state.fadeRight && !state.nextHidden && state.nextSize >= 44,
                 JSON.stringify(state),
               );
+              const layout = await page.evaluate(() => {
+                const scroller = document.querySelector("#region-pills-scroller");
+                const next = document.querySelector("#region-pills-next");
+                return {
+                  flex: scroller ? getComputedStyle(scroller).display : "",
+                  navPos: next ? getComputedStyle(next).position : "",
+                };
+              });
+              check(
+                `region pills arrows outside scroller (${vp.name})`,
+                layout.flex === "flex" && layout.navPos === "static",
+                JSON.stringify(layout),
+              );
+              const noOverlap = async (tag) => {
+                const hit = await page.evaluate(() => {
+                  const intersects = (a, b) =>
+                    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                  const boxOf = (el) => {
+                    if (!el || el.hasAttribute("hidden")) return null;
+                    const cs = getComputedStyle(el);
+                    if (cs.display === "none") return null;
+                    const r = el.getBoundingClientRect();
+                    return r.width < 1 ? null : { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+                  };
+                  const pills = document.querySelector("#region-pills");
+                  const track = document.querySelector("#region-pills-track");
+                  const prev = boxOf(document.querySelector("#region-pills-prev"));
+                  const next = boxOf(document.querySelector("#region-pills-next"));
+                  const tr = track?.getBoundingClientRect();
+                  const hits = [];
+                  for (const btn of pills?.querySelectorAll("button") || []) {
+                    const r = btn.getBoundingClientRect();
+                    if (!tr) continue;
+                    // Clip to the track viewport — overflowed pill boxes must not count.
+                    const box = {
+                      left: Math.max(r.left, tr.left),
+                      right: Math.min(r.right, tr.right),
+                      top: Math.max(r.top, tr.top),
+                      bottom: Math.min(r.bottom, tr.bottom),
+                    };
+                    if (box.right - box.left < 0.5 || box.bottom - box.top < 0.5) continue;
+                    if (prev && intersects(box, prev)) hits.push((btn.textContent || "").trim() + "@prev");
+                    if (next && intersects(box, next)) hits.push((btn.textContent || "").trim() + "@next");
+                  }
+                  return hits;
+                });
+                check(`region pills no arrow overlap ${tag} (${vp.name})`, hit.length === 0, JSON.stringify(hit));
+              };
+              await noOverlap("start");
               await page.click("#region-pills-next");
               await page.waitForTimeout(400);
               const after = await page.evaluate(() => {
@@ -3191,6 +3240,13 @@ async function runSuite() {
                 after.scrollLeft > 8 && after.fadeLeft && !after.prevHidden,
                 JSON.stringify(after),
               );
+              await noOverlap("after-next");
+              await page.evaluate(() => {
+                const row = document.querySelector("#region-pills");
+                if (row) row.scrollLeft = row.scrollWidth;
+              });
+              await page.waitForTimeout(200);
+              await noOverlap("end");
             }
           }
         } finally {
@@ -3471,40 +3527,117 @@ async function runSuite() {
           JSON.stringify(routeChrome),
         );
 
-        // Pill edge not covered by 48px › at rest.
-        const pillEdge = await page.evaluate(() => {
+        // Arrows sit outside the scroller — no visible pill area may intersect a visible ‹/›.
+        const assertPillsClearOfArrows = async (label) => {
+          const result = await page.evaluate(() => {
+            const intersects = (a, b) =>
+              a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            const visibleBox = (el) => {
+              if (!el || el.hasAttribute("hidden")) return null;
+              const cs = getComputedStyle(el);
+              if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) {
+                return null;
+              }
+              const r = el.getBoundingClientRect();
+              if (r.width < 1 || r.height < 1) return null;
+              return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+            };
+            const pills = document.querySelector("#region-pills");
+            const prev = document.querySelector("#region-pills-prev");
+            const next = document.querySelector("#region-pills-next");
+            const scroller = document.querySelector("#region-pills-scroller");
+            const track = document.querySelector("#region-pills-track");
+            if (!pills || !prev || !next || !scroller || !track) {
+              return { ok: false, reason: "missing", hits: [] };
+            }
+            const prevBox = visibleBox(prev);
+            const nextBox = visibleBox(next);
+            const tr = track.getBoundingClientRect();
+            const hits = [];
+            for (const btn of pills.querySelectorAll("button")) {
+              const br = btn.getBoundingClientRect();
+              // Clip to the track viewport — overflowed pill boxes must not count.
+              const box = {
+                left: Math.max(br.left, tr.left),
+                right: Math.min(br.right, tr.right),
+                top: Math.max(br.top, tr.top),
+                bottom: Math.min(br.bottom, tr.bottom),
+              };
+              if (box.right - box.left < 0.5 || box.bottom - box.top < 0.5) continue;
+              if (prevBox && intersects(box, prevBox)) {
+                hits.push({ pill: (btn.textContent || "").trim(), arrow: "prev", box, arrowBox: prevBox });
+              }
+              if (nextBox && intersects(box, nextBox)) {
+                hits.push({ pill: (btn.textContent || "").trim(), arrow: "next", box, arrowBox: nextBox });
+              }
+            }
+            const flex = getComputedStyle(scroller).display;
+            const navPos = getComputedStyle(next).position;
+            // Track must not sit under a visible arrow (layout gap).
+            const trackUnderNext =
+              nextBox && tr.right > nextBox.left + 0.5 && tr.left < nextBox.right - 0.5;
+            const trackUnderPrev =
+              prevBox && tr.left < prevBox.right - 0.5 && tr.right > prevBox.left + 0.5;
+            return {
+              ok: hits.length === 0 && !trackUnderNext && !trackUnderPrev,
+              hits,
+              trackUnderNext,
+              trackUnderPrev,
+              flex,
+              navPos,
+              scrollLeft: pills.scrollLeft,
+              maxScroll: Math.max(0, pills.scrollWidth - pills.clientWidth),
+              prevVisible: Boolean(prevBox),
+              nextVisible: Boolean(nextBox),
+              nextW: nextBox?.width || 0,
+              prevW: prevBox?.width || 0,
+              trackRight: tr.right,
+              nextLeft: nextBox?.left ?? null,
+              prevRight: prevBox?.right ?? null,
+            };
+          });
+          check(
+            `region pills clear of arrows (${label})`,
+            result.ok &&
+              result.flex === "flex" &&
+              result.navPos === "static" &&
+              (!result.nextVisible || result.nextW >= 44) &&
+              (!result.prevVisible || result.prevW >= 44),
+            JSON.stringify(result),
+          );
+          return result;
+        };
+
+        await assertPillsClearOfArrows("start");
+        // Drive to end via › taps, asserting after each.
+        for (let i = 0; i < 12; i++) {
+          const nextVisible = await page.evaluate(() => {
+            const n = document.querySelector("#region-pills-next");
+            return Boolean(n && !n.hasAttribute("hidden") && getComputedStyle(n).display !== "none");
+          });
+          if (!nextVisible) break;
+          await page.click("#region-pills-next");
+          await page.waitForTimeout(450);
+          await assertPillsClearOfArrows(`after next #${i + 1}`);
+        }
+        // Snap to absolute end and assert again.
+        await page.evaluate(() => {
           const pills = document.querySelector("#region-pills");
-          const next = document.querySelector("#region-pills-next");
-          const first = pills?.querySelector("button");
-          if (!pills || !next || !first) return { ok: false, reason: "missing" };
-          pills.scrollLeft = 0;
-          const pr = pills.getBoundingClientRect();
-          const nr = next.getBoundingClientRect();
-          const fr = first.getBoundingClientRect();
-          const cs = getComputedStyle(pills);
-          const padL = parseFloat(cs.paddingLeft) || 0;
-          const padR = parseFloat(cs.paddingRight) || 0;
-          const scrollPad = parseFloat(cs.scrollPaddingInlineStart) || parseFloat(cs.scrollPaddingLeft) || 0;
-          const nextVisible = !next.hasAttribute("hidden") && getComputedStyle(next).display !== "none";
-          // First pill's left edge must sit clear of the left nav slot; last visible area clear of right nav.
-          const firstClearOfLeftNav = fr.left >= pr.left + 40;
-          const rightClear = padR >= 44 || scrollPad >= 44;
-          return {
-            ok: padL >= 44 && rightClear && firstClearOfLeftNav,
-            padL,
-            padR,
-            scrollPad,
-            nextVisible,
-            firstLeft: fr.left,
-            pillsLeft: pr.left,
-            nextLeft: nr.left,
-          };
+          if (pills) pills.scrollLeft = pills.scrollWidth;
         });
-        check(
-          "region pills inline padding clears 48px nav",
-          pillEdge.ok,
-          JSON.stringify(pillEdge),
-        );
+        await page.waitForTimeout(200);
+        await assertPillsClearOfArrows("end");
+        // Walk back with ‹.
+        for (let i = 0; i < 12; i++) {
+          const prevVisible = await page.evaluate(() => {
+            const p = document.querySelector("#region-pills-prev");
+            return Boolean(p && !p.hasAttribute("hidden") && getComputedStyle(p).display !== "none");
+          });
+          if (!prevVisible) break;
+          await page.click("#region-pills-prev");
+          await page.waitForTimeout(450);
+          await assertPillsClearOfArrows(`after prev #${i + 1}`);
+        }
 
         for (const region of ["", "emilia", "aosta", "piedmont"]) {
           const q = region ? `?region=${region}` : "";
