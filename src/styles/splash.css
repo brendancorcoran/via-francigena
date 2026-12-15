@@ -55,6 +55,25 @@
   .page-splash--compact {
     padding-bottom: 0.7rem;
   }
+
+  /*
+   * Route map docks to remaining viewport below the splash. The HOME › THE ROUTE
+   * crumb adds ~54px; reclaim it under the tabs (not above — tab tops must stay
+   * aligned with journey/stages/stage) so ≥4 RHS cards still fit at 1280×800.
+   */
+  .page-splash--route.page-splash--compact {
+    padding-bottom: 0.35rem;
+  }
+
+  .page-splash--route.page-splash--compact h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.15;
+  }
+
+  .page-splash--route.page-splash--compact .splash-sub {
+    display: none;
+  }
 }
 
 .page-splash .hero-watermark {
