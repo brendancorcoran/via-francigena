@@ -611,17 +611,20 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.65rem;
+  /* Tighter stack so the 8 region links take ~40% less vertical space. */
+  gap: 0.3rem;
 }
 
 .journey-region-index__link {
   display: grid;
   grid-template-columns: 1fr auto;
   grid-template-rows: auto auto;
-  column-gap: 0.75rem;
+  column-gap: 0.5rem;
+  row-gap: 0;
   align-items: center;
-  min-height: var(--touch, 44px);
-  padding: 0.85rem 1rem;
+  /* Older-user tap floor — keep ≥48px even when padding is tight. */
+  min-height: 48px;
+  padding: 0.3rem 0.7rem;
   color: var(--color-primary-dark) !important;
   background: color-mix(in srgb, var(--region-accent, var(--color-accent)) 28%, #fff);
   border: 2px solid color-mix(in srgb, var(--region-accent, var(--color-accent)) 55%, var(--color-primary));
@@ -639,26 +642,27 @@
 .journey-region-index__name {
   grid-column: 1;
   grid-row: 1;
-  font-size: 1.15rem;
+  font-size: 1.125rem; /* ~18px */
   font-weight: 700;
+  line-height: 1.15;
   text-decoration: underline;
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.12em;
 }
 
 .journey-region-index__meta {
   grid-column: 1;
   grid-row: 2;
-  font-size: 0.92rem;
+  font-size: 0.9rem; /* ~14.4px */
   font-weight: 700;
   color: var(--color-primary-dark);
-  line-height: 1.35;
+  line-height: 1.2;
   max-width: 100%;
 }
 
 .journey-region-index__arrow {
   grid-column: 2;
   grid-row: 1 / span 2;
-  font-size: 1.75rem;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1;
   color: var(--color-primary-dark);
