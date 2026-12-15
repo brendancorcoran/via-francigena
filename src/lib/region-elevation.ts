@@ -50,12 +50,54 @@ export type BuildElevProfileOpts = {
 /** Shared vertical elev domain across walking stages (metres, padded). */
 export type SharedElevScale = { min: number; max: number };
 
+/** Format metres for axis labels (e.g. 2586 → "2,586"). */
+export function formatElevMetres(metres: number): string {
+  const n = Math.round(metres);
+  return n.toLocaleString("en-GB");
+}
+
+/**
+ * Local vertical domain for a region or stage profile.
+ * Pads the data range and enforces a minimum span so flat terrain stays readable.
+ */
+export function computeLocalElevScale(
+  minElev: number,
+  maxElev: number,
+  opts: { minSpan?: number; padRatio?: number } = {},
+): SharedElevScale {
+  const minSpan = opts.minSpan ?? 300;
+  const padRatio = opts.padRatio ?? 0.04;
+  if (!Number.isFinite(minElev) || !Number.isFinite(maxElev)) {
+    return { min: 0, max: minSpan };
+  }
+  let lo = Math.min(minElev, maxElev);
+  let hi = Math.max(minElev, maxElev);
+  if (hi <= lo) {
+    hi = lo + 1;
+  }
+  const pad = Math.max(20, (hi - lo) * padRatio);
+  lo -= pad;
+  hi += pad;
+  if (hi - lo < minSpan) {
+    const mid = (lo + hi) / 2;
+    lo = mid - minSpan / 2;
+    hi = mid + minSpan / 2;
+  }
+  if (lo < 0) {
+    hi -= lo;
+    lo = 0;
+  }
+  return {
+    min: Math.floor(lo),
+    max: Math.ceil(hi),
+  };
+}
+
 /**
  * Compute a fixed elev scale from stage GeoJSON features (all walking stages).
- * One domain so Alpine vs flat stages compare visually (same idea as /journey.html).
+ * One domain so Alpine vs flat stages compare visually on the All-route strip.
  *
- * Floor is the route's lowest point rounded down — not forced to 0 via padding,
- * so stage profiles keep usable vertical range in the compact Route strip.
+ * Floor is the route's lowest point rounded down — not forced to 0 via padding.
  */
 export function computeSharedElevScale(
   featuresById: Map<string, GeoJSON.Feature | null | undefined>,
@@ -191,9 +233,15 @@ export type RegionElevScrub = {
 export type RenderElevStripOpts = {
   title?: string;
   ariaLabel?: string;
-  /** Fixed vertical domain (m). Prefer for stage profiles so all stages share one scale. */
+  /** Fixed vertical domain (m) used for plotting. */
   scaleMin?: number;
   scaleMax?: number;
+  /**
+   * Axis label values (m). Prefer the profile's real min/max for region/stage
+   * local scales; defaults to the plot domain.
+   */
+  labelMin?: number;
+  labelMax?: number;
 };
 
 /**
@@ -213,7 +261,8 @@ export function renderRegionElevationStrip(
   const yMax = Number.isFinite(opts.scaleMax)
     ? (opts.scaleMax as number)
     : Math.max(minElev + 40, maxElev);
-  const padL = 34;
+  // Labels sit in HTML (unstretched); SVG keeps a slim left gutter for ticks.
+  const padL = 6;
   const padR = 8;
   const padY = 10;
   const w = 320;
@@ -223,8 +272,12 @@ export function renderRegionElevationStrip(
   const elevSpan = Math.max(40, yMax - yMin);
   const xAt = (km: number) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
   const yAt = (elev: number) => padY + plotH - ((elev - yMin) / elevSpan) * plotH;
-  const axisMax = Math.round(yMax);
-  const axisMin = Math.round(yMin);
+  const labelMax = Number.isFinite(opts.labelMax) ? (opts.labelMax as number) : yMax;
+  const labelMin = Number.isFinite(opts.labelMin) ? (opts.labelMin as number) : yMin;
+  const axisMaxText = `${formatElevMetres(labelMax)} m`;
+  const axisMinText = `${formatElevMetres(labelMin)} m`;
+  const scaleMinAttr = Math.round(yMin);
+  const scaleMaxAttr = Math.round(yMax);
 
   const pathD = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.distanceKm).toFixed(1)} ${yAt(p.elevation).toFixed(1)}`)
@@ -270,24 +323,23 @@ export function renderRegionElevationStrip(
     )
     .join("");
 
-  const axisLabels = `
-    <text class="region-elev__axis" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
-    <text class="region-elev__axis" x="${padL - 4}" y="${(padY + plotH).toFixed(1)}" text-anchor="end">${axisMin} m</text>`;
-
   host.innerHTML = `
     <div class="region-elev__head">
       <span class="region-elev__title">${escapeXml(title)}</span>
       <span class="region-elev__live" aria-live="polite"></span>
     </div>
-    <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
-      ${bandRects}
-      <path class="region-elev__area" d="${areaD}" />
-      <path class="region-elev__line" d="${pathD}" fill="none" />
-      ${ticks}
-      ${labelTexts}
-      ${axisLabels}
-      <circle class="region-elev__cursor" r="3.5" cx="-20" cy="-20" hidden />
-    </svg>`;
+    <div class="region-elev__plot">
+      <span class="region-elev__axis region-elev__axis--max">${escapeXml(axisMaxText)}</span>
+      <span class="region-elev__axis region-elev__axis--min">${escapeXml(axisMinText)}</span>
+      <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none" data-elev-scale-min="${scaleMinAttr}" data-elev-scale-max="${scaleMaxAttr}" data-elev-label-min="${Math.round(labelMin)}" data-elev-label-max="${Math.round(labelMax)}">
+        ${bandRects}
+        <path class="region-elev__area" d="${areaD}" />
+        <path class="region-elev__line" d="${pathD}" fill="none" />
+        ${ticks}
+        ${labelTexts}
+        <circle class="region-elev__cursor" r="3.5" cx="-20" cy="-20" hidden />
+      </svg>
+    </div>`;
 
   const svg = host.querySelector("svg.region-elev__svg")!;
   const cursor = host.querySelector<SVGCircleElement>(".region-elev__cursor")!;

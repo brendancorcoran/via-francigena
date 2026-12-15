@@ -15,6 +15,7 @@ import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { iconChevronRight, iconMapPin } from "../lib/map-icons";
 import {
   buildRegionElevationProfile,
+  computeLocalElevScale,
   computeSharedElevScale,
   renderRegionElevationStrip,
   type SharedElevScale,
@@ -22,7 +23,7 @@ import {
 import { wireSlopeLegend } from "../lib/slope-legend";
 
 const ELEV_EXPANDED_KEY = "vf.route.elevExpanded";
-/** Cached pilgrimage-wide elev domain for stage profiles (shared fixed scale). */
+/** Cached pilgrimage-wide elev domain for the All-route elev strip. */
 let sharedElevScale: SharedElevScale | null = null;
 
 let listEl!: HTMLUListElement;
@@ -638,15 +639,6 @@ async function updateElevStrip(): Promise<void> {
   await Promise.all(walking.map((s) => loadStageFeature(s)));
   if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
 
-  // Stage profiles share one fixed vertical scale across the pilgrimage
-  // (same approach as /journey.html) so Alpine vs flat stages compare.
-  let scaleOpts: { scaleMin?: number; scaleMax?: number } = {};
-  if (focused) {
-    const scale = await ensureSharedElevScale();
-    if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
-    if (scale) scaleOpts = { scaleMin: scale.min, scaleMax: scale.max };
-  }
-
   const profile = buildRegionElevationProfile(sourceStages, stageFeatures, {
     boundaryMode: focused || regionId ? "stage" : "region",
     regions: REGIONS,
@@ -654,6 +646,37 @@ async function updateElevStrip(): Promise<void> {
   if (!profile) {
     clearRegionElevStrip();
     return;
+  }
+
+  // All-route: shared pilgrimage scale. Region/stage: local min→max (padded,
+  // ≥300 m span) so flat terrain is readable; axis labels show real min/max.
+  let scaleOpts: {
+    scaleMin?: number;
+    scaleMax?: number;
+    labelMin?: number;
+    labelMax?: number;
+  } = {};
+  if (focused || regionId) {
+    const local = computeLocalElevScale(profile.minElev, profile.maxElev, {
+      minSpan: 300,
+    });
+    scaleOpts = {
+      scaleMin: local.min,
+      scaleMax: local.max,
+      labelMin: profile.minElev,
+      labelMax: profile.maxElev,
+    };
+  } else {
+    const scale = await ensureSharedElevScale();
+    if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
+    if (scale) {
+      scaleOpts = {
+        scaleMin: scale.min,
+        scaleMax: scale.max,
+        labelMin: scale.min,
+        labelMax: scale.max,
+      };
+    }
   }
 
   regionElevDestroy?.();
