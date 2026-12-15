@@ -12,6 +12,20 @@ const base = process.env.VF_BASE || "/";
 /** Unique per build (debug / cache-bust breadcrumbs). */
 const BUILD_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+/** Cookieless GoatCounter — injected once into every HTML shell (incl. 404 copy of index). */
+const GOATCOUNTER_SNIPPET = `<script data-goatcounter="https://threescoreyearsandten.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>`;
+
+function injectGoatCounter(html: string): string {
+  if (html.includes("gc.zgo.at/count.js") || html.includes("data-goatcounter=")) return html;
+  if (html.includes("</head>")) {
+    return html.replace("</head>", `    ${GOATCOUNTER_SNIPPET}\n  </head>`);
+  }
+  if (html.includes("</body>")) {
+    return html.replace("</body>", `    ${GOATCOUNTER_SNIPPET}\n  </body>`);
+  }
+  return html;
+}
+
 const SHELL_VIEWS: Record<string, string> = {
   "index.html": "home",
   "route.html": "route",
@@ -101,12 +115,12 @@ function spaShellPlugin(): Plugin {
       order: "pre",
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
-        if (baseName === "journey.html") return injectJourneyPage(html);
-        if (baseName === "photo-credits.html") return injectPhotoCreditsPage(html);
+        if (baseName === "journey.html") return injectGoatCounter(injectJourneyPage(html));
+        if (baseName === "photo-credits.html") return injectGoatCounter(injectPhotoCreditsPage(html));
         const viewId = SHELL_VIEWS[baseName];
-        if (!viewId) return html;
+        if (!viewId) return injectGoatCounter(html);
         const viewHtml = readViewHtml(viewId);
-        if (!viewHtml) return html;
+        if (!viewHtml) return injectGoatCounter(html);
         // Prerender view markup for first paint. Inline chrome header on pages
         // where crest decode under virtual-time screenshots matters (follow /
         // credits / home). Stage shells stay empty so Slow4G stay budgets hold.
@@ -127,7 +141,7 @@ function spaShellPlugin(): Plugin {
             `<div id="app-chrome-header" data-ready="1">${header}</div>`,
           );
         }
-        return out;
+        return injectGoatCounter(out);
       },
     },
     closeBundle() {

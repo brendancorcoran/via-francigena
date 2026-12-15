@@ -130,7 +130,8 @@ const OPENFREEMAP_PLANET_TILEJSON = JSON.stringify({
 
 function isExternalHangRisk(href) {
   // totalgiving.co.uk returns 403 to bots — stub rather than fail CI.
-  return /fonts\.googleapis\.com|fonts\.gstatic\.com|arcgisonline\.com|opentopomap\.org|openfreemap\.org|upload\.wikimedia\.org|tile\.|basemaps|totalgiving\.co\.uk/i.test(
+  // GoatCounter cookieless analytics — stub so CI never hangs or counts.
+  return /fonts\.googleapis\.com|fonts\.gstatic\.com|arcgisonline\.com|opentopomap\.org|openfreemap\.org|upload\.wikimedia\.org|tile\.|basemaps|totalgiving\.co\.uk|gc\.zgo\.at|goatcounter\.com/i.test(
     href,
   );
 }
@@ -171,6 +172,22 @@ async function fulfillExternalHangRisk(route) {
       status: 200,
       contentType: "text/html",
       body: "<!doctype html><title>TotalGiving stub</title>",
+    });
+    return;
+  }
+  if (/gc\.zgo\.at/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: "/* goatcounter stubbed in CI */",
+    });
+    return;
+  }
+  if (/goatcounter\.com/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/gif",
+      body: Buffer.alloc(0),
     });
     return;
   }
