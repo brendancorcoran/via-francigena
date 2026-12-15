@@ -393,7 +393,75 @@ export function formatStarLabel(stars: number | null | undefined): string {
   return `${"★".repeat(rounded)}${"☆".repeat(5 - rounded)} ${rounded}-star`;
 }
 
-/** Strip raw `stars: N`, OSM dumps, and nullish leftovers from card notes. */
+/**
+ * Remove bed/lit/posti headcounts from free text. Room counts stay.
+ * Capacity is shown only via {@link formatSleepsLabel}.
+ */
+export function stripBedCountPhrases(raw: string | undefined | null): string {
+  let t = String(raw ?? "");
+  if (!t) return "";
+  const patterns: RegExp[] = [
+    /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
+    /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
+    /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
+    /\bthere are \d+ single beds in total\.?/gi,
+    /\d+\s*beds?\s+only\b/gi,
+    /\d+\s*beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?/gi,
+    /\d+\s*beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
+    /\d+\s*dormitory\s*beds?\b/gi,
+    /\d+\s*bed\s+dormitor(?:y|ies)\b/gi,
+    /\d+\s*places?\s*total\b/gi,
+    /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
+    /\d+\s*sleeping\s+places?\b/gi,
+    /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
+    /\d+\s*lits?\b/gi,
+    /\d+\s*posti(?:\s*letto)?\b/gi,
+    /\d+-beds?\b/gi,
+    /\bsleeps?\s*[:=]?\s*\d+\b/gi,
+  ];
+  t = t.replace(/\bmunicipal\s+hostel,?\s*\d+\s*beds?\b/gi, "Municipal Hostel");
+  for (const re of patterns) t = t.replace(re, "");
+  t = t.replace(/\(\s*[;,]?\s*\)/g, "");
+  t = t.replace(/\[\s*]/g, "");
+  t = t.replace(/\s*[;,](?:\s*[;,])+/g, ";");
+  t = t.replace(/\bfor a total of\.?/gi, "");
+  t = t.replace(/\bin \d+ dormitor(?:y|ies)\b/gi, "");
+  t = t.replace(/^[;,:.\s\-–—]+/, "");
+  t = t.replace(/[;,:.\s\-–—]+$/, "");
+  t = t.replace(/\s{2,}/g, " ");
+  t = t.replace(/\s+([;,.])/g, "$1");
+  t = t.replace(/([;,])\s*([;,])/g, "$1");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+/** Parse capacity into a single person count, or "" when unknown. */
+export function parseBedsCapacity(raw: string | undefined | null): string {
+  const s = String(raw ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return "";
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return n > 0 ? String(n) : "";
+  }
+  if (/^\d+(?:\s*[+/]\s*\d+)+$/.test(s)) {
+    const parts = s.split(/\s*[+/]\s*/).map(Number);
+    if (parts.every((n) => Number.isFinite(n) && n >= 0)) {
+      const sum = parts.reduce((a, b) => a + b, 0);
+      return sum > 0 ? String(sum) : "";
+    }
+  }
+  return "";
+}
+
+/** Verified capacity label, or "" when unknown (nothing is shown). */
+export function formatSleepsLabel(raw: string | undefined | null): string {
+  const n = parseBedsCapacity(raw);
+  return n ? `Sleeps ${n}` : "";
+}
+
+/** Strip raw `stars: N`, OSM dumps, bed headcounts, and nullish leftovers from card notes. */
 export function sanitizeCardNotes(raw: string | undefined | null): string {
   let t = String(raw ?? "")
     .replace(/&amp;/g, "&")
@@ -404,6 +472,7 @@ export function sanitizeCardNotes(raw: string | undefined | null): string {
   t = t.replace(/\bstars?\s*[:=]\s*[1-5](?:[.,]\d)?\b/gi, "");
   t = t.replace(/\bosm\s+tourism\s*=\s*\S+/gi, "");
   t = t.replace(/\b(null|undefined|NaN)\b/gi, "");
+  t = stripBedCountPhrases(t);
   t = t.replace(/\s+/g, " ").trim();
   if (/^(high|low|medium|n\/a|na|none|nil|-|—|–|\.|:)+$/i.test(t)) return "";
   if (/^(stars?|tourism|osm|source)\s*[:=]/i.test(t) && t.length < 40) return "";
@@ -414,9 +483,9 @@ export function sanitizeCardCost(raw: string | undefined | null): string {
   let t = String(raw ?? "")
     .replace(/&amp;/g, "&")
     .replace(/^\\+"|^"+|"+$/g, "")
-    .replace(/\\"/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/\\"/g, '"');
+  t = stripBedCountPhrases(t);
+  t = t.replace(/\s+/g, " ").trim();
   if (/^(null|undefined|NaN|n\/a|none|-)$/i.test(t)) return "";
   return t;
 }

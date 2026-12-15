@@ -30,6 +30,7 @@ Photo gallery data lives in `src/data/stage-images-bundle.json` (and `public/dat
    - `stage` — stage id (`1`–`50` or `A`–`J`)
    - `category` — `pilgrim_hostel`, `religious`, `hostel`, `alpine_hut`, `guesthouse_bnb`, `hotel`, `agriturismo`, `apartment`, `campsite` (aliases like `HOSTEL` / `Camping` are normalised on sync)
    - `lat` / `lon` — decimal degrees (leave blank if unknown; those stays won’t appear on the map layer)
+   - `beds` — person capacity (beds + mattresses/places). Shown as **Sleeps N**; leave blank when unknown. Free-text bed counts in `notes` / `price_tier` are stripped on sync so they do not appear on cards.
    - `price_tier` — shown on the card as Cost
    - `open_season` — shown as Hours
    - `booking_url` — Booking.com **property** page (`/hotel/…`), not a search URL

@@ -14,11 +14,14 @@ import {
   auditStay,
   EXPECTED_REST_STAY_SOURCE,
   extractStars,
+  formatSleepsLabel,
   inferStayCategory,
   looksLikeRawKv,
+  sanitizeCostNote,
   sanitizeStayNotes,
   stayHasCoords,
   staySourceStageId,
+  textHasBedCount,
 } from "./lib/stay-quality.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -136,6 +139,29 @@ if (
     "sanitized notes have no key:value leaks",
     displayLeaks.length === 0,
     displayLeaks.map((s) => s.id).join(" | "),
+  )
+) {
+  failed += 1;
+}
+
+/** Rendered stay copy must not contain bed headcounts; only "Sleeps N" is allowed. */
+const bedCountLeaks = stays.filter((s) => {
+  const notes = sanitizeStayNotes(s.notes, { beds: s.beds });
+  const cost = sanitizeCostNote(s.cost_note);
+  const sleeps = formatSleepsLabel(s.beds);
+  const rendered = [sleeps, cost, notes].filter(Boolean).join(" · ");
+  // Strip the allowed Sleeps label before testing for leftover bed counts.
+  const withoutSleeps = rendered.replace(/\bSleeps \d+\b/g, "");
+  return textHasBedCount(withoutSleeps) || textHasBedCount(notes) || textHasBedCount(cost);
+});
+if (
+  !check(
+    "no rendered stay text contains a bed count (only Sleeps N)",
+    bedCountLeaks.length === 0,
+    bedCountLeaks
+      .slice(0, 12)
+      .map((s) => s.id)
+      .join(" | "),
   )
 ) {
   failed += 1;

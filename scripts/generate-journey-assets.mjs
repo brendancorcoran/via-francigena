@@ -568,10 +568,52 @@ function pickFallbackStay(stays) {
   return near[0] || closest;
 }
 
+function stripBedCountPhrases(raw) {
+  let t = String(raw ?? "");
+  if (!t) return "";
+  const patterns = [
+    /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
+    /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
+    /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
+    /\bthere are \d+ single beds in total\.?/gi,
+    /\d+\s*beds?\s+only\b/gi,
+    /\d+\s*beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?/gi,
+    /\d+\s*beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
+    /\d+\s*dormitory\s*beds?\b/gi,
+    /\d+\s*bed\s+dormitor(?:y|ies)\b/gi,
+    /\d+\s*places?\s*total\b/gi,
+    /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
+    /\d+\s*sleeping\s+places?\b/gi,
+    /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
+    /\d+\s*lits?\b/gi,
+    /\d+\s*posti(?:\s*letto)?\b/gi,
+    /\d+-beds?\b/gi,
+    /\bsleeps?\s*[:=]?\s*\d+\b/gi,
+  ];
+  t = t.replace(/\bmunicipal\s+hostel,?\s*\d+\s*beds?\b/gi, "Municipal Hostel");
+  for (const re of patterns) t = t.replace(re, "");
+  t = t.replace(/\(\s*[;,]?\s*\)/g, "");
+  t = t.replace(/^[;,:.\s\-–—]+/, "").replace(/[;,:.\s\-–—]+$/, "");
+  return t.replace(/\s{2,}/g, " ").trim();
+}
+
+function formatSleepsLabel(raw) {
+  const s = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (/^\d+$/.test(s) && Number(s) > 0) return `Sleeps ${s}`;
+  if (/^\d+(?:\s*[+/]\s*\d+)+$/.test(s)) {
+    const sum = s.split(/\s*[+/]\s*/).map(Number).reduce((a, b) => a + b, 0);
+    if (sum > 0) return `Sleeps ${sum}`;
+  }
+  return "";
+}
+
 function stayItemHtml(s) {
   const meta = [];
-  if (s.cost_note) meta.push(escapeHtml(s.cost_note));
-  if (s.beds) meta.push(`${escapeHtml(s.beds)} beds`);
+  const cost = stripBedCountPhrases(s.cost_note);
+  if (cost) meta.push(escapeHtml(cost));
+  const sleeps = formatSleepsLabel(s.beds);
+  if (sleeps) meta.push(escapeHtml(sleeps));
   if (Number.isFinite(s.distance_from_trail_m)) {
     meta.push(`${Math.round(s.distance_from_trail_m)} m from the trail`);
   }

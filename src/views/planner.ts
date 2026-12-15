@@ -20,7 +20,9 @@ import {
 } from "../lib/planner-dates";
 import {
   categoryLabel,
+  formatSleepsLabel,
   getAccommodationsForStage,
+  sanitizeCardCost,
   sortStays,
   stageDestinationCoords,
   staySourceStageId,
@@ -336,7 +338,12 @@ async function renderItinerary(leg: LegStats | null): Promise<void> {
       const stayHtml = stay
         ? `<div class="planner-day__stay">
             <strong>${escapeHtml(stay.name)}</strong>
-            <div class="planner-day__stay-meta">${escapeHtml(categoryLabel(stay.category))}${stay.cost_note ? ` · ${escapeHtml(stay.cost_note)}` : ""}</div>
+            <div class="planner-day__stay-meta">${escapeHtml(categoryLabel(stay.category))}${(() => {
+              const cost = sanitizeCardCost(stay.cost_note);
+              const sleeps = formatSleepsLabel(stay.beds);
+              const bits = [sleeps, cost].filter(Boolean);
+              return bits.length ? ` · ${escapeHtml(bits.join(" · "))}` : "";
+            })()}</div>
             <a class="planner-day__link" href="./stage.html?id=${encodeURIComponent(String(s.id))}">More stays on this stage ›</a>
           </div>`
         : `<div class="planner-day__stay"><span class="muted">No suggested stay listed yet.</span>
