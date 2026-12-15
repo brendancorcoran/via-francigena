@@ -358,6 +358,25 @@
   border: 1px solid color-mix(in srgb, var(--color-border) 70%, #c9b896);
 }
 
+/* Stage profiles: reserved ~140px height (mobile≈desktop), no CLS; labels in px. */
+.journey-stage-elev {
+  height: 140px;
+  max-height: 140px;
+  overflow: hidden;
+}
+
+.journey-stage-elev svg {
+  width: 100%;
+  height: 140px;
+  max-height: 140px;
+}
+
+.journey-stage-elev .journey-elev-label {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  fill: #3d4a55 !important;
+}
+
 .journey-hero-photo {
   width: 100%;
   max-width: min(100%, 56rem);
@@ -387,6 +406,46 @@
 .journey-photo-credits-link {
   margin: 1.5rem 0 0;
   font-size: 0.95rem;
+}
+
+.journey-open-map {
+  margin: 1.25rem 0 1.75rem;
+}
+
+.journey-open-map__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.85rem 1.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  width: min(100%, 22rem);
+  text-decoration: none !important;
+}
+
+.journey-map-link {
+  display: block;
+  color: inherit !important;
+  text-decoration: none !important;
+}
+
+.journey-map-link img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.journey-map-open {
+  margin: 0.45rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.journey-map-open a {
+  color: var(--color-primary-dark) !important;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .journey-photo-credits-link a {

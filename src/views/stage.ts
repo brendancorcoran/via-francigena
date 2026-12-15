@@ -174,7 +174,8 @@ function renderWayfind(stages: Stage[], stage: Stage): void {
   if (crumbHost) {
     crumbHost.innerHTML = breadcrumbHTML([
       { label: "Home", href: "./index.html" },
-      { label: "Route Map", href: "./route.html" },
+      { label: "The Route", href: "./journey.html" },
+      { label: "Interactive map", href: `./route.html?region=${encodeURIComponent(region.id)}` },
       { label: region.name, href: `./route.html?region=${encodeURIComponent(region.id)}` },
       { label: stageCrumbLabel(stage) },
     ]);

@@ -1,15 +1,17 @@
 /**
  * Standalone entry for /journey.html — chrome + sticky region/stage wayfinding.
- * Guidebook HTML is prerendered at build time into #journey-fragment.
+ * The Route page HTML is prerendered at build time into #journey-fragment.
  */
 import "./styles/base.css";
 import "./styles/accommodations.css"; // stage-photo__meta caption overlay (shared with Stage page)
 import "./styles/journey.css";
-import { ensureChrome } from "./lib/chrome";
+import { ensureChrome, setActiveNav } from "./lib/chrome";
 import { purgeServiceWorkers } from "./runtime/sw-purge";
 
 purgeServiceWorkers();
 ensureChrome();
+// Same nav item as the interactive map — mark The Route current on both pages.
+setActiveNav("route");
 
 document.body.classList.add("page-journey");
 document.documentElement.dataset.page = "journey";

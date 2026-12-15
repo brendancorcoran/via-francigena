@@ -65,7 +65,7 @@ function sponsorButtonHTML(extraClass = ""): string {
 
 function primaryNavLinksHTML(): string {
   return `
-        <a data-page="route" href="./route.html">The Route</a>
+        <a data-page="route" href="./journey.html">The Route</a>
         <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="join" href="./join.html">Join</a>
         <a data-page="pray" href="./pray.html">Pray</a>
@@ -255,7 +255,7 @@ export function footerHTML(): string {
   <footer class="site-footer">
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
-        <a href="./route.html">Route</a>
+        <a href="./journey.html">Route</a>
         <a href="./planner.html">Planner</a>
         <a href="./join.html">Join</a>
         <a href="./pray.html">Pray</a>
@@ -285,7 +285,8 @@ export function footerHTML(): string {
             </span>
           </summary>
           <ul>
-            <li><a href="./route.html">Route map</a></li>
+            <li><a href="./journey.html">The Route</a></li>
+            <li><a href="./route.html">Interactive map</a></li>
             <li><a href="./planner.html">Pilgrimage Planner</a></li>
             <li><a href="./follow.html">Follow</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>
@@ -320,7 +321,7 @@ export function footerHTML(): string {
       <div class="wrap">
         <nav aria-label="Footer">
           <a href="./index.html">Home</a>
-          <a href="./route.html">Route</a>
+          <a href="./journey.html">Route</a>
           <a href="./planner.html">Planner</a>
           <a href="./join.html">Join</a>
           <a href="./pray.html">Pray</a>
