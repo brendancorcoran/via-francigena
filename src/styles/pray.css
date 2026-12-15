@@ -51,6 +51,72 @@
   font-size: 0.88rem;
 }
 
+.pray-intention__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pray-intention__actions .btn {
+  /* Octogenarian tap targets — keep ≥48px even if --touch is smaller. */
+  min-height: 48px;
+}
+
+.pray-intention__email-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.65rem;
+  margin-top: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pray-intention__address {
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--color-accent-dark);
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.pray-intention__email-row .btn {
+  flex: 0 0 auto;
+  min-height: 48px;
+  min-width: 5.5rem;
+}
+
+.pray-intention__status {
+  margin: 0.45rem 0 0;
+  min-height: 1.25em;
+  font-size: 0.88rem;
+}
+
+@media (min-width: 900px) {
+  .pray-intention__actions .btn,
+  .pray-intention__email-row .btn {
+    min-height: 48px;
+    padding: 0.45rem 0.95rem;
+    font-size: 0.72rem;
+  }
+
+  .pray-intention__address {
+    font-size: 0.9rem;
+  }
+
+  .pray-intention__email-row {
+    gap: 0.4rem 0.55rem;
+    margin-top: 0.55rem;
+  }
+}
+
 /* Reserve space so injecting the 60-day calendar does not spike CLS. */
 .pray-calendar {
   display: grid;
