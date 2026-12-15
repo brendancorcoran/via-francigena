@@ -644,11 +644,11 @@
 
 .journey-region__dates {
   margin: 0.35rem 0 0;
-  font-size: 1rem;
+  /* ≥14pt bold (= large text) so mid-tone banners meet WCAG AA at 3:1 */
+  font-size: clamp(1.1875rem, 3.2vw, 1.3rem);
   font-weight: 700;
   line-height: 1.35;
   color: #fff;
-  /* No text-shadow: axe flags white+shadow on mid teal (Piedmont) banners. */
 }
 
 .journey-region--light .journey-region__banner h2 {
