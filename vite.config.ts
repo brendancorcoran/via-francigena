@@ -24,6 +24,30 @@ const SHELL_VIEWS: Record<string, string> = {
   "credits.html": "credits",
 };
 
+/** Standalone guidebook page — not a SPA view; fragment injected at build time. */
+function injectJourneyPage(html: string): string {
+  const fragPath = join(root, "public/data/journey-content.fragment.html");
+  if (!existsSync(fragPath)) {
+    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
+  }
+  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
+  let out = html.replace(
+    '<div id="journey-fragment"></div>',
+    `<div id="journey-fragment">${frag}</div>`,
+  );
+  const header = readFileSync(join(root, "src/views/templates/chrome-header.html"), "utf8");
+  const footer = readFileSync(join(root, "src/views/templates/chrome-footer.html"), "utf8");
+  out = out.replace(
+    '<div id="app-chrome-header"></div>',
+    `<div id="app-chrome-header" data-ready="1">${header}</div>`,
+  );
+  out = out.replace(
+    '<div id="app-chrome-footer"></div>',
+    `<div id="app-chrome-footer" data-ready="1">${footer}</div>`,
+  );
+  return out;
+}
+
 function readViewHtml(viewId: string): string {
   const path = join(root, "src/views/templates", `${viewId}.html`);
   let html = existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -49,6 +73,7 @@ function spaShellPlugin(): Plugin {
     buildStart() {
       spawnSync("node", ["scripts/generate-credits-html.mjs"], { cwd: root, stdio: "inherit" });
       spawnSync("node", ["scripts/split-accommodations.mjs"], { cwd: root, stdio: "inherit" });
+      spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
       writeFileSync(join(root, "public/build-id.txt"), BUILD_ID + "\n");
       ensureFragment();
     },
@@ -56,6 +81,7 @@ function spaShellPlugin(): Plugin {
       order: "pre",
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
+        if (baseName === "journey.html") return injectJourneyPage(html);
         const viewId = SHELL_VIEWS[baseName];
         if (!viewId) return html;
         const viewHtml = readViewHtml(viewId);
@@ -110,6 +136,7 @@ export default defineConfig({
         follow: resolve(root, "follow.html"),
         history: resolve(root, "history.html"),
         credits: resolve(root, "credits.html"),
+        journey: resolve(root, "journey.html"),
       },
     },
     target: "es2022",

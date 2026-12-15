@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Standalone guidebook page — not part of SPA router; SW purge still required. -->
+    <script>
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) {
+            reg.unregister();
+          });
+        });
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) {
+              caches.delete(k);
+            });
+          });
+        }
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>The Via Francigena — journey guide | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="A scrollable guidebook to Fr Nicholas’s Via Francigena walk from Aigle to Rome: regions, stages, maps, elevation and where to stay."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#08131d" />
+    <link
+      rel="preload"
+      href="/assets/branding/ordinariate-crest.png"
+      as="image"
+      type="image/png"
+      fetchpriority="high"
+    />
+  </head>
+  <body class="page-journey">
+    <div id="app-chrome-header"></div>
+    <div id="journey-root">
+      <div id="journey-fragment"></div>
+    </div>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/journey-app.ts"></script>
+  </body>
+</html>
