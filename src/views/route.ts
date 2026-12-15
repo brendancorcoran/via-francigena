@@ -316,7 +316,8 @@ function renderRouteBreadcrumb(): void {
   if (!host) return;
   const items: Crumb[] = [
     { label: "Home", href: "./index.html" },
-    { label: "Route Map", href: activeRegion ? "./route.html" : undefined },
+    { label: "The Route", href: "./journey.html" },
+    { label: "Interactive map", href: activeRegion ? "./route.html" : undefined },
   ];
   if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);

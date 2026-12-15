@@ -368,6 +368,10 @@ async function runDesktop(browser) {
     await link.click();
   }
   await navTo("route");
+  await page.waitForSelector("#journey-title", { timeout: SELECTOR_MS });
+  check("The Route nav opens journey.html", /journey\.html/i.test(page.url()));
+  await assertActiveNav(page, "route", "Journey via nav");
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   check("Route stage list rendered", (await page.locator("#stage-list .stage-region-group").count()) === 8);
   check("Route map has no Stays toggle", (await page.locator("#toggle-stays").count()) === 0);
@@ -456,7 +460,7 @@ async function runDesktop(browser) {
       Boolean(dual?.ok),
       JSON.stringify(dual),
     );
-    await navTo("route");
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await waitRouteReady(page);
   }
 
@@ -471,7 +475,7 @@ async function runDesktop(browser) {
     await popupCta.first().click();
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     check("Open Stage CTA navigates to Stage", /stage\.html/i.test(page.url()));
-    await navTo("route");
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await waitRouteReady(page);
     await expandRouteRegion(page, "switzerland");
   }
@@ -480,8 +484,8 @@ async function runDesktop(browser) {
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
   check("View stage › navigates", /stage\.html/i.test(page.url()));
 
-  // Back to route — region pills + submenu
-  await navTo("route");
+  // Back to interactive map — region pills + submenu
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#region-pills", { timeout: SELECTOR_MS });
   await page.click('#region-pills button[data-region="switzerland"]');
   await page.waitForTimeout(200);
@@ -497,7 +501,7 @@ async function runDesktop(browser) {
     await page.click('#nav-about a[href*="history.html"]');
     await page.waitForTimeout(300);
     check("About submenu → History no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
-    await navTo("route");
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
   }
 
@@ -677,13 +681,19 @@ async function runMobile(browser) {
     () => page.waitForSelector("#hero-title", { timeout: SELECTOR_MS }),
   );
 
+  // The Route nav opens journey once; Fairphone thrash stays on interactive map ↔ planner.
   await hop(
-    "home→route hamburger tap",
+    "home→journey hamburger tap",
     () => openHamburger("route"),
+    () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
+  );
+  await hop(
+    "journey→route map",
+    () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
     () => waitRouteReady(page),
   );
 
-  // Critical: Route → Pilgrimage Planner via hamburger (the Fairphone failure mode)
+  // Critical: Route → Planner via hamburger (the Fairphone failure mode)
   for (let i = 0; i < 8; i++) {
     await hop(
       `route→planner hamburger ×${i + 1}`,
@@ -691,8 +701,8 @@ async function runMobile(browser) {
       () => page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }),
     );
     await hop(
-      `planner→route hamburger ×${i + 1}`,
-      () => openHamburger("route"),
+      `planner→route map ×${i + 1}`,
+      () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
       () => waitRouteReady(page),
     );
   }
@@ -764,11 +774,11 @@ async function runMobile(browser) {
     () => page.waitForSelector("#planner-title", { timeout: SELECTOR_MS }),
   );
 
-  // More single-transition hops to exceed 50 (each hop is one in-SPA transition)
+  // More single-transition hops to exceed 50 (route map ↔ planner)
   for (let i = 0; i < 12; i++) {
     await hop(
       `extra→route ${i}`,
-      () => openHamburger("route"),
+      () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
       () => waitRouteReady(page),
     );
     await hop(
@@ -778,10 +788,10 @@ async function runMobile(browser) {
     );
   }
 
-  // Region switches on Route
+  // Region switches on interactive map
   await hop(
     "open route for regions",
-    () => openHamburger("route"),
+    () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
     () => page.waitForSelector("#region-pills", { timeout: SELECTOR_MS }),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
@@ -1121,8 +1131,9 @@ async function runExhaustiveInteractions(browser) {
   check("Backdrop click closes hamburger", !(await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open"))));
   await page.locator("#nav-toggle").click();
   await page.locator('#site-nav a[data-page="route"]').click();
-  await waitRouteReady(page);
+  await page.waitForSelector("#journey-title", { timeout: SELECTOR_MS });
   check("Hamburger link tap navigates + closes", !(await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open"))));
+  check("Hamburger The Route opens journey.html", /journey\.html/i.test(page.url()));
   await assertActiveNav(page, "route", "Route after hamburger");
   await page.setViewportSize({ width: 1366, height: 900 });
 
@@ -1141,7 +1152,7 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   check(
     "Home CTA The Route button",
-    (await page.locator("a.hero-actions__route.btn-on-dark-outline[href*='route.html']").count()) > 0,
+    (await page.locator("a.hero-actions__route.btn-on-dark-outline[href*='journey.html']").count()) > 0,
   );
   await page.locator("#gallery-next").click();
   await page.waitForTimeout(200);
@@ -2253,7 +2264,8 @@ async function runHistoryAudit(browser) {
   await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await expectView("home", "start");
 
-  await navSpa(page, "route");
+  // Interactive map is no longer primary-nav The Route (that opens journey.html).
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await expectView("route", "step1");
 
   await page.click('#region-pills button[data-region="switzerland"]');
@@ -2283,7 +2295,8 @@ async function runHistoryAudit(browser) {
   // Direct goto may reset history — rebuild a push chain for Back all the way:
   // Prefer in-SPA for credits via footer/nav link
   await page.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await navSpa(page, "route");
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await waitRouteReady(page);
   await page.click('#region-pills button[data-region="tuscany"]');
   await page.waitForTimeout(100);
   await page.locator("#stage-list .stage-list__card a.stage-list__open").first().click();
@@ -2412,7 +2425,7 @@ async function runHistoryAudit(browser) {
   await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
   await navSpa(page, "planner");
   await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
-  await navSpa(page, "route");
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
   await navSpa(page, "planner");
   await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });

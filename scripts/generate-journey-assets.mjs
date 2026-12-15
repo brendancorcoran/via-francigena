@@ -218,14 +218,30 @@ function formatKm(km) {
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 
+function formatElevM(m) {
+  return `${Math.round(m).toLocaleString("en-GB")} m`;
+}
+
+/** Estimate SVG user-unit width of a label (Nunito-ish sans digits). */
+function elevLabelWidth(text, fontSize) {
+  let w = 0;
+  for (const ch of String(text)) {
+    if (ch === "," || ch === "." || ch === " ") w += fontSize * 0.32;
+    else if (ch === "m" || ch === "k") w += fontSize * 0.72;
+    else w += fontSize * 0.62; // digits
+  }
+  return w;
+}
+
 function elevSvgFromFeature(feature, opts = {}) {
+  // Compact viewBox (~140px tall at full column width on desktop; ~same on mobile).
   const w = opts.width || 720;
-  const h = opts.height || 260;
-  const padL = 72;
-  const padR = 28;
-  const padTop = 28;
-  const padBot = 52;
-  const fontSize = opts.fontSize || 24;
+  const h = opts.height || 168;
+  const padR = 24;
+  const padTop = 22;
+  const padBot = 36;
+  // User-unit size; CSS overrides to ~13–14px screen size on the journey page.
+  const fontSize = opts.fontSize || 22;
   const elevs = feature.properties?.elevations || [];
   const dists = feature.properties?.distances_m || [];
   const n = Math.min(elevs.length, dists.length);
@@ -257,6 +273,23 @@ function elevSvgFromFeature(feature, opts = {}) {
   const yMax =
     Number.isFinite(opts.scaleMax) ? opts.scaleMax : Math.max(minE + 180, maxE);
   const span = Math.max(180, yMax - yMin);
+  const axisMin = Math.round(yMin);
+  const axisMax = Math.round(yMax);
+  const stageMin = Math.round(minE);
+  const stageMax = Math.round(maxE);
+  const maxText = formatElevM(axisMax);
+  const minText = formatElevM(axisMin);
+  const kmLabel = formatKm(totalKm);
+  // Left margin from widest y-label so "2,586 m" never clips at 360–1440 CSS widths.
+  const labelGap = 14;
+  const padL =
+    opts.padL ||
+    Math.max(
+      96,
+      Math.ceil(Math.max(elevLabelWidth(maxText, fontSize), elevLabelWidth(minText, fontSize))) +
+        labelGap +
+        8,
+    );
   const plotW = w - padL - padR;
   const plotH = h - padTop - padBot;
   const xAt = (km) => padL + (km / totalKm) * plotW;
@@ -268,20 +301,15 @@ function elevSvgFromFeature(feature, opts = {}) {
   const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
   const accent = opts.accent || "#062038";
   const label = opts.label || "Elevation profile";
-  const kmLabel = formatKm(totalKm);
-  const axisMin = Math.round(yMin);
-  const axisMax = Math.round(yMax);
-  const stageMin = Math.round(minE);
-  const stageMax = Math.round(maxE);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
   <rect width="${w}" height="${h}" fill="#faf6ee"/>
   <path d="${area}" fill="${accent}" fill-opacity="0.32"/>
-  <path d="${path}" fill="none" stroke="#062038" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="${padL - 8}" y="${padTop + 6}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMax} m</text>
-  <text x="${padL - 8}" y="${baseline}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMin} m</text>
-  <text x="${padL}" y="${h - 14}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">0 km</text>
-  <text x="${w - padR}" y="${h - 14}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">${kmLabel} km</text>
+  <path d="${path}" fill="none" stroke="#062038" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text class="journey-elev-label journey-elev-label--y" x="${padL - labelGap}" y="${padTop + 4}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#3d4a55">${escapeXml(maxText)}</text>
+  <text class="journey-elev-label journey-elev-label--y" x="${padL - labelGap}" y="${baseline}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#3d4a55">${escapeXml(minText)}</text>
+  <text class="journey-elev-label journey-elev-label--x" x="${padL}" y="${h - 10}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#5c6670">0 km</text>
+  <text class="journey-elev-label journey-elev-label--x" x="${w - padR}" y="${h - 10}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="400" fill="#5c6670">${escapeXml(kmLabel)} km</text>
 </svg>
 `;
 }
@@ -372,14 +400,17 @@ function slopeLegendHtml() {
 }
 
 function mapFigureHtml(opts) {
-  const { srcJpg, srcWebp, width, height, alt, className, eager } = opts;
+  const { srcJpg, srcWebp, width, height, alt, className, eager, href } = opts;
   const loading = eager ? "eager" : "lazy";
   const fetchpriority = eager ? ' fetchpriority="high"' : "";
-  return `<figure class="${className}">
-  <picture>
+  const mapHref = href || "/route.html";
+  const picture = `<picture>
     <source type="image/webp" srcset="${srcWebp}" />
     <img src="${srcJpg}" width="${width}" height="${height}" alt="${escapeHtml(alt)}" loading="${loading}" decoding="async"${fetchpriority} />
-  </picture>
+  </picture>`;
+  return `<figure class="${className}">
+  <a class="journey-map-link" href="${escapeHtml(mapHref)}">${picture}</a>
+  <p class="journey-map-open"><a href="${escapeHtml(mapHref)}">Open on the interactive map ›</a></p>
   <figcaption class="journey-credit">Basemap OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors</figcaption>
 </figure>`;
 }
@@ -704,9 +735,10 @@ async function main() {
   if (!Number.isFinite(sharedScaleMax) || sharedScaleMax <= sharedScaleMin) {
     sharedScaleMax = sharedScaleMin + 500;
   }
-  // Small pad so profiles don't touch the axis edges (never invent negative metres)
+  // Match route.html shared scale (#63): floor at route min (not padded to 0),
+  // pad only the ceiling so Alpine vs flat stages still compare.
   const scalePad = Math.max(40, (sharedScaleMax - sharedScaleMin) * 0.04);
-  sharedScaleMin = Math.max(0, Math.floor(sharedScaleMin - scalePad));
+  sharedScaleMin = Math.max(0, Math.floor(sharedScaleMin));
   sharedScaleMax = Math.ceil(sharedScaleMax + scalePad);
 
   for (const region of REGIONS) {
@@ -895,7 +927,7 @@ async function main() {
     <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
   </div>
   <div class="page-splash__inner">
-    <p class="eyebrow">Guidebook</p>
+    <p class="eyebrow">The Route</p>
     <h1 id="journey-title">${escapeHtml(copy.opening.title)}</h1>
     <p class="splash-sub">Aigle to Rome · regions, stages, maps and pilgrim lodgings</p>
   </div>
@@ -943,8 +975,12 @@ async function main() {
         alt: "Overview map of the Via Francigena coloured by region",
         className: "journey-overview-map",
         eager: true,
+        href: "/route.html",
       });
     })()}
+    <p class="journey-open-map">
+      <a class="btn btn-primary journey-open-map__btn" href="/route.html">Open the interactive map</a>
+    </p>
     <nav class="journey-region-index" aria-label="Regions">
       <h2 class="journey-region-index__title">Regions</h2>
       <ol>${regionLinks}</ol>
@@ -997,6 +1033,7 @@ async function main() {
           alt: `${region.name} stages map`,
           className: "journey-region-map",
           eager: false,
+          href: `/route.html?region=${encodeURIComponent(region.id)}`,
         }) +
         "\n    " +
         slopeLegendHtml()
@@ -1172,14 +1209,14 @@ async function main() {
 
   let creditsBody = `<section class="page-splash page-splash--compact page-splash--journey" aria-labelledby="photo-credits-title">
   <div class="page-splash__inner">
-    <p class="eyebrow">Guidebook</p>
+    <p class="eyebrow">The Route</p>
     <h1 id="photo-credits-title">Photo credits</h1>
-    <p class="splash-sub">Photographs used on the journey guidebook and stage pages · Wikimedia Commons</p>
+    <p class="splash-sub">Photographs used on The Route and stage pages · Wikimedia Commons</p>
   </div>
 </section>
 <section class="photo-credits wrap">
   <p class="photo-credits__lede">Subjects are taken from Wikimedia Commons titles and the curated stage-image data. Map tiles remain attributed on each map (OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors).</p>
-  <p class="photo-credits__back"><a href="/journey.html">← Back to the journey guidebook</a></p>`;
+  <p class="photo-credits__back"><a href="/journey.html">← Back to The Route</a></p>`;
 
   for (const gid of groupOrder) {
     const list = byGroup.get(gid);

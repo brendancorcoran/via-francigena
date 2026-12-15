@@ -167,7 +167,10 @@ function assertCustomDomainBuild() {
       "sitemap uses https://threescoreyearsandten.org",
       xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
     );
-    check("sitemap omits journey.html", !/journey\.html/i.test(xml));
+    check(
+      "sitemap includes journey.html",
+      /https:\/\/threescoreyearsandten\.org\/journey\.html/i.test(xml),
+    );
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const journeyPath = join(root, "dist/journey.html");
@@ -175,14 +178,26 @@ function assertCustomDomainBuild() {
   if (existsSync(journeyPath)) {
     const journeyHtml = readFileSync(journeyPath, "utf8");
     check(
-      "journey.html has robots noindex,nofollow",
-      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(journeyHtml) ||
-        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(journeyHtml),
+      "journey.html is indexable (no robots noindex)",
+      !/noindex/i.test(journeyHtml.match(/<meta[^>]*name=["']robots["'][^>]*>/i)?.[0] || ""),
+    );
+    check(
+      "journey.html has canonical to apex journey.html",
+      /rel=["']canonical["'][^>]*href=["']https:\/\/threescoreyearsandten\.org\/journey\.html["']/i.test(
+        journeyHtml,
+      ) ||
+        /href=["']https:\/\/threescoreyearsandten\.org\/journey\.html["'][^>]*rel=["']canonical["']/i.test(
+          journeyHtml,
+        ),
+    );
+    check(
+      "journey.html title is The Via Francigena",
+      /<title>[^<]*The Via Francigena/i.test(journeyHtml) && !/guidebook/i.test(journeyHtml.match(/<title>[^<]+<\/title>/i)?.[0] || ""),
     );
     check("journey.html has no web app manifest link", !/rel=["']manifest["']/i.test(journeyHtml));
     check(
-      "journey.html stays out of primary nav",
-      !/site-nav[^]*href=["'][^"']*journey\.html/i.test(journeyHtml),
+      "journey.html The Route nav points to journey.html",
+      /site-nav[\s\S]*href=["'][^"']*journey\.html["'][^>]*>\s*The Route/i.test(journeyHtml),
     );
     check(
       "journey.html has sticky nav",
@@ -244,6 +259,23 @@ function assertCustomDomainBuild() {
       "journey.html links to photo credits page",
       /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
     );
+    check(
+      "journey.html eyebrow is The Route",
+      /class=["']eyebrow["'][^>]*>\s*The Route\s*</i.test(journeyHtml) && !/>\s*Guidebook\s*</i.test(journeyHtml),
+    );
+    check(
+      "journey.html has Open the interactive map CTA",
+      /Open the interactive map/i.test(journeyHtml) &&
+        /journey-open-map__btn[^>]*href=["']\/route\.html["']/i.test(journeyHtml),
+    );
+    check(
+      "journey.html overview map links to interactive map",
+      /journey-overview-map[\s\S]*journey-map-link[^>]*href=["']\/route\.html["']/i.test(journeyHtml),
+    );
+    check(
+      "journey.html region maps link to route.html?region=",
+      /journey-region-map[\s\S]*href=["']\/route\.html\?region=/i.test(journeyHtml),
+    );
   }
   const photoCreditsPath = join(root, "dist/photo-credits.html");
   check("dist/photo-credits.html present", existsSync(photoCreditsPath));
@@ -264,7 +296,7 @@ function assertCustomDomainBuild() {
     );
   }
   // Journey elevation profiles: path + km + y-axis m labels.
-  // Stage charts use a shared Y-scale (0–~2586 m); plains can have <20 m local range.
+  // Stage charts share a Y-scale (floor = route min, matching route.html #63).
   {
     const elevDir = join(root, "dist/images/journey/elev");
     check("dist/images/journey/elev present", existsSync(elevDir));
@@ -273,6 +305,7 @@ function assertCustomDomainBuild() {
       check("journey elev has region + stage SVGs", files.length >= 50, String(files.length));
       let bad = 0;
       const samples = [];
+      let minScaleFloor = Infinity;
       for (const f of files) {
         const svg = readFileSync(join(elevDir, f), "utf8");
         const min = Number(svg.match(/data-elev-min="([^"]+)"/)?.[1]);
@@ -283,8 +316,11 @@ function assertCustomDomainBuild() {
         const scaleMax = Number(svg.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
         // Paths are written as `<path d="M…"` (attribute immediately after tag name).
         const hasPath = /<path[^>]*\sd="M[^"]{20,}"/i.test(svg);
-        const hasYaxisM = /\d+\s*m</.test(svg);
+        const hasYaxisM = /\d[\d,]*\s*m</.test(svg);
         const isStage = /^stage-/.test(f);
+        if (isStage && Number.isFinite(scaleMin)) {
+          minScaleFloor = Math.min(minScaleFloor, scaleMin);
+        }
         const sharedOk =
           !isStage ||
           (Number.isFinite(scaleMin) &&
@@ -315,6 +351,20 @@ function assertCustomDomainBuild() {
         }
       }
       check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
+      check(
+        "journey stage elev shared floor is route min (not padded down to 0)",
+        Number.isFinite(minScaleFloor) && minScaleFloor > 0,
+        String(minScaleFloor),
+      );
+      const stage1 = readFileSync(join(elevDir, "stage-1.svg"), "utf8");
+      const scaleMax1 = Number(stage1.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
+      check(
+        "journey stage-1 elev max label keeps thousands digit",
+        !Number.isFinite(scaleMax1) ||
+          scaleMax1 < 1000 ||
+          /2,?586\s*m|2,?5\d{2}\s*m/.test(stage1),
+        String(scaleMax1),
+      );
     }
   }
   check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
@@ -901,11 +951,11 @@ function assertSitewidePerfStaticBudgets() {
       !/id="overview-map"|id="home-map"|Route overview/i.test(html),
     );
     check(
-      "home hero links static route image to route page",
-      /home-hero__map[\s\S]*href="\.\/route\.html"[\s\S]*hero-route\.svg/i.test(html) ||
-        /href="\.\/route\.html"[\s\S]*home-hero__map[\s\S]*hero-route\.svg/i.test(html) ||
+      "home hero links static route image to The Route page",
+      /home-hero__map[\s\S]*href="\/journey\.html"[\s\S]*hero-route\.svg/i.test(html) ||
+        /href="\/journey\.html"[\s\S]*home-hero__map[\s\S]*hero-route\.svg/i.test(html) ||
         (/class="home-hero__map"/.test(html) &&
-          /href="\.\/route\.html"/.test(html) &&
+          /href="\/journey\.html"/.test(html) &&
           /hero-route\.svg/.test(html)),
     );
   }
@@ -1155,7 +1205,7 @@ const PAGES = [
   { id: "route-all", path: "/route.html", transferKb: 1000 },
   { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
-  // Guidebook page: large but lazy-loaded media; keep out of sitemap/nav.
+  // The Route page: large but lazy-loaded media.
   { id: "journey", path: "/journey.html", transferKb: 2800 },
 ];
 
@@ -3964,16 +4014,62 @@ async function runSuite() {
             check(`${label} breadcrumbs in splash`, splashInBand > 0);
           }
           if (pageDef.id === "journey") {
-            const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+            const robotsCount = await page.locator('meta[name="robots"]').count();
+            const robots =
+              robotsCount > 0
+                ? await page.locator('meta[name="robots"]').first().getAttribute("content")
+                : null;
             check(
-              `${label} robots noindex,nofollow`,
-              /noindex/i.test(robots || "") && /nofollow/i.test(robots || ""),
-              robots || "",
+              `${label} not noindex`,
+              robotsCount === 0 || !robots || !/noindex/i.test(robots),
+              robots || "(none)",
             );
-            check(`${label} guidebook title`, (await page.locator("#journey-title").count()) === 1);
+            check(`${label} The Via Francigena title`, (await page.locator("#journey-title").count()) === 1);
             check(
-              `${label} not linked from site nav`,
-              (await page.locator('#site-nav a[href*="journey"]').count()) === 0,
+              `${label} The Route nav links to journey`,
+              (await page.locator('#site-nav a[data-page="route"][href*="journey"]').count()) >= 1,
+            );
+            check(
+              `${label} The Route nav is current`,
+              (await page.locator('#site-nav a[data-page="route"][aria-current="page"]').count()) === 1,
+            );
+            check(
+              `${label} Open the interactive map CTA`,
+              (await page.locator('a.journey-open-map__btn[href="/route.html"]').count()) === 1,
+            );
+            // Stage elev y-labels must stay inside the SVG (no clipped "586 m").
+            const elevClip = await page.evaluate(() => {
+              const fig = document.querySelector(".journey-stage-elev");
+              const svg = fig?.querySelector("svg");
+              if (!fig || !svg) return { ok: false, reason: "missing" };
+              fig.scrollIntoView({ block: "center" });
+              const svgBox = svg.getBoundingClientRect();
+              const labels = [...svg.querySelectorAll("text.journey-elev-label--y")];
+              if (!labels.length) return { ok: false, reason: "no-y-labels" };
+              const clipped = labels
+                .map((t) => {
+                  const b = t.getBoundingClientRect();
+                  return {
+                    text: t.textContent?.trim(),
+                    left: b.left,
+                    right: b.right,
+                    svgLeft: svgBox.left,
+                    svgRight: svgBox.right,
+                    ok: b.left >= svgBox.left - 1 && b.right <= svgBox.right + 1 && b.width > 8,
+                  };
+                })
+                .filter((x) => !x.ok);
+              const h = fig.getBoundingClientRect().height;
+              return {
+                ok: clipped.length === 0 && h >= 120 && h <= 150,
+                height: h,
+                clipped,
+              };
+            });
+            check(
+              `${label} stage elev y-labels inside svg + ~140px height`,
+              elevClip.ok === true,
+              JSON.stringify(elevClip),
             );
           }
 
@@ -4047,7 +4143,7 @@ async function runSuite() {
                 letterTop &&
                   /hero-route\.svg/i.test(letterTop.heroRouteSrc) &&
                   /Aigle|Rome|route/i.test(letterTop.heroRouteAlt) &&
-                  /route\.html/i.test(letterTop.heroLink),
+                  /journey\.html/i.test(letterTop.heroLink),
               ),
               JSON.stringify({
                 src: letterTop?.heroRouteSrc,
@@ -4060,7 +4156,7 @@ async function runSuite() {
               Boolean(
                 letterTop?.routeIsOutlineBtn &&
                   letterTop?.routeNotGoldFilled &&
-                  /route\.html/i.test(letterTop?.routeTextLink || ""),
+                  /journey\.html/i.test(letterTop?.routeTextLink || ""),
               ),
               JSON.stringify({
                 href: letterTop?.routeTextLink,
@@ -5559,10 +5655,15 @@ async function runSuite() {
           () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
         );
 
-        // 2) Home → Route Map via hamburger
+        // 2) Home → The Route (journey) via hamburger, then interactive map for pill hops
         await hop(
-          "home→route hamburger",
+          "home→journey hamburger",
           () => openHamburger("route"),
+          () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
+        );
+        await hop(
+          "journey→route map",
+          () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
           () => waitRouteReady(page),
         );
         await page
@@ -5750,11 +5851,15 @@ async function runSuite() {
           () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
         );
 
-        // Same Fairphone path many times: Route ↔ Planner via the SAME hamburger links
+        // Same Fairphone path many times: interactive map ↔ Planner (map via URL; nav The Route is journey)
         for (let i = 0; i < 6; i++) {
           await hop(
             `same route←planner link ×${i + 1}a`,
-            () => openHamburger("route"),
+            () =>
+              page.goto(`${BASE}/route.html`, {
+                waitUntil: "domcontentloaded",
+                timeout: GOTO_MS,
+              }),
             () => waitRouteReady(page),
           );
           await page
@@ -5834,7 +5939,11 @@ async function runSuite() {
           if (i < 4) {
             await hop(
               `back to route for View stage ×${i + 2}`,
-              () => openHamburger("route"),
+              () =>
+                page.goto(`${BASE}/route.html`, {
+                  waitUntil: "domcontentloaded",
+                  timeout: GOTO_MS,
+                }),
               async () => {
                 await waitRouteReady(page);
                 await expandRouteRegion(page, "switzerland");
