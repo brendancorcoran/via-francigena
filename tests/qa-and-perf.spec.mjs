@@ -4498,6 +4498,13 @@ async function runSuite() {
               toolbarClip.every((c) => !c.clipped),
               JSON.stringify(toolbarClip),
             );
+            // Heading selects a region only when that chapter is collapsed
+            // (expanded headers toggle shut). Collapse all first so Piedmont is collapsed.
+            await page.locator("#collapse-all-regions").click();
+            await waitExpandedHeaderCount(page, 0);
+            await page
+              .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+              .scrollIntoViewIfNeeded();
             await page.locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header').click();
             await page.waitForFunction(
               () =>
