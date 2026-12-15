@@ -25,10 +25,53 @@ async function waitRouteReady(page) {
   await page.waitForSelector(ROUTE_READY, { timeout: SELECTOR_MS });
 }
 
+/** Mobile Interactive map layout breakpoint (sticky map + accordion). */
+async function isMobileRouteLayout(page) {
+  return page.evaluate(() => window.matchMedia("(max-width: 959px)").matches);
+}
+
+async function openMobileMapTools(page, { tap = false } = {}) {
+  const open = await page.evaluate(
+    () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
+  );
+  if (open) return;
+  const fab = page.locator("#map-controls-fab");
+  if (tap) await fab.tap();
+  else await fab.click();
+  await page.waitForFunction(
+    () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
+    null,
+    { timeout: SELECTOR_MS },
+  );
+}
+
+async function ensureMobileMapElevOn(page, { tap = false } = {}) {
+  await openMobileMapTools(page, { tap });
+  const pressed = await page.locator("#map-elev-toggle").getAttribute("aria-pressed");
+  if (pressed !== "true") {
+    const btn = page.locator("#map-elev-toggle");
+    if (tap) await btn.tap();
+    else await btn.click();
+  }
+  await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
+}
+
 async function expandRouteRegion(page, id = "switzerland", { tap = false } = {}) {
-  const pill = page.locator(`#region-pills button[data-region="${id}"]`);
-  if (tap) await pill.tap();
-  else await pill.click();
+  if (await isMobileRouteLayout(page)) {
+    const header = page.locator(
+      `#stage-list .stage-region-group[data-region="${id}"] .stage-region-header`,
+    );
+    await header.scrollIntoViewIfNeeded();
+    const expanded = await header.getAttribute("aria-expanded");
+    if (expanded !== "true") {
+      if (tap) await header.tap();
+      else await header.click();
+    }
+  } else {
+    const pill = page.locator(`#region-pills button[data-region="${id}"]`);
+    if (tap) await pill.tap();
+    else await pill.click();
+  }
   await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 }
 
@@ -40,8 +83,28 @@ async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
   );
 }
 
-/** All pill expands every region chapter (owner default). */
+/**
+ * Desktop: All pill expands every region chapter (owner default).
+ * Mobile: Whole route collapses the accordion (overview map) — pills are hidden.
+ */
 async function clickAllAndWaitExpanded(page, { tap = false } = {}) {
+  if (await isMobileRouteLayout(page)) {
+    const btn = page.locator("#map-whole-route");
+    if (tap) await btn.tap();
+    else await btn.click();
+    try {
+      await waitExpandedHeaderCount(page, 0, 1500);
+      return true;
+    } catch {
+      await btn.evaluate((el) => el.click());
+      try {
+        await waitExpandedHeaderCount(page, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  }
   const allBtn = page.locator("#region-pills button.region-pills__all");
   await allBtn.scrollIntoViewIfNeeded();
   if (tap) await allBtn.tap();
@@ -819,18 +882,21 @@ async function runMobile(browser) {
     );
   }
 
-  // Region switches on interactive map
+  // Region accordion switches on interactive map (pills hidden on mobile)
   await hop(
     "open route for regions",
     () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
-    () => page.waitForSelector("#region-pills", { timeout: SELECTOR_MS }),
+    () => waitRouteReady(page),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
     await hop(
       `region ${region}`,
-      () => page.locator(`#region-pills button[data-region="${region}"]`).tap(),
+      () =>
+        page
+          .locator(`#stage-list .stage-region-group[data-region="${region}"] .stage-region-header`)
+          .tap(),
       async () => {
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(80);
       },
     );
   }
@@ -2698,6 +2764,7 @@ async function runMobileInteractions(browser) {
 
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
+  await openMobileMapTools(page, { tap: true });
   await page.locator("#zoom-in").tap();
   await waitMapReady(page, "#map");
   await page.waitForSelector("#map-canvas-wrap .map-expand-btn", { timeout: SELECTOR_MS });
@@ -2733,48 +2800,132 @@ async function runMobileInteractions(browser) {
   await page.waitForTimeout(80);
   check("Mobile Escape closes nav", !(await page.evaluate(() => document.body.classList.contains("nav-open"))));
 
-  // Region pill keeps all headers + Expand/Collapse all on mobile
+  // Mobile accordion + fab / whole-route / elev-off chrome
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+  const mobileChrome = await page.evaluate(() => {
+    const visible = (el) => {
+      if (!el) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const whole = document.querySelector("#map-whole-route");
+    const fab = document.querySelector("#map-controls-fab");
+    return {
+      expanded: document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']")
+        .length,
+      pills: visible(document.querySelector(".region-pills-wrap")),
+      filters: visible(document.querySelector("#filters-toggle")),
+      expandAll: visible(document.querySelector("#expand-all-regions")),
+      panelElev: visible(document.querySelector("#region-elev")),
+      title: visible(document.querySelector("#route-splash-title")),
+      sub: visible(document.querySelector("#route-splash-sub")),
+      whole: visible(whole),
+      wholeH: whole ? Math.round(whole.getBoundingClientRect().height) : 0,
+      fab: visible(fab),
+      elevOn: document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-elev-on") === true,
+      mapElevHidden: document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
+    };
+  });
   check(
-    "Mobile regions expanded on load",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    "Mobile regions collapsed on load (accordion)",
+    mobileChrome.expanded === 0,
+    JSON.stringify(mobileChrome),
   );
-  await page.locator("#collapse-all-regions").scrollIntoViewIfNeeded();
-  await page.locator("#collapse-all-regions").tap();
-  await waitExpandedHeaderCount(page, 0);
   check(
-    "Mobile Collapse all",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+    "Mobile pills/filters/expand-all/title hidden",
+    !mobileChrome.pills &&
+      !mobileChrome.filters &&
+      !mobileChrome.expandAll &&
+      !mobileChrome.panelElev &&
+      !mobileChrome.title &&
+      !mobileChrome.sub,
+    JSON.stringify(mobileChrome),
   );
-  await page.locator("#expand-all-regions").tap();
-  await waitExpandedHeaderCount(page, 8);
   check(
-    "Mobile Expand all",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
+    "Mobile map-whole-route 48px + elev off",
+    mobileChrome.whole &&
+      mobileChrome.wholeH >= 47 &&
+      mobileChrome.fab &&
+      mobileChrome.mapElevHidden &&
+      !mobileChrome.elevOn,
+    JSON.stringify(mobileChrome),
   );
-  await page.locator('#region-pills button[data-region="switzerland"]').tap();
+
+  await page
+    .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+    .tap();
   await waitExpandedHeaderCount(page, 1);
   check(
-    "Mobile CH pill keeps 8 headers",
-    (await page.locator("#stage-list .stage-region-group").count()) === 8,
+    "Mobile accordion opens Piedmont only",
+    (await page.locator("#stage-list .stage-region-group").count()) === 8 &&
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
   );
+  await page
+    .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+    .tap();
+  await waitExpandedHeaderCount(page, 1);
   check(
-    "Mobile CH pill expands only Switzerland",
-    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1 &&
-      (await page
-        .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
-        .getAttribute("aria-expanded")) === "true",
+    "Mobile accordion switches to Switzerland",
+    (await page
+      .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+      .getAttribute("aria-expanded")) === "true" &&
+      (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 1,
   );
-  await page.locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header').tap();
+  await page
+    .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+    .tap();
   await waitExpandedHeaderCount(page, 0);
   check(
-    "Mobile selected region header collapses",
+    "Mobile selected region header collapses to whole-route",
     (await page
       .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
       .getAttribute("aria-expanded")) === "false",
   );
-  check("Mobile All expands all regions", await clickAllAndWaitExpanded(page, { tap: true }));
+  await page
+    .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
+    .tap();
+  await waitExpandedHeaderCount(page, 1);
+  check("Mobile Whole route collapses accordion", await clickAllAndWaitExpanded(page, { tap: true }));
+  check(
+    "Mobile Whole route leaves 0 expanded",
+    (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+  );
+
+  // Fab toggles tools; elev toggle shows map-elev-strip
+  await openMobileMapTools(page, { tap: true });
+  check(
+    "Mobile fab opens map tools",
+    await page.evaluate(
+      () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
+    ),
+  );
+  await ensureMobileMapElevOn(page, { tap: true });
+  check(
+    "Mobile fab→elev shows map-elev-strip",
+    (await page.locator("#map-elev-strip:not([hidden])").count()) === 1 &&
+      (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
+  );
+
+  // Sticky map under header after scrolling the list
+  await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.9)));
+  await page.waitForTimeout(120);
+  const sticky = await page.evaluate(() => {
+    const wrap = document.querySelector("#map-canvas-wrap");
+    const header = document.querySelector("header.site-header, .site-header, header");
+    return {
+      top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
+      headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+      scrollY: Math.round(window.scrollY),
+    };
+  });
+  check(
+    "Mobile sticky map under header after list scroll",
+    sticky.scrollY > 40 && Math.abs(sticky.top - sticky.headerH) <= 4,
+    JSON.stringify(sticky),
+  );
 
   await page.goto(`${BASE}/stage.html?id=19`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });

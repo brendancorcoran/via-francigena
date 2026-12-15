@@ -26,7 +26,19 @@
             <span class="map-loading__label">Loading map…</span>
           </div>
 
-          <div class="map-glass map-glass--tl" aria-label="Map controls">
+          <button
+            type="button"
+            class="map-controls-fab"
+            id="map-controls-fab"
+            aria-expanded="false"
+            aria-controls="map-tools-panel"
+            aria-label="Map tools"
+            hidden
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.4 10.4L13.5 13.5"/></svg>
+          </button>
+
+          <div class="map-glass map-glass--tl" id="map-tools-panel" aria-label="Map controls">
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
             <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
             <button type="button" id="locate-me" class="map-icon-btn" aria-label="Show my location">
@@ -35,7 +47,32 @@
             <button type="button" id="reset-map" class="map-icon-btn" aria-label="Reset map" title="Reset map">
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M5 10.2l2.1-3.2 1.7 2.2 1.9-3.2"/></svg>
             </button>
+            <button
+              type="button"
+              id="map-elev-toggle"
+              class="map-icon-btn map-elev-toggle"
+              aria-pressed="false"
+              aria-controls="map-elev-strip"
+              aria-label="Elevation profile"
+              title="Elevation"
+              hidden
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/></svg>
+            </button>
           </div>
+
+          <button type="button" class="map-whole-route" id="map-whole-route" aria-label="Whole route" hidden>
+            Whole route
+          </button>
+
+          <div class="map-region-label" id="map-region-label" hidden></div>
+
+          <div
+            class="map-elev-strip"
+            id="map-elev-strip"
+            hidden
+            aria-hidden="true"
+          ></div>
 
           <div class="route-map-tr-controls">
             <div class="slope-legend map-corner-pill" id="slope-legend" hidden data-slope-legend>

@@ -267,3 +267,23 @@
     opacity: 0.08;
   }
 }
+
+/* Mobile Interactive map: crumb + tabs only; ~16px under tabs; title/subtitle gone. */
+@media (max-width: 959px) {
+  .page-splash--route.page-splash--compact {
+    padding-top: 12px;
+    padding-bottom: 16px;
+    min-height: 0;
+  }
+
+  .page-splash--route.page-splash--compact h1,
+  .page-splash--route.page-splash--compact .splash-sub {
+    display: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+}
