@@ -23,15 +23,21 @@
   max-width: 40rem;
 }
 
-/* Sticky wayfinding under site header — Route list region-header look + jump/top */
+/*
+ * Sticky wayfinding — flush to the viewport top when stuck.
+ * The site header lives in #app-chrome-header (short containing block), so it
+ * unsticks and scrolls away; do NOT offset this bar by --header-h or a gap
+ * appears with page content showing through above it.
+ */
 .journey-stickynav {
   position: sticky;
-  top: var(--header-h, 4.25rem);
-  z-index: 35;
+  top: 0;
+  z-index: 60;
   min-height: 3.6rem;
-  background: color-mix(in srgb, #faf6ee 92%, var(--color-primary));
+  /* Fully opaque — no color-mix transparency that lets stats/content bleed through */
+  background: #faf6ee;
   border-bottom: 2px solid var(--color-accent);
-  box-shadow: 0 4px 14px rgba(8, 19, 29, 0.08);
+  box-shadow: 0 4px 14px rgba(8, 19, 29, 0.12);
 }
 
 .journey-stickynav__inner {
@@ -194,14 +200,14 @@
   }
 }
 
-/* Anchors clear sticky header + stickynav (taller with labelled dropdown) */
+/* Anchors clear the flush stickynav only (site header has scrolled away) */
 .page-splash--journey h1,
 .journey-region,
 .journey-region__banner,
 .journey-stage,
 .journey-rest,
 .journey-close {
-  scroll-margin-top: calc(var(--header-h, 4.25rem) + 5.5rem);
+  scroll-margin-top: 6.5rem;
 }
 
 .journey-open {

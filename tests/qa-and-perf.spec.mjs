@@ -1465,7 +1465,8 @@ async function runSuite() {
       logStep("Journey sticky region dropdown + Back to top");
       for (const vp of [
         { name: "desktop", width: 1280, height: 900 },
-        { name: "mobile", width: 390, height: 844 },
+        { name: "mobile-412", width: 412, height: 915 },
+        { name: "mobile-360", width: 360, height: 800 },
       ]) {
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
@@ -1509,6 +1510,33 @@ async function runSuite() {
             JSON.stringify(ui),
           );
 
+          // Mid-scroll: stickynav must sit flush at viewport top (site header
+          // lives in a short chrome containing block and unsticks on scroll).
+          await page.evaluate(() => window.scrollTo({ top: 1400, left: 0, behavior: "instant" }));
+          await page.waitForTimeout(80);
+          const flush = await page.evaluate(() => {
+            const sticky = document.querySelector("#journey-stickynav");
+            if (!sticky) return { ok: false, reason: "missing" };
+            const r = sticky.getBoundingClientRect();
+            const cs = getComputedStyle(sticky);
+            const bg = cs.backgroundColor || "";
+            const opaque =
+              /^rgb\(/.test(bg) ||
+              (/^rgba\(/.test(bg) && !/,\s*0?\.\d+\s*\)$/.test(bg.replace(/\s+/g, "")));
+            return {
+              ok: Math.abs(r.top) < 1.5 && opaque,
+              top: r.top,
+              cssTop: cs.top,
+              bg,
+              opaque,
+            };
+          });
+          check(
+            `journey sticky (${vp.name}): stuck bar flush at top:0 opaque`,
+            flush.ok === true,
+            JSON.stringify(flush),
+          );
+
           const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
           for (const hash of sampleHashes) {
             await page.selectOption("#journey-region-select", hash);
@@ -1520,8 +1548,12 @@ async function runSuite() {
               const stickyBottom = sticky.getBoundingClientRect().bottom;
               const h2Top = h2.getBoundingClientRect().top;
               return {
-                ok: h2Top >= stickyBottom - 2 && h2Top < stickyBottom + 160,
+                ok:
+                  Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
+                  h2Top >= stickyBottom - 2 &&
+                  h2Top < stickyBottom + 160,
                 scrollY: window.scrollY,
+                stickyTop: sticky.getBoundingClientRect().top,
                 stickyBottom,
                 h2Top,
                 h2Text: h2.textContent?.trim(),
