@@ -28,14 +28,59 @@ export const prayView: ViewModule = {
       ]);
     }
 
+    const intentionMailto = mailtoHref(
+      "Via Francigena 2027 — prayer intention",
+      "Hello,\n\nI would like to offer this prayer intention for the pilgrimage:\n\n[Your intention]\n\nThank you.\n",
+    );
     const mail = root.querySelector<HTMLAnchorElement>("#pray-intention-mail");
     if (mail) {
-      mail.href = mailtoHref(
-        "Via Francigena 2027 — prayer intention",
-        "Hello,\n\nI would like to offer this prayer intention for the pilgrimage:\n\n[Your intention]\n\nThank you.\n",
-      );
-      mail.textContent = `Email a prayer intention`;
+      mail.href = intentionMailto;
+      mail.textContent = "Email a prayer intention";
       mail.setAttribute("aria-label", `Email a prayer intention to ${CONTACT_EMAIL}`);
+    }
+
+    const address = root.querySelector<HTMLAnchorElement>("#pray-intention-address");
+    if (address) {
+      address.href = `mailto:${CONTACT_EMAIL}`;
+      address.textContent = CONTACT_EMAIL;
+    }
+
+    const copyBtn = root.querySelector<HTMLButtonElement>("#pray-intention-copy");
+    const copyStatus = root.querySelector<HTMLElement>("#pray-intention-copy-status");
+    if (copyBtn) {
+      const idleLabel = "Copy";
+      let resetTimer = 0;
+      const onCopy = async () => {
+        const email = address?.textContent?.trim() || CONTACT_EMAIL;
+        window.clearTimeout(resetTimer);
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(email);
+          } else {
+            throw new Error("clipboard unavailable");
+          }
+          copyBtn.textContent = "Copied";
+          if (copyStatus) copyStatus.textContent = "Copied";
+        } catch {
+          // Fallback: select the visible address so the reader can copy manually.
+          if (address) {
+            const range = document.createRange();
+            range.selectNodeContents(address);
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(range);
+          }
+          copyBtn.textContent = idleLabel;
+          if (copyStatus) {
+            copyStatus.textContent = "Select the highlighted address and copy it.";
+          }
+        }
+        resetTimer = window.setTimeout(() => {
+          copyBtn.textContent = idleLabel;
+          if (copyStatus) copyStatus.textContent = "";
+        }, 2200);
+      };
+      copyBtn.addEventListener("click", onCopy, { signal: abort!.signal });
     }
 
     const stages = await getStages();

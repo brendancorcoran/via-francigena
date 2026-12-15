@@ -2041,6 +2041,37 @@ async function runExhaustiveInteractions(browser) {
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#pray-calendar, #prayer-title", { timeout: SELECTOR_MS });
   check("Pray page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  const prayOrder = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
+      (el) => el.querySelector("h2")?.id || "",
+    );
+    return cards;
+  });
+  check(
+    "Pray intention sits above Pray along",
+    prayOrder.indexOf("intention-title") >= 0 &&
+      prayOrder.indexOf("calendar-title") >= 0 &&
+      prayOrder.indexOf("intention-title") < prayOrder.indexOf("calendar-title") &&
+      prayOrder.indexOf("itinerarium-title") < prayOrder.indexOf("intention-title"),
+    JSON.stringify(prayOrder),
+  );
+  const addr = page.locator("#pray-intention-address");
+  check("Pray intention address visible", await addr.isVisible());
+  check(
+    "Pray intention address is mailto",
+    ((await addr.getAttribute("href")) || "").startsWith("mailto:") &&
+      /OLWViaFrancigena@proton\.me/i.test((await addr.textContent()) || ""),
+  );
+  check("Pray intention mailto CTA kept", await page.locator("#pray-intention-mail").isVisible());
+  const copyBtn = page.locator("#pray-intention-copy");
+  check("Pray intention Copy button", await copyBtn.isVisible());
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+  await copyBtn.click();
+  await page.waitForTimeout(100);
+  check(
+    "Pray Copy briefly shows Copied",
+    /Copied/i.test((await copyBtn.textContent()) || ""),
+  );
   await page.goto(`${BASE}/follow.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
   check(

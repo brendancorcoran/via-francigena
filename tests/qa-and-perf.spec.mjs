@@ -3146,6 +3146,108 @@ async function runSuite() {
       }
     }
 
+    // Pray: intention above Pray along; visible mailto + Copy (≥48px); no overflow at 360.
+    {
+      logStep("Pray intention placement, mailto, Copy (360 + desktop)");
+      for (const vp of [
+        { name: "mobile360", width: 360, height: 740 },
+        { name: "desktop", width: 1280, height: 900 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/pray.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#pray-intention-address", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const state = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
+              (el) => el.querySelector("h2")?.id || "",
+            );
+            const addr = document.querySelector("#pray-intention-address");
+            const mail = document.querySelector("#pray-intention-mail");
+            const copy = document.querySelector("#pray-intention-copy");
+            const ar = addr?.getBoundingClientRect();
+            const mr = mail?.getBoundingClientRect();
+            const cr = copy?.getBoundingClientRect();
+            const overflowX = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+            return {
+              cards,
+              addrText: (addr?.textContent || "").trim(),
+              addrHref: addr?.getAttribute("href") || "",
+              mailHref: mail?.getAttribute("href") || "",
+              addrH: ar ? Math.round(ar.height) : 0,
+              mailH: mr ? Math.round(mr.height) : 0,
+              copyH: cr ? Math.round(cr.height) : 0,
+              copyW: cr ? Math.round(cr.width) : 0,
+              addrRight: ar ? ar.right : 0,
+              vw: window.innerWidth,
+              overflowX,
+            };
+          });
+
+          const intentIdx = state.cards.indexOf("intention-title");
+          const calIdx = state.cards.indexOf("calendar-title");
+          const itinIdx = state.cards.indexOf("itinerarium-title");
+          check(
+            `pray intention above calendar (${vp.name})`,
+            intentIdx >= 0 && calIdx >= 0 && intentIdx < calIdx && itinIdx < intentIdx,
+            JSON.stringify(state.cards),
+          );
+          check(
+            `pray address visible mailto (${vp.name})`,
+            state.addrText === "OLWViaFrancigena@proton.me" &&
+              state.addrHref.startsWith("mailto:OLWViaFrancigena@proton.me"),
+            JSON.stringify({ text: state.addrText, href: state.addrHref }),
+          );
+          check(
+            `pray mailto CTA kept (${vp.name})`,
+            /mailto:OLWViaFrancigena@proton\.me/i.test(state.mailHref) && state.mailH >= 47,
+            JSON.stringify({ href: state.mailHref, h: state.mailH }),
+          );
+          check(
+            `pray Copy ≥48px (${vp.name})`,
+            state.copyH >= 47 && state.copyW >= 44,
+            JSON.stringify({ h: state.copyH, w: state.copyW }),
+          );
+          check(
+            `pray address fits viewport (${vp.name})`,
+            !state.overflowX && state.addrRight <= state.vw + 1,
+            JSON.stringify({ overflowX: state.overflowX, addrRight: state.addrRight, vw: state.vw }),
+          );
+
+          await page.click("#pray-intention-copy");
+          await page.waitForTimeout(120);
+          const copied = await page.locator("#pray-intention-copy").innerText();
+          check(`pray Copy → Copied (${vp.name})`, /Copied/i.test(copied), copied);
+          const clip = await page.evaluate(async () => {
+            try {
+              return await navigator.clipboard.readText();
+            } catch {
+              return "";
+            }
+          });
+          if (clip) {
+            check(
+              `pray clipboard has address (${vp.name})`,
+              clip.trim() === "OLWViaFrancigena@proton.me",
+              clip,
+            );
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
     // Region pills: mobile scroll fades + ›/‹ arrows; desktop wrap (no scroll).
     {
       logStep("Route region pills scroll affordances (mobile + desktop)");
