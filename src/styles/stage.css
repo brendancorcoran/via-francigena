@@ -202,10 +202,12 @@
 .stage-slope-legend {
   position: absolute;
   z-index: 6;
-  top: 0.55rem;
-  right: 0.55rem;
-  max-width: min(17.5rem, calc(100% - 3.75rem));
+  top: 0.75rem;
+  right: 0.75rem;
+  max-width: min(17.5rem, calc(100% - 4.25rem));
   padding: 0.35rem 0.5rem;
+  /* Expanded swatches grow left from the map's top-right corner. */
+  margin-left: auto;
 }
 
 .map-tools-toggle {
@@ -249,15 +251,15 @@
 
 @media (max-width: 420px) {
   .stage-slope-legend {
-    max-width: calc(100% - 3.75rem);
+    max-width: calc(100% - 4.25rem);
     font-size: 0.68rem;
     gap: 0.28rem;
   }
 }
 
 .stage-map.is-map-expanded .stage-slope-legend {
-  top: calc(0.55rem + env(safe-area-inset-top, 0px));
-  right: calc(0.55rem + env(safe-area-inset-right, 0px));
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  right: calc(0.75rem + env(safe-area-inset-right, 0px));
 }
 
 .stage-map.is-map-expanded .map-corner-btn {

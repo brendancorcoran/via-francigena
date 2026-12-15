@@ -2628,13 +2628,13 @@ async function runSuite() {
       }
     }
 
-    // Route elev: All-view region labels must not overlap; stage shared scale uses route floor (not pad→0).
+    // Route elev: All-view region labels must not overlap; stage/region use local scale.
     for (const vp of [
       { name: "desktop 1440", width: 1440, height: 1000, isMobile: false },
       { name: "360×800", width: 360, height: 800, isMobile: true },
       { name: "412×915", width: 412, height: 915, isMobile: true },
     ]) {
-      logStep(`Route elev labels + shared floor (${vp.name})`);
+      logStep(`Route elev labels + local stage scale (${vp.name})`);
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
         deviceScaleFactor: vp.isMobile ? 2 : 1,
@@ -2704,7 +2704,7 @@ async function runSuite() {
           JSON.stringify(allView),
         );
 
-        // Focus first walking stage — shared Y floor should be route min (≈2 m), not pad→0.
+        // Focus first walking stage — local Y scale (≥300 m span); axis labels real min/max.
         await page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest/i }).first().click({
           position: { x: 40, y: 18 },
         });
@@ -2716,30 +2716,270 @@ async function runSuite() {
         await page.waitForTimeout(SETTLE_MS);
         const stageScale = await page.evaluate(() => {
           const svg = document.querySelector("#region-elev svg.region-elev__svg");
+          const axis = [...document.querySelectorAll("#region-elev .region-elev__axis")].map(
+            (el) => (el.textContent || "").trim(),
+          );
+          const labelMin = Number(svg?.getAttribute("data-elev-label-min"));
+          const labelMax = Number(svg?.getAttribute("data-elev-label-max"));
+          const scaleMin = Number(svg?.getAttribute("data-elev-scale-min"));
+          const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
           return {
-            min: Number(svg?.getAttribute("data-elev-scale-min")),
-            max: Number(svg?.getAttribute("data-elev-scale-max")),
-            axis: [...document.querySelectorAll("#region-elev .region-elev__axis")].map(
-              (el) => el.textContent || "",
-            ),
+            scaleMin,
+            scaleMax,
+            labelMin,
+            labelMax,
+            span: scaleMax - scaleMin,
+            axis,
+            axisHasCommaOrDigits: axis.every((t) => /\d/.test(t) && /\bm\b/.test(t)),
+            labelsMatchData:
+              axis.some((t) => t.replace(/,/g, "").startsWith(String(labelMax))) &&
+              axis.some((t) => t.replace(/,/g, "").startsWith(String(labelMin))),
           };
         });
         check(
-          `route stage elev shared floor > 0 (${vp.name})`,
-          Number.isFinite(stageScale.min) &&
-            stageScale.min > 0 &&
-            stageScale.min < 50 &&
-            Number.isFinite(stageScale.max) &&
-            stageScale.max - stageScale.min >= 500,
+          `route stage elev local scale ≥300m (${vp.name})`,
+          Number.isFinite(stageScale.span) && stageScale.span >= 300,
           JSON.stringify(stageScale),
         );
         check(
-          `route stage elev axis shows floor m (${vp.name})`,
-          stageScale.axis.some((t) => new RegExp(`^${stageScale.min}\\s*m$`).test(t.trim())),
-          JSON.stringify(stageScale.axis),
+          `route stage elev axis shows real min/max (${vp.name})`,
+          stageScale.axisHasCommaOrDigits && stageScale.labelsMatchData,
+          JSON.stringify(stageScale),
         );
       } finally {
         await context.close();
+      }
+    }
+
+    // Route elev chart + legend corner: every region must paint a non-flat strip;
+    // slope legend stays in the map canvas top-right (not inset by the Regions column).
+    {
+      const regions = [
+        "switzerland",
+        "aosta",
+        "piedmont",
+        "lombardy",
+        "emilia",
+        "liguria",
+        "tuscany",
+        "lazio",
+      ];
+      const regionStageIds = {
+        switzerland: "1",
+        aosta: "7",
+        piedmont: "12",
+        lombardy: "16",
+        emilia: "25",
+        liguria: "28",
+        tuscany: "33",
+        lazio: "45",
+      };
+      for (const vp of [
+        { name: "desktop 1440", width: 1440, height: 1000 },
+        { name: "mobile 412", width: 412, height: 915 },
+      ]) {
+        logStep(`Route elev chart + legend TR (${vp.name})`);
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: vp.width < 960 ? 2 : 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          // Clear session elev-collapsed pref from prior QA tabs.
+          await page.addInitScript(() => {
+            try {
+              sessionStorage.removeItem("vf.route.elevExpanded");
+            } catch {
+              /* ignore */
+            }
+          });
+
+          for (const region of regions) {
+            await page.goto(`${BASE}/route.html?region=${region}`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+            await page.waitForSelector("#region-elev:not([hidden]) svg.region-elev__svg path.region-elev__line", {
+              timeout: SELECTOR_MS,
+            });
+            await page.waitForTimeout(SETTLE_MS);
+
+            const regionMeta = await page.evaluate(() => {
+              const strip = document.querySelector("#region-elev");
+              const svg = strip?.querySelector("svg.region-elev__svg");
+              const line = svg?.querySelector("path.region-elev__line");
+              const area = svg?.querySelector("path.region-elev__area");
+              const toggle = document.querySelector("#elev-toggle");
+              const svgRect = svg?.getBoundingClientRect();
+              const d = line?.getAttribute("d") || "";
+              // Path uses "M x y L x y …" — collect Y coordinates for amplitude.
+              const yVals = [];
+              for (const m of d.matchAll(/[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)) {
+                yVals.push(Number(m[2]));
+              }
+              const yMin = yVals.length ? Math.min(...yVals) : 0;
+              const yMax = yVals.length ? Math.max(...yVals) : 0;
+              const scaleMin = Number(svg?.getAttribute("data-elev-scale-min"));
+              const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
+              const labelMin = Number(svg?.getAttribute("data-elev-label-min"));
+              const labelMax = Number(svg?.getAttribute("data-elev-label-max"));
+              const axis = [...(strip?.querySelectorAll(".region-elev__axis") || [])].map(
+                (el) => (el.textContent || "").trim(),
+              );
+              const mapWrap = document.querySelector("#map-canvas-wrap");
+              const legend = document.querySelector("#slope-legend, .route-map-tr-controls");
+              const mapRect = mapWrap?.getBoundingClientRect();
+              const legendRect = legend?.getBoundingClientRect();
+              const insetRight =
+                mapRect && legendRect ? mapRect.right - legendRect.right : null;
+              const insetTop =
+                mapRect && legendRect ? legendRect.top - mapRect.top : null;
+              return {
+                expanded: toggle?.getAttribute("aria-expanded") === "true",
+                stripHidden: strip?.hasAttribute("hidden") === true,
+                svgH: svgRect?.height || 0,
+                hasLine: Boolean(line && d.length > 8),
+                hasArea: Boolean(area?.getAttribute("d")),
+                yRange: yMax - yMin,
+                scaleSpan: scaleMax - scaleMin,
+                labelMin,
+                labelMax,
+                axis,
+                insetRight,
+                insetTop,
+              };
+            });
+            check(
+              `route elev expanded ${region} (${vp.name})`,
+              regionMeta.expanded && !regionMeta.stripHidden,
+              JSON.stringify(regionMeta),
+            );
+            check(
+              `route elev chart height ${region} (${vp.name})`,
+              regionMeta.svgH >= 40,
+              JSON.stringify(regionMeta),
+            );
+            check(
+              `route elev path visible ${region} (${vp.name})`,
+              regionMeta.hasLine && regionMeta.hasArea && regionMeta.svgH >= 40,
+              JSON.stringify(regionMeta),
+            );
+            check(
+              `route elev local scale ${region} (${vp.name})`,
+              regionMeta.scaleSpan >= 300 &&
+                Number.isFinite(regionMeta.labelMin) &&
+                Number.isFinite(regionMeta.labelMax) &&
+                regionMeta.labelMax > regionMeta.labelMin,
+              JSON.stringify(regionMeta),
+            );
+
+            // Deep-link with stage id — still expanded + local scale.
+            const stageId = regionStageIds[region];
+            await page.goto(`${BASE}/route.html?region=${region}&id=${stageId}`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+            await page.waitForFunction(
+              (id) => {
+                const title =
+                  document.querySelector("#region-elev .region-elev__title")?.textContent || "";
+                const svg = document.querySelector(
+                  "#region-elev:not([hidden]) svg.region-elev__svg path.region-elev__line",
+                );
+                return Boolean(svg && new RegExp(`Stage\\s+${id}`, "i").test(title));
+              },
+              stageId,
+              { timeout: SELECTOR_MS },
+            );
+            await page.waitForTimeout(SETTLE_MS);
+            const stageMeta = await page.evaluate(() => {
+              const svg = document.querySelector("#region-elev svg.region-elev__svg");
+              const line = svg?.querySelector("path.region-elev__line");
+              const d = line?.getAttribute("d") || "";
+              const yVals = [];
+              for (const m of d.matchAll(/[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)) {
+                yVals.push(Number(m[2]));
+              }
+              const scaleMin = Number(svg?.getAttribute("data-elev-scale-min"));
+              const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
+              const labelMin = Number(svg?.getAttribute("data-elev-label-min"));
+              const labelMax = Number(svg?.getAttribute("data-elev-label-max"));
+              return {
+                svgH: svg?.getBoundingClientRect().height || 0,
+                yRange: yVals.length ? Math.max(...yVals) - Math.min(...yVals) : 0,
+                span: scaleMax - scaleMin,
+                labelMin,
+                labelMax,
+                // Old shared domain floored near sea level with Alpine ceiling.
+                notPilgrimageShared:
+                  !(scaleMin < 50 && scaleMax > 2400 && labelMin < 50 && labelMax > 2400),
+              };
+            });
+            check(
+              `route stage elev chart ${region}/${stageId} (${vp.name})`,
+              stageMeta.svgH >= 40 &&
+                stageMeta.span >= 300 &&
+                stageMeta.notPilgrimageShared,
+              JSON.stringify(stageMeta),
+            );
+          }
+
+          // Legend sits in the map's top-right with a normal control inset.
+          await page.goto(`${BASE}/route.html?region=emilia&id=25`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+          await page.waitForSelector("#slope-legend:not([hidden])", { timeout: SELECTOR_MS }).catch(() => {});
+          await page.waitForTimeout(SETTLE_MS);
+          // Open stage popup if available — legend must not sit mid-map over it.
+          await page.evaluate(() => {
+            const card = document.querySelector('#stage-list .stage-list__card[data-id="25"]');
+            card?.querySelector("[data-map-focus]")?.click();
+          });
+          await page.waitForTimeout(SETTLE_MS);
+          const legendPos = await page.evaluate(() => {
+            const mapWrap = document.querySelector("#map-canvas-wrap");
+            const tr = document.querySelector(".route-map-tr-controls");
+            const legend = document.querySelector("#slope-legend");
+            const expand = document.querySelector(".map-expand-btn");
+            const mapRect = mapWrap?.getBoundingClientRect();
+            const trRect = (legend || tr)?.getBoundingClientRect();
+            const expandRect = expand?.getBoundingClientRect();
+            if (!mapRect || !trRect) return { ok: false };
+            const insetRight = mapRect.right - trRect.right;
+            const insetTop = trRect.top - mapRect.top;
+            let overlapExpand = false;
+            if (expandRect && trRect.width > 0) {
+              overlapExpand = !(
+                trRect.right < expandRect.left ||
+                trRect.left > expandRect.right ||
+                trRect.bottom < expandRect.top ||
+                trRect.top > expandRect.bottom
+              );
+            }
+            return {
+              ok: true,
+              insetRight,
+              insetTop,
+              // Far top-right of the canvas (not ~400px inset for the Regions column).
+              nearRight: insetRight >= 4 && insetRight <= 28,
+              nearTop: insetTop >= 4 && insetTop <= 28,
+              overlapExpand,
+              canvasW: mapRect.width,
+            };
+          });
+          check(
+            `route slope legend top-right (${vp.name})`,
+            legendPos.ok && legendPos.nearRight && legendPos.nearTop && !legendPos.overlapExpand,
+            JSON.stringify(legendPos),
+          );
+        } finally {
+          await context.close();
+        }
       }
     }
 

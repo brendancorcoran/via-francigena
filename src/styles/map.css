@@ -142,7 +142,8 @@
   display: none !important;
 }
 
-/* Route: corner terrain controls (2D▾) */
+/* Route: top-right map controls (slope legend). Anchored to the map canvas
+   edge — the Regions panel is a sibling grid column, not an overlay. */
 .route-map-tr-controls {
   position: absolute;
   z-index: 4;
@@ -150,9 +151,17 @@
   right: 0.75rem;
   display: flex;
   flex-direction: row;
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-start;
   gap: 0.55rem; /* ~9px — visually separate controls */
   max-width: calc(100% - 5.5rem);
+  /* Expanded legend grows left + down from the corner. */
+  pointer-events: none;
+}
+
+.route-map-tr-controls > * {
+  pointer-events: auto;
 }
 
 .map-corner-pill {
@@ -1247,12 +1256,49 @@ button.map-corner-pill.route-stays-toggle {
   min-height: 1em;
 }
 
+.region-elev__plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  column-gap: 0.35rem;
+  align-items: stretch;
+  min-width: 0;
+}
+
 .region-elev__svg {
+  grid-column: 2;
+  grid-row: 1 / -1;
   display: block;
   width: 100%;
   height: 56px;
   touch-action: none;
   cursor: crosshair;
+  min-width: 0;
+}
+
+.region-elev__axis {
+  font: 700 0.62rem/1.1 var(--font-body);
+  color: var(--color-primary);
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  /* HTML labels — never stretched by preserveAspectRatio=none on the SVG. */
+  user-select: none;
+  pointer-events: none;
+}
+
+.region-elev__axis--max {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  padding-top: 0.1rem;
+}
+
+.region-elev__axis--min {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: end;
+  padding-bottom: 0.35rem;
 }
 
 .region-elev__band {
@@ -1287,13 +1333,6 @@ button.map-corner-pill.route-stays-toggle {
   stroke: color-mix(in srgb, var(--color-bg, #f4efe4) 88%, transparent);
   stroke-width: 2.5px;
   stroke-linejoin: round;
-}
-
-.region-elev__axis {
-  fill: var(--color-primary);
-  font-size: 7.5px;
-  font-family: var(--font-body);
-  font-weight: 700;
 }
 
 .region-elev__cursor {
@@ -1794,8 +1833,9 @@ body.map-expanded-lock {
     display: none;
   }
 
+  /* Keep TR controls on the map canvas (do not offset by the Regions column). */
   .map-glass--tr,
   .route-map-tr-controls {
-    right: calc(min(26rem, 34vw) + 0.75rem);
+    right: 0.75rem;
   }
 }
