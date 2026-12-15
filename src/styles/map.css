@@ -2172,12 +2172,15 @@ body.map-expanded-lock {
     height: auto;
   }
 
-  /* Accordion: sticky region headers sit under the sticky map. */
+  /*
+   * Accordion headers must NOT be sticky on mobile: multiple sticky chapters
+   * stack into / above the sticky map. Scroll-anchoring in JS keeps the tapped
+   * header in place instead.
+   */
   .stage-region-header {
-    top: calc(var(--header-h, 4.25rem) + 55vh);
-    top: calc(var(--header-h, 4.25rem) + 55svh);
-    top: calc(var(--header-h, 4.25rem) + 55dvh);
-    z-index: 20;
+    position: static;
+    top: auto;
+    z-index: auto;
     min-height: 48px;
   }
 
