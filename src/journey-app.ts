@@ -105,7 +105,9 @@ function initJourneyStickyNav(): void {
     if (!target) return;
     scrollElBelowSticky(target);
     history.replaceState(null, "", hash);
+    // Region intro after a jump — never the previous region's stage.
     paintFromRegion(region);
+    requestAnimationFrame(() => requestAnimationFrame(update));
   };
 
   select.addEventListener("change", () => {
@@ -123,65 +125,55 @@ function initJourneyStickyNav(): void {
     paint({ name: "Overview" });
   });
 
-  const stages = [
-    ...document.querySelectorAll<HTMLElement>(
-      ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
-    ),
-  ];
   const regions = [...document.querySelectorAll<HTMLElement>(".journey-region[data-region-name]")];
-  if (!stages.length && !regions.length) return;
+  if (!regions.length) return;
 
   const sticky = document.querySelector<HTMLElement>("#journey-stickynav");
-  const stickyBottom = () => {
-    if (!sticky) return 120;
-    const r = sticky.getBoundingClientRect();
-    return Math.max(80, r.bottom + 8);
-  };
 
-  const regionByName = (name: string) =>
-    regions.find((r) => r.dataset.regionName === name) || null;
-
+  /**
+   * Active region = last `.journey-region` whose top has reached / passed just
+   * under the sticky bar. Stage line = last stage/rest card *inside that
+   * region* whose top has passed the probe. Region intro (photo/copy before
+   * the first stage) shows the region with no stage line — never the previous
+   * region's last stage.
+   *
+   * Region slack covers Go-to-region landings: clearOffset parks the banner
+   * below the bar, and a two-line sticky can be ~100px tall on phones — use
+   * roughly one sticky-height of slack so the jumped-to region stays active.
+   */
   const update = () => {
-    const y = stickyBottom();
-    // Region banner parked just under the bar (dropdown jump) wins over the
-    // prior stage still intersecting the sticky probe line.
-    for (const region of regions) {
-      const banner =
-        region.querySelector<HTMLElement>(".journey-region__banner") || region;
-      const top = banner.getBoundingClientRect().top;
-      if (top >= y - 12 && top <= y + 200) {
-        paintFromRegion(region);
-        return;
-      }
-    }
-    let stageHit: HTMLElement | null = null;
-    for (const el of stages) {
-      const r = el.getBoundingClientRect();
-      if (r.top <= y && r.bottom > y) {
-        stageHit = el;
-        break;
-      }
-    }
-    if (!stageHit) {
-      for (let i = stages.length - 1; i >= 0; i -= 1) {
-        if (stages[i].getBoundingClientRect().top <= y) {
-          stageHit = stages[i];
-          break;
-        }
-      }
-    }
-    if (stageHit) {
-      paintFromRegion(regionByName(stageHit.dataset.regionName || ""), stageHit.dataset.stageLabel || "");
-      return;
-    }
+    const stickyRect = sticky?.getBoundingClientRect();
+    const barBottom = stickyRect ? stickyRect.bottom : 120;
+    const y = Math.max(80, barBottom + 4);
+    const regionSlack = Math.max(72, stickyRect?.height || 72);
+    const regionProbe = y + regionSlack;
+    const stageProbe = y + 20;
+
     let regionHit: HTMLElement | null = null;
     for (let i = regions.length - 1; i >= 0; i -= 1) {
-      if (regions[i].getBoundingClientRect().top <= y) {
+      if (regions[i].getBoundingClientRect().top <= regionProbe) {
         regionHit = regions[i];
         break;
       }
     }
-    paintFromRegion(regionHit);
+    if (!regionHit) {
+      paint({ name: "Overview" });
+      return;
+    }
+
+    const regionStages = [
+      ...regionHit.querySelectorAll<HTMLElement>(
+        ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
+      ),
+    ];
+    let stageLabel = "";
+    for (let i = regionStages.length - 1; i >= 0; i -= 1) {
+      if (regionStages[i].getBoundingClientRect().top <= stageProbe) {
+        stageLabel = regionStages[i].dataset.stageLabel || "";
+        break;
+      }
+    }
+    paintFromRegion(regionHit, stageLabel);
   };
 
   let ticking = false;
@@ -195,6 +187,20 @@ function initJourneyStickyNav(): void {
   };
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
+
+  // Images/maps loading shift layout — refresh active region after media settles.
+  const media = document.querySelectorAll<HTMLElement>(
+    "#journey-fragment img, #journey-fragment picture, #journey-fragment svg",
+  );
+  for (const el of media) {
+    el.addEventListener("load", onScroll, { passive: true });
+  }
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => onScroll());
+    for (const region of regions) ro.observe(region);
+    if (sticky) ro.observe(sticky);
+  }
+
   update();
 }
 
