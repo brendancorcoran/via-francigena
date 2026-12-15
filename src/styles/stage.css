@@ -12,10 +12,6 @@
   visibility: hidden;
 }
 
-.page-splash--stage {
-  min-height: 0;
-}
-
 .page-splash--stage .route-section-tabs,
 .page-splash--stage .route-section-tabs-host {
   margin-bottom: 0.4rem;
@@ -142,13 +138,14 @@
   display: inline;
 }
 
-@media (max-width: 639px) {
-  .page-splash--stage {
-    /* CLS reserve ~300px: tabs + meta + title + stats + wayfind. */
-    min-height: 18.75rem;
-    padding-bottom: 0.7rem;
-  }
+.page-splash--stage {
+  /* End the band ~16px below the controls — no empty navy filler. */
+  padding-bottom: 16px;
+  min-height: 0;
+}
 
+@media (max-width: 639px) {
+  /* CLS: reserve real child slots (tabs/stats/wayfind), not a tall empty band. */
   .page-splash--stage .stage-stats {
     min-height: 1.35rem;
   }
@@ -159,11 +156,6 @@
 }
 
 @media (min-width: 900px) {
-  .page-splash--stage {
-    /* CLS reserve ~190px desktop band. */
-    min-height: 11.9rem;
-  }
-
   .page-splash .stage-hero h1 {
     font-size: 28px;
     margin-bottom: 0.4rem;
