@@ -308,14 +308,20 @@ const TYPE_PREFIX =
   /^(hotel|albergo|b\s*&\s*b|bed and breakfast|bed & breakfast|agriturismo|apartment|appartamento|holiday home|holiday apartments?|farmhouse|tourist rental|tourist accommodation|private (?:house|apartment)|casa per ferie|monastic guesthouse|accessible pilgrim accommodation|hostel|ostello|guesthouse|guest house|non-professional guest house|lombard guesthouse|relax room|vacation home)\s*,?\s*/i;
 
 const PLACES_RE =
-  /(?:no\.?\s*of\s*(?:places|beds|rooms)\s*available|number of beds(?: available)?|sleeps)\s*:?\s*(\d+(?:\s*[+/]\s*\d+)*)/i;
+  /(?:no\.?\s*of\s*(?:places|beds|rooms)\s*available|number of beds(?: available)?|nombre\s+de\s+lits?|posti\s+letto(?:\s+disponibili)?|sleeps(?:\s+up\s+to)?)\s*:?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?(\d+(?:\s*[+/]\s*\d+)*)/i;
 
 /** Phrases that state a headcount (beds/lits/posti/places). Room counts stay. */
 const BED_COUNT_PHRASE_RES = [
   // Parentheticals that contain a bed headcount (drop the whole group).
   /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
-  /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
+  // "No. of beds available 3" / "Number of beds available: maximum 7" / "beds: 12"
+  /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
   /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
+  /\bsleeps?\s+up\s+to\s+\d+\b/gi,
+  // Italian / French capacity labels (number after the word).
+  /\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/gi,
+  /\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/gi,
+  /\blits?\s+disponibles?\s*[:=]?\s*\d+/gi,
   /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
   /\bthere are \d+ single beds in total\.?/gi,
   /\d+\s*beds?\s+only\b/gi,
@@ -328,7 +334,7 @@ const BED_COUNT_PHRASE_RES = [
   /\d+\s*sleeping\s+places?\b/gi,
   /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
   /\d+\s*(?:single\s+|double\s+)?(?:bed|beds)\b(?!\s*rooms?\b)/gi,
-  /\d+\s*lits?\b/gi,
+  /\d+\s*lits?\b(?:\s+disponibles?)?/gi,
   /\d+\s*posti(?:\s*letto)?\b/gi,
   /\d+-beds?\b/gi,
   /\bsleeps?\s*[:=]?\s*\d+\b/gi,
@@ -393,9 +399,27 @@ export function formatSleepsLabel(raw) {
  * Word boundaries avoid false positives on "bedrooms" / "bedding".
  */
 export function textHasBedCount(raw) {
-  return /\d+\s*(?:single\s+|double\s+|bunk\s+)?(beds?|lits?|posti\s*letto)\b/i.test(
-    String(raw ?? ""),
-  );
+  const t = String(raw ?? "");
+  if (
+    /\d+\s*(?:single\s+|double\s+|bunk\s+)?(beds?|lits?|posti\s*letto)\b/i.test(t)
+  ) {
+    return true;
+  }
+  // Number-after forms: "No. of beds available 3", "posti letto 12", "nombre de lits: 8"
+  if (
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+/i.test(
+      t,
+    )
+  ) {
+    return true;
+  }
+  if (/\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/i.test(t)) {
+    return true;
+  }
+  if (/\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/i.test(t) || /\blits?\s+disponibles?\s*[:=]?\s*\d+/i.test(t)) {
+    return true;
+  }
+  return false;
 }
 
 export function extractBedsFromNotes(notes) {

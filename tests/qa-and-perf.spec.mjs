@@ -1026,6 +1026,21 @@ function assertSitewidePerfStaticBudgets() {
       "public accommodations omit audit fields",
       !("check_notes" in sample) && !("website_status" in sample) && !("verification_status" in sample),
     );
+    // Bed headcounts belong only in the beds field (shown as Sleeps N). Notes/cost must not leak them.
+    const bedCountLeakRe =
+      /(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\d+\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s*posti(?:\s*letto)?\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\d+\s*lits?\b|\blits?\s+disponibles?\s*[:=]?\s*\d+)/i;
+    const bedLeaks = (doc.accommodations || []).filter((s) => {
+      const blob = [s.notes, s.cost_note].filter(Boolean).join(" · ");
+      return bedCountLeakRe.test(blob);
+    });
+    check(
+      "accommodations.json notes/cost have no bed counts",
+      bedLeaks.length === 0,
+      bedLeaks
+        .slice(0, 8)
+        .map((s) => `${s.id}:${String(s.notes || s.cost_note || "").slice(0, 80)}`)
+        .join(" | "),
+    );
   }
 
   // Overview geojson / stages budgets
@@ -2556,6 +2571,8 @@ async function runSuite() {
         await page.waitForTimeout(SETTLE_MS);
 
         const chatillon = await page.evaluate(() => {
+          const bedCountLeakRe =
+            /(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\d+\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s*posti(?:\s*letto)?\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\d+\s*lits?\b|\blits?\s+disponibles?\s*[:=]?\s*\d+)/i;
           const cardLinks = (id) => {
             const card = document.getElementById(`stay-${id}`);
             if (!card) return { missing: true, booking: [] };
@@ -2565,23 +2582,43 @@ async function runSuite() {
               booking: [...card.querySelectorAll('a[href*="booking.com"]')].map((a) => a.href),
             };
           };
+          const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
+          const bedLeaks = cards
+            .map((c) => {
+              // Sleeps N is the only allowed capacity wording.
+              const text = (c.innerText || "").replace(/\bSleeps\s+\d+\b/gi, "");
+              return bedCountLeakRe.test(text) ? text.replace(/\s+/g, " ").trim().slice(0, 120) : null;
+            })
+            .filter(Boolean);
           const browse = document.querySelector('#stay-booking-browse a[href*="booking.com"]');
           return {
             vf060: cardLinks("vf-060"),
             vf064: cardLinks("vf-064"),
             vf510: cardLinks("vf-510"),
+            vf361: cardLinks("vf-361"),
             browseHref: browse?.href || "",
             browseText: browse?.textContent || "",
-            osmTourism: [...document.querySelectorAll("#stage-stay .stay-card")].some((c) =>
-              /OSM\s+tourism=/i.test(c.innerText || ""),
-            ),
+            osmTourism: cards.some((c) => /OSM\s+tourism=/i.test(c.innerText || "")),
             anyCardSearchresults: [...document.querySelectorAll("#stage-stay .stay-card a[href*='booking.com']")].some(
               (a) => /searchresults\.html/i.test(a.href),
             ),
+            bedLeaks,
           };
         });
 
         check("Stage 8 lists Hotel Le Verger (vf-060)", !chatillon.vf060.missing);
+        check(
+          "Stage 8 rendered stay cards have no bed counts",
+          chatillon.bedLeaks.length === 0,
+          chatillon.bedLeaks.join(" | "),
+        );
+        check(
+          "Stage 8 Casa dell'Armonia keeps Sleeps without notes bed count",
+          !chatillon.vf361.missing &&
+            /\bSleeps\s+3\b/i.test(chatillon.vf361.text || "") &&
+            !/No\.?\s*of\s*beds\s*available/i.test(chatillon.vf361.text || ""),
+          (chatillon.vf361.text || "").replace(/\s+/g, " ").trim().slice(0, 160),
+        );
         check(
           "vf-060 has no card-level Booking.com link",
           !chatillon.vf060.missing && chatillon.vf060.booking.length === 0,
