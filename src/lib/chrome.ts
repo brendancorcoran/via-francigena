@@ -57,10 +57,10 @@ export function setActiveNav(current: PageId): void {
 function sponsorButtonHTML(extraClass = ""): string {
   const s = sponsorLink();
   const cls = ["btn", "btn-sponsor", extraClass].filter(Boolean).join(" ");
-  const disabledAttrs = s.disabled
-    ? ` aria-disabled="true" title="${escapeAttr(s.title)}"`
-    : ` title="${escapeAttr(s.title)}"`;
-  return `<a class="${cls}" href="${escapeAttr(s.href)}"${disabledAttrs}>${escapeAttr(s.label)}</a>`;
+  if (s.disabled) {
+    return `<a class="${cls}" href="${escapeAttr(s.href)}" aria-disabled="true" title="${escapeAttr(s.title)}">${escapeAttr(s.label)}</a>`;
+  }
+  return `<a class="${cls}" href="${escapeAttr(s.href)}" title="${escapeAttr(s.title)}" target="_blank" rel="noopener">${escapeAttr(s.label)}</a>`;
 }
 
 function primaryNavLinksHTML(): string {
@@ -106,8 +106,10 @@ export function ensureChrome(): void {
   if (footerHost && footerHost.dataset.ready !== "1" && footerHost.childElementCount === 0) {
     footerHost.innerHTML = footerHTML();
     footerHost.dataset.ready = "1";
+    syncSponsorButtons(footerHost);
   } else if (footerHost) {
     footerHost.dataset.ready = "1";
+    syncSponsorButtons(footerHost);
   }
 
   if (chromeWired) return;
@@ -193,11 +195,18 @@ export function ensureChrome(): void {
 
 function syncSponsorButtons(root: ParentNode): void {
   const s = sponsorLink();
-  root.querySelectorAll<HTMLAnchorElement>("a.btn-sponsor").forEach((a) => {
+  root.querySelectorAll<HTMLAnchorElement>("a.btn-sponsor, a[data-sponsor-link]").forEach((a) => {
     a.href = s.href;
     a.title = s.title;
-    if (s.disabled) a.setAttribute("aria-disabled", "true");
-    else a.removeAttribute("aria-disabled");
+    if (s.disabled) {
+      a.setAttribute("aria-disabled", "true");
+      a.removeAttribute("target");
+      a.removeAttribute("rel");
+    } else {
+      a.removeAttribute("aria-disabled");
+      a.target = "_blank";
+      a.rel = "noopener";
+    }
   });
 }
 
@@ -248,9 +257,18 @@ export function headerHTML(): string {
   </header>`;
 }
 
+function sponsorTextLinkHTML(): string {
+  const s = sponsorLink();
+  if (s.disabled) {
+    return `<a data-sponsor-link href="${escapeAttr(s.href)}" aria-disabled="true" title="${escapeAttr(s.title)}">${escapeAttr(s.label)}</a>`;
+  }
+  return `<a data-sponsor-link href="${escapeAttr(s.href)}" title="${escapeAttr(s.title)}" target="_blank" rel="noopener">${escapeAttr(s.label)}</a>`;
+}
+
 export function footerHTML(): string {
   const lockup = brandAsset("ofooterbranding.svg");
   const watermark = brandAsset("watermark-crest-white.svg");
+  const sponsorText = sponsorTextLinkHTML();
   return `
   <footer class="site-footer">
     <div class="site-footer__social">
@@ -312,6 +330,7 @@ export function footerHTML(): string {
                 Ordinariate of Our Lady of Walsingham
               </a>
             </li>
+            <li>${sponsorText}</li>
           </ul>
           <a class="btn btn-accent" href="./join.html">Join a stage →</a>
         </details>
@@ -327,6 +346,7 @@ export function footerHTML(): string {
           <a href="./pray.html">Pray</a>
           <a href="./follow.html">Follow</a>
           <a href="./credits.html">Photo credits</a>
+          ${sponsorText}
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>
         </nav>
         <p>© Via Francigena 2027 · Friends of the Ordinariate of Our Lady of Walsingham</p>
