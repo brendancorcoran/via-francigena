@@ -437,7 +437,8 @@
 .journey-stage-elev .region-elev__svg {
   display: block;
   width: 100%;
-  touch-action: none;
+  /* Static journey strips: still allow vertical page scroll over the SVG. */
+  touch-action: pan-y;
   background: transparent;
   border: 0;
 }

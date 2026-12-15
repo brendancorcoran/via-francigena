@@ -1,6 +1,7 @@
 import type { Stage } from "./types";
 import type { RegionChapter } from "./regions";
 import { buildElevationPoints, type ElevationPoint } from "./elevation-points";
+import { wireElevTouchScrub } from "./elev-touch-scrub";
 
 export type RegionElevSample = ElevationPoint & {
   /** Stage id owning this sample. */
@@ -339,9 +340,10 @@ export function renderRegionElevationStrip(
         ${labelTexts}
         <circle class="region-elev__cursor" r="3.5" cx="-20" cy="-20" hidden />
       </svg>
-    </div>`;
+    </div>
+    <p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
 
-  const svg = host.querySelector("svg.region-elev__svg")!;
+  const svg = host.querySelector<SVGSVGElement>("svg.region-elev__svg")!;
   const cursor = host.querySelector<SVGCircleElement>(".region-elev__cursor")!;
   const live = host.querySelector<HTMLElement>(".region-elev__live");
 
@@ -384,25 +386,35 @@ export function renderRegionElevationStrip(
     onScrub?.(detail);
   };
 
-  const onPointer = (e: Event): void => {
+  // Mouse: hover + press scrub (unchanged). Touch/pen: direction-gated via wireElevTouchScrub.
+  const isMouse = (pe: PointerEvent) => pe.pointerType === "mouse" || pe.pointerType === "";
+
+  const onMousePointer = (e: Event): void => {
     const pe = e as PointerEvent;
+    if (!isMouse(pe)) return;
     paint(sampleAt(pe.clientX));
   };
-  const onLeave = (): void => {
+  const onMouseLeave = (e: Event): void => {
+    const pe = e as PointerEvent;
+    if (pe.pointerType && !isMouse(pe)) return;
     paint(null);
   };
 
-  svg.addEventListener("pointerdown", onPointer);
-  svg.addEventListener("pointermove", onPointer);
-  svg.addEventListener("pointerleave", onLeave);
-  svg.addEventListener("pointercancel", onLeave);
+  svg.addEventListener("pointerdown", onMousePointer);
+  svg.addEventListener("pointermove", onMousePointer);
+  svg.addEventListener("pointerleave", onMouseLeave);
+
+  const unwireTouch = wireElevTouchScrub(svg, {
+    scrubAtClientX: (clientX) => paint(sampleAt(clientX)),
+    clear: () => paint(null),
+  });
 
   return {
     destroy: () => {
-      svg.removeEventListener("pointerdown", onPointer);
-      svg.removeEventListener("pointermove", onPointer);
-      svg.removeEventListener("pointerleave", onLeave);
-      svg.removeEventListener("pointercancel", onLeave);
+      unwireTouch();
+      svg.removeEventListener("pointerdown", onMousePointer);
+      svg.removeEventListener("pointermove", onMousePointer);
+      svg.removeEventListener("pointerleave", onMouseLeave);
       host.innerHTML = "";
     },
   };

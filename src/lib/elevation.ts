@@ -9,6 +9,7 @@ import {
   type ChartConfiguration,
 } from "chart.js";
 import { buildElevationPoints, type ElevationPoint } from "./elevation-points";
+import { wireElevTouchScrub } from "./elev-touch-scrub";
 
 Chart.register(LineController, LineElement, PointElement, LinearScale, Filler, Tooltip);
 
@@ -29,6 +30,19 @@ export type ElevationChartOptions = {
   /** Compact RHS dock: omit axis titles and pad ticks so labels never clip. */
   compact?: boolean;
 };
+
+function nearestElevPoint(points: ElevationPoint[], km: number): ElevationPoint {
+  let best = points[0];
+  let bestDist = Math.abs(best.distanceKm - km);
+  for (let i = 1; i < points.length; i += 1) {
+    const d = Math.abs(points[i].distanceKm - km);
+    if (d < bestDist) {
+      best = points[i];
+      bestDist = d;
+    }
+  }
+  return best;
+}
 
 export function renderElevationChart(
   canvas: HTMLCanvasElement,
@@ -58,6 +72,12 @@ export function renderElevationChart(
   const labels = points.map((p) => p.distanceKm);
   const data = points.map((p) => p.elevation);
 
+  // Drop Chart.js touch events when scrubbing — they call preventDefault and
+  // block page scroll. Touch/pen scrub is wired below with direction gating.
+  const chartEvents = onScrub
+    ? (["mousemove", "mouseout", "click"] as const)
+    : (["mousemove", "mouseout", "click", "touchstart", "touchmove", "touchend"] as const);
+
   const config: ChartConfiguration<"line"> = {
     type: "line",
     data: {
@@ -81,6 +101,7 @@ export function renderElevationChart(
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
+      events: [...chartEvents],
       layout: compact
         ? { padding: { top: 6, right: 6, bottom: 2, left: 2 } }
         : { padding: { top: 4, right: 4, bottom: 0, left: 0 } },
@@ -140,6 +161,7 @@ export function renderElevationChart(
       },
       onHover: (_evt, elements) => {
         if (!onScrub) return;
+        // Mouse-only path (touch events removed from chartEvents above).
         if (!elements.length) {
           onScrub(null);
           return;
@@ -154,5 +176,40 @@ export function renderElevationChart(
     },
   };
 
-  return new Chart(canvas, config);
+  const chart = new Chart(canvas, config);
+
+  let unwireTouch: (() => void) | null = null;
+  if (onScrub) {
+    canvas.classList.add("elev-chart--touch-pan-y");
+    const scrubAtClientX = (clientX: number): void => {
+      const xScale = chart.scales.x;
+      if (!xScale) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const px = clientX - rect.left;
+      const kmRaw = xScale.getValueForPixel(px);
+      const km = typeof kmRaw === "number" && Number.isFinite(kmRaw) ? kmRaw : null;
+      if (km === null) return;
+      const p = nearestElevPoint(points, km);
+      onScrub({
+        distanceKm: p.distanceKm,
+        elevation: p.elevation,
+        gradePct: p.gradePct,
+      });
+    };
+    unwireTouch = wireElevTouchScrub(canvas, {
+      scrubAtClientX,
+      clear: () => onScrub(null),
+    });
+
+    // Ensure destroy also drops our listeners (Chart.destroy alone does not).
+    const origDestroy = chart.destroy.bind(chart);
+    chart.destroy = () => {
+      unwireTouch?.();
+      unwireTouch = null;
+      origDestroy();
+    };
+  }
+
+  return chart;
 }
