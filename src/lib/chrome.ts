@@ -332,7 +332,7 @@ export function footerHTML(): string {
             </li>
             <li>${sponsorText}</li>
           </ul>
-          <a class="btn btn-accent" href="./join.html">Join a stage →</a>
+          <a class="btn btn-accent" href="./join.html">Join →</a>
         </details>
       </div>
     </div>
