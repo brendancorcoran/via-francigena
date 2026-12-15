@@ -706,10 +706,16 @@ async function updateElevStrip(): Promise<void> {
       ? "Elevation"
       : "Elevation · Aigle to Rome";
   if (!regionElevEl.querySelector(".region-elev__title")) {
-    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(pendingTitle)}</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(pendingTitle)}</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
   } else {
     const titleEl = regionElevEl.querySelector(".region-elev__title");
     if (titleEl) titleEl.textContent = pendingTitle;
+    if (!regionElevEl.querySelector(".elev-touch-hint")) {
+      const hint = document.createElement("p");
+      hint.className = "elev-touch-hint";
+      hint.textContent = "Slide sideways along the profile to follow it on the map.";
+      regionElevEl.appendChild(hint);
+    }
   }
 
   await Promise.all(walking.map((s) => loadStageFeature(s)));
@@ -1350,7 +1356,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   // Reserve strip shell before stages fetch (CLS) — desktop and mobile.
   if (elevStripExpanded && regionElevEl) {
     if (!regionElevEl.querySelector(".region-elev__title")) {
-      regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
+      regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
     }
   }
 

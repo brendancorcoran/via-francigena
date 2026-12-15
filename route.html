@@ -57,6 +57,23 @@
         flex-direction: column;
         min-height: 6.35rem;
       }
+      /* Mobile: reserve one line for the elev-touch-hint (CLS). */
+      @media (max-width: 899px) {
+        html.vf-route-mobile #region-elev.is-expanded {
+          min-height: 7.4rem;
+        }
+        .elev-touch-hint {
+          display: block;
+          min-height: 1.05rem;
+          margin: 0.12rem 0 0;
+          padding: 0;
+          font: 500 0.75rem/1.2 Nunito, system-ui, sans-serif;
+          color: #5c4638;
+        }
+      }
+      @media (min-width: 900px) {
+        .elev-touch-hint { display: none; min-height: 0; }
+      }
       html.vf-route-desktop #region-elev[hidden] {
         display: flex !important;
       }
