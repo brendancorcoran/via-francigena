@@ -1,30 +1,47 @@
 /**
- * Route section tabs — parchment strip under the dark splash on
- * journey / route / stage / stages. Compact on desktop; equal-width
- * one-row layout on mobile (≥48px taps).
- *
- * Reserved height must match final paint (48px taps + padding + border)
- * so JS-injected hosts and late CSS do not push CLS over budget.
+ * Route section tabs — first row inside the navy splash on
+ * journey / route / stage / stages. Cream selected / gold outline idle.
+ * Compact fixed width on desktop; equal-width full row on mobile (≥48px).
  */
 
-.route-section-tabs,
-#route-section-tabs,
-#stage-route-tabs,
-#stages-route-tabs {
-  /* 48px link + 0.35rem×2 padding + 1px border ≈ 60px */
-  --rst-min-h: 3.85rem;
-  min-height: var(--rst-min-h);
-  box-sizing: border-box;
+.route-section-tabs-host {
+  /* Reserve one tab row before JS inject (CLS). */
+  min-height: 48px;
+  margin: 0 0 0.55rem;
+}
+
+.route-section-tabs-host:empty {
+  min-height: 48px;
 }
 
 .route-section-tabs {
-  background: color-mix(in srgb, var(--color-surface, #f4efe4) 92%, #fff);
-  border-bottom: 1px solid color-mix(in srgb, var(--color-border, #c9b896) 70%, transparent);
+  margin: 0 0 0.55rem;
+  min-height: 48px;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
 }
 
-.route-section-tabs__inner {
-  padding-block: 0.35rem;
-  box-sizing: border-box;
+.route-section-tabs__row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.route-section-tabs__kicker {
+  display: none;
+  margin: 0;
+  flex: 0 0 auto;
+  font: 700 12px/1.2 var(--font-body);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--color-accent, #c7ad73);
+  border: 0;
+  padding: 0;
+  white-space: nowrap;
 }
 
 .route-section-tabs__list {
@@ -34,6 +51,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
 }
 
 .route-section-tabs__item {
@@ -48,66 +68,81 @@
   justify-content: center;
   width: 100%;
   min-height: 48px;
-  padding: 0.35rem 0.45rem;
+  height: 48px;
+  padding: 0.35rem 0.4rem;
   box-sizing: border-box;
   text-align: center;
   text-decoration: none !important;
   font: 700 0.82rem/1.15 var(--font-body);
   letter-spacing: 0.01em;
-  color: var(--color-primary-dark, #062038);
-  background: color-mix(in srgb, var(--color-surface, #f4efe4) 70%, #fff);
-  border: 1.5px solid color-mix(in srgb, var(--color-primary, #062038) 22%, transparent);
+  color: #fffaf0;
+  background: transparent;
+  border: 1px solid #c7ad73;
   border-radius: 6px;
 }
 
 .route-section-tabs__link:hover {
-  color: var(--color-primary, #062038);
-  border-color: color-mix(in srgb, var(--color-accent, #c7ad73) 55%, var(--color-primary));
-  background: color-mix(in srgb, var(--color-accent-soft, #e8dcc4) 35%, #fff);
+  color: #fffaf0;
+  background: rgba(199, 173, 115, 0.16);
+  border-color: #d4bc86;
+}
+
+.route-section-tabs__link:focus-visible {
+  outline: 3px solid rgba(199, 173, 115, 0.75);
+  outline-offset: 2px;
 }
 
 .route-section-tabs__link[aria-current="page"] {
-  color: #fffaf2;
-  background: var(--color-primary, #062038);
-  border-color: var(--color-primary, #062038);
-  box-shadow: inset 0 -2px 0 var(--color-accent, #c7ad73);
+  color: #062038;
+  background: #faf6ee;
+  border-color: #faf6ee;
+  box-shadow: none;
 }
 
 .route-section-tabs__link[aria-current="page"]:hover {
-  color: #fffaf2;
-  background: color-mix(in srgb, var(--color-primary, #062038) 92%, #000);
+  color: #062038;
+  background: #fffaf2;
+  border-color: #fffaf2;
+}
+
+.route-section-tabs__label-full {
+  display: none;
+}
+
+.route-section-tabs__label-short {
+  display: inline;
 }
 
 @media (min-width: 900px) {
-  .route-section-tabs,
-  #route-section-tabs,
-  #stage-route-tabs,
-  #stages-route-tabs {
-    --rst-min-h: 3.7rem;
-  }
-
-  .route-section-tabs__inner {
-    padding-block: 0.4rem;
+  .route-section-tabs__kicker {
+    display: block;
   }
 
   .route-section-tabs__list {
     display: flex;
-    justify-content: center;
-    gap: 0.45rem;
-    max-width: 36rem;
-    margin-inline: auto;
+    flex: 0 1 auto;
+    width: auto;
+    gap: 0.4rem;
   }
 
   .route-section-tabs__item {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
   }
 
   .route-section-tabs__link {
-    width: auto;
-    min-width: 8.75rem;
-    /* Keep ≥48px taps on desktop too — compact width, not short height. */
+    width: 140px;
+    min-width: 140px;
+    height: 48px;
     min-height: 48px;
-    padding: 0.45rem 1.05rem;
-    font-size: 0.88rem;
+    padding: 0.35rem 0.5rem;
+    font-size: 14px;
+  }
+
+  .route-section-tabs__label-full {
+    display: inline;
+  }
+
+  .route-section-tabs__label-short {
+    display: none;
   }
 }

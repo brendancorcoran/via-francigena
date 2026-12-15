@@ -315,8 +315,10 @@ function assertCustomDomainBuild() {
       /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
     );
     check(
-      "journey.html eyebrow is The Route",
-      /class=["']eyebrow["'][^>]*>\s*The Route\s*</i.test(journeyHtml) && !/>\s*Guidebook\s*</i.test(journeyHtml),
+      "journey.html band kicker is The Route (no old eyebrow)",
+      /route-section-tabs__kicker[^>]*>\s*The Route\s*</i.test(journeyHtml) &&
+        !/page-splash__inner[\s\S]*?class=["']eyebrow["'][^>]*>\s*The Route/i.test(journeyHtml) &&
+        !/>\s*Guidebook\s*</i.test(journeyHtml),
     );
     check(
       "journey.html has no gold Open the interactive map button",
@@ -333,11 +335,12 @@ function assertCustomDomainBuild() {
       /journey-region-map[\s\S]*href=["']\/route\.html\?region=/i.test(journeyHtml),
     );
     check(
-      "journey.html has Route section tabs (Overview current)",
-      /route-section-tabs/i.test(journeyHtml) &&
+      "journey.html has Route section tabs inside navy band (Overview current)",
+      /page-splash--journey[\s\S]*route-section-tabs[\s\S]*journey-title/i.test(journeyHtml) &&
         /href=["']\/journey\.html["'][^>]*aria-current=["']page["']/i.test(journeyHtml) &&
-        /href=["']\/route\.html["'][^>]*>\s*Interactive map/i.test(journeyHtml) &&
-        /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml),
+        /aria-label=["']Interactive map["']/i.test(journeyHtml) &&
+        /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml) &&
+        !/<\/section>\s*<nav class=["']route-section-tabs/i.test(journeyHtml),
     );
     {
       const boundsPath = join(root, "public/images/journey/maps/marker-bounds.json");
@@ -2097,7 +2100,7 @@ async function runSuite() {
 
     // Route section tabs + stages index
     {
-      logStep("Route section tabs + stages list page");
+      logStep("Route section tabs in navy band + stages list page");
       const tabPages = [
         {
           name: "journey",
@@ -2113,7 +2116,7 @@ async function runSuite() {
         },
         {
           name: "stage",
-          path: "/stage.html?id=1",
+          path: "/stage.html?id=2",
           currentHref: "/stages.html",
           ready: "#stage-title",
         },
@@ -2127,6 +2130,7 @@ async function runSuite() {
       for (const vp of [
         { name: "desktop-1440", width: 1440, height: 1000 },
         { name: "mobile-412", width: 412, height: 915 },
+        { name: "mobile-360", width: 360, height: 740 },
       ]) {
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
@@ -2135,36 +2139,76 @@ async function runSuite() {
         try {
           const page = await context.newPage();
           await installRouteGuards(page);
+          const tabTops = [];
           for (const def of tabPages) {
             await page.goto(`${BASE}${def.path}`, {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             });
             await page.waitForSelector(def.ready, { timeout: SELECTOR_MS });
-            await page.waitForSelector(".route-section-tabs", { timeout: SELECTOR_MS });
+            await page.waitForSelector(".route-section-tabs a.route-section-tabs__link", {
+              timeout: SELECTOR_MS,
+            });
             await page.waitForTimeout(SETTLE_MS);
             const tabs = await page.evaluate((currentHref) => {
-              const nav = document.querySelector(".route-section-tabs");
+              const splash = document.querySelector(".page-splash");
+              const nav = splash?.querySelector(".route-section-tabs") || document.querySelector(".route-section-tabs");
               const links = [...(nav?.querySelectorAll("a.route-section-tabs__link") || [])];
               const hrefs = links.map((a) => a.getAttribute("href") || "");
-              const labels = links.map((a) => a.textContent?.replace(/\s+/g, " ").trim() || "");
+              const labels = links.map((a) => {
+                const full = a.querySelector(".route-section-tabs__label-full");
+                const short = a.querySelector(".route-section-tabs__label-short");
+                const visible = [...a.querySelectorAll("span")].find((s) => getComputedStyle(s).display !== "none");
+                if (visible) return (visible.textContent || "").replace(/\s+/g, " ").trim();
+                return (a.textContent || "").replace(/\s+/g, " ").trim();
+              });
+              const mapLink = links.find((a) => (a.getAttribute("href") || "").includes("route.html"));
               const current = links.find((a) => a.getAttribute("aria-current") === "page");
               const heights = links.map((a) => Math.round(a.getBoundingClientRect().height));
               const widths = links.map((a) => Math.round(a.getBoundingClientRect().width));
               const tops = links.map((a) => Math.round(a.getBoundingClientRect().top));
               const oneRow =
                 tops.length >= 3 && Math.max(...tops) - Math.min(...tops) <= 4;
+              const kicker = nav?.querySelector(".route-section-tabs__kicker");
+              const kickerCs = kicker ? getComputedStyle(kicker) : null;
+              const selected = current ? getComputedStyle(current) : null;
+              const idle = links.find((a) => a !== current);
+              const idleCs = idle ? getComputedStyle(idle) : null;
+              const inSplash = Boolean(splash && nav && splash.contains(nav));
+              const overflowX =
+                document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
               return {
                 count: links.length,
                 hrefs,
                 labels,
                 currentHref: current?.getAttribute("href") || "",
+                mapAria: mapLink?.getAttribute("aria-label") || "",
                 minH: Math.min(...heights),
+                widths,
                 oneRow,
                 equalish:
                   Math.max(...widths) - Math.min(...widths) <= Math.max(8, Math.round(Math.min(...widths) * 0.12)),
+                tabTop: nav ? Math.round(nav.getBoundingClientRect().top) : -1,
+                inSplash,
+                kickerDisplay: kickerCs?.display || "none",
+                selectedBg: selected?.backgroundColor || "",
+                selectedColor: selected?.color || "",
+                idleBorder: idleCs?.borderTopColor || "",
+                overflowX,
+                title: (document.querySelector("h1")?.textContent || "").trim(),
+                sub: (document.querySelector(".splash-sub")?.textContent || "").trim(),
+                bandMeta: (document.querySelector("#stage-band-meta")?.textContent || "").replace(/\s+/g, " ").trim(),
+                hasOldEyebrow: Boolean(document.querySelector(".page-splash .eyebrow")),
+                hasBreadcrumb: Boolean(document.querySelector(".page-splash .breadcrumbs")),
+                hasFromToSub: Boolean(document.querySelector("#stage-subtitle")),
               };
             }, def.currentHref);
+            tabTops.push({ name: def.name, top: tabs.tabTop });
+            check(
+              `route tabs (${def.name}/${vp.name}): inside navy band`,
+              tabs.inSplash === true && !tabs.hasOldEyebrow && !tabs.hasBreadcrumb,
+              JSON.stringify(tabs),
+            );
             check(
               `route tabs (${def.name}/${vp.name}): three links Overview/Map/Stages`,
               tabs.count === 3 &&
@@ -2172,8 +2216,9 @@ async function runSuite() {
                 tabs.hrefs.includes("/route.html") &&
                 tabs.hrefs.includes("/stages.html") &&
                 /Overview/i.test(tabs.labels.join(" ")) &&
-                /Interactive map/i.test(tabs.labels.join(" ")) &&
-                /Stages/i.test(tabs.labels.join(" ")),
+                (/Interactive map/i.test(tabs.labels.join(" ")) || /Map/i.test(tabs.labels.join(" "))) &&
+                /Stages/i.test(tabs.labels.join(" ")) &&
+                tabs.mapAria === "Interactive map",
               JSON.stringify(tabs),
             );
             check(
@@ -2186,14 +2231,155 @@ async function runSuite() {
               tabs.minH >= 48 && tabs.oneRow,
               JSON.stringify(tabs),
             );
-            if (vp.width <= 500) {
+            check(
+              `route tabs (${def.name}/${vp.name}): no horizontal overflow`,
+              tabs.overflowX === false,
+              JSON.stringify({ overflowX: tabs.overflowX }),
+            );
+            if (vp.width >= 900) {
               check(
-                `route tabs (${def.name}/${vp.name}): equal-width on mobile`,
-                tabs.equalish === true,
+                `route tabs (${def.name}/${vp.name}): desktop kicker + 140px width`,
+                tabs.kickerDisplay !== "none" &&
+                  tabs.widths.every((w) => w >= 138 && w <= 142),
+                JSON.stringify(tabs),
+              );
+              check(
+                `route tabs (${def.name}/${vp.name}): cream selected / gold idle`,
+                /faf6ee|250,\s*246,\s*238/i.test(tabs.selectedBg) &&
+                  /062038|6,\s*32,\s*56/i.test(tabs.selectedColor) &&
+                  /c7ad73|199,\s*173,\s*115/i.test(tabs.idleBorder),
+                JSON.stringify({
+                  selectedBg: tabs.selectedBg,
+                  selectedColor: tabs.selectedColor,
+                  idleBorder: tabs.idleBorder,
+                }),
+              );
+            } else {
+              check(
+                `route tabs (${def.name}/${vp.name}): mobile equal-width, kicker hidden, Map label`,
+                tabs.equalish === true &&
+                  tabs.kickerDisplay === "none" &&
+                  tabs.labels.some((l) => l === "Map"),
                 JSON.stringify(tabs),
               );
             }
+            if (def.name === "route") {
+              check(
+                `route splash (${vp.name}): Interactive map title`,
+                tabs.title === "Interactive map" &&
+                  /choose a region/i.test(tabs.sub),
+                JSON.stringify({ title: tabs.title, sub: tabs.sub }),
+              );
+            }
+            if (def.name === "stage") {
+              const stageBand = await page.evaluate(() => {
+                const splash = document.querySelector(".page-splash--stage");
+                const stats = document.querySelector("#stage-facts");
+                const chips = stats?.querySelectorAll(".fact").length || 0;
+                const prev = document.querySelector(".page-splash--stage .wayfind__prev");
+                const next = document.querySelector(".page-splash--stage .wayfind__next");
+                const jump = document.querySelector("#stage-jump");
+                const title = document.querySelector("#stage-title");
+                const footer = document.querySelector(".stage-band-footer");
+                const pr = prev?.getBoundingClientRect();
+                const nr = next?.getBoundingClientRect();
+                const jr = jump?.getBoundingClientRect();
+                const tr = title?.getBoundingClientRect();
+                const fr = footer?.getBoundingClientRect();
+                const sr = splash?.getBoundingClientRect();
+                const footerCs = footer ? getComputedStyle(footer) : null;
+                return {
+                  bandMeta: (document.querySelector("#stage-band-meta")?.textContent || "")
+                    .replace(/\s+/g, " ")
+                    .trim(),
+                  hasFromToSub: Boolean(document.querySelector("#stage-subtitle")),
+                  statsText: (stats?.textContent || "").replace(/\s+/g, " ").trim(),
+                  chips,
+                  titleSize: tr ? Math.round(parseFloat(getComputedStyle(title).fontSize)) : 0,
+                  titleOneLine: Boolean(tr && tr.height <= 34),
+                  prevW: pr ? Math.round(pr.width) : 0,
+                  prevH: pr ? Math.round(pr.height) : 0,
+                  nextW: nr ? Math.round(nr.width) : 0,
+                  nextH: nr ? Math.round(nr.height) : 0,
+                  jumpH: jr ? Math.round(jr.height) : 0,
+                  splashH: sr ? Math.round(sr.height) : 0,
+                  footerDir: footerCs?.flexDirection || "",
+                  overflowX:
+                    document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+                  statsLeftOfWayfind: Boolean(
+                    fr &&
+                      stats &&
+                      prev &&
+                      stats.getBoundingClientRect().left < prev.getBoundingClientRect().left - 8,
+                  ),
+                };
+              });
+              check(
+                `stage band (${vp.name}): region · weekday date, no from-to`,
+                /·/.test(stageBand.bandMeta) &&
+                  /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(
+                    stageBand.bandMeta,
+                  ) &&
+                  !stageBand.hasFromToSub,
+                JSON.stringify(stageBand),
+              );
+              check(
+                `stage band (${vp.name}): plain stats line, no chips`,
+                stageBand.chips === 0 &&
+                  /\d+(\.\d+)?\s*km/i.test(stageBand.statsText) &&
+                  /miles/i.test(stageBand.statsText) &&
+                  /·/.test(stageBand.statsText),
+                JSON.stringify(stageBand),
+              );
+              check(
+                `stage band (${vp.name}): title size + one line`,
+                vp.width >= 900
+                  ? stageBand.titleSize >= 26 && stageBand.titleSize <= 30
+                  : stageBand.titleSize >= 20 && stageBand.titleSize <= 24 && stageBand.titleOneLine,
+                JSON.stringify(stageBand),
+              );
+              check(
+                `stage band (${vp.name}): 48px wayfind taps`,
+                stageBand.prevH >= 47 &&
+                  stageBand.nextH >= 47 &&
+                  stageBand.jumpH >= 47 &&
+                  (vp.width < 900
+                    ? stageBand.prevW >= 47 && stageBand.prevW <= 50
+                    : stageBand.prevW >= 48),
+                JSON.stringify(stageBand),
+              );
+              if (vp.width >= 900) {
+                check(
+                  `stage band (${vp.name}): stats+controls one row`,
+                  stageBand.footerDir === "row" && stageBand.statsLeftOfWayfind,
+                  JSON.stringify(stageBand),
+                );
+                check(
+                  `stage band (${vp.name}): desktop height ~190px`,
+                  stageBand.splashH >= 160 && stageBand.splashH <= 220,
+                  JSON.stringify({ splashH: stageBand.splashH }),
+                );
+              } else if (vp.width === 412) {
+                check(
+                  `stage band (${vp.name}): mobile height ~300px`,
+                  stageBand.splashH >= 250 && stageBand.splashH <= 340,
+                  JSON.stringify({ splashH: stageBand.splashH }),
+                );
+              }
+              check(
+                `stage band (${vp.name}): no overflow`,
+                stageBand.overflowX === false,
+                JSON.stringify(stageBand),
+              );
+            }
           }
+          const tops = tabTops.map((t) => t.top);
+          const spread = Math.max(...tops) - Math.min(...tops);
+          check(
+            `route tabs (${vp.name}): equal tab-row tops across pages`,
+            spread <= 2,
+            JSON.stringify({ tabTops, spread }),
+          );
 
           // Stages page content
           await page.goto(`${BASE}/stages.html`, {
@@ -2209,6 +2395,9 @@ async function runSuite() {
             const walking = rows.filter((r) => !r.classList.contains("stages-list__row--rest"));
             const rest = rows.filter((r) => r.classList.contains("stages-list__row--rest"));
             const regions = [...document.querySelectorAll(".stages-list__region")];
+            const kicker =
+              document.querySelector(".page-splash--stages .route-section-tabs__kicker")?.textContent ||
+              "";
             const eyebrow = document.querySelector(".page-splash--stages .eyebrow")?.textContent || "";
             const title = document.querySelector("#stages-title")?.textContent || "";
             const chooser = document.querySelector("#stages-chooser");
@@ -2220,6 +2409,7 @@ async function runSuite() {
               walking: walking.length,
               rest: rest.length,
               regions: regions.length,
+              kicker: kicker.trim(),
               eyebrow: eyebrow.trim(),
               title: title.trim(),
               optCount,
@@ -2236,10 +2426,11 @@ async function runSuite() {
             JSON.stringify(stagesInfo),
           );
           check(
-            `stages page (${vp.name}): eyebrow The Route, title Stages, chooser`,
-            /The Route/i.test(stagesInfo.eyebrow) &&
-              stagesInfo.title === "Stages" &&
-              stagesInfo.optCount >= 58,
+            `stages page (${vp.name}): title Stages, chooser, no old eyebrow`,
+            stagesInfo.title === "Stages" &&
+              stagesInfo.optCount >= 58 &&
+              stagesInfo.eyebrow === "" &&
+              (vp.width >= 900 ? /The Route/i.test(stagesInfo.kicker) : true),
             JSON.stringify(stagesInfo),
           );
           check(
@@ -2998,8 +3189,8 @@ async function runSuite() {
         );
         check("Aosta region elev strip visible", initial.regionElev === true, JSON.stringify(initial));
         check(
-          "Aosta splash subtitle is region name only",
-          initial.splashSub === "Aosta Valley" && !/stages in this region/i.test(initial.splashSub),
+          "Aosta splash subtitle is choose-region copy",
+          /choose a region/i.test(initial.splashSub) && !/stages in this region/i.test(initial.splashSub),
           initial.splashSub,
         );
         check("Region pills wrap on desktop", initial.pillsWrap === "wrap", initial.pillsWrap);
@@ -4796,7 +4987,7 @@ async function runSuite() {
           const jump = document.querySelector("#stage-jump");
           const jumpText = jump instanceof HTMLSelectElement ? jump.selectedOptions[0]?.text || "" : "";
           const jumpRect = jump?.getBoundingClientRect();
-          const date = document.querySelector("#stage-date");
+          const bandMeta = document.querySelector("#stage-band-meta");
           const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
           const names = cards.map((c) => c.querySelector("h3")?.textContent?.trim() || "");
           const vh = window.innerHeight;
@@ -4807,17 +4998,18 @@ async function runSuite() {
             mapVisible: Boolean(map && map.top < vh - 24),
             jumpText,
             jumpW: jumpRect?.width || 0,
-            dateInline: date?.classList.contains("stage-date-inline") === true,
-            dateInMeta: Boolean(date?.closest(".stage-splash-meta")),
+            bandMeta: (bandMeta?.textContent || "").replace(/\s+/g, " ").trim(),
+            bandHasRegionLink: Boolean(bandMeta?.querySelector('a[href*="route.html?region="]')),
             stayCount: cards.length,
             stayNames: names,
             bodyText: document.body.innerText,
           };
         });
         check(
-          "v3.10 stage19 date is inline with breadcrumb",
-          layout.dateInline && layout.dateInMeta,
-          JSON.stringify({ dateInline: layout.dateInline, dateInMeta: layout.dateInMeta }),
+          "v3.10 stage19 band meta has region link + weekday date",
+          layout.bandHasRegionLink &&
+            /\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/i.test(layout.bandMeta),
+          JSON.stringify({ bandMeta: layout.bandMeta, bandHasRegionLink: layout.bandHasRegionLink }),
         );
         check(
           "v3.10 stage19 hero ≤320px tall",
@@ -5631,12 +5823,26 @@ async function runSuite() {
           );
 
           if (pageDef.id !== "home" && pageDef.id !== "journey") {
-            const crumbs = await page.locator(".breadcrumbs").count();
-            check(`${label} breadcrumbs present`, crumbs > 0);
             const splash = await page.locator(".page-splash").count();
             check(`${label} dark top splash`, splash > 0);
-            const splashInBand = await page.locator(".page-splash .breadcrumbs").count();
-            check(`${label} breadcrumbs in splash`, splashInBand > 0);
+            // Route-family pages moved section tabs into the navy band and dropped splash breadcrumbs.
+            const routeFamily =
+              pageDef.id === "route" ||
+              pageDef.id === "route-all" ||
+              pageDef.id === "stages" ||
+              pageDef.id.startsWith("stage");
+            if (!routeFamily) {
+              const crumbs = await page.locator(".breadcrumbs").count();
+              check(`${label} breadcrumbs present`, crumbs > 0);
+              const splashInBand = await page.locator(".page-splash .breadcrumbs").count();
+              check(`${label} breadcrumbs in splash`, splashInBand > 0);
+            } else {
+              check(
+                `${label} route tabs in splash (no breadcrumb strip)`,
+                (await page.locator(".page-splash .route-section-tabs").count()) === 1 &&
+                  (await page.locator(".page-splash .breadcrumbs").count()) === 0,
+              );
+            }
           }
           if (pageDef.id === "journey") {
             const robotsCount = await page.locator('meta[name="robots"]').count();
@@ -6076,12 +6282,11 @@ async function runSuite() {
             }
             check(`${label} Lazio pill present`, pillLayout.lazioExists === true, JSON.stringify(pillLayout));
 
-            // Path is ?region=aosta — assert name-only subtitle before clearing (avoid CLS from re-select).
             if (pageDef.id === "route") {
             const regionSplash = await page.locator("#route-splash-sub").innerText().catch(() => "");
             check(
-              `${label} region splash is name only`,
-              regionSplash.trim() === "Aosta Valley" && !/stages in this region/i.test(regionSplash),
+              `${label} region splash choose-region copy`,
+              /choose a region/i.test(regionSplash) && !/stages in this region/i.test(regionSplash),
               regionSplash.slice(0, 120),
             );
             }
@@ -6231,16 +6436,12 @@ async function runSuite() {
             await page.locator("#region-pills button.region-pills__all").click();
             await page.waitForTimeout(120);
             const splash = await page.locator("#route-splash-sub").innerText().catch(() => "");
-            const splashHidden = await page
-              .locator("#route-splash-sub")
-              .evaluate((el) => el.hidden)
-              .catch(() => false);
             check(
               `${label} regions splash copy`,
-              (splashHidden || !splash.trim()) &&
+              /choose a region/i.test(splash) &&
                 !/stages in this region/i.test(splash) &&
                 !/chapters of the road/i.test(splash),
-              `hidden=${splashHidden} text=${splash.slice(0, 120)}`,
+              `text=${splash.slice(0, 120)}`,
             );
 
             const regionGroups = await page.locator("#stage-list .stage-region-group").count();

@@ -1,7 +1,6 @@
 import "../styles/base.css";
 import "../styles/map.css";
 import "../styles/route-section-tabs.css";
-import { breadcrumbHTML, type Crumb } from "../lib/breadcrumbs";
 import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
@@ -320,35 +319,14 @@ function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
-function renderRouteBreadcrumb(): void {
-  const host = document.querySelector("#route-breadcrumb");
+function renderRouteSplashChrome(): void {
+  const title = document.querySelector("#route-splash-title");
   const sub = document.querySelector<HTMLElement>("#route-splash-sub");
-  if (!host) return;
-  const items: Crumb[] = [
-    { label: "Home", href: "./index.html" },
-    { label: "The Route", href: "./journey.html" },
-    { label: "Interactive map", href: activeRegion ? "./route.html" : undefined },
-  ];
-  if (activeRegion) {
-    const region = REGIONS.find((r) => r.id === activeRegion);
-    if (region) items.push({ label: region.name });
-    if (sub && region) {
-      sub.textContent = region.name;
-      sub.hidden = false;
-    }
-  } else if (sub) {
-    // No filler subtitle when viewing all regions — title already says Aigle to Rome.
-    sub.textContent = "";
-    sub.hidden = true;
+  if (title) title.textContent = "Interactive map";
+  if (sub) {
+    sub.textContent = "Aigle to Rome · choose a region to see its stages and places to stay";
+    sub.hidden = false;
   }
-  host.innerHTML = breadcrumbHTML(items);
-  host.querySelectorAll("a[href='./route.html']").forEach((a) => {
-    a.addEventListener("click", (e) => {
-      if (!activeRegion) return;
-      e.preventDefault();
-      applyRegion(null, { updateUrl: true, animate: true });
-    });
-  });
 }
 
 /** Restore stride-decimated overview geometries after a focused-stage swap. */
@@ -377,7 +355,7 @@ function applyRegion(
   if (filtersNarrowStages()) expandRegionsMatchingFilters();
 
   if (updateUrl) syncRegionUrl(regionId);
-  renderRouteBreadcrumb();
+  renderRouteSplashChrome();
   renderRegionPills();
   renderList();
   void updateElevStrip();
@@ -1374,7 +1352,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
       collapsedRegions.delete(regionForStage(focused).id);
     }
   }
-  renderRouteBreadcrumb();
+  renderRouteSplashChrome();
   renderRegionPills();
   unwireRegionPillsScroll?.();
   unwireRegionPillsScroll = wireRegionPillsScroll();

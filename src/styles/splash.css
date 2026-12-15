@@ -16,8 +16,13 @@
   padding: 0.45rem 0 0.5rem;
 }
 
-#route-breadcrumb {
-  min-height: 0;
+/* Route-family bands: identical top inset so tabs align across pages. */
+.page-splash--journey,
+.page-splash--route,
+.page-splash--stages,
+.page-splash--stage {
+  padding-top: 12px;
+  padding-bottom: 0.65rem;
 }
 
 .page-splash--compact .splash-sub {
@@ -37,14 +42,18 @@
   margin-bottom: 0.2rem;
 }
 
-.page-splash--route .breadcrumbs {
-  margin-bottom: 0.25rem;
-}
-
 /* Desktop: keep route splash tight so map+RHS fit the viewport. */
-@media (min-width: 960px) {
+@media (min-width: 900px) {
+  .page-splash--journey,
+  .page-splash--route,
+  .page-splash--stages,
+  .page-splash--stage {
+    padding-top: 14px;
+    padding-bottom: 0.7rem;
+  }
+
   .page-splash--compact {
-    padding: 0.4rem 0 0.45rem;
+    padding-bottom: 0.7rem;
   }
 }
 
@@ -137,26 +146,16 @@
 }
 
 /* Stage splash extras */
-.page-splash .stage-facts {
-  margin-top: 0.45rem;
-}
-
 .page-splash--stage .breadcrumbs {
   margin-bottom: 0;
 }
 
-.page-splash .fact {
-  background: rgba(250, 247, 240, 0.08);
-  border-color: rgba(199, 173, 115, 0.35);
-  color: rgba(250, 247, 240, 0.9);
-}
-
-.page-splash .fact strong {
-  color: #fffaf0;
-}
-
 .page-splash .wayfind {
   margin-top: 0.55rem;
+}
+
+.page-splash--stage .wayfind {
+  margin-top: 0;
 }
 
 .page-splash .wayfind__prev,
@@ -197,12 +196,9 @@
   /* Route: short banner so the map starts high — reserve final chrome height for CLS. */
   .page-splash--compact,
   .page-splash--route {
-    min-height: 4.25rem;
-    padding: 0.35rem 0 0.4rem;
-  }
-
-  #route-breadcrumb {
-    min-height: 1.35rem;
+    min-height: 0;
+    padding-top: 12px;
+    padding-bottom: 0.55rem;
   }
 
   .page-splash--route .splash-sub,

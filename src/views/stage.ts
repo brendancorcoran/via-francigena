@@ -4,7 +4,6 @@ import "../styles/map.css";
 import "../styles/accommodations.css";
 import "../styles/route-section-tabs.css";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import { breadcrumbHTML, stageCrumbLabel } from "../lib/breadcrumbs";
 import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
@@ -19,6 +18,7 @@ import {
   cleanNotes,
   cleanTravelNote,
   formatLongDate,
+  formatWeekdayLongDate,
   getStages,
   googleMapsUrl,
   stageById,
@@ -75,26 +75,68 @@ function escapeHtml(s: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function compactNavLabel(stage: Stage, side: "prev" | "next"): string {
-  if (stage.rest) return side === "prev" ? "‹ Prev rest" : "Next rest ›";
+/** Desktop prev/next label — short when space is tight. */
+function desktopNavLabel(stage: Stage, side: "prev" | "next"): string {
+  if (stage.rest) {
+    const name =
+      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
+      stage.start;
+    return side === "prev" ? `‹ Rest: ${name}` : `Rest: ${name} ›`;
+  }
   return side === "prev" ? `‹ Stage ${stage.id}` : `Stage ${stage.id} ›`;
+}
+
+/** Mobile square control: "‹ 1" / "3 ›". */
+function mobileNavLabel(stage: Stage, side: "prev" | "next"): string {
+  return side === "prev" ? `‹ ${stage.id}` : `${stage.id} ›`;
+}
+
+function navAriaLabel(stage: Stage, side: "prev" | "next"): string {
+  if (stage.rest) {
+    const name =
+      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
+      stage.start;
+    return side === "prev" ? `Previous: Rest day, ${name}` : `Next: Rest day, ${name}`;
+  }
+  const place = stage.end || stage.start;
+  return side === "prev"
+    ? `Previous: Stage ${stage.id}, ${place}`
+    : `Next: Stage ${stage.id}, ${place}`;
+}
+
+/** Select option / current jump label — full stage name. */
+function stageSelectLabel(stage: Stage): string {
+  if (stage.rest) {
+    const name =
+      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
+      stage.start;
+    return `Rest Day: ${name}`;
+  }
+  const stripped = stage.title.replace(/^\d+\.\s*/, "").trim();
+  return `Stage ${stage.id}: ${stripped || `${stage.start} – ${stage.end}`}`;
 }
 
 function renderFacts(stage: Stage): void {
   const el = document.querySelector("#stage-facts")!;
   if (stage.rest) {
-    el.innerHTML = `
-      <span class="fact"><strong>Rest day</strong></span>
-      <span class="fact">${escapeHtml(stage.start)}</span>
-    `;
+    el.innerHTML =
+      `<span class="stage-stats__item"><strong>Rest day</strong></span>` +
+      `<span class="stage-stats__sep" aria-hidden="true"> · </span>` +
+      `<span class="stage-stats__item">${escapeHtml(stage.start)}</span>`;
     return;
   }
-  el.innerHTML = `
-    <span class="fact"><strong>${stage.distance.toFixed(1)} km</strong> / ${stage.distanceMiles.toFixed(1)} miles</span>
-    <span class="fact"><strong>${escapeHtml(stage.difficulty)}</strong></span>
-    <span class="fact">↑ <strong>${Math.round(stage.ascent)} m</strong> ascent</span>
-    <span class="fact">↓ <strong>${Math.round(stage.descent)} m</strong> descent</span>
-  `;
+  const km = stage.distance.toFixed(1);
+  const miles = stage.distanceMiles.toFixed(1);
+  const up = Math.round(stage.ascent);
+  const down = Math.round(stage.descent);
+  el.innerHTML =
+    `<span class="stage-stats__item"><strong>${km}</strong> km (<strong>${miles}</strong> miles)</span>` +
+    `<span class="stage-stats__sep" aria-hidden="true"> · </span>` +
+    `<span class="stage-stats__item"><strong>${escapeHtml(stage.difficulty)}</strong></span>` +
+    `<span class="stage-stats__sep" aria-hidden="true"> · </span>` +
+    `<span class="stage-stats__item">↑ <strong>${up}</strong> m</span>` +
+    `<span class="stage-stats__sep" aria-hidden="true"> · </span>` +
+    `<span class="stage-stats__item">↓ <strong>${down}</strong> m</span>`;
 }
 
 function renderActions(stage: Stage): void {
@@ -169,39 +211,28 @@ async function renderNotes(stage: Stage, signal?: AbortSignal): Promise<void> {
 }
 
 function renderWayfind(stages: Stage[], stage: Stage): void {
-  const region = regionForStage(stage);
-  const crumbHost = document.querySelector("#stage-breadcrumb");
   const navHost = document.querySelector("#stage-wayfind-nav");
   const strip = document.querySelector<HTMLElement>("#stage-wayfind");
-  if (crumbHost) {
-    crumbHost.innerHTML = breadcrumbHTML([
-      { label: "Home", href: "./index.html" },
-      { label: "The Route", href: "./journey.html" },
-      { label: "Interactive map", href: `./route.html?region=${encodeURIComponent(region.id)}` },
-      { label: region.name, href: `./route.html?region=${encodeURIComponent(region.id)}` },
-      { label: stageCrumbLabel(stage) },
-    ]);
-  }
   if (navHost) {
     const { prev, next } = calendarNeighbors(stages, String(stage.id));
     const options = stages
       .map((s) => {
         const selected = String(s.id) === String(stage.id) ? " selected" : "";
-        return `<option value="${escapeHtml(String(s.id))}"${selected}>${escapeHtml(stageCrumbLabel(s))}</option>`;
+        return `<option value="${escapeHtml(String(s.id))}"${selected}>${escapeHtml(stageSelectLabel(s))}</option>`;
       })
       .join("");
     navHost.innerHTML = `
       ${
         prev
-          ? `<a class="wayfind__prev" href="./stage.html?id=${encodeURIComponent(prev.id)}"><span class="wayfind__full">‹ ${escapeHtml(stageCrumbLabel(prev))}</span><span class="wayfind__compact">${escapeHtml(compactNavLabel(prev, "prev"))}</span></a>`
-          : `<span class="wayfind__prev is-disabled" aria-disabled="true"><span class="wayfind__full">‹ Previous</span><span class="wayfind__compact">‹ Prev</span></span>`
+          ? `<a class="wayfind__prev" href="./stage.html?id=${encodeURIComponent(prev.id)}" aria-label="${escapeHtml(navAriaLabel(prev, "prev"))}"><span class="wayfind__full">${escapeHtml(desktopNavLabel(prev, "prev"))}</span><span class="wayfind__compact" aria-hidden="true">${escapeHtml(mobileNavLabel(prev, "prev"))}</span></a>`
+          : `<span class="wayfind__prev is-disabled" aria-disabled="true"><span class="wayfind__full">‹ Previous</span><span class="wayfind__compact" aria-hidden="true">‹</span></span>`
       }
       <label class="sr-only" for="stage-jump">Jump to stage</label>
-      <select class="wayfind__jump" id="stage-jump">${options}</select>
+      <select class="wayfind__jump" id="stage-jump" aria-label="Jump to stage">${options}</select>
       ${
         next
-          ? `<a class="wayfind__next" href="./stage.html?id=${encodeURIComponent(next.id)}"><span class="wayfind__full">${escapeHtml(stageCrumbLabel(next))} ›</span><span class="wayfind__compact">${escapeHtml(compactNavLabel(next, "next"))}</span></a>`
-          : `<span class="wayfind__next is-disabled" aria-disabled="true"><span class="wayfind__full">Next ›</span><span class="wayfind__compact">Next ›</span></span>`
+          ? `<a class="wayfind__next" href="./stage.html?id=${encodeURIComponent(next.id)}" aria-label="${escapeHtml(navAriaLabel(next, "next"))}"><span class="wayfind__full">${escapeHtml(desktopNavLabel(next, "next"))}</span><span class="wayfind__compact" aria-hidden="true">${escapeHtml(mobileNavLabel(next, "next"))}</span></a>`
+          : `<span class="wayfind__next is-disabled" aria-disabled="true"><span class="wayfind__full">Next ›</span><span class="wayfind__compact" aria-hidden="true">›</span></span>`
       }
     `;
     navHost.querySelector<HTMLSelectElement>("#stage-jump")?.addEventListener("change", (e) => {
@@ -480,11 +511,16 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     );
   }
 
-  document.querySelector("#stage-date")!.textContent = formatLongDate(stage.date);
+  const region = regionForStage(stage);
+  const bandMeta = document.querySelector("#stage-band-meta");
+  if (bandMeta) {
+    const dateLabel = formatWeekdayLongDate(stage.date);
+    bandMeta.innerHTML =
+      `<a href="/route.html?region=${encodeURIComponent(region.id)}">${escapeHtml(region.name)}</a>` +
+      `<span class="stage-band-meta__sep" aria-hidden="true">·</span>` +
+      `<time datetime="${escapeHtml(stage.date)}">${escapeHtml(dateLabel)}</time>`;
+  }
   document.querySelector("#stage-title")!.textContent = stage.title;
-  document.querySelector("#stage-subtitle")!.textContent = stage.rest
-    ? `Rest day in ${stage.start}`
-    : `${stage.start} → ${stage.end}`;
 
   renderFacts(stage);
   renderActions(stage);
