@@ -15,3 +15,8 @@ public/build-id.txt
 data/_tmp-*.csv
 data/accommodations-audit.csv
 data/accommodations-audit-report.json
+
+# Journey photo download cache
+public/images/journey/_raw/
+
+scripts/.cache/

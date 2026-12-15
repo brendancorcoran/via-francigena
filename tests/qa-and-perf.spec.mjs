@@ -167,6 +167,22 @@ function assertCustomDomainBuild() {
       "sitemap uses https://threescoreyearsandten.org",
       xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
     );
+    check("sitemap omits journey.html", !/journey\.html/i.test(xml));
+  }
+  const journeyPath = join(root, "dist/journey.html");
+  check("dist/journey.html present", existsSync(journeyPath));
+  if (existsSync(journeyPath)) {
+    const journeyHtml = readFileSync(journeyPath, "utf8");
+    check(
+      "journey.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(journeyHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(journeyHtml),
+    );
+    check("journey.html has no web app manifest link", !/rel=["']manifest["']/i.test(journeyHtml));
+    check(
+      "journey.html stays out of primary nav",
+      !/site-nav[^]*href=["'][^"']*journey\.html/i.test(journeyHtml),
+    );
   }
   check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
   const htmlPages = [
@@ -179,6 +195,7 @@ function assertCustomDomainBuild() {
     "follow.html",
     "history.html",
     "pray.html",
+    "journey.html",
     "404.html",
   ];
   const pagesWithManifestLink = [];
@@ -1004,6 +1021,8 @@ const PAGES = [
   { id: "route-all", path: "/route.html", transferKb: 1000 },
   { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
+  // Guidebook page: large but lazy-loaded media; keep out of sitemap/nav.
+  { id: "journey", path: "/journey.html", transferKb: 2800 },
 ];
 
 const VIEWPORTS = [
@@ -1319,6 +1338,9 @@ async function collectPage(context, page, path) {
   }
   if (/stage\.html/i.test(path)) {
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS }).catch(() => {});
+  }
+  if (/journey\.html/i.test(path)) {
+    await page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }).catch(() => {});
   }
   await page.waitForTimeout(SETTLE_MS);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -3471,13 +3493,26 @@ async function runSuite() {
             !bodyText.includes("No additional travel notes for this day."),
           );
 
-          if (pageDef.id !== "home") {
+          if (pageDef.id !== "home" && pageDef.id !== "journey") {
             const crumbs = await page.locator(".breadcrumbs").count();
             check(`${label} breadcrumbs present`, crumbs > 0);
             const splash = await page.locator(".page-splash").count();
             check(`${label} dark top splash`, splash > 0);
             const splashInBand = await page.locator(".page-splash .breadcrumbs").count();
             check(`${label} breadcrumbs in splash`, splashInBand > 0);
+          }
+          if (pageDef.id === "journey") {
+            const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+            check(
+              `${label} robots noindex,nofollow`,
+              /noindex/i.test(robots || "") && /nofollow/i.test(robots || ""),
+              robots || "",
+            );
+            check(`${label} guidebook title`, (await page.locator("#journey-title").count()) === 1);
+            check(
+              `${label} not linked from site nav`,
+              (await page.locator('#site-nav a[href*="journey"]').count()) === 0,
+            );
           }
 
           if (pageDef.id === "home") {
@@ -4530,7 +4565,10 @@ async function runSuite() {
           const clsBudget =
             pageDef.id === "planner"
               ? 0.5
-              : pageDef.id === "route" || pageDef.id === "route-all" || pageDef.id === "join"
+              : pageDef.id === "route" ||
+                  pageDef.id === "route-all" ||
+                  pageDef.id === "join" ||
+                  pageDef.id === "journey"
                 ? 0.15
                 : 0.1;
           check(`${label} CLS ≤ ${clsBudget.toFixed(2)}`, cls <= clsBudget + 1e-6, `cls=${cls.toFixed(3)}`);

@@ -1,0 +1,111 @@
+{
+  "opening": {
+    "title": "The Via Francigena",
+    "lede": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: 1,104.8 km (686 miles) through 8 regions in 50 walking stages and 10 rest days — 60 days from 29 May to 27 July 2027."
+  },
+  "closing": {
+    "paragraph": "The final stage ends at St Peter’s in Rome. To choose dates and stages, use the Pilgrimage Planner. To join for a day or longer, see Join."
+  },
+  "regions": {
+    "switzerland": {
+      "sentences": [
+        "The Swiss stretch follows the Rhône valley in Vaud and Valais from Aigle to the Great St Bernard Pass (2,469 m), on the border with Italy.",
+        "The Abbey of Saint-Maurice was founded in the 6th century and remains an important stop on the route."
+      ]
+    },
+    "aosta": {
+      "sentences": [
+        "Valle d’Aosta is Italy’s smallest region; the Via Francigena descends from the Great St Bernard into the Dora Baltea valley.",
+        "Aosta was a Roman colony (Augusta Praetoria) and still has a Roman theatre and town walls."
+      ]
+    },
+    "piedmont": {
+      "sentences": [
+        "In Piedmont the route leaves the Alps at Ivrea and crosses the rice plains of Vercelli toward the Po.",
+        "Vercelli’s Basilica of Sant’Andrea is a major Romanesque landmark on the way south."
+      ]
+    },
+    "lombardy": {
+      "sentences": [
+        "Lombardy here is low-lying farmland beside the Po, with Mortara, Garlasco and Pavia as the main overnight towns.",
+        "Pavia was the capital of the Lombard kingdom; its university is among the oldest in Europe."
+      ]
+    },
+    "emilia": {
+      "sentences": [
+        "Emilia-Romagna takes the route from the Po at Piacenza across the plain to Fidenza, then up into the Apennines toward the Cisa Pass.",
+        "The Passo della Cisa (about 1,040 m) is the historic crossing from the Po valley into Tuscany."
+      ]
+    },
+    "liguria": {
+      "sentences": [
+        "Although the region is Liguria, these stages run through the inland Lunigiana around Pontremoli, Aulla and Sarzana rather than the coastal Cinque Terre.",
+        "Pontremoli sits in a mountain valley on the Magra; Sarzana lies near the border with Tuscany."
+      ]
+    },
+    "tuscany": {
+      "sentences": [
+        "Tuscany holds the longest stretch: from the Apuan foothills through Lucca, San Gimignano and Siena to the Val d’Orcia and Radicofani.",
+        "Lucca’s Renaissance walls and Siena’s cathedral are among the best-known sights on the Italian Via Francigena."
+      ]
+    },
+    "lazio": {
+      "sentences": [
+        "From the Tuscan border the route enters Lazio at Acquapendente and continues via Bolsena, Viterbo and Sutri to Rome.",
+        "Stage 50 ends at St Peter’s Square in Vatican City."
+      ]
+    }
+  },
+  "towns": {
+    "St-Maurice": "Saint-Maurice in Valais is known for its abbey, founded in the early Middle Ages on the site associated with St Maurice and the Theban Legion.",
+    "Martigny": "Martigny sits at a bend of the Rhône where the road turns south toward the Great St Bernard; the town has a Roman amphitheatre.",
+    "Orsières": "Orsières is a Valais village at the entrance to the Val d’Entremont, on the approach to the Great St Bernard Pass.",
+    "Bourg-Saint-Pierre": "Bourg-Saint-Pierre is the last Swiss village before the pass, high in the Val d’Entremont.",
+    "Col du Grand-Saint-Bernard": "The Great St Bernard Pass (2,469 m) has hosted a hospice for travellers since the Middle Ages.",
+    "Echevennoz": "Echevennoz is a hamlet in the comune of Etroubles, on the Italian descent from the Great St Bernard.",
+    "Aosta": "Aosta is the capital of Valle d’Aosta and preserves substantial Roman remains, including a theatre and town walls.",
+    "Châtillon": "Châtillon is a town on the Dora Baltea in Valle d’Aosta, with a medieval castle above the valley.",
+    "Verrès": "Verrès is known for its 14th-century castle overlooking the Dora Baltea valley.",
+    "Pont-Saint-Martin": "Pont-Saint-Martin is named for its Roman bridge over the Lys, near the border between Valle d’Aosta and Piedmont.",
+    "Ivrea": "Ivrea lies on the Dora Baltea at the mouth of the Aosta valley and is known for its historic carnival and Olivetti industrial heritage.",
+    "Viverone": "Viverone stands beside Lake Viverone in Piedmont, on the route between Ivrea and the rice plains.",
+    "Santhià": "Santhià is a small town on the plain of Vercelli, a long-standing stop on the Via Francigena.",
+    "Vercelli": "Vercelli is a historic city in the rice-growing plain of Piedmont; the Basilica of Sant’Andrea is a major Romanesque church.",
+    "Robbio": "Robbio is a town in the Lomellina rice-growing district of Lombardy, between Vercelli and Mortara.",
+    "Mortara": "Mortara is a market town in the Lomellina, historically linked to rice farming and pilgrim hospitality.",
+    "Garlasco": "Garlasco is a town on the plain west of Pavia, on the approach to the Ticino and Po rivers.",
+    "Pavia": "Pavia, on the Ticino, was the capital of the Lombard kingdom and is home to one of Europe’s oldest universities.",
+    "Santa Cristina e Bissone": "Santa Cristina e Bissone is a small comune on the plain east of Pavia, near Belgioioso.",
+    "Orio Litta": "Orio Litta is a village near the Po, close to the ferry crossing toward Piacenza.",
+    "Piacenza": "Piacenza sits on the south bank of the Po and was founded as a Roman colony; its cathedral faces Piazza Duomo.",
+    "Fiorenzuola d'Arda": "Fiorenzuola d’Arda is a town on the Via Emilia between Piacenza and Fidenza.",
+    "Fidenza": "Fidenza (formerly Borgo San Donnino) is known for its Romanesque cathedral dedicated to St Domninus.",
+    "Fornovo di Taro": "Fornovo di Taro lies at the foot of the Apennines where the route leaves the plain for the Cisa Pass.",
+    "Cassio": "Cassio is a hamlet in the Apennines on the climb toward the Cisa Pass.",
+    "Cisa Pass": "The Passo della Cisa (about 1,040 m) is the main Apennine crossing between Emilia-Romagna and Tuscany on this route.",
+    "Pontremoli": "Pontremoli is a historic town in the Lunigiana, long a gateway between the Apennines and the Magra valley.",
+    "Aulla": "Aulla sits in the Magra valley in the Lunigiana and grew around a medieval abbey and fortress.",
+    "Sarzana": "Sarzana is a fortified town near the Magra estuary, close to the border of Liguria and Tuscany.",
+    "Massa": "Massa is the provincial capital beneath the Apuan Alps, with a cathedral and the Malaspina castle.",
+    "Camaiore": "Camaiore is a town in the foothills between the Apuan Alps and the Lucca plain.",
+    "Lucca": "Lucca is enclosed by intact Renaissance walls; its cathedral of San Martino stands in the historic centre.",
+    "Altopascio": "Altopascio was a medieval hospice town for pilgrims between Lucca and the Arno valley.",
+    "San Miniato": "San Miniato stands on a hill above the Arno valley; its cathedral and tower overlook the plain.",
+    "Gambassi Terme": "Gambassi Terme is a hill town in Valdelsa, on the route between San Miniato and San Gimignano.",
+    "San Gimignano": "San Gimignano is known for its medieval tower houses and is a UNESCO World Heritage Site.",
+    "Monteriggioni": "Monteriggioni is a small walled hill town north of Siena, with a complete circuit of medieval walls.",
+    "Siena": "Siena’s historic centre is a UNESCO World Heritage Site; the cathedral and Piazza del Campo dominate the city.",
+    "Ponte d'Arbia": "Ponte d’Arbia is a small settlement on the Arbia river south of Siena, on the way into the Val d’Orcia.",
+    "San Quirico d'Orcia": "San Quirico d’Orcia is a village in the Val d’Orcia, a UNESCO-listed cultural landscape.",
+    "Radicofani": "Radicofani is a hill town crowned by a fortress, near the southern edge of Tuscany.",
+    "Acquapendente": "Acquapendente is the first substantial town in Lazio on the Via Francigena after the Tuscan border.",
+    "Bolsena": "Bolsena sits on the shore of Lake Bolsena, a volcanic crater lake north of Viterbo.",
+    "Montefiascone": "Montefiascone stands on a volcanic ridge above Lake Bolsena and is known for its cathedral dome.",
+    "Viterbo": "Viterbo was a papal residence in the 13th century; its medieval quarter includes the Papal Palace.",
+    "Vetralla": "Vetralla is a town on the ancient Via Cassia between Viterbo and Sutri.",
+    "Sutri": "Sutri is an ancient town with a Roman amphitheatre cut into tuff rock beside the Via Francigena.",
+    "Campagnano di Roma": "Campagnano di Roma is a town in the hills north of Rome, on the approach into the city’s outskirts.",
+    "La Storta": "La Storta is a district on the Via Cassia in northern Rome, the traditional overnight stop before the final walk to St Peter’s.",
+    "Rome": "Rome is the end of the Via Francigena; pilgrims traditionally finish at St Peter’s Square in Vatican City."
+  }
+}
