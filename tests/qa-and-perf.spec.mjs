@@ -315,8 +315,10 @@ function assertCustomDomainBuild() {
       /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
     );
     check(
-      "journey.html band kicker is The Route (no old eyebrow)",
-      /route-section-tabs__kicker[^>]*>\s*The Route\s*</i.test(journeyHtml) &&
+      "journey.html band has HOME › THE ROUTE breadcrumb (no kicker / old eyebrow)",
+      /route-band-crumb[\s\S]*aria-label=["']Breadcrumb["'][\s\S]*Home[\s\S]*The Route/i.test(journeyHtml) &&
+        /aria-current=["']page["'][^>]*>\s*The Route\s*</i.test(journeyHtml) &&
+        !/route-section-tabs__kicker/i.test(journeyHtml) &&
         !/page-splash__inner[\s\S]*?class=["']eyebrow["'][^>]*>\s*The Route/i.test(journeyHtml) &&
         !/>\s*Guidebook\s*</i.test(journeyHtml),
     );
@@ -2163,6 +2165,11 @@ async function runSuite() {
             const tabs = await page.evaluate((currentHref) => {
               const splash = document.querySelector(".page-splash");
               const nav = splash?.querySelector(".route-section-tabs") || document.querySelector(".route-section-tabs");
+              const crumb = splash?.querySelector(".breadcrumbs") || document.querySelector(".page-splash .breadcrumbs");
+              const crumbLinks = [...(crumb?.querySelectorAll("a") || [])];
+              const crumbText = (crumb?.textContent || "").replace(/\s+/g, " ").trim();
+              const crumbCs = crumb ? getComputedStyle(crumb) : null;
+              const crumbLinkHeights = crumbLinks.map((a) => Math.round(a.getBoundingClientRect().height));
               const links = [...(nav?.querySelectorAll("a.route-section-tabs__link") || [])];
               const hrefs = links.map((a) => a.getAttribute("href") || "");
               const labels = links.map((a) => {
@@ -2180,13 +2187,22 @@ async function runSuite() {
               const oneRow =
                 tops.length >= 3 && Math.max(...tops) - Math.min(...tops) <= 4;
               const kicker = nav?.querySelector(".route-section-tabs__kicker");
-              const kickerCs = kicker ? getComputedStyle(kicker) : null;
               const selected = current ? getComputedStyle(current) : null;
               const idle = links.find((a) => a !== current);
               const idleCs = idle ? getComputedStyle(idle) : null;
               const inSplash = Boolean(splash && nav && splash.contains(nav));
+              const crumbAboveTabs =
+                Boolean(splash && crumb && nav && splash.contains(crumb)) &&
+                crumb.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + 2;
               const overflowX =
                 document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+              const homeHref = crumbLinks.find((a) => /Home/i.test(a.textContent || ""))?.getAttribute("href") || "";
+              const routeHref =
+                crumbLinks.find((a) => /The Route/i.test(a.textContent || ""))?.getAttribute("href") || "";
+              const routeCurrent = Boolean(
+                crumb?.querySelector('[aria-current="page"]') &&
+                  /The Route/i.test(crumb.querySelector('[aria-current="page"]')?.textContent || ""),
+              );
               return {
                 count: links.length,
                 hrefs,
@@ -2200,7 +2216,7 @@ async function runSuite() {
                   Math.max(...widths) - Math.min(...widths) <= Math.max(8, Math.round(Math.min(...widths) * 0.12)),
                 tabTop: nav ? Math.round(nav.getBoundingClientRect().top) : -1,
                 inSplash,
-                kickerDisplay: kickerCs?.display || "none",
+                hasKicker: Boolean(kicker),
                 selectedBg: selected?.backgroundColor || "",
                 selectedColor: selected?.color || "",
                 idleBorder: idleCs?.borderTopColor || "",
@@ -2209,14 +2225,32 @@ async function runSuite() {
                 sub: (document.querySelector(".splash-sub")?.textContent || "").trim(),
                 bandMeta: (document.querySelector("#stage-band-meta")?.textContent || "").replace(/\s+/g, " ").trim(),
                 hasOldEyebrow: Boolean(document.querySelector(".page-splash .eyebrow")),
-                hasBreadcrumb: Boolean(document.querySelector(".page-splash .breadcrumbs")),
+                hasBreadcrumb: Boolean(crumb),
+                crumbVisible: crumbCs ? crumbCs.display !== "none" && crumbCs.visibility !== "hidden" : false,
+                crumbText,
+                crumbAboveTabs,
+                crumbLinkMinH: crumbLinkHeights.length ? Math.min(...crumbLinkHeights) : 0,
+                homeHref,
+                routeHref,
+                routeCurrent,
                 hasFromToSub: Boolean(document.querySelector("#stage-subtitle")),
               };
             }, def.currentHref);
             tabTops.push({ name: def.name, top: tabs.tabTop });
             check(
-              `route tabs (${def.name}/${vp.name}): inside navy band`,
-              tabs.inSplash === true && !tabs.hasOldEyebrow && !tabs.hasBreadcrumb,
+              `route tabs (${def.name}/${vp.name}): inside navy band + HOME › THE ROUTE crumb`,
+              tabs.inSplash === true &&
+                !tabs.hasOldEyebrow &&
+                !tabs.hasKicker &&
+                tabs.hasBreadcrumb === true &&
+                tabs.crumbVisible === true &&
+                tabs.crumbAboveTabs === true &&
+                /Home/i.test(tabs.crumbText) &&
+                /The Route/i.test(tabs.crumbText) &&
+                tabs.homeHref === "/" &&
+                (def.name === "journey"
+                  ? tabs.routeCurrent === true && !tabs.routeHref
+                  : tabs.routeHref === "/journey.html"),
               JSON.stringify(tabs),
             );
             check(
@@ -2238,7 +2272,7 @@ async function runSuite() {
             );
             check(
               `route tabs (${def.name}/${vp.name}): ≥48px tap + one row`,
-              tabs.minH >= 48 && tabs.oneRow,
+              tabs.minH >= 48 && tabs.oneRow && tabs.crumbLinkMinH >= 48,
               JSON.stringify(tabs),
             );
             check(
@@ -2248,9 +2282,8 @@ async function runSuite() {
             );
             if (vp.width >= 900) {
               check(
-                `route tabs (${def.name}/${vp.name}): desktop kicker + 140px width`,
-                tabs.kickerDisplay !== "none" &&
-                  tabs.widths.every((w) => w >= 138 && w <= 142),
+                `route tabs (${def.name}/${vp.name}): desktop 140px width (no kicker)`,
+                !tabs.hasKicker && tabs.widths.every((w) => w >= 138 && w <= 142),
                 JSON.stringify(tabs),
               );
               check(
@@ -2266,9 +2299,9 @@ async function runSuite() {
               );
             } else {
               check(
-                `route tabs (${def.name}/${vp.name}): mobile equal-width, kicker hidden, Map label`,
+                `route tabs (${def.name}/${vp.name}): mobile equal-width, Map label, crumb visible`,
                 tabs.equalish === true &&
-                  tabs.kickerDisplay === "none" &&
+                  tabs.crumbVisible === true &&
                   tabs.labels.some((l) => l === "Map"),
                 JSON.stringify(tabs),
               );
@@ -2402,9 +2435,11 @@ async function runSuite() {
             const walking = rows.filter((r) => !r.classList.contains("stages-list__row--rest"));
             const rest = rows.filter((r) => r.classList.contains("stages-list__row--rest"));
             const regions = [...document.querySelectorAll(".stages-list__region")];
-            const kicker =
-              document.querySelector(".page-splash--stages .route-section-tabs__kicker")?.textContent ||
-              "";
+            const hasKicker = Boolean(
+              document.querySelector(".page-splash--stages .route-section-tabs__kicker"),
+            );
+            const crumb =
+              document.querySelector(".page-splash--stages .breadcrumbs")?.textContent || "";
             const eyebrow = document.querySelector(".page-splash--stages .eyebrow")?.textContent || "";
             const title = document.querySelector("#stages-title")?.textContent || "";
             const chooser = document.querySelector("#stages-chooser");
@@ -2416,7 +2451,8 @@ async function runSuite() {
               walking: walking.length,
               rest: rest.length,
               regions: regions.length,
-              kicker: kicker.trim(),
+              hasKicker,
+              crumb: crumb.replace(/\s+/g, " ").trim(),
               eyebrow: eyebrow.trim(),
               title: title.trim(),
               optCount,
@@ -2433,11 +2469,13 @@ async function runSuite() {
             JSON.stringify(stagesInfo),
           );
           check(
-            `stages page (${vp.name}): title Stages, chooser, no old eyebrow`,
+            `stages page (${vp.name}): title Stages, chooser, HOME › THE ROUTE crumb`,
             stagesInfo.title === "Stages" &&
               stagesInfo.optCount >= 58 &&
               stagesInfo.eyebrow === "" &&
-              (vp.width >= 900 ? /The Route/i.test(stagesInfo.kicker) : true),
+              !stagesInfo.hasKicker &&
+              /Home/i.test(stagesInfo.crumb) &&
+              /The Route/i.test(stagesInfo.crumb),
             JSON.stringify(stagesInfo),
           );
           check(
@@ -5835,7 +5873,7 @@ async function runSuite() {
           if (pageDef.id !== "home" && pageDef.id !== "journey") {
             const splash = await page.locator(".page-splash").count();
             check(`${label} dark top splash`, splash > 0);
-            // Route-family pages moved section tabs into the navy band and dropped splash breadcrumbs.
+            // Route-family pages: HOME › THE ROUTE crumb + section tabs in the navy band.
             const routeFamily =
               pageDef.id === "route" ||
               pageDef.id === "route-all" ||
@@ -5847,10 +5885,16 @@ async function runSuite() {
               const splashInBand = await page.locator(".page-splash .breadcrumbs").count();
               check(`${label} breadcrumbs in splash`, splashInBand > 0);
             } else {
+              const crumbText = ((await page.locator(".page-splash .breadcrumbs").innerText()) || "")
+                .replace(/\s+/g, " ")
+                .trim();
               check(
-                `${label} route tabs in splash (no breadcrumb strip)`,
+                `${label} route crumb + tabs in splash`,
                 (await page.locator(".page-splash .route-section-tabs").count()) === 1 &&
-                  (await page.locator(".page-splash .breadcrumbs").count()) === 0,
+                  (await page.locator(".page-splash .breadcrumbs").count()) === 1 &&
+                  /Home/i.test(crumbText) &&
+                  /The Route/i.test(crumbText),
+                crumbText,
               );
             }
           }

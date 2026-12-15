@@ -1979,9 +1979,10 @@ body.map-expanded-lock {
 @media (min-width: 960px) {
   .map-layout {
     grid-template-columns: minmax(0, 1fr) minmax(17.5rem, min(26rem, 36vw));
-    /* Desktop only: dock map + RHS inside the remaining viewport. */
-    height: clamp(420px, calc(100dvh - 16.25rem), 760px);
-    max-height: calc(100dvh - 16.25rem);
+    /* Desktop only: dock map + RHS inside the remaining viewport.
+       19.5rem covers header + crumb + tabs + compact title (JS fit refines). */
+    height: clamp(420px, calc(100dvh - 19.5rem), 760px);
+    max-height: calc(100dvh - 19.5rem);
     overflow: hidden;
   }
 

@@ -36,7 +36,8 @@
     <link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <style>
-      /* Reserve in-band Route tabs before JS inject (keep stage CLS ≤0.10). */
+      /* Reserve breadcrumb + Route tabs before JS inject (keep stage CLS ≤0.10). */
+      .route-band-crumb { min-height: 48px; }
       .route-section-tabs-host,
       .route-section-tabs {
         min-height: 48px;

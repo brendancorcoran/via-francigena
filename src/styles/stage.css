@@ -12,9 +12,10 @@
   visibility: hidden;
 }
 
+/* Match journey/route/stages tab spacing so tab tops stay aligned. */
 .page-splash--stage .route-section-tabs,
 .page-splash--stage .route-section-tabs-host {
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.55rem;
 }
 
 .stage-band-meta {

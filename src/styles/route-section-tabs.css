@@ -31,19 +31,6 @@
   max-width: 100%;
 }
 
-.route-section-tabs__kicker {
-  display: none;
-  margin: 0;
-  flex: 0 0 auto;
-  font: 700 12px/1.2 var(--font-body);
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: var(--color-accent, #c7ad73);
-  border: 0;
-  padding: 0;
-  white-space: nowrap;
-}
-
 .route-section-tabs__list {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -114,10 +101,6 @@
 }
 
 @media (min-width: 900px) {
-  .route-section-tabs__kicker {
-    display: block;
-  }
-
   .route-section-tabs__list {
     display: flex;
     flex: 0 1 auto;
