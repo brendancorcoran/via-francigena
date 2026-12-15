@@ -1192,7 +1192,7 @@ function logStep(msg) {
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
-  { id: "home", path: "/index.html", transferKb: 1700 },
+  { id: "home", path: "/index.html", transferKb: 1600 },
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
@@ -5851,16 +5851,23 @@ async function runSuite() {
           () => page.waitForSelector("h1#hero-title, h1", { timeout: SELECTOR_MS }),
         );
 
-        // Same Fairphone path many times: The Route (journey) ↔ Planner via hamburger
+        // Same Fairphone path many times: interactive map ↔ Planner (map via URL; nav The Route is journey)
         for (let i = 0; i < 6; i++) {
           await hop(
-            `same journey←planner link ×${i + 1}a`,
-            () => openHamburger("route"),
-            () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
+            `same route←planner link ×${i + 1}a`,
+            () =>
+              page.goto(`${BASE}/route.html`, {
+                waitUntil: "domcontentloaded",
+                timeout: GOTO_MS,
+              }),
+            () => waitRouteReady(page),
           );
+          await page
+            .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
+            .catch(() => null);
           await page.waitForTimeout(250);
           await hop(
-            `same planner←journey link ×${i + 1}b (Fairphone path)`,
+            `same planner←route link ×${i + 1}b (Fairphone path)`,
             () => openHamburger("planner"),
             () => page.waitForSelector("h1, #region-pills", { timeout: SELECTOR_MS }),
           );

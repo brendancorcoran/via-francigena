@@ -67,8 +67,7 @@ async function clickAllAndWaitExpanded(page, { tap = false } = {}) {
 // on "stage Show on map tap" after map-app hillshade/order work).
 const HOP_BUDGET_MS = 2200;
 const HOP_HARD_MS = 3000;
-// Journey (MPA) ↔ Planner thrash is slower than in-SPA route hops; keep hard stalls at 3s.
-const HOP_AVG_MS = 900;
+const HOP_AVG_MS = 600;
 
 const fail = [];
 const pass = [];
@@ -682,23 +681,29 @@ async function runMobile(browser) {
     () => page.waitForSelector("#hero-title", { timeout: SELECTOR_MS }),
   );
 
+  // The Route nav opens journey once; Fairphone thrash stays on interactive map ↔ planner.
   await hop(
     "home→journey hamburger tap",
     () => openHamburger("route"),
     () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
   );
+  await hop(
+    "journey→route map",
+    () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
+    () => waitRouteReady(page),
+  );
 
-  // Critical: The Route (journey) → Planner via hamburger (Fairphone-style nav thrash)
+  // Critical: Route → Planner via hamburger (the Fairphone failure mode)
   for (let i = 0; i < 8; i++) {
     await hop(
-      `journey→planner hamburger ×${i + 1}`,
+      `route→planner hamburger ×${i + 1}`,
       () => openHamburger("planner"),
       () => page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS }),
     );
     await hop(
-      `planner→journey hamburger ×${i + 1}`,
-      () => openHamburger("route"),
-      () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
+      `planner→route map ×${i + 1}`,
+      () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
+      () => waitRouteReady(page),
     );
   }
 
@@ -769,12 +774,12 @@ async function runMobile(browser) {
     () => page.waitForSelector("#planner-title", { timeout: SELECTOR_MS }),
   );
 
-  // More single-transition hops to exceed 50 (journey ↔ planner)
+  // More single-transition hops to exceed 50 (route map ↔ planner)
   for (let i = 0; i < 12; i++) {
     await hop(
-      `extra→journey ${i}`,
-      () => openHamburger("route"),
-      () => page.waitForSelector("#journey-title", { timeout: SELECTOR_MS }),
+      `extra→route ${i}`,
+      () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
+      () => waitRouteReady(page),
     );
     await hop(
       `extra→planner ${i}`,
