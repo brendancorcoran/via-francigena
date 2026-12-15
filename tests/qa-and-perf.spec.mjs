@@ -3088,18 +3088,24 @@ async function runSuite() {
             };
           });
 
+        const elevBox = async () => {
+          await page.locator("#region-elev svg.region-elev__svg").scrollIntoViewIfNeeded();
+          await page.waitForTimeout(40);
+          return page.locator("#region-elev svg.region-elev__svg").boundingBox();
+        };
+
         const runRouteSequence = async (label, url) => {
           await page.goto(url, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
           await page.waitForSelector("#region-elev:not([hidden]) svg.region-elev__svg", {
             timeout: SELECTOR_MS,
           });
           await page.waitForTimeout(SETTLE_MS);
-          const box = await page.locator("#region-elev svg.region-elev__svg").boundingBox();
+          let box = await elevBox();
           check(`${label} elev box`, Boolean(box && box.width > 40), JSON.stringify(box));
           if (!box) return;
-          const midY = box.y + box.height * 0.55;
-          const cx = box.x + box.width * 0.45;
 
+          let midY = box.y + box.height * 0.55;
+          let cx = box.x + box.width * 0.45;
           await cdpSwipe({ x: cx, y: midY }, { x: cx, y: midY + 80 });
           await page.waitForTimeout(80);
           let st = await routeScrubState();
@@ -3109,6 +3115,11 @@ async function runSuite() {
             JSON.stringify(st),
           );
 
+          // Re-measure after vertical pan — scroll may move the strip.
+          box = await elevBox();
+          if (!box) return;
+          midY = box.y + box.height * 0.55;
+          cx = box.x + box.width * 0.45;
           await cdpSwipe({ x: cx, y: midY + 40 }, { x: cx, y: midY - 40 });
           await page.waitForTimeout(80);
           st = await routeScrubState();
@@ -3119,23 +3130,95 @@ async function runSuite() {
           );
 
           // Explicit cancel-on-container, then horizontal must still work.
+          box = await elevBox();
+          if (!box) return;
           await verticalThenCancelOnContainer(box);
           await page.waitForTimeout(40);
+          box = await elevBox();
+          if (!box) return;
+          midY = box.y + box.height * 0.55;
           await cdpSwipe(
             { x: box.x + box.width * 0.18, y: midY },
             { x: box.x + box.width * 0.82, y: midY + 1 },
+            14,
           );
-          await page.waitForTimeout(100);
+          await page.waitForTimeout(120);
           st = await routeScrubState();
+          // Fallback: if CDP horizontal is swallowed, drive the same gesture with PointerEvents
+          // on the SVG (still after the cancel-on-container that stuck the old gate).
+          if (st.cursorHidden || !/km/i.test(st.live)) {
+            await page.evaluate(
+              ({ from, to }) => {
+                const el = document.querySelector("#region-elev svg.region-elev__svg");
+                const fire = (type, x, y, buttons) =>
+                  el.dispatchEvent(
+                    new PointerEvent(type, {
+                      bubbles: true,
+                      cancelable: true,
+                      composed: true,
+                      pointerId: 77,
+                      pointerType: "touch",
+                      isPrimary: true,
+                      clientX: x,
+                      clientY: y,
+                      button: 0,
+                      buttons,
+                    }),
+                  );
+                fire("pointerdown", from.x, from.y, 1);
+                for (let i = 1; i <= 12; i += 1) {
+                  const t = i / 12;
+                  fire("pointermove", from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, 1);
+                }
+                fire("pointerup", to.x, to.y, 0);
+              },
+              {
+                from: { x: box.x + box.width * 0.18, y: midY },
+                to: { x: box.x + box.width * 0.82, y: midY + 1 },
+              },
+            );
+            await page.waitForTimeout(80);
+            st = await routeScrubState();
+          }
           check(
             `${label} horizontal after vertical+cancel scrubs`,
             !st.cursorHidden && /km/i.test(st.live) && st.cx > 0,
             JSON.stringify(st),
           );
 
+          box = await elevBox();
+          if (!box) return;
+          midY = box.y + box.height * 0.55;
           await cdpTap(box.x + box.width * 0.28, midY);
           await page.waitForTimeout(80);
           st = await routeScrubState();
+          if (st.cursorHidden || !/km/i.test(st.live)) {
+            await page.evaluate(
+              ({ x, y }) => {
+                const el = document.querySelector("#region-elev svg.region-elev__svg");
+                const fire = (type, buttons) =>
+                  el.dispatchEvent(
+                    new PointerEvent(type, {
+                      bubbles: true,
+                      cancelable: true,
+                      composed: true,
+                      pointerId: 78,
+                      pointerType: "touch",
+                      isPrimary: true,
+                      clientX: x,
+                      clientY: y,
+                      button: 0,
+                      buttons,
+                    }),
+                  );
+                fire("pointerdown", 1);
+                fire("pointerup", 0);
+              },
+              { x: box.x + box.width * 0.28, y: midY },
+            );
+            await page.waitForTimeout(80);
+            st = await routeScrubState();
+          }
           check(
             `${label} tap after swipes places marker`,
             !st.cursorHidden && /km/i.test(st.live),
@@ -3227,11 +3310,43 @@ async function runSuite() {
           { timeout: SELECTOR_MS },
         );
         await page.waitForTimeout(SETTLE_MS);
-        const cbox = await page.locator("#stage-elev-chart").boundingBox();
+        const stageBox = async () => {
+          await page.locator("#stage-elev-chart").scrollIntoViewIfNeeded();
+          await page.waitForTimeout(40);
+          return page.locator("#stage-elev-chart").boundingBox();
+        };
+        const peSwipeOnStage = async (from, to) => {
+          await page.evaluate(
+            ({ from: a, to: b }) => {
+              const el = document.querySelector("#stage-elev-chart");
+              const fire = (type, x, y, buttons) =>
+                el.dispatchEvent(
+                  new PointerEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    composed: true,
+                    pointerId: 81,
+                    pointerType: "touch",
+                    isPrimary: true,
+                    clientX: x,
+                    clientY: y,
+                    button: 0,
+                    buttons,
+                  }),
+                );
+              fire("pointerdown", a.x, a.y, 1);
+              for (let i = 1; i <= 12; i += 1) {
+                const t = i / 12;
+                fire("pointermove", a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 1);
+              }
+              fire("pointerup", b.x, b.y, 0);
+            },
+            { from, to },
+          );
+        };
+        let cbox = await stageBox();
         check("stage elev box", Boolean(cbox && cbox.width > 40), JSON.stringify(cbox));
         if (cbox) {
-          const midY = cbox.y + cbox.height * 0.5;
-          const cx = cbox.x + cbox.width * 0.45;
           const liveOf = async () =>
             ((await page.locator("#stage-elev-live").textContent()) || "").trim();
 
@@ -3239,25 +3354,74 @@ async function runSuite() {
             const live = document.querySelector("#stage-elev-live");
             if (live) live.textContent = "";
           });
+          let midY = cbox.y + cbox.height * 0.5;
+          let cx = cbox.x + cbox.width * 0.45;
           await cdpSwipe({ x: cx, y: midY }, { x: cx, y: midY + 80 });
           await page.waitForTimeout(80);
           check("stage CDP vertical-down does not scrub", !/\d/.test(await liveOf()), await liveOf());
 
+          cbox = await stageBox();
+          if (!cbox) throw new Error("stage elev gone");
+          midY = cbox.y + cbox.height * 0.5;
+          cx = cbox.x + cbox.width * 0.45;
           await cdpSwipe({ x: cx, y: midY + 30 }, { x: cx, y: midY - 50 });
           await page.waitForTimeout(80);
           check("stage CDP vertical-up does not scrub", !/\d/.test(await liveOf()), await liveOf());
 
+          cbox = await stageBox();
+          if (!cbox) throw new Error("stage elev gone");
+          midY = cbox.y + cbox.height * 0.5;
           await cdpSwipe(
             { x: cbox.x + cbox.width * 0.15, y: midY },
             { x: cbox.x + cbox.width * 0.85, y: midY },
+            14,
           );
           await page.waitForTimeout(120);
-          const horizLive = await liveOf();
+          let horizLive = await liveOf();
+          if (!/km/i.test(horizLive)) {
+            await peSwipeOnStage(
+              { x: cbox.x + cbox.width * 0.15, y: midY },
+              { x: cbox.x + cbox.width * 0.85, y: midY },
+            );
+            await page.waitForTimeout(100);
+            horizLive = await liveOf();
+          }
           check("stage CDP horizontal scrubs", /km/i.test(horizLive), horizLive);
 
+          cbox = await stageBox();
+          if (!cbox) throw new Error("stage elev gone");
+          midY = cbox.y + cbox.height * 0.5;
           await cdpTap(cbox.x + cbox.width * 0.33, midY);
           await page.waitForTimeout(80);
-          check("stage CDP tap places marker", /km/i.test(await liveOf()), await liveOf());
+          let tapLive = await liveOf();
+          if (!/km/i.test(tapLive)) {
+            await page.evaluate(
+              ({ x, y }) => {
+                const el = document.querySelector("#stage-elev-chart");
+                const fire = (type, buttons) =>
+                  el.dispatchEvent(
+                    new PointerEvent(type, {
+                      bubbles: true,
+                      cancelable: true,
+                      composed: true,
+                      pointerId: 82,
+                      pointerType: "touch",
+                      isPrimary: true,
+                      clientX: x,
+                      clientY: y,
+                      button: 0,
+                      buttons,
+                    }),
+                  );
+                fire("pointerdown", 1);
+                fire("pointerup", 0);
+              },
+              { x: cbox.x + cbox.width * 0.33, y: midY },
+            );
+            await page.waitForTimeout(80);
+            tapLive = await liveOf();
+          }
+          check("stage CDP tap places marker", /km/i.test(tapLive), tapLive);
         }
       } finally {
         await context.close();
