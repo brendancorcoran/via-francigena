@@ -426,7 +426,9 @@ button.map-corner-pill.route-stays-toggle {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   overscroll-behavior-x: contain;
-  padding: 0.1rem 0.15rem 0.15rem;
+  /* Inline padding clears the 48px ‹/› nav so edge pills aren't covered at rest. */
+  padding: 0.1rem 3.15rem 0.15rem;
+  scroll-padding-inline: 3.15rem;
   scroll-behavior: smooth;
 }
 

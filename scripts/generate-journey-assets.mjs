@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { spawnSync } from "node:child_process";
+import { imageSize } from "image-size";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "public/images/journey");
@@ -616,14 +617,22 @@ function encodeVariants(srcPath, destBase, widths) {
         if (statSync(webp).size <= 300 * 1024) break;
       }
     }
-    // measure height via ffprobe / PIL
-    const probe = spawnSync(
-      "ffprobe",
-      ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", jpg],
-      { encoding: "utf8" },
-    );
-    const [w, h] = (probe.stdout || "").trim().split(",").map(Number);
-    out.push({ width: w || width, height: h || Math.round(width * 0.66), jpg, webp });
+    // Pure-Node dimension read — do not depend on ffprobe/apt in CI Pages builds.
+    // Fail hard if measurement fails; silent 0.66×width fallbacks cause CLS.
+    let measured;
+    try {
+      measured = imageSize(readFileSync(jpg));
+    } catch (err) {
+      throw new Error(
+        `image-size failed for ${jpg}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+    const w = Number(measured?.width);
+    const h = Number(measured?.height);
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
+      throw new Error(`image-size returned invalid dimensions for ${jpg}: ${JSON.stringify(measured)}`);
+    }
+    out.push({ width: w, height: h, jpg, webp });
   }
   return out;
 }
