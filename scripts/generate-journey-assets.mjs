@@ -189,11 +189,11 @@ function formatKm(km) {
 function elevSvgFromFeature(feature, opts = {}) {
   const w = opts.width || 720;
   const h = opts.height || 260;
-  const padL = 56;
+  const padL = 72;
   const padR = 28;
-  const padTop = 38;
-  const padBot = 72;
-  const fontSize = opts.fontSize || 26;
+  const padTop = 28;
+  const padBot = 52;
+  const fontSize = opts.fontSize || 24;
   const elevs = feature.properties?.elevations || [];
   const dists = feature.properties?.distances_m || [];
   const n = Math.min(elevs.length, dists.length);
@@ -219,11 +219,12 @@ function elevSvgFromFeature(feature, opts = {}) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  // Exaggeration: never squash climbs; pad tiny ranges so the profile is visible
-  const rawSpan = Math.max(1, maxE - minE);
-  const span = Math.max(180, rawSpan * 1.12);
-  const mid = (minE + maxE) / 2;
-  const yMin = mid - span / 2;
+  // Shared vertical scale across all stages (opts.scaleMin/Max); fallback to this stage.
+  const yMin =
+    Number.isFinite(opts.scaleMin) ? opts.scaleMin : minE;
+  const yMax =
+    Number.isFinite(opts.scaleMax) ? opts.scaleMax : Math.max(minE + 180, maxE);
+  const span = Math.max(180, yMax - yMin);
   const plotW = w - padL - padR;
   const plotH = h - padTop - padBot;
   const xAt = (km) => padL + (km / totalKm) * plotW;
@@ -236,15 +237,17 @@ function elevSvgFromFeature(feature, opts = {}) {
   const accent = opts.accent || "#062038";
   const label = opts.label || "Elevation profile";
   const kmLabel = formatKm(totalKm);
-  const minLabel = Math.round(minE);
-  const maxLabel = Math.round(maxE);
+  const axisMin = Math.round(yMin);
+  const axisMax = Math.round(yMax);
+  const stageMin = Math.round(minE);
+  const stageMax = Math.round(maxE);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${minLabel}" data-elev-max="${maxLabel}" data-elev-km="${kmLabel}" data-elev-range="${maxLabel - minLabel}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
   <rect width="${w}" height="${h}" fill="#faf6ee"/>
   <path d="${area}" fill="${accent}" fill-opacity="0.32"/>
   <path d="${path}" fill="none" stroke="#062038" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="${padL}" y="${padTop - 12}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${maxLabel} m</text>
-  <text x="${padL}" y="${baseline + 28}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${minLabel} m</text>
+  <text x="${padL - 8}" y="${padTop + 6}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMax} m</text>
+  <text x="${padL - 8}" y="${baseline}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMin} m</text>
   <text x="${padL}" y="${h - 14}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">0 km</text>
   <text x="${w - padR}" y="${h - 14}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">${kmLabel} km</text>
 </svg>
@@ -470,25 +473,86 @@ function isPilgrimStay(stay) {
   return cat === "pilgrim_hostel" || cat === "pilgrim";
 }
 
-function stayListHtml(stays, stageId) {
-  const pilgrim = stays.filter(isPilgrimStay);
-  if (!pilgrim.length) {
-    return `<p class="journey-stays__empty">No pilgrim accommodation listed. <a href="/stage.html?id=${escapeHtml(String(stageId))}">See the stage page for other places to stay</a>.</p>`;
+/** Mirror of src/lib/accommodations.ts staySortPrice — sheet cost_note only. */
+function staySortPrice(costNote) {
+  const raw = String(costNote || "").trim();
+  if (!raw || !/\d/.test(raw)) return null;
+  const text = raw.replace(/[–—]/g, "-").replace(/(\d),(\d{2})(?!\d)/g, "$1.$2");
+  const skipAround =
+    /tourist tax|city tax|tassa|supplement|extra bed|breakfast extra|linen|towel|\bpet\b|cleaning/i;
+  const currencyTagged =
+    /(?:CHF|EUR|€|euros?)\s*~?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?|\b(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:CHF|EUR|€|euros?|PPPN)\b/gi;
+  let match;
+  while ((match = currencyTagged.exec(text)) !== null) {
+    const low = Number(match[1] || match[2]);
+    if (!Number.isFinite(low) || low <= 0) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    return low;
   }
-  const items = pilgrim
-    .slice(0, 8)
-    .map((s) => {
-      const meta = [];
-      if (s.cost_note) meta.push(escapeHtml(s.cost_note));
-      if (s.beds) meta.push(`${escapeHtml(s.beds)} beds`);
-      if (s.address) meta.push(escapeHtml(s.address));
-      return `<li class="journey-stay">
+  const loose = /(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?/g;
+  while ((match = loose.exec(text)) !== null) {
+    const low = Number(match[1]);
+    if (!Number.isFinite(low) || low < 5 || low > 800) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    if (/\b(?:person|people|pax|persone)s?\b/i.test(around) && low <= 8) continue;
+    return low;
+  }
+  return null;
+}
+
+/** Cheapest stay among those closest to the trail/end (distance then price). */
+function pickFallbackStay(stays) {
+  const others = stays.filter((s) => !isPilgrimStay(s));
+  if (!others.length) return null;
+  others.sort((a, b) => {
+    const da = Number.isFinite(a.distance_from_trail_m) ? a.distance_from_trail_m : 9e9;
+    const db = Number.isFinite(b.distance_from_trail_m) ? b.distance_from_trail_m : 9e9;
+    if (da !== db) return da - db;
+    const pa = staySortPrice(a.cost_note) ?? 9e9;
+    const pb = staySortPrice(b.cost_note) ?? 9e9;
+    return pa - pb;
+  });
+  const closest = others[0];
+  const closestDist = Number.isFinite(closest.distance_from_trail_m)
+    ? closest.distance_from_trail_m
+    : 9e9;
+  const near = others.filter((s) => {
+    const d = Number.isFinite(s.distance_from_trail_m) ? s.distance_from_trail_m : 9e9;
+    return d <= closestDist + 50;
+  });
+  near.sort((a, b) => (staySortPrice(a.cost_note) ?? 9e9) - (staySortPrice(b.cost_note) ?? 9e9));
+  return near[0] || closest;
+}
+
+function stayItemHtml(s) {
+  const meta = [];
+  if (s.cost_note) meta.push(escapeHtml(s.cost_note));
+  if (s.beds) meta.push(`${escapeHtml(s.beds)} beds`);
+  if (Number.isFinite(s.distance_from_trail_m)) {
+    meta.push(`${Math.round(s.distance_from_trail_m)} m from the trail`);
+  }
+  if (s.address) meta.push(escapeHtml(s.address));
+  return `<li class="journey-stay">
       <div class="journey-stay__name">${escapeHtml(s.name)}</div>
       ${meta.length ? `<div class="journey-stay__meta">${meta.join(" · ")}</div>` : ""}
     </li>`;
-    })
-    .join("\n");
-  return `<ul class="journey-stays">${items}</ul>`;
+}
+
+function stayListHtml(stays, stageId) {
+  const pilgrim = stays.filter(isPilgrimStay);
+  if (pilgrim.length) {
+    return `<ul class="journey-stays">${pilgrim.slice(0, 8).map(stayItemHtml).join("\n")}</ul>`;
+  }
+  const fallback = pickFallbackStay(stays);
+  if (!fallback) {
+    return `<p class="journey-stays__empty">No pilgrim hostel listed.</p>`;
+  }
+  return `<p class="journey-stays__fallback-label">No pilgrim hostel listed. A low-cost option nearby:</p>
+<ul class="journey-stays journey-stays--fallback">${stayItemHtml(fallback)}</ul>`;
 }
 
 async function main() {
@@ -526,27 +590,54 @@ async function main() {
   const sheetKmById = Object.fromEntries(
     stages.map((s) => [String(s.id), Number(s.distance) || 0]),
   );
+  const dayIndexById = Object.fromEntries(stages.map((s, i) => [String(s.id), i + 1]));
+  const totalDays = stages.length;
   const mapManifest = loadMapManifest();
+
+  // Shared vertical scale for every stage profile (comparable steepness).
+  let sharedScaleMin = Infinity;
+  let sharedScaleMax = -Infinity;
+  const featsByRegion = new Map();
   for (const region of REGIONS) {
     const feats = [];
     for (const id of region.stageIds) {
       if (/^[A-J]$/i.test(id)) continue;
       const feat = loadStageFeature(id);
-      if (feat) {
-        // Ensure feature id is available for region elev sheet-km lookup
-        if (!feat.properties) feat.properties = {};
-        feat.properties.id = String(feat.properties.id || id);
-        feats.push(feat);
-        const elevPath = join(outDir, "elev", `stage-${id}.svg`);
-        writeFileSync(
-          elevPath,
-          elevSvgFromFeature(feat, {
-            accent: region.accent,
-            label: `Stage ${id} elevation`,
-            sheetKm: sheetKmById[String(id)],
-          }),
-        );
+      if (!feat) continue;
+      if (!feat.properties) feat.properties = {};
+      feat.properties.id = String(feat.properties.id || id);
+      feats.push(feat);
+      for (const e of feat.properties?.elevations || []) {
+        if (!Number.isFinite(e)) continue;
+        sharedScaleMin = Math.min(sharedScaleMin, e);
+        sharedScaleMax = Math.max(sharedScaleMax, e);
       }
+    }
+    featsByRegion.set(region.id, feats);
+  }
+  if (!Number.isFinite(sharedScaleMin)) sharedScaleMin = 0;
+  if (!Number.isFinite(sharedScaleMax) || sharedScaleMax <= sharedScaleMin) {
+    sharedScaleMax = sharedScaleMin + 500;
+  }
+  // Small pad so profiles don't touch the axis edges (never invent negative metres)
+  const scalePad = Math.max(40, (sharedScaleMax - sharedScaleMin) * 0.04);
+  sharedScaleMin = Math.max(0, Math.floor(sharedScaleMin - scalePad));
+  sharedScaleMax = Math.ceil(sharedScaleMax + scalePad);
+
+  for (const region of REGIONS) {
+    const feats = featsByRegion.get(region.id) || [];
+    for (const feat of feats) {
+      const id = String(feat.properties.id);
+      writeFileSync(
+        join(outDir, "elev", `stage-${id}.svg`),
+        elevSvgFromFeature(feat, {
+          accent: region.accent,
+          label: `Stage ${id} elevation`,
+          sheetKm: sheetKmById[id],
+          scaleMin: sharedScaleMin,
+          scaleMax: sharedScaleMax,
+        }),
+      );
     }
     const regionMapId = `region-${region.id}`;
     if (!mapManifest.has(regionMapId)) {
@@ -758,7 +849,9 @@ async function main() {
   </div>
 </section>`;
 
-  for (const region of REGIONS) {
+  for (let ri = 0; ri < REGIONS.length; ri += 1) {
+    const region = REGIONS[ri];
+    const nextRegion = REGIONS[ri + 1] || null;
     const regionStages = stages.filter((s) => region.stageIds.includes(String(s.id)));
     const regionWalking = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
     const km =
@@ -801,9 +894,12 @@ async function main() {
     <div class="journey-stage-stack">`;
 
     for (const s of regionStages) {
+      const dayN = dayIndexById[String(s.id)] || "";
+      const dayLabel = dayN ? `Day ${dayN} of ${totalDays}` : "";
       if (s.rest) {
         body += `
-      <aside class="journey-rest" aria-label="Rest day">
+      <aside class="journey-rest" id="day-${escapeHtml(String(s.id))}" aria-label="Rest day" data-region-name="${escapeHtml(region.name)}" data-stage-label="Rest day · ${escapeHtml(s.start)}">
+        <p class="journey-day">${escapeHtml(dayLabel)}</p>
         <p><strong>Rest day</strong> · ${escapeHtml(s.start)} · ${escapeHtml(formatDate(s.date))}</p>
       </aside>`;
         continue;
@@ -813,6 +909,7 @@ async function main() {
       const townBlurb = copy.towns[s.end] || "";
       const stays = loadStays(String(s.id));
       const stageElev = readFileSync(join(outDir, "elev", `stage-${s.id}.svg`), "utf8");
+      const stageLabel = `Stage ${s.id} · ${s.start} to ${s.end}`;
       const photoBlock = photo
         ? pictureHtml(
             photo.variants,
@@ -823,8 +920,9 @@ async function main() {
         : "";
 
       body += `
-      <article class="journey-stage" id="stage-${escapeHtml(String(s.id))}" data-region-name="${escapeHtml(region.name)}" data-stage-label="Stage ${escapeHtml(String(s.id))} · ${escapeHtml(s.start)} to ${escapeHtml(s.end)}">
+      <article class="journey-stage" id="stage-${escapeHtml(String(s.id))}" data-region-name="${escapeHtml(region.name)}" data-stage-label="${escapeHtml(stageLabel)}">
         <header class="journey-stage__head">
+          <p class="journey-day">${escapeHtml(dayLabel)}</p>
           <h3>Stage ${escapeHtml(String(s.id))} · ${escapeHtml(s.start)} to ${escapeHtml(s.end)}</h3>
           <p class="journey-stage__date">${escapeHtml(formatDate(s.date))}</p>
         </header>
@@ -846,8 +944,13 @@ async function main() {
       </article>`;
     }
 
+    const nextHtml = nextRegion
+      ? `<p class="journey-region__next"><a href="#region-${nextRegion.id}">Next: ${escapeHtml(nextRegion.name)} ›</a></p>`
+      : `<p class="journey-region__next"><a href="#journey-close-title">Arriving in Rome ›</a></p>`;
+
     body += `
     </div>
+    ${nextHtml}
   </div>
 </section>`;
   }

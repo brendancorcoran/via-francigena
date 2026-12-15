@@ -29,7 +29,11 @@ function initJourneyStickyNav(): void {
     select.value = "";
   });
 
-  const stages = [...document.querySelectorAll<HTMLElement>(".journey-stage[data-stage-label]")];
+  const stages = [
+    ...document.querySelectorAll<HTMLElement>(
+      ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
+    ),
+  ];
   const regions = [...document.querySelectorAll<HTMLElement>(".journey-region[data-region-name]")];
   if (!stages.length && !regions.length) return;
 
