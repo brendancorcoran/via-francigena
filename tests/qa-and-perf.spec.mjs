@@ -168,6 +168,7 @@ function assertCustomDomainBuild() {
       xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
     );
     check("sitemap omits journey.html", !/journey\.html/i.test(xml));
+    check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const journeyPath = join(root, "dist/journey.html");
   check("dist/journey.html present", existsSync(journeyPath));
@@ -210,6 +211,40 @@ function assertCustomDomainBuild() {
     check(
       "journey.html lists pilgrim stays only",
       /No pilgrim accommodation listed/i.test(journeyHtml) || /journey-stays/i.test(journeyHtml),
+    );
+    check(
+      "journey.html uses stage-style photo caption overlays",
+      /stage-photo__meta/.test(journeyHtml) && /journey-photo-frame/.test(journeyHtml),
+    );
+    check(
+      "journey.html has no under-photo credit lines",
+      !/<p class="journey-credit">Photo:/i.test(journeyHtml),
+    );
+    check(
+      "journey.html keeps map tile attribution",
+      /Basemap OpenFreeMap \/ OpenMapTiles/i.test(journeyHtml),
+    );
+    check(
+      "journey.html links to photo credits page",
+      /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
+    );
+  }
+  const photoCreditsPath = join(root, "dist/photo-credits.html");
+  check("dist/photo-credits.html present", existsSync(photoCreditsPath));
+  if (existsSync(photoCreditsPath)) {
+    const creditsHtml = readFileSync(photoCreditsPath, "utf8");
+    check(
+      "photo-credits.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(creditsHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(creditsHtml),
+    );
+    check(
+      "photo-credits.html stays out of primary nav",
+      !/site-nav[^]*href=["'][^"']*photo-credits\.html/i.test(creditsHtml),
+    );
+    check(
+      "photo-credits.html lists Wikimedia Commons entries",
+      /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
     );
   }
   // Journey elevation profiles: path + km + y-axis m labels.
@@ -278,6 +313,7 @@ function assertCustomDomainBuild() {
     "history.html",
     "pray.html",
     "journey.html",
+    "photo-credits.html",
     "404.html",
   ];
   const pagesWithManifestLink = [];
@@ -1465,7 +1501,8 @@ async function runSuite() {
       logStep("Journey sticky region dropdown + Back to top");
       for (const vp of [
         { name: "desktop", width: 1280, height: 900 },
-        { name: "mobile", width: 390, height: 844 },
+        { name: "mobile-412", width: 412, height: 915 },
+        { name: "mobile-360", width: 360, height: 800 },
       ]) {
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
@@ -1483,30 +1520,71 @@ async function runSuite() {
 
           const ui = await page.evaluate(() => {
             const sel = document.querySelector("#journey-region-select");
-            const label = document.querySelector(".journey-stickynav__jump-label")?.textContent?.trim();
-            const top = document.querySelector(".journey-stickynav__top")?.textContent?.trim();
+            const top = document.querySelector(".journey-stickynav__top");
             const opts = [...(sel?.options || [])].filter((o) => o.value);
+            const selBox = sel?.getBoundingClientRect();
+            const topBox = top?.getBoundingClientRect();
             return {
-              label,
-              top,
+              ariaLabel: sel?.getAttribute("aria-label") || "",
+              topText: top?.textContent?.replace(/\s+/g, " ").trim() || "",
+              topAria: top?.getAttribute("aria-label") || "",
               optCount: opts.length,
               values: opts.map((o) => o.value),
+              selectH: Math.round(selBox?.height || 0),
+              topH: Math.round(topBox?.height || 0),
+              selectTop: Math.round(selBox?.top || 0),
+              topTop: Math.round(topBox?.top || 0),
             };
           });
           check(
             `journey sticky (${vp.name}): Go to region label`,
-            /Go to region/i.test(ui.label || ""),
+            /Go to region/i.test(ui.ariaLabel || ""),
             JSON.stringify(ui),
           );
           check(
             `journey sticky (${vp.name}): Back to top control`,
-            /Back to top/i.test(ui.top || ""),
+            /Back to top/i.test(ui.topAria || "") || /Top/i.test(ui.topText || ""),
+            JSON.stringify(ui),
+          );
+          check(
+            `journey sticky (${vp.name}): Top aligned with select`,
+            Math.abs(ui.selectTop - ui.topTop) <= 3 &&
+              ui.selectH >= 44 &&
+              ui.topH >= 44 &&
+              Math.abs(ui.selectH - ui.topH) <= 4,
             JSON.stringify(ui),
           );
           check(
             `journey sticky (${vp.name}): 8 region options`,
             ui.optCount === 8,
             JSON.stringify(ui),
+          );
+
+          // Mid-scroll: stickynav must sit flush at viewport top (site header
+          // lives in a short chrome containing block and unsticks on scroll).
+          await page.evaluate(() => window.scrollTo({ top: 1400, left: 0, behavior: "instant" }));
+          await page.waitForTimeout(80);
+          const flush = await page.evaluate(() => {
+            const sticky = document.querySelector("#journey-stickynav");
+            if (!sticky) return { ok: false, reason: "missing" };
+            const r = sticky.getBoundingClientRect();
+            const cs = getComputedStyle(sticky);
+            const bg = cs.backgroundColor || "";
+            const opaque =
+              /^rgb\(/.test(bg) ||
+              (/^rgba\(/.test(bg) && !/,\s*0?\.\d+\s*\)$/.test(bg.replace(/\s+/g, "")));
+            return {
+              ok: Math.abs(r.top) < 1.5 && opaque,
+              top: r.top,
+              cssTop: cs.top,
+              bg,
+              opaque,
+            };
+          });
+          check(
+            `journey sticky (${vp.name}): stuck bar flush at top:0 opaque`,
+            flush.ok === true,
+            JSON.stringify(flush),
           );
 
           const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
@@ -1520,8 +1598,12 @@ async function runSuite() {
               const stickyBottom = sticky.getBoundingClientRect().bottom;
               const h2Top = h2.getBoundingClientRect().top;
               return {
-                ok: h2Top >= stickyBottom - 2 && h2Top < stickyBottom + 160,
+                ok:
+                  Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
+                  h2Top >= stickyBottom - 2 &&
+                  h2Top < stickyBottom + 160,
                 scrollY: window.scrollY,
+                stickyTop: sticky.getBoundingClientRect().top,
                 stickyBottom,
                 h2Top,
                 h2Text: h2.textContent?.trim(),

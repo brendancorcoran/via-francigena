@@ -3,6 +3,7 @@
  * Guidebook HTML is prerendered at build time into #journey-fragment.
  */
 import "./styles/base.css";
+import "./styles/accommodations.css"; // stage-photo__meta caption overlay (shared with Stage page)
 import "./styles/journey.css";
 import { ensureChrome } from "./lib/chrome";
 import { purgeServiceWorkers } from "./runtime/sw-purge";
@@ -22,12 +23,20 @@ function initJourneyStickyNav(): void {
   if (!select || !here || !nameEl || !stageEl || !metaEl) return;
 
   const stickyEl = () => document.querySelector<HTMLElement>("#journey-stickynav");
-  const headerEl = () => document.querySelector<HTMLElement>(".site-header");
 
-  /** Document Y so `el` sits just below sticky header + stickynav when both are stuck. */
+  /**
+   * Stickynav is flush at top:0 when stuck (site header has left its short
+   * chrome containing block). Clear only the stickynav height.
+   */
   const clearOffset = () => {
-    const headerH = headerEl()?.offsetHeight || 68;
-    const stickyH = stickyEl()?.offsetHeight || 72;
+    const sticky = stickyEl();
+    const stickyH = sticky?.offsetHeight || 72;
+    // If the site header is still covering the top (early scroll), clear both.
+    const header = document.querySelector<HTMLElement>(".site-header");
+    const headerRect = header?.getBoundingClientRect();
+    const headerStillPinned =
+      headerRect && headerRect.top >= -1 && headerRect.bottom > 0 && headerRect.top < 8;
+    const headerH = headerStillPinned ? headerRect.height : 0;
     return headerH + stickyH + 8;
   };
 

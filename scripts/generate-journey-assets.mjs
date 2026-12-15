@@ -453,7 +453,29 @@ function publicUrl(absPath) {
   return norm;
 }
 
-function pictureHtml(variants, alt, credit, className, eager = false) {
+/**
+ * Stage-style overlay caption. Never invent a subject — use landmark_name from
+ * stage/region photo data when present; otherwise the place (town) alone.
+ */
+function photoOverlay(meta, placeFallback = "") {
+  const place = String(meta?.town || placeFallback || "").trim();
+  const landmark = String(meta?.landmark_name || "").trim();
+  const title = landmark || place;
+  if (!title) return "";
+  const under =
+    landmark && place && landmark.toLowerCase() !== place.toLowerCase()
+      ? `<span>${escapeHtml(place)}</span>`
+      : "";
+  return `<div class="stage-photo__meta"><strong>${escapeHtml(title)}</strong>${under}</div>`;
+}
+
+function creditSubject(meta, placeFallback = "") {
+  const place = String(meta?.town || placeFallback || "").trim();
+  const landmark = String(meta?.landmark_name || "").trim();
+  return landmark || place || "Photograph";
+}
+
+function pictureHtml(variants, alt, className, eager = false, overlayHtml = "") {
   if (!variants?.length) return "";
   const largest = variants[variants.length - 1];
   const srcsetWebp = variants.map((v) => `${publicUrl(v.webp)} ${v.width}w`).join(", ");
@@ -461,27 +483,16 @@ function pictureHtml(variants, alt, credit, className, eager = false) {
   const sizes = "(min-width: 900px) 720px, 100vw";
   const loading = eager ? "eager" : "lazy";
   const fetchpriority = eager ? ' fetchpriority="high"' : "";
-  const creditHtml = credit
-    ? `<figcaption class="journey-credit">${credit}</figcaption>`
-    : "";
+  // Media frame uses stage-photo for the gradient caption overlay (Stage page styles).
   return `<figure class="${className}">
-  <picture>
-    <source type="image/webp" srcset="${srcsetWebp}" sizes="${sizes}" />
-    <img src="${publicUrl(largest.jpg)}" srcset="${srcsetJpg}" sizes="${sizes}" width="${largest.width}" height="${largest.height}" alt="${escapeHtml(alt)}" loading="${loading}" decoding="async"${fetchpriority} />
-  </picture>
-  ${creditHtml}
+  <div class="stage-photo journey-photo-frame">
+    <picture>
+      <source type="image/webp" srcset="${srcsetWebp}" sizes="${sizes}" />
+      <img src="${publicUrl(largest.jpg)}" srcset="${srcsetJpg}" sizes="${sizes}" width="${largest.width}" height="${largest.height}" alt="${escapeHtml(alt)}" loading="${loading}" decoding="async"${fetchpriority} />
+    </picture>
+    ${overlayHtml}
+  </div>
 </figure>`;
-}
-
-function creditLine(c) {
-  if (!c) return "";
-  const lic = c.license_url
-    ? `<a href="${escapeHtml(c.license_url)}" rel="noopener noreferrer">${escapeHtml(c.license)}</a>`
-    : escapeHtml(c.license || "");
-  const commons = c.commons_url
-    ? `<a href="${escapeHtml(c.commons_url)}" rel="noopener noreferrer">Wikimedia Commons</a>`
-    : "";
-  return `Photo: ${escapeHtml(c.author || "Unknown")} · ${lic}${commons ? ` · ${commons}` : ""}`;
 }
 
 function loadStays(stageId) {
@@ -842,8 +853,8 @@ async function main() {
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
   <div class="journey-stickynav__inner wrap">
     <label class="journey-stickynav__jump" for="journey-region-select">
-      <span class="journey-stickynav__jump-label">Go to region</span>
-      <select id="journey-region-select">
+      <span class="sr-only">Go to region</span>
+      <select id="journey-region-select" aria-label="Go to region">
         <option value="">Choose a region…</option>
         ${regionSelectOptions}
       </select>
@@ -856,12 +867,18 @@ async function main() {
       </div>
       <span class="journey-stickynav__meta"></span>
     </div>
-    <a class="journey-stickynav__top" href="#journey-title">Back to top</a>
+    <a class="journey-stickynav__top" href="#journey-title" aria-label="Back to top"><span aria-hidden="true">↑</span> Top</a>
   </div>
 </nav>
 <section class="journey-open" aria-label="Journey overview">
   <div class="journey-open__inner wrap">
-    ${pictureHtml(heroVariants, heroImg?.landmark_name || "Great St Bernard Pass", creditLine(heroCredit), "journey-hero-photo", true)}
+    ${pictureHtml(
+      heroVariants,
+      heroImg?.landmark_name || "Great St Bernard Pass",
+      "journey-hero-photo",
+      true,
+      photoOverlay(heroCredit, heroImg?.town || "Great St Bernard Pass"),
+    )}
     <p class="journey-lede">${escapeHtml(copy.opening.lede)}</p>
     <ul class="journey-stats" aria-label="Route figures">
       ${stats.map((s) => `<li><strong>${escapeHtml(s.value)}</strong><span>${escapeHtml(s.label)}</span></li>`).join("\n")}
@@ -906,7 +923,13 @@ async function main() {
     <h2>${escapeHtml(region.name)}</h2>
   </header>
   <div class="wrap journey-region__body">
-    ${pictureHtml(regionPhoto?.variants, `${region.name}`, creditLine(regionPhoto?.credit), "journey-region-photo")}
+    ${pictureHtml(
+      regionPhoto?.variants,
+      regionPhoto?.credit?.landmark_name || region.name,
+      "journey-region-photo",
+      false,
+      photoOverlay(regionPhoto?.credit, region.name),
+    )}
     <div class="journey-region__copy">
       ${blurb.map((s) => `<p>${escapeHtml(s)}</p>`).join("\n")}
       <p class="journey-region__summary"><strong>${regionWalking.length} stages · ${km} km</strong> · from ${escapeHtml(from)} to ${escapeHtml(to)}</p>
@@ -950,9 +973,10 @@ async function main() {
       const photoBlock = photo
         ? pictureHtml(
             photo.variants,
-            `${s.end}${photo.credit?.landmark_name ? ` — ${photo.credit.landmark_name}` : ""}`,
-            creditLine(photo.credit),
+            photo.credit?.landmark_name || s.end,
             "journey-stage-photo",
+            false,
+            photoOverlay(photo.credit, s.end),
           )
         : "";
 
@@ -997,9 +1021,153 @@ async function main() {
   <h2 id="journey-close-title">Arriving in Rome</h2>
   <p>${escapeHtml(copy.closing.paragraph)} <a href="/planner.html">Pilgrimage Planner</a> · <a href="/join.html">Join</a>.</p>
   <p class="journey-close__meta muted">${totalKm} km · ${totalMiles} miles · ${walking.length} walking stages · ${restDays.length} rest days · ${formatDate(firstDate)} – ${formatDate(lastDate)}</p>
+  <p class="journey-photo-credits-link"><a href="/photo-credits.html">Photo credits</a></p>
 </section>`;
 
   writeFileSync(join(dataOut, "journey-content.fragment.html"), body);
+
+  // --- Photo credits page (noindex companion) ---
+  const creditEntries = [];
+  const pushCredit = (entry) => {
+    if (!entry?.commons_url && !entry?.author) return;
+    creditEntries.push(entry);
+  };
+
+  const heroThumb = heroVariants[0] ? publicUrl(heroVariants[0].jpg) : "";
+  pushCredit({
+    group: "opening",
+    groupLabel: "Opening",
+    kind: "hero",
+    subject: creditSubject(heroCredit, "Great St Bernard Pass"),
+    place: heroCredit.town || "Great St Bernard Pass",
+    author: heroCredit.author,
+    license: heroCredit.license,
+    license_url: heroCredit.license_url,
+    commons_url: heroCredit.commons_url,
+    thumb: heroThumb,
+  });
+
+  for (const region of REGIONS) {
+    const rp = regionPhotoIndex[region.id];
+    if (rp?.credit) {
+      pushCredit({
+        group: region.id,
+        groupLabel: region.name,
+        kind: "region",
+        subject: creditSubject(rp.credit, region.name),
+        place: rp.credit.town || region.name,
+        author: rp.credit.author,
+        license: rp.credit.license,
+        license_url: rp.credit.license_url,
+        commons_url: rp.credit.commons_url,
+        thumb: rp.variants?.[0] ? publicUrl(rp.variants[0].jpg) : "",
+      });
+    }
+    const regionStages = stages.filter((s) => region.stageIds.includes(String(s.id)));
+    for (const s of regionStages) {
+      if (s.rest || /^[A-J]$/i.test(String(s.id))) continue;
+      const photo = townPhotoIndex[s.end];
+      if (!photo?.credit) continue;
+      pushCredit({
+        group: region.id,
+        groupLabel: region.name,
+        kind: "stage",
+        stageId: s.id,
+        subject: creditSubject(photo.credit, s.end),
+        place: photo.credit.town || s.end,
+        author: photo.credit.author,
+        license: photo.credit.license,
+        license_url: photo.credit.license_url,
+        commons_url: photo.credit.commons_url,
+        thumb: photo.variants?.[0] ? publicUrl(photo.variants[0].jpg) : "",
+      });
+    }
+  }
+
+  // Also list every stage-page photo from the shared bundle (dedupe by commons_url).
+  const seenCommons = new Set(creditEntries.map((c) => c.commons_url).filter(Boolean));
+  for (const img of imagesBundle.stages || []) {
+    if (!img.commons_url || seenCommons.has(img.commons_url)) continue;
+    seenCommons.add(img.commons_url);
+    const region = REGIONS.find((r) => r.stageIds.includes(String(img.stage_number)));
+    pushCredit({
+      group: region?.id || "stages",
+      groupLabel: region?.name || "Stage photos",
+      kind: "stage-page",
+      stageId: img.stage_number,
+      subject: creditSubject(img, img.town),
+      place: img.town || "",
+      author: img.author,
+      license: img.license,
+      license_url: img.license_url,
+      commons_url: img.commons_url,
+      thumb: img.local_url
+        ? `/${String(img.local_url).replace(/^\.\//, "")}`
+        : img.thumb_url?.startsWith("http")
+          ? img.thumb_url
+          : img.thumb_url
+            ? `/${String(img.thumb_url).replace(/^\.\//, "")}`
+            : "",
+    });
+  }
+
+  const groupOrder = ["opening", ...REGIONS.map((r) => r.id), "stages"];
+  const byGroup = new Map();
+  for (const e of creditEntries) {
+    if (!byGroup.has(e.group)) byGroup.set(e.group, []);
+    byGroup.get(e.group).push(e);
+  }
+
+  let creditsBody = `<section class="page-splash page-splash--compact page-splash--journey" aria-labelledby="photo-credits-title">
+  <div class="page-splash__inner">
+    <p class="eyebrow">Guidebook</p>
+    <h1 id="photo-credits-title">Photo credits</h1>
+    <p class="splash-sub">Photographs used on the journey guidebook and stage pages · Wikimedia Commons</p>
+  </div>
+</section>
+<section class="photo-credits wrap">
+  <p class="photo-credits__lede">Subjects are taken from Wikimedia Commons titles and the curated stage-image data. Map tiles remain attributed on each map (OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors).</p>
+  <p class="photo-credits__back"><a href="/journey.html">← Back to the journey guidebook</a></p>`;
+
+  for (const gid of groupOrder) {
+    const list = byGroup.get(gid);
+    if (!list?.length) continue;
+    const label = list[0].groupLabel || gid;
+    creditsBody += `
+  <section class="photo-credits__group" aria-labelledby="credits-${escapeHtml(gid)}">
+    <h2 id="credits-${escapeHtml(gid)}">${escapeHtml(label)}</h2>
+    <ul class="photo-credits__list">`;
+    for (const e of list) {
+      const lic = e.license_url
+        ? `<a href="${escapeHtml(e.license_url)}" rel="noopener noreferrer">${escapeHtml(e.license || "Licence")}</a>`
+        : escapeHtml(e.license || "");
+      const commons = e.commons_url
+        ? `<a href="${escapeHtml(e.commons_url)}" rel="noopener noreferrer">Wikimedia Commons</a>`
+        : "";
+      const stageBit =
+        e.stageId != null ? `<span class="photo-credits__stage">Stage ${escapeHtml(String(e.stageId))}</span>` : "";
+      const thumb = e.thumb
+        ? `<img src="${escapeHtml(e.thumb)}" alt="" width="120" height="80" loading="lazy" decoding="async" />`
+        : "";
+      creditsBody += `
+      <li class="photo-credits__item">
+        <div class="photo-credits__thumb">${thumb}</div>
+        <div class="photo-credits__info">
+          <p class="photo-credits__subject">${escapeHtml(e.subject)}</p>
+          ${e.place ? `<p class="photo-credits__place">${escapeHtml(e.place)}</p>` : ""}
+          ${stageBit}
+          <p class="photo-credits__meta">Photo: ${escapeHtml(e.author || "Unknown")}${lic ? ` · ${lic}` : ""}${commons ? ` · ${commons}` : ""}</p>
+        </div>
+      </li>`;
+    }
+    creditsBody += `
+    </ul>
+  </section>`;
+  }
+  creditsBody += `
+</section>`;
+
+  writeFileSync(join(dataOut, "photo-credits.fragment.html"), creditsBody);
   writeFileSync(
     join(dataOut, "journey-credits.json"),
     JSON.stringify(
@@ -1014,8 +1182,9 @@ async function main() {
           regions: REGIONS.length,
           townsWithPhoto,
           townsOmitted,
+          creditEntries: creditEntries.length,
         },
-        credits,
+        credits: creditEntries,
       },
       null,
       2,
@@ -1023,7 +1192,7 @@ async function main() {
   );
 
   console.log(
-    `journey assets: ${townsWithPhoto} town photos, ${townsOmitted} omitted, ${totalKm} km / ${totalMiles} mi`,
+    `journey assets: ${townsWithPhoto} town photos, ${townsOmitted} omitted, ${totalKm} km / ${totalMiles} mi, ${creditEntries.length} credit rows`,
   );
 }
 
