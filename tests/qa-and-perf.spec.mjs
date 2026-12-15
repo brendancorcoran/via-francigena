@@ -932,8 +932,6 @@ function assertSitewidePerfStaticBudgets() {
     "photo-credits.html",
     "404.html",
   ];
-  const goatScript =
-    'data-goatcounter="https://threescoreyearsandten.goatcounter.com/count"';
   const goatSrc = 'src="https://gc.zgo.at/count.js"';
   for (const page of pages) {
     const htmlPath = join(root, "dist", page);
@@ -969,11 +967,18 @@ function assertSitewidePerfStaticBudgets() {
       blockingScripts.slice(0, 2).join(" | "),
     );
     // GoatCounter: one async https snippet per page (cookieless; no SPA virtual hits).
-    const goatTags = [...html.matchAll(/<script\b[^>]*data-goatcounter=/gi)];
+    const goatTags = [
+      ...html.matchAll(
+        /<script\b[^>]*\bdata-goatcounter=["']https:\/\/threescoreyearsandten\.goatcounter\.com\/count["'][^>]*>/gi,
+      ),
+    ].map((m) => m[0]);
     check(
       `${page} has GoatCounter snippet once`,
-      goatTags.length === 1 && html.includes(goatScript) && html.includes(goatSrc) && /async/.test(goatTags[0][0]),
-      `count=${goatTags.length}`,
+      goatTags.length === 1 &&
+        html.includes(goatSrc) &&
+        /\basync\b/i.test(goatTags[0]) &&
+        /src=["']https:\/\/gc\.zgo\.at\/count\.js["']/i.test(goatTags[0]),
+      `count=${goatTags.length}; tag=${(goatTags[0] || "").slice(0, 120)}`,
     );
     const cspMeta = html.match(
       /<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/i,
