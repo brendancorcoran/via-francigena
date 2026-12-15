@@ -50,17 +50,20 @@
       #route-breadcrumb { min-height: 0; }
       .map-canvas-wrap { height: clamp(280px, 42vh, 400px); position: relative; }
       #stage-list { min-height: 14rem; }
-      /* Desktop: elev strip participates in first paint (min-height), not inserted later. */
-      html.vf-route-desktop #region-elev {
+      /* Elev strip in first paint (min-height) on desktop and mobile — expanded by default. */
+      html.vf-route-desktop #region-elev,
+      html.vf-route-mobile #region-elev.is-expanded {
         display: flex;
         flex-direction: column;
-        min-height: 5.85rem;
+        min-height: 6.35rem;
       }
       html.vf-route-desktop #region-elev[hidden] {
         display: flex !important;
       }
       html.vf-route-desktop #region-elev.is-collapsed,
-      html.vf-route-desktop #region-elev[hidden].is-collapsed {
+      html.vf-route-desktop #region-elev[hidden].is-collapsed,
+      html.vf-route-mobile #region-elev.is-collapsed,
+      html.vf-route-mobile #region-elev[hidden].is-collapsed {
         display: none !important;
         min-height: 0;
         margin: 0;
@@ -86,7 +89,7 @@
         .page-splash--compact { min-height: 11.5rem; }
         #route-breadcrumb { min-height: 3.1rem; }
         .page-splash--compact .splash-sub { min-height: 2.9em; }
-        /* Mobile default: elev collapsed out of flow from first paint. */
+        /* Mobile collapsed elev (user toggle) stays out of flow. */
         html.vf-route-mobile #region-elev:not(.is-expanded) {
           display: none !important;
           min-height: 0 !important;

@@ -5,8 +5,8 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { stageMarkerScaleForZoom } from "./stage-marker-scale";
 
-/** Visual radius of `.vf-marker__pin` (44px) + white outer ring (~3px) at full size. */
-export const STAGE_PIN_RADIUS_PX = 25;
+/** Visual radius of `.vf-marker__pin` (32px) + white outer ring (~2.5px) at full size. */
+export const STAGE_PIN_RADIUS_PX = 18.5;
 /** Visual radius of `.vf-stay-marker` (28px). */
 export const STAY_MARKER_RADIUS_PX = 14;
 /**

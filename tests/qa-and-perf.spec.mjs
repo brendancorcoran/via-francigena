@@ -127,21 +127,21 @@ function sampleRouteCanvasPixels(map, canvas) {
   return { navyPixels, samples };
 }
 
-/** All pill can miss Playwright hit-testing at 390px × DPR 2 after Expand all rebuilds ~60 cards. */
-async function clickAllAndWaitCollapsed(page) {
-  const collapsedFn = () =>
+/** All pill expands every region (owner default). Hit-testing can miss at 390px × DPR 2. */
+async function clickAllAndWaitExpanded(page) {
+  const expandedFn = () =>
     document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") === "true" &&
-    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 0;
+    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 8;
   const allBtn = page.locator("#region-pills button.region-pills__all");
   await allBtn.scrollIntoViewIfNeeded();
   await allBtn.click({ force: true, timeout: SELECTOR_MS });
   try {
-    await page.waitForFunction(collapsedFn, null, { timeout: 1500 });
+    await page.waitForFunction(expandedFn, null, { timeout: 1500 });
     return true;
   } catch {
     await allBtn.evaluate((el) => el.click());
     try {
-      await page.waitForFunction(collapsedFn, null, { timeout: SELECTOR_MS });
+      await page.waitForFunction(expandedFn, null, { timeout: SELECTOR_MS });
       return true;
     } catch {
       return false;
@@ -2067,8 +2067,8 @@ async function runSuite() {
             };
           });
           check(
-            `Route markers ${vp.name} low-zoom max pin ≤14px`,
-            low.maxW <= 14,
+            `Route markers ${vp.name} low-zoom max pin ≤12px`,
+            low.maxW <= 12,
             JSON.stringify(low),
           );
           check(
@@ -2091,7 +2091,7 @@ async function runSuite() {
               const widths = pins.map((el) => el.getBoundingClientRect().width);
               const maxW = Math.max(...widths);
               const dots = document.querySelectorAll("#map .vf-marker.is-dot").length;
-              return maxW >= 40 && dots === 0;
+              return maxW >= 28 && dots === 0;
             },
             null,
             { timeout: SELECTOR_MS },
@@ -2108,8 +2108,8 @@ async function runSuite() {
             };
           });
           check(
-            `Route markers ${vp.name} high-zoom pin ≥40px`,
-            high.maxW >= 40,
+            `Route markers ${vp.name} high-zoom pin ≥28px`,
+            high.maxW >= 28,
             JSON.stringify(high),
           );
           check(
@@ -2119,7 +2119,7 @@ async function runSuite() {
           );
 
           // All + zoom-out: overview mode (no full-size detail pins)
-          await clickAllAndWaitCollapsed(page);
+          await clickAllAndWaitExpanded(page);
           await page.evaluate(() => {
             const map = document.querySelector("#map")?.__vfMap;
             if (!map) throw new Error("no __vfMap");
@@ -2160,11 +2160,7 @@ async function runSuite() {
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
         await page.waitForSelector("#elev-toggle", { timeout: SELECTOR_MS });
-        // Mobile defaults to collapsed elev; expand then assert the top strip.
-        await page.evaluate(() => {
-          const btn = document.querySelector("#elev-toggle");
-          if (btn?.getAttribute("aria-expanded") === "false") btn.click();
-        });
+        // Elev expanded by default on mobile — assert the top strip is in flow.
         await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
         check(
@@ -2177,8 +2173,9 @@ async function runSuite() {
           (await page.locator("#toggle-stays, .route-stays-toggle").count()) === 0,
         );
         check(
-          "mobile region elev strip present after expand",
-          (await page.locator("#region-elev:not([hidden])").count()) === 1,
+          "mobile region elev strip expanded by default",
+          (await page.locator("#region-elev:not([hidden])").count()) === 1 &&
+            (await page.locator("#elev-toggle").getAttribute("aria-expanded")) === "true",
         );
         check("mobile Route reset map control present", (await page.locator("#reset-map").count()) === 1);
       } finally {
@@ -2456,10 +2453,9 @@ async function runSuite() {
           `headers=${headersVisible}`,
         );
         check(
-          "v3.10 route regions collapsed on load",
-          (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+          "v3.10 route regions expanded on load",
+          (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
         );
-        await page.locator("#expand-all-regions").click();
         await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 
         const visibleBefore = await page.evaluate(() => {
@@ -4001,7 +3997,7 @@ async function runSuite() {
             const expandedHeaders = await page
               .locator("#stage-list .stage-region-header[aria-expanded='true']")
               .count();
-            check(`${label} region groups collapsed by default`, expandedHeaders === 0, String(expandedHeaders));
+            check(`${label} region groups expanded by default`, expandedHeaders === 8, String(expandedHeaders));
             check(
               `${label} Expand/Collapse all toolbar`,
               (await page.locator("#expand-all-regions").count()) === 1 &&
@@ -4537,7 +4533,7 @@ async function runSuite() {
               `${label} Expand all`,
               (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 8,
             );
-            check(`${label} All collapses all regions`, await clickAllAndWaitCollapsed(page));
+            check(`${label} All expands all regions`, await clickAllAndWaitExpanded(page));
             await page.locator("#zoom-in").click().catch(() => null);
             const hasRegionLayers = await page
               .waitForFunction(
