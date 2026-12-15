@@ -27,7 +27,7 @@ export type ScrubHandler = (detail: ScrubDetail) => void;
 export type ElevationChartOptions = {
   accent?: string;
   fill?: string;
-  /** Compact RHS dock: omit axis titles and pad ticks so labels never clip. */
+  /** Compact dock/itinerary: smaller type; still shows unit axis titles. */
   compact?: boolean;
 };
 
@@ -42,6 +42,25 @@ function nearestElevPoint(points: ElevationPoint[], km: number): ElevationPoint 
     }
   }
   return best;
+}
+
+/** Plain tick numbers with thousands separators (en-GB). */
+function formatAxisNumber(n: number): string {
+  const rounded = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
+  return rounded.toLocaleString("en-GB");
+}
+
+/**
+ * Hide x-axis tick labels that sit so close to the profile end that they
+ * collide with the last sensible tick (e.g. 1,000 next to a 1,105 end).
+ */
+function xTickLabel(n: number, maxKm: number): string {
+  if (!Number.isFinite(n)) return "";
+  if (maxKm > 0 && n < maxKm - 1e-6) {
+    const nearEndGap = Math.max(25, maxKm * 0.05);
+    if (maxKm - n < nearEndGap) return "";
+  }
+  return formatAxisNumber(n);
 }
 
 export function renderElevationChart(
@@ -71,6 +90,7 @@ export function renderElevationChart(
 
   const labels = points.map((p) => p.distanceKm);
   const data = points.map((p) => p.elevation);
+  const maxKm = points[points.length - 1]?.distanceKm ?? 0;
 
   // Drop Chart.js touch events when scrubbing — they call preventDefault and
   // block page scroll. Touch/pen scrub is wired below with direction gating.
@@ -78,13 +98,16 @@ export function renderElevationChart(
     ? (["mousemove", "mouseout", "click"] as const)
     : (["mousemove", "mouseout", "click", "touchstart", "touchmove", "touchend"] as const);
 
+  const titleFont = { size: compact ? 10 : 12, weight: "bold" as const };
+  const tickFont = { size: compact ? 10 : 12 };
+
   const config: ChartConfiguration<"line"> = {
     type: "line",
     data: {
       labels,
       datasets: [
         {
-          label: "Elevation (m)",
+          label: "Height (m)",
           data,
           borderColor: accent,
           backgroundColor: fill,
@@ -103,7 +126,7 @@ export function renderElevationChart(
       interaction: { mode: "index", intersect: false },
       events: [...chartEvents],
       layout: compact
-        ? { padding: { top: 6, right: 6, bottom: 2, left: 2 } }
+        ? { padding: { top: 4, right: 4, bottom: 2, left: 2 } }
         : { padding: { top: 4, right: 4, bottom: 0, left: 0 } },
       plugins: {
         legend: { display: false },
@@ -124,37 +147,47 @@ export function renderElevationChart(
       scales: {
         x: {
           type: "linear",
-          title: compact
-            ? { display: false }
-            : { display: true, text: "Distance (km)", color: "#3d2a22" },
+          // Fit the axis to the profile so there is no empty run past the end.
+          min: 0,
+          max: maxKm > 0 ? maxKm : undefined,
+          grace: 0,
+          title: {
+            display: true,
+            text: "Distance (km)",
+            color: "#3d2a22",
+            font: titleFont,
+            padding: compact ? { top: 0, bottom: 0 } : undefined,
+          },
           ticks: {
             color: "#5c4638",
             maxTicksLimit: compact ? 6 : 8,
-            font: { size: compact ? 10 : 12 },
-            padding: compact ? 4 : 3,
-            callback: (value) => {
-              const n = Number(value);
-              if (!Number.isFinite(n)) return value;
-              // Compact dock: keep the unit on the last tick only so it never
-              // collides with neighbouring distance labels.
-              if (compact) {
-                const max = points[points.length - 1]?.distanceKm ?? 0;
-                return Math.abs(n - max) < 0.05 ? `${Math.round(n)} km` : String(Math.round(n));
-              }
-              return value;
-            },
+            font: tickFont,
+            padding: compact ? 2 : 3,
+            callback: (value) => xTickLabel(Number(value), maxKm),
           },
           grid: { color: "rgba(61, 42, 34, 0.08)" },
         },
         y: {
-          title: compact
-            ? { display: false }
-            : { display: true, text: "Elevation (m)", color: "#3d2a22" },
+          // Leave Chart.js auto domain (all-route keeps its scale; local charts
+          // are unchanged here — SVG strips enforce the 300 m minimum separately).
+          grace: 0,
+          title: {
+            display: true,
+            text: "Height (m)",
+            color: "#3d2a22",
+            font: titleFont,
+            padding: compact ? { top: 0, bottom: 0 } : undefined,
+          },
           ticks: {
             color: "#5c4638",
-            font: { size: compact ? 10 : 12 },
-            padding: compact ? 4 : 3,
+            font: tickFont,
+            padding: compact ? 2 : 3,
             maxTicksLimit: compact ? 4 : 8,
+            callback: (value) => {
+              const n = Number(value);
+              if (!Number.isFinite(n)) return "";
+              return formatAxisNumber(n);
+            },
           },
           grid: { color: "rgba(61, 42, 34, 0.08)" },
         },
@@ -177,6 +210,12 @@ export function renderElevationChart(
   };
 
   const chart = new Chart(canvas, config);
+
+  // Axis metadata for a11y/QA (Chart.js is module-scoped, not on window).
+  canvas.setAttribute("data-elev-x-min", "0");
+  canvas.setAttribute("data-elev-x-max", maxKm > 0 ? String(maxKm) : "");
+  canvas.setAttribute("data-elev-x-title", "Distance (km)");
+  canvas.setAttribute("data-elev-y-title", "Height (m)");
 
   let unwireTouch: (() => void) | null = null;
   if (onScrub) {
