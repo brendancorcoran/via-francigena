@@ -1208,6 +1208,7 @@ function assertSitewidePerfStaticBudgets() {
     const html = readFileSync(orderSrc, "utf8");
     const order = [
       html.indexOf('class="home-hero"'),
+      html.indexOf('id="home-intention"'),
       html.indexOf('id="fr-nicholas"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="where"'),
@@ -1215,7 +1216,7 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
+      "index.html section order: hero → intention → Fr Nicholas → gallery → locator → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
     );
@@ -3422,7 +3423,7 @@ async function runSuite() {
       }
     }
 
-    // Pray: intention above Pray along; visible mailto + Copy (≥48px); no overflow at 360.
+    // Pray: intention at top (above prayers + Pray along); visible mailto + Copy (88×48); no overflow at 360.
     {
       logStep("Pray intention placement, mailto, Copy (360 + desktop)");
       for (const vp of [
@@ -3472,26 +3473,33 @@ async function runSuite() {
 
           const intentIdx = state.cards.indexOf("intention-title");
           const calIdx = state.cards.indexOf("calendar-title");
+          const collectIdx = state.cards.indexOf("collect-guidance-title");
           const itinIdx = state.cards.indexOf("itinerarium-title");
           check(
-            `pray intention above calendar (${vp.name})`,
-            intentIdx >= 0 && calIdx >= 0 && intentIdx < calIdx && itinIdx < intentIdx,
+            `pray intention at top above prayers + calendar (${vp.name})`,
+            intentIdx === 0 &&
+              calIdx >= 0 &&
+              collectIdx >= 0 &&
+              itinIdx >= 0 &&
+              intentIdx < collectIdx &&
+              intentIdx < itinIdx &&
+              intentIdx < calIdx,
             JSON.stringify(state.cards),
           );
           check(
             `pray address visible mailto (${vp.name})`,
-            state.addrText === "OLWViaFrancigena@proton.me" &&
-              state.addrHref.startsWith("mailto:OLWViaFrancigena@proton.me"),
+            state.addrText === "70prayers@gmail.com" &&
+              state.addrHref.startsWith("mailto:70prayers@gmail.com"),
             JSON.stringify({ text: state.addrText, href: state.addrHref }),
           );
           check(
             `pray mailto CTA kept (${vp.name})`,
-            /mailto:OLWViaFrancigena@proton\.me/i.test(state.mailHref) && state.mailH >= 47,
+            /mailto:70prayers@gmail\.com/i.test(state.mailHref) && state.mailH >= 47,
             JSON.stringify({ href: state.mailHref, h: state.mailH }),
           );
           check(
-            `pray Copy ≥48px (${vp.name})`,
-            state.copyH >= 47 && state.copyW >= 44,
+            `pray Copy ≥88×48 (${vp.name})`,
+            state.copyH >= 47 && state.copyW >= 87,
             JSON.stringify({ h: state.copyH, w: state.copyW }),
           );
           check(
@@ -3514,7 +3522,7 @@ async function runSuite() {
           if (clip) {
             check(
               `pray clipboard has address (${vp.name})`,
-              clip.trim() === "OLWViaFrancigena@proton.me",
+              clip.trim() === "70prayers@gmail.com",
               clip,
             );
           }
@@ -7342,6 +7350,7 @@ async function runSuite() {
         const order = await page.evaluate(() => {
           const nodes = [
             { id: "home-hero", el: document.querySelector(".home-hero") },
+            { id: "home-intention", el: document.getElementById("home-intention") },
             { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
             { id: "home-gallery", el: document.getElementById("home-gallery") },
             { id: "where", el: document.getElementById("where") },
@@ -7357,25 +7366,35 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "home vertical order: hero → Fr Nicholas → gallery → locator → stats → history",
+          "home vertical order: hero → intention → Fr Nicholas → gallery → locator → stats → history",
           tops[0] != null &&
             tops[1] != null &&
             tops[2] != null &&
             tops[3] != null &&
             tops[4] != null &&
             tops[5] != null &&
+            tops[6] != null &&
             tops[1] > tops[0] &&
             tops[2] > tops[1] &&
             tops[3] > tops[2] &&
             tops[4] > tops[3] &&
             tops[5] > tops[4] &&
-            tops[6] == null,
+            tops[6] > tops[5] &&
+            tops[7] == null,
           JSON.stringify(order),
         );
+        const intentionCta = await page.locator("#home-intention a.home-intention__cta").getAttribute("href");
         check(
-          "home Fr Nicholas near top (right after hero, not deep footer)",
-          tops[1] != null && tops[1] < 1200,
-          `letterTop=${tops[1]}`,
+          "home intention CTA links to /pray.html#intention",
+          intentionCta === "/pray.html#intention",
+          intentionCta || "(missing)",
+        );
+        const footerIntention = await page.locator('.site-footer a[href="/pray.html#intention"]').count();
+        check("footer prayer intention link present", footerIntention >= 1, `count=${footerIntention}`);
+        check(
+          "home Fr Nicholas near top (after compact intention card, not deep footer)",
+          tops[2] != null && tops[2] < 1400,
+          `letterTop=${tops[2]}`,
         );
 
         await page.waitForTimeout(1200);

@@ -327,6 +327,7 @@ export function footerHTML(): string {
             <li><a href="./history.html">History</a></li>
             <li><a href="./join.html">How to join</a></li>
             <li><a href="./pray.html">Pray</a></li>
+            <li><a href="/pray.html#intention">Send Fr Nicholas a prayer intention</a></li>
             <li><a href="./credits.html">Photo credits</a></li>
             <li>
               <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
@@ -347,6 +348,7 @@ export function footerHTML(): string {
           <a href="./join.html">Join</a>
           <a href="./planner.html">Planner</a>
           <a href="./pray.html">Pray</a>
+          <a href="/pray.html#intention">Send Fr Nicholas a prayer intention</a>
           <a href="./follow.html">Follow</a>
           <a href="./credits.html">Photo credits</a>
           ${sponsorText}

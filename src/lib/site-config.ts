@@ -16,8 +16,11 @@ export const EXTERNAL_LINK_CHECK_EXCLUDES = ["totalgiving.co.uk"] as const;
 export const GOATCOUNTER_SCRIPT_SRC = "https://gc.zgo.at/count.js";
 export const GOATCOUNTER_ENDPOINT = "https://threescoreyearsandten.goatcounter.com/count";
 
-/** Pilgrimage contact — used by Join, Pray intentions, and mailto CTAs. */
+/** Pilgrimage contact — used by Join and general mailto CTAs (not prayer intentions). */
 export const CONTACT_EMAIL = "OLWViaFrancigena@proton.me";
+
+/** Fr Nicholas’s private prayer-intention mailbox (Pray page + related CTAs only). */
+export const PRAYER_EMAIL = "70prayers@gmail.com";
 
 /** WhatsApp invite for pilgrims joining the walk. */
 export const WHATSAPP_URL = "https://chat.whatsapp.com/Gcf1jzwKEqG2m1DYR3qqO0";
@@ -66,9 +69,9 @@ export function skipExternalLinkCheck(url: string): boolean {
   }
 }
 
-export function mailtoHref(subject: string, body?: string): string {
+export function mailtoHref(subject: string, body?: string, email: string = CONTACT_EMAIL): string {
   const q = new URLSearchParams();
   q.set("subject", subject);
   if (body) q.set("body", body);
-  return `mailto:${CONTACT_EMAIL}?${q.toString()}`;
+  return `mailto:${email}?${q.toString()}`;
 }

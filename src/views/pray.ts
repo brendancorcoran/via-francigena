@@ -2,7 +2,7 @@ import "../styles/base.css";
 import "../styles/pray.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
 import { formatShortDate, getStages } from "../lib/stages";
-import { CONTACT_EMAIL, mailtoHref } from "../lib/site-config";
+import { PRAYER_EMAIL, mailtoHref } from "../lib/site-config";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { prayTemplate } from "./templates/pray";
 
@@ -31,18 +31,19 @@ export const prayView: ViewModule = {
     const intentionMailto = mailtoHref(
       "Via Francigena 2027 — prayer intention",
       "Hello,\n\nI would like to offer this prayer intention for the pilgrimage:\n\n[Your intention]\n\nThank you.\n",
+      PRAYER_EMAIL,
     );
     const mail = root.querySelector<HTMLAnchorElement>("#pray-intention-mail");
     if (mail) {
       mail.href = intentionMailto;
-      mail.textContent = "Email a prayer intention";
-      mail.setAttribute("aria-label", `Email a prayer intention to ${CONTACT_EMAIL}`);
+      mail.textContent = "EMAIL FR NICHOLAS";
+      mail.setAttribute("aria-label", `Email Fr Nicholas a prayer intention at ${PRAYER_EMAIL}`);
     }
 
     const address = root.querySelector<HTMLAnchorElement>("#pray-intention-address");
     if (address) {
-      address.href = `mailto:${CONTACT_EMAIL}`;
-      address.textContent = CONTACT_EMAIL;
+      address.href = `mailto:${PRAYER_EMAIL}`;
+      address.textContent = PRAYER_EMAIL;
     }
 
     const copyBtn = root.querySelector<HTMLButtonElement>("#pray-intention-copy");
@@ -51,7 +52,7 @@ export const prayView: ViewModule = {
       const idleLabel = "Copy";
       let resetTimer = 0;
       const onCopy = async () => {
-        const email = address?.textContent?.trim() || CONTACT_EMAIL;
+        const email = address?.textContent?.trim() || PRAYER_EMAIL;
         window.clearTimeout(resetTimer);
         try {
           if (navigator.clipboard?.writeText) {
