@@ -108,12 +108,23 @@ function initJourneyStickyNav(): void {
     // Paint first so the stickynav grows to the destination meta before we
     // measure clearOffset — otherwise long rows (e.g. Lazio) expand over the h2.
     paintFromRegion(region);
-    scrollElBelowSticky(target);
+    const settle = () => scrollElBelowSticky(target);
+    settle();
     history.replaceState(null, "", hash);
+    // Re-park after layout: lazy images above the target can still decode and
+    // shove the banner down; keep destination paint (don't let update() briefly
+    // re-select the previous region while the banner sits ~100px under the bar).
     requestAnimationFrame(() => {
-      scrollElBelowSticky(target);
-      requestAnimationFrame(update);
+      settle();
+      requestAnimationFrame(() => {
+        settle();
+        paintFromRegion(region);
+      });
     });
+    window.setTimeout(() => {
+      settle();
+      paintFromRegion(region);
+    }, 160);
   };
 
   select.addEventListener("change", () => {
@@ -144,14 +155,15 @@ function initJourneyStickyNav(): void {
    * region's last stage.
    *
    * Region slack covers Go-to-region landings: clearOffset parks the banner
-   * below the bar, and a two-line sticky can be ~100px tall on phones — use
-   * roughly one sticky-height of slack so the jumped-to region stays active.
+   * below the bar, but lazy images above can leave it ~100–160px under the bar
+   * for a beat (QA allows stickyBottom+160). Keep enough slack so the jumped-to
+   * region stays active instead of the previous region's last stage.
    */
   const update = () => {
     const stickyRect = sticky?.getBoundingClientRect();
     const barBottom = stickyRect ? stickyRect.bottom : 120;
     const y = Math.max(80, barBottom + 4);
-    const regionSlack = Math.max(72, stickyRect?.height || 72);
+    const regionSlack = Math.max(160, (stickyRect?.height || 72) * 2);
     const regionProbe = y + regionSlack;
     const stageProbe = y + 20;
 
