@@ -124,8 +124,10 @@ export function createMap(
     pitch: opts.pitch ?? 0,
     bearing: opts.bearing ?? 0,
     attributionControl: { compact: true },
-    // One-finger pan / scroll-zoom on all maps (no cooperative-gesture overlay).
-    cooperativeGestures: false,
+    // Inline maps: one finger / wheel scrolls the page; two fingers or
+    // Ctrl/Cmd+scroll move the map (MapLibre hint overlay). Expanded maps
+    // disable this in enableMapExpand for one-finger pan.
+    cooperativeGestures: true,
     maxPitch: 70,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
@@ -188,6 +190,17 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   let expanded = false;
   let disposed = false;
 
+  const setCooperativeGestures = (enabled: boolean): void => {
+    try {
+      const handler = map.cooperativeGestures;
+      if (!handler) return;
+      if (enabled) handler.enable();
+      else handler.disable();
+    } catch {
+      /* map mid-teardown */
+    }
+  };
+
   const setExpanded = (next: boolean): void => {
     if (disposed) return;
     if (expanded === next) return;
@@ -198,6 +211,8 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     // Belt-and-suspenders: never leave html lock on after collapse even if
     // another expand instance raced body.className replacement.
     if (!next) clearMapExpandedLock();
+    // Expanded = one-finger pan; collapsed = restore two-finger / Ctrl+scroll.
+    setCooperativeGestures(!next);
     btn.setAttribute("aria-expanded", String(next));
     btn.setAttribute("aria-label", next ? "Close full-screen map" : "Expand map to full screen");
     btn.innerHTML = next
@@ -237,6 +252,7 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
       if (expanded) {
         expanded = false;
         shell.classList.remove(MAP_EXPANDED_SHELL);
+        setCooperativeGestures(true);
       }
       clearMapExpandedLock();
       btn.remove();
