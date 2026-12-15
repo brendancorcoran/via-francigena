@@ -38,7 +38,47 @@ export type BuildElevProfileOpts = {
    */
   boundaryMode?: "stage" | "region";
   regions?: readonly RegionChapter[];
+  /**
+   * Optional fixed vertical domain (metres). When set, the profile keeps its
+   * own min/max for labels/scrub but consumers can render against this scale
+   * (shared across stages, matching /journey.html).
+   */
+  scaleMin?: number;
+  scaleMax?: number;
 };
+
+/** Shared vertical elev domain across walking stages (metres, padded). */
+export type SharedElevScale = { min: number; max: number };
+
+/**
+ * Compute a fixed elev scale from stage GeoJSON features (all walking stages).
+ * Matches journey guidebook: one domain so Alpine vs flat stages compare visually.
+ */
+export function computeSharedElevScale(
+  featuresById: Map<string, GeoJSON.Feature | null | undefined>,
+  stageIds: Iterable<string>,
+): SharedElevScale | null {
+  let minElev = Infinity;
+  let maxElev = -Infinity;
+  for (const id of stageIds) {
+    const elevs = featuresById.get(id)?.properties?.elevations;
+    if (!Array.isArray(elevs)) continue;
+    for (const raw of elevs) {
+      const e = Number(raw);
+      if (!Number.isFinite(e)) continue;
+      minElev = Math.min(minElev, e);
+      maxElev = Math.max(maxElev, e);
+    }
+  }
+  if (!Number.isFinite(minElev) || !Number.isFinite(maxElev) || maxElev <= minElev) {
+    return null;
+  }
+  const pad = Math.max(40, (maxElev - minElev) * 0.04);
+  return {
+    min: Math.max(0, Math.floor(minElev - pad)),
+    max: Math.ceil(maxElev + pad),
+  };
+}
 
 function regionIdForStage(stage: Stage, regions: readonly RegionChapter[]): string | null {
   const id = String(stage.id);
@@ -147,6 +187,9 @@ export type RegionElevScrub = {
 export type RenderElevStripOpts = {
   title?: string;
   ariaLabel?: string;
+  /** Fixed vertical domain (m). Prefer for stage profiles so all stages share one scale. */
+  scaleMin?: number;
+  scaleMax?: number;
 };
 
 /**
@@ -162,15 +205,22 @@ export function renderRegionElevationStrip(
   const { points, boundaries, bands, totalKm, minElev, maxElev } = profile;
   const title = opts.title ?? "Elevation";
   const ariaLabel = opts.ariaLabel ?? "Elevation profile";
-  const padX = 8;
+  const yMin = Number.isFinite(opts.scaleMin) ? (opts.scaleMin as number) : minElev;
+  const yMax = Number.isFinite(opts.scaleMax)
+    ? (opts.scaleMax as number)
+    : Math.max(minElev + 40, maxElev);
+  const padL = 34;
+  const padR = 8;
   const padY = 10;
   const w = 320;
-  const h = 56;
-  const plotW = w - padX * 2;
-  const plotH = h - padY * 2;
-  const elevSpan = Math.max(40, maxElev - minElev);
-  const xAt = (km: number) => padX + (km / Math.max(totalKm, 0.01)) * plotW;
-  const yAt = (elev: number) => padY + plotH - ((elev - minElev) / elevSpan) * plotH;
+  const h = 64;
+  const plotW = w - padL - padR;
+  const plotH = h - padY * 2 - 8;
+  const elevSpan = Math.max(40, yMax - yMin);
+  const xAt = (km: number) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
+  const yAt = (elev: number) => padY + plotH - ((elev - yMin) / elevSpan) * plotH;
+  const axisMax = Math.round(yMax);
+  const axisMin = Math.round(yMin);
 
   const pathD = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.distanceKm).toFixed(1)} ${yAt(p.elevation).toFixed(1)}`)
@@ -194,16 +244,21 @@ export function renderRegionElevationStrip(
     })
     .join("");
 
+  const axisLabels = `
+    <text class="region-elev__axis" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
+    <text class="region-elev__axis" x="${padL - 4}" y="${(padY + plotH).toFixed(1)}" text-anchor="end">${axisMin} m</text>`;
+
   host.innerHTML = `
     <div class="region-elev__head">
       <span class="region-elev__title">${escapeXml(title)}</span>
       <span class="region-elev__live" aria-live="polite"></span>
     </div>
-    <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none">
+    <svg class="region-elev__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
       ${bandRects}
       <path class="region-elev__area" d="${areaD}" />
       <path class="region-elev__line" d="${pathD}" fill="none" />
       ${ticks}
+      ${axisLabels}
       <circle class="region-elev__cursor" r="3.5" cx="-20" cy="-20" hidden />
     </svg>`;
 

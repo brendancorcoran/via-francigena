@@ -1139,6 +1139,7 @@ export function fitToFeature(
   feature: GeoJSON.Feature,
   pad = 48,
   fly = false,
+  maxZoom = 11,
 ): void {
   const bounds = new LngLatBounds();
   const geom = feature.geometry;
@@ -1150,7 +1151,8 @@ export function fitToFeature(
   if (!bounds.isEmpty()) {
     map.fitBounds(bounds as LngLatBoundsLike, {
       padding: pad,
-      maxZoom: 13,
+      // Cap 1–2 levels below the old z13 so stage focus keeps surrounding context.
+      maxZoom,
       duration: fly ? 1100 : 0,
     });
   }

@@ -118,14 +118,14 @@
                 <span class="stage-list-toolbar__elev-chevron" aria-hidden="true">▾</span>
               </button>
               <span class="stage-list-toolbar__spacer" aria-hidden="true"></span>
-              <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions">
+              <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions" disabled>
                 Expand all
               </button>
-              <button type="button" class="stage-list-toolbar__btn" id="collapse-all-regions" disabled>
+              <button type="button" class="stage-list-toolbar__btn" id="collapse-all-regions">
                 Collapse all
               </button>
             </div>
-            <!-- Desktop: in-flow from first paint (critical CSS). Mobile: collapsed via vf-route-mobile. -->
+            <!-- Expanded by default on desktop and mobile (critical CSS reserves height for CLS). -->
             <div class="region-elev is-expanded" id="region-elev" aria-hidden="false">
               <div class="region-elev__head">
                 <span class="region-elev__title">Elevation</span>
@@ -135,12 +135,13 @@
             <script>
               (function () {
                 try {
-                  var mobile = document.documentElement.classList.contains("vf-route-mobile")
-                    || window.matchMedia("(max-width: 639px)").matches;
                   var elev = document.getElementById("region-elev");
                   var btn = document.getElementById("elev-toggle");
                   if (!elev || !btn) return;
-                  if (mobile) {
+                  // Honour session preference only — default is expanded on all viewports.
+                  var pref = null;
+                  try { pref = sessionStorage.getItem("vf.route.elevExpanded"); } catch (e) { /* private */ }
+                  if (pref === "0") {
                     elev.hidden = true;
                     elev.classList.remove("is-expanded");
                     elev.classList.add("is-collapsed");

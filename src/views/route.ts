@@ -15,11 +15,15 @@ import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { iconChevronRight, iconMapPin } from "../lib/map-icons";
 import {
   buildRegionElevationProfile,
+  computeSharedElevScale,
   renderRegionElevationStrip,
+  type SharedElevScale,
 } from "../lib/region-elevation";
 import { wireSlopeLegend } from "../lib/slope-legend";
 
 const ELEV_EXPANDED_KEY = "vf.route.elevExpanded";
+/** Cached pilgrimage-wide elev domain for stage profiles (shared fixed scale). */
+let sharedElevScale: SharedElevScale | null = null;
 
 let listEl!: HTMLUListElement;
 let layoutEl!: HTMLElement;
@@ -213,19 +217,15 @@ function filtersNarrowStages(): boolean {
   );
 }
 
-function collapseEveryRegion(): void {
-  collapsedRegions.clear();
-  for (const region of REGIONS) collapsedRegions.add(region.id);
-}
-
 function syncCollapseSnapshot(): void {
   if (collapseBeforeFilter) collapseBeforeFilter = new Set(collapsedRegions);
 }
 
-/** Region-pill selection: expand the chosen region, collapse the other seven (All collapses all 8). */
+/** Region-pill selection: expand the chosen region, collapse the other seven.
+ *  All expands every chapter (owner default: regions open on load / All). */
 function applyRegionCollapseState(regionId: string | null): void {
   if (!regionId) {
-    collapseEveryRegion();
+    collapsedRegions.clear();
   } else {
     collapsedRegions.clear();
     for (const region of REGIONS) {
@@ -511,10 +511,6 @@ function clearRegionElevStrip(): void {
   }
 }
 
-function isMobileElevBreakpoint(): boolean {
-  return window.matchMedia("(max-width: 639px)").matches;
-}
-
 function readElevExpandedPref(): boolean | null {
   try {
     const raw = sessionStorage.getItem(ELEV_EXPANDED_KEY);
@@ -641,6 +637,15 @@ async function updateElevStrip(): Promise<void> {
   await Promise.all(walking.map((s) => loadStageFeature(s)));
   if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
 
+  // Stage profiles share one fixed vertical scale across the pilgrimage
+  // (same approach as /journey.html) so Alpine vs flat stages compare.
+  let scaleOpts: { scaleMin?: number; scaleMax?: number } = {};
+  if (focused) {
+    const scale = await ensureSharedElevScale();
+    if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
+    if (scale) scaleOpts = { scaleMin: scale.min, scaleMax: scale.max };
+  }
+
   const profile = buildRegionElevationProfile(sourceStages, stageFeatures, {
     boundaryMode: focused || regionId ? "stage" : "region",
     regions: REGIONS,
@@ -663,9 +668,23 @@ async function updateElevStrip(): Promise<void> {
         : regionId
           ? "Region elevation profile"
           : "Full route elevation profile from Aigle to Rome",
+      ...scaleOpts,
     },
   );
   regionElevDestroy = control.destroy;
+}
+
+/** Load every walking stage once and cache the shared elev domain. */
+async function ensureSharedElevScale(): Promise<SharedElevScale | null> {
+  if (sharedElevScale) return sharedElevScale;
+  const walking = stages.filter((s) => !s.rest);
+  await Promise.all(walking.map((s) => loadStageFeature(s)));
+  const scale = computeSharedElevScale(
+    stageFeatures,
+    walking.map((s) => String(s.id)),
+  );
+  if (scale) sharedElevScale = scale;
+  return sharedElevScale;
 }
 
 function restoreStageHighlight(): void {
@@ -805,7 +824,7 @@ function renderList(): void {
     );
     header.innerHTML = `
       <span class="stage-region-header__accent" aria-hidden="true"></span>
-      <span class="stage-region-header__chevron" aria-hidden="true">${expanded ? "▾" : "▸"}</span>
+      <span class="stage-region-header__chevron" aria-hidden="true"></span>
       <span class="stage-region-header__name">${escapeHtml(region.groupLabel)}</span>
       <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(regionStages))}</span>`;
     if (activeRegion === region.id) group.classList.add("is-selected");
@@ -817,7 +836,8 @@ function renderList(): void {
       collapsedRegions.add(region.id);
       const noneLeft = !anyRegionExpanded();
       if (activeRegion === region.id || noneLeft) {
-        applyRegion(null, { updateUrl: true, animate: true, collapseOthers: noneLeft });
+        // Keep the collapsed set the user just built — do not re-expand via All.
+        applyRegion(null, { updateUrl: true, animate: true, collapseOthers: false });
         return;
       }
       syncCollapseSnapshot();
@@ -877,14 +897,21 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
   // Pin the popup before the track/slope fetch so "On map" is not gated on
   // GeoJSON + Chart.js work (that path can exceed SPA's 15s selector budget on CI).
   if (openPopup) {
-    stagePopup = new PopupCtor({ offset: 18, maxWidth: "300px", className: "vf-stage-popup" })
+    const meta = stage.rest
+      ? `${formatShortDate(stage.date)} · Rest`
+      : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km`;
+    stagePopup = new PopupCtor({
+      offset: 14,
+      maxWidth: "240px",
+      className: "vf-stage-popup",
+    })
       .setLngLat([stage.lon, stage.lat])
       .setHTML(
-        `<strong style="font-family:var(--font-display);color:#062038">${escapeHtml(stage.title)}</strong>
-         <div style="font-size:0.9rem;margin:0.35rem 0;color:#6c757d">${formatShortDate(stage.date)}${
-           stage.rest ? " · Rest" : ` · ${stage.distance.toFixed(1)} km`
-         }</div>
-         <a class="vf-popup-cta" href="./stage.html?id=${encodeURIComponent(stage.id)}">Open Stage ${escapeHtml(String(stage.id))} →</a>`,
+        `<div class="vf-stage-popup__body">
+           <strong class="vf-stage-popup__title">${escapeHtml(stage.title)}</strong>
+           <div class="vf-stage-popup__meta">${meta}</div>
+           <a class="vf-popup-cta" href="/stage.html?id=${encodeURIComponent(stage.id)}">Open Stage ${escapeHtml(String(stage.id))} →</a>
+         </div>`,
       )
       .addTo(map);
   }
@@ -897,7 +924,8 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     if (overviewFc) {
       mapApp.setRouteOverviewData(map, overviewFc, activeId, feature);
     }
-    mapApp.fitToFeature(map, feature, 64, true);
+    // Generous padding + lower maxZoom so the stage keeps surrounding context.
+    mapApp.fitToFeature(map, feature, 110, true, 11);
     // Colour the focused stage by grade whenever elevs exist.
     if (mapApp.featureHasElevations(feature)) {
       const ok = await mapApp.addSlopeRoute(map, feature);
@@ -916,7 +944,7 @@ async function selectStage(stage: Stage, openPopup: boolean): Promise<void> {
     restoreOverviewGeometries();
     mapApp.removeSlopeRoute(map);
     if (slopeLegend) slopeLegend.hidden = true;
-    map.flyTo({ center: [stage.lon, stage.lat], zoom: 11, speed: 0.85 });
+    map.flyTo({ center: [stage.lon, stage.lat], zoom: 10, speed: 0.85 });
     void updateElevStrip();
   }
 }
@@ -1166,7 +1194,8 @@ function resetRouteState(): void {
   progressive = null;
   activeId = null;
   activeRegion = null;
-  collapseEveryRegion();
+  collapsedRegions.clear();
+  sharedElevScale = null;
   collapseBeforeFilter = null;
   stageFeatures = new Map();
   overviewFc = null;
@@ -1199,7 +1228,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     activeRegion = region;
     applyRegionCollapseState(region);
   } else {
-    collapseEveryRegion();
+    // Owner default: all region chapters expanded on load (All view).
+    collapsedRegions.clear();
+    syncCollapseSnapshot();
   }
 
   if (mapLoadingEl) {
@@ -1209,15 +1240,14 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
-  // Elevation strip: expanded on desktop by default, collapsed on mobile; session pref wins.
-  // Pre-paint (route.html + template inline script) already applied collapsed/expanded
-  // classes so first paint matches — only sync state here, do not flip visibility late.
+  // Elevation strip: expanded by default on desktop and mobile; session pref wins.
+  // Pre-paint (route.html + template) keeps the strip in-flow with reserved height
+  // so expanding after load does not spike CLS.
   const elevPref = readElevExpandedPref();
-  elevStripExpanded = elevPref ?? !isMobileElevBreakpoint();
+  elevStripExpanded = elevPref ?? true;
   syncElevToggleUi();
 
-  // Desktop: keep reserved strip shell before stages fetch (CLS). Mobile collapsed
-  // uses html.vf-route-list-reserve min-height on #stage-list for region/id deep links.
+  // Reserve strip shell before stages fetch (CLS) — desktop and mobile.
   if (elevStripExpanded && regionElevEl) {
     if (!regionElevEl.querySelector(".region-elev__title")) {
       regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div>`;
