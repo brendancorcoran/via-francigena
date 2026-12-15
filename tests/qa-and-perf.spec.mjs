@@ -309,6 +309,99 @@ function assertCustomDomainBuild() {
       "journey.html region maps link to route.html?region=",
       /journey-region-map[\s\S]*href=["']\/route\.html\?region=/i.test(journeyHtml),
     );
+    {
+      const boundsPath = join(root, "public/images/journey/maps/marker-bounds.json");
+      const manifestPath = join(root, "public/images/journey/maps/manifest.json");
+      check("journey map marker-bounds.json present", existsSync(boundsPath));
+      check("journey map manifest.json present", existsSync(manifestPath));
+      if (existsSync(boundsPath) && existsSync(manifestPath)) {
+        const markerBounds = JSON.parse(readFileSync(boundsPath, "utf8"));
+        const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+        const regionIds = [
+          "switzerland",
+          "aosta",
+          "piedmont",
+          "lombardy",
+          "emilia",
+          "liguria",
+          "tuscany",
+          "lazio",
+        ];
+        const expectedStages = {
+          switzerland: ["1", "2", "3", "4", "5"],
+          aosta: ["6", "7", "8", "9", "10"],
+          piedmont: ["11", "12", "13", "14", "15"],
+          lombardy: ["16", "17", "18", "19", "20"],
+          emilia: ["21", "22", "23", "24", "25", "26"],
+          liguria: ["27", "28", "29", "30"],
+          tuscany: ["31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41"],
+          lazio: ["42", "43", "44", "45", "46", "47", "48", "49", "50"],
+        };
+        for (const rid of regionIds) {
+          const key = `region-${rid}`;
+          const entry = markerBounds[key];
+          const man = (manifest.maps || []).find((m) => m.id === key);
+          check(`journey map ${key} marker-bounds entry`, Boolean(entry));
+          check(`journey map ${key} manifest entry`, Boolean(man));
+          if (!entry || !man) continue;
+          check(
+            `journey map ${key} dimensions match manifest`,
+            entry.width === man.width && entry.height === man.height,
+            `${entry.width}x${entry.height} vs ${man.width}x${man.height}`,
+          );
+          const ids = (entry.markers || []).map((m) => String(m.id));
+          const missing = expectedStages[rid].filter((id) => !ids.includes(id));
+          check(
+            `journey map ${key} has every stage marker`,
+            missing.length === 0,
+            missing.length ? `missing ${missing.join(",")}` : ids.join(","),
+          );
+          const pad = entry.padding || {};
+          const minInsetX = Math.max(man.width * 0.06, 1);
+          const minInsetY = Math.max(man.height * 0.06, 1);
+          const outside = [];
+          for (const m of entry.markers || []) {
+            const insetL = m.x;
+            const insetR = man.width - m.x;
+            const insetT = m.y;
+            const insetB = man.height - m.y;
+            if (
+              insetL < minInsetX - 0.5 ||
+              insetR < minInsetX - 0.5 ||
+              insetT < minInsetY - 0.5 ||
+              insetB < minInsetY - 0.5
+            ) {
+              outside.push(
+                `#${m.id}@(${m.x},${m.y}) insets L${insetL.toFixed(0)} R${insetR.toFixed(0)} T${insetT.toFixed(0)} B${insetB.toFixed(0)}`,
+              );
+            }
+            // Also require the renderer's pad box (may be larger than 6% for markers).
+            if (
+              m.x < (pad.left ?? 0) ||
+              m.x > man.width - (pad.right ?? 0) ||
+              m.y < (pad.top ?? 0) ||
+              m.y > man.height - (pad.bottom ?? 0)
+            ) {
+              outside.push(`#${m.id} outside pad box`);
+            }
+          }
+          check(
+            `journey map ${key} markers inside ≥6% padded frame`,
+            outside.length === 0,
+            outside.slice(0, 4).join(" | "),
+          );
+          // Portrait routes must ship a portrait (or square) raster — never a wide crop box.
+          const imgAr = man.width / man.height;
+          if (imgAr < 0.95) {
+            check(
+              `journey map ${key} portrait still is narrower than tall`,
+              man.width < man.height,
+              `${man.width}x${man.height}`,
+            );
+          }
+        }
+      }
+    }
   }
   const photoCreditsPath = join(root, "dist/photo-credits.html");
   check("dist/photo-credits.html present", existsSync(photoCreditsPath));
@@ -1838,6 +1931,89 @@ async function runSuite() {
             topState.scrollY < 40 && topState.titleVisible,
             JSON.stringify(topState),
           );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
+    // Region map stills: every stage marker stays in-frame (see marker-bounds.json),
+    // and the page must not CSS-crop portrait/landscape rasters.
+    {
+      logStep("Journey region maps — full bounds, no CSS crop");
+      const regionIds = [
+        "switzerland",
+        "aosta",
+        "piedmont",
+        "lombardy",
+        "emilia",
+        "liguria",
+        "tuscany",
+        "lazio",
+      ];
+      for (const vp of [
+        { name: "desktop-1440", width: 1440, height: 1000 },
+        { name: "mobile-412", width: 412, height: 915 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/journey.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector(".journey-region-map img", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          for (const rid of regionIds) {
+            const figSel = `#region-${rid} .journey-region-map`;
+            await page.locator(figSel).scrollIntoViewIfNeeded();
+            await page.waitForTimeout(60);
+            const info = await page.evaluate((sel) => {
+              const fig = document.querySelector(sel);
+              const img = fig?.querySelector("img");
+              if (!img) return { ok: false, reason: "missing img" };
+              const r = img.getBoundingClientRect();
+              const cs = getComputedStyle(img);
+              const nw = img.naturalWidth || 0;
+              const nh = img.naturalHeight || 0;
+              const dw = r.width;
+              const dh = r.height;
+              const natAr = nw > 0 && nh > 0 ? nw / nh : 0;
+              const dispAr = dw > 0 && dh > 0 ? dw / dh : 0;
+              const arDelta = natAr > 0 && dispAr > 0 ? Math.abs(natAr - dispAr) / natAr : 1;
+              const fit = cs.objectFit || "";
+              const clipped =
+                fit === "cover" ||
+                (cs.maxHeight &&
+                  cs.maxHeight !== "none" &&
+                  nh > 0 &&
+                  dw > 0 &&
+                  Math.abs(dw / dh - natAr) / natAr > 0.04);
+              return {
+                ok: nw > 0 && nh > 0 && dw > 8 && dh > 8 && arDelta <= 0.04 && fit !== "cover",
+                nw,
+                nh,
+                dw: Math.round(dw),
+                dh: Math.round(dh),
+                natAr: Math.round(natAr * 1000) / 1000,
+                dispAr: Math.round(dispAr * 1000) / 1000,
+                arDelta: Math.round(arDelta * 1000) / 1000,
+                fit,
+                maxH: cs.maxHeight,
+                clipped,
+              };
+            }, figSel);
+            check(
+              `journey map ${rid} (${vp.name}): visible, uncropped, aspect preserved`,
+              info.ok === true && info.clipped !== true,
+              JSON.stringify(info),
+            );
+          }
         } finally {
           await context.close();
         }

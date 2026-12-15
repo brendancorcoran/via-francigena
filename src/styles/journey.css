@@ -726,7 +726,8 @@
   background: #f3ecdf;
 }
 
-/* Desktop: max 560px wide; portrait maps shrink (max-height ~460), never crop. */
+/* Desktop: max ~560px wide. Portrait stills keep their aspect (narrower width);
+   never crop with cover or a fixed height box. */
 @media (min-width: 900px) {
   .journey-region-map {
     max-width: min(100%, 35rem);
@@ -744,10 +745,10 @@
     display: block;
     width: auto;
     max-width: 100%;
-    max-height: 28.75rem; /* ~460px — full map visible via object-fit */
+    max-height: 28.75rem; /* ~460px — shrink portrait; full route stays visible */
     height: auto;
     object-fit: contain;
-    object-position: center top;
+    object-position: center center;
     /* width/height attrs reserve aspect-ratio → CLS ≤0.15 */
   }
 }
