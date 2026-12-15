@@ -2,8 +2,10 @@ import "../styles/base.css";
 import "../styles/stage.css";
 import "../styles/map.css";
 import "../styles/accommodations.css";
+import "../styles/route-section-tabs.css";
 import type { GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { breadcrumbHTML, stageCrumbLabel } from "../lib/breadcrumbs";
+import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStaysForStagePage } from "../spa/store";
@@ -430,10 +432,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   };
   document.addEventListener("click", onStayShowMap);
 
-  const id = ctx.params.get("id") || "1";
+  const id = ctx.params.get("id");
+  if (!id) {
+    // parseLocation should have routed bare /stage.html to stages; belt-and-braces.
+    document.removeEventListener("click", onStayShowMap);
+    ctx.go("/stages.html", { replace: true });
+    return;
+  }
   const stayParam = ctx.params.get("stay");
   stageMountedId = id;
   stageFocusStayById = null;
+  const tabsHost = document.querySelector("#stage-route-tabs");
+  if (tabsHost) tabsHost.innerHTML = routeSectionTabsHTML("stages");
   const loading = document.querySelector("#stage-loading")!;
   const content = document.querySelector<HTMLElement>("#stage-content")!;
 
@@ -1133,7 +1143,8 @@ export const stageView: ViewModule = {
     destroyAllMaps();
   },
   update(ctx) {
-    const id = ctx.params.get("id") || "1";
+    const id = ctx.params.get("id");
+    if (!id) return false;
     if (id !== stageMountedId) return false;
     const stayParam = ctx.params.get("stay");
     if (stayParam && stageFocusStayById?.(stayParam)) return true;

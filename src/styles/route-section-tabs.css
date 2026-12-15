@@ -1,0 +1,88 @@
+/**
+ * Route section tabs — parchment strip under the dark splash on
+ * journey / route / stage / stages. Compact on desktop; equal-width
+ * one-row layout on mobile (≥48px taps).
+ */
+
+.route-section-tabs {
+  --rst-min-h: 3.15rem;
+  background: color-mix(in srgb, var(--color-surface, #f4efe4) 92%, #fff);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border, #c9b896) 70%, transparent);
+  /* Reserve height before fonts paint — CLS ≤0.15 */
+  min-height: var(--rst-min-h);
+}
+
+.route-section-tabs__inner {
+  padding-block: 0.35rem;
+}
+
+.route-section-tabs__list {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-section-tabs__link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.35rem 0.45rem;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none !important;
+  font: 700 0.82rem/1.15 var(--font-body);
+  letter-spacing: 0.01em;
+  color: var(--color-primary-dark, #062038);
+  background: color-mix(in srgb, var(--color-surface, #f4efe4) 70%, #fff);
+  border: 1.5px solid color-mix(in srgb, var(--color-primary, #062038) 22%, transparent);
+  border-radius: 6px;
+}
+
+.route-section-tabs__link:hover {
+  color: var(--color-primary, #062038);
+  border-color: color-mix(in srgb, var(--color-accent, #c7ad73) 55%, var(--color-primary));
+  background: color-mix(in srgb, var(--color-accent-soft, #e8dcc4) 35%, #fff);
+}
+
+.route-section-tabs__link[aria-current="page"] {
+  color: #fffaf2;
+  background: var(--color-primary, #062038);
+  border-color: var(--color-primary, #062038);
+  box-shadow: inset 0 -2px 0 var(--color-accent, #c7ad73);
+}
+
+.route-section-tabs__link[aria-current="page"]:hover {
+  color: #fffaf2;
+  background: color-mix(in srgb, var(--color-primary, #062038) 92%, #000);
+}
+
+@media (min-width: 900px) {
+  .route-section-tabs {
+    --rst-min-h: 2.85rem;
+  }
+
+  .route-section-tabs__inner {
+    padding-block: 0.4rem;
+  }
+
+  .route-section-tabs__list {
+    display: flex;
+    justify-content: center;
+    gap: 0.45rem;
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+
+  .route-section-tabs__link {
+    flex: 0 1 auto;
+    min-width: 8.75rem;
+    /* Keep ≥48px taps on desktop too — compact width, not short height. */
+    min-height: 48px;
+    padding: 0.45rem 1.05rem;
+    font-size: 0.88rem;
+  }
+}

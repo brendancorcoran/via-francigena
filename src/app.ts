@@ -15,6 +15,7 @@ import type { ViewId, ViewModule } from "./spa/types";
 import { homeView } from "./views/home";
 import { routeView } from "./views/route";
 import { stageView } from "./views/stage";
+import { stagesView } from "./views/stages";
 import { plannerView } from "./views/planner";
 import { joinView } from "./views/join";
 import { prayView } from "./views/pray";
@@ -26,6 +27,7 @@ const views: Record<ViewId, ViewModule> = {
   home: homeView,
   route: routeView,
   stage: stageView,
+  stages: stagesView,
   planner: plannerView,
   join: joinView,
   pray: prayView,

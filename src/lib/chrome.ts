@@ -7,6 +7,7 @@ export type PageId =
   | "route"
   | "planner"
   | "stage"
+  | "stages"
   | "join"
   | "pray"
   | "follow"
@@ -39,18 +40,20 @@ export function closeChromeNav(): void {
 }
 
 export function setActiveNav(current: PageId): void {
+  // Stages + interactive map live under The Route in primary nav.
+  const navCurrent = current === "stages" || current === "stage" ? "route" : current;
   document.querySelectorAll("#site-nav a[data-page]").forEach((a) => {
     a.removeAttribute("aria-current");
-    if (a.getAttribute("data-page") === current) a.setAttribute("aria-current", "page");
+    if (a.getAttribute("data-page") === navCurrent) a.setAttribute("aria-current", "page");
   });
   // About submenu: mark parent open-state when on an About child page
   const aboutPages = new Set(["history", "credits"]);
   const aboutBtn = document.querySelector<HTMLButtonElement>("#nav-about-toggle");
   if (aboutBtn) {
-    if (aboutPages.has(current) || current === "home") {
+    if (aboutPages.has(navCurrent) || navCurrent === "home") {
       /* letter lives on home — do not force About current for home */
     }
-    aboutBtn.classList.toggle("is-current", aboutPages.has(current));
+    aboutBtn.classList.toggle("is-current", aboutPages.has(navCurrent));
   }
 }
 

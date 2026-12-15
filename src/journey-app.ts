@@ -4,6 +4,7 @@
  */
 import "./styles/base.css";
 import "./styles/accommodations.css"; // stage-photo__meta caption overlay (shared with Stage page)
+import "./styles/route-section-tabs.css";
 import "./styles/journey.css";
 import { ensureChrome, setActiveNav } from "./lib/chrome";
 import { purgeServiceWorkers } from "./runtime/sw-purge";

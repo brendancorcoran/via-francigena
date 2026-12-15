@@ -1,6 +1,8 @@
 import "../styles/base.css";
 import "../styles/map.css";
+import "../styles/route-section-tabs.css";
 import { breadcrumbHTML, type Crumb } from "../lib/breadcrumbs";
+import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
@@ -1319,6 +1321,8 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
   goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
+  const tabsHost = document.querySelector("#route-section-tabs");
+  if (tabsHost) tabsHost.innerHTML = routeSectionTabsHTML("map");
   bindDom();
 
   const params = ctx.params;

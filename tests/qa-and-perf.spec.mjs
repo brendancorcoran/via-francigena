@@ -203,7 +203,29 @@ function assertCustomDomainBuild() {
       "sitemap includes journey.html",
       /https:\/\/threescoreyearsandten\.org\/journey\.html/i.test(xml),
     );
+    check(
+      "sitemap includes stages.html",
+      /https:\/\/threescoreyearsandten\.org\/stages\.html/i.test(xml),
+    );
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
+  }
+  const stagesPath = join(root, "dist/stages.html");
+  check("dist/stages.html present", existsSync(stagesPath));
+  if (existsSync(stagesPath)) {
+    const stagesHtml = readFileSync(stagesPath, "utf8");
+    check(
+      "stages.html title is Stages",
+      /<title>\s*Stages\s*\|/i.test(stagesHtml),
+    );
+    check(
+      "stages.html canonical to apex stages.html",
+      /rel=["']canonical["'][^>]*href=["']https:\/\/threescoreyearsandten\.org\/stages\.html["']/i.test(
+        stagesHtml,
+      ) ||
+        /href=["']https:\/\/threescoreyearsandten\.org\/stages\.html["'][^>]*rel=["']canonical["']/i.test(
+          stagesHtml,
+        ),
+    );
   }
   const journeyPath = join(root, "dist/journey.html");
   check("dist/journey.html present", existsSync(journeyPath));
@@ -308,6 +330,13 @@ function assertCustomDomainBuild() {
     check(
       "journey.html region maps link to route.html?region=",
       /journey-region-map[\s\S]*href=["']\/route\.html\?region=/i.test(journeyHtml),
+    );
+    check(
+      "journey.html has Route section tabs (Overview current)",
+      /route-section-tabs/i.test(journeyHtml) &&
+        /href=["']\/journey\.html["'][^>]*aria-current=["']page["']/i.test(journeyHtml) &&
+        /href=["']\/route\.html["'][^>]*>\s*Interactive map/i.test(journeyHtml) &&
+        /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml),
     );
     {
       const boundsPath = join(root, "public/images/journey/maps/marker-bounds.json");
@@ -1955,6 +1984,184 @@ async function runSuite() {
             `journey sticky (${vp.name}): Back to top returns to top`,
             topState.scrollY < 40 && topState.titleVisible,
             JSON.stringify(topState),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
+    // Route section tabs + stages index
+    {
+      logStep("Route section tabs + stages list page");
+      const tabPages = [
+        {
+          name: "journey",
+          path: "/journey.html",
+          currentHref: "/journey.html",
+          ready: "#journey-title",
+        },
+        {
+          name: "route",
+          path: "/route.html",
+          currentHref: "/route.html",
+          ready: "#route-splash-title",
+        },
+        {
+          name: "stage",
+          path: "/stage.html?id=1",
+          currentHref: "/stages.html",
+          ready: "#stage-title",
+        },
+        {
+          name: "stages",
+          path: "/stages.html",
+          currentHref: "/stages.html",
+          ready: "#stages-title",
+        },
+      ];
+      for (const vp of [
+        { name: "desktop-1440", width: 1440, height: 1000 },
+        { name: "mobile-412", width: 412, height: 915 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          for (const def of tabPages) {
+            await page.goto(`${BASE}${def.path}`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await page.waitForSelector(def.ready, { timeout: SELECTOR_MS });
+            await page.waitForSelector(".route-section-tabs", { timeout: SELECTOR_MS });
+            await page.waitForTimeout(SETTLE_MS);
+            const tabs = await page.evaluate((currentHref) => {
+              const nav = document.querySelector(".route-section-tabs");
+              const links = [...(nav?.querySelectorAll("a.route-section-tabs__link") || [])];
+              const hrefs = links.map((a) => a.getAttribute("href") || "");
+              const labels = links.map((a) => a.textContent?.replace(/\s+/g, " ").trim() || "");
+              const current = links.find((a) => a.getAttribute("aria-current") === "page");
+              const heights = links.map((a) => Math.round(a.getBoundingClientRect().height));
+              const widths = links.map((a) => Math.round(a.getBoundingClientRect().width));
+              const tops = links.map((a) => Math.round(a.getBoundingClientRect().top));
+              const oneRow =
+                tops.length >= 3 && Math.max(...tops) - Math.min(...tops) <= 4;
+              return {
+                count: links.length,
+                hrefs,
+                labels,
+                currentHref: current?.getAttribute("href") || "",
+                minH: Math.min(...heights),
+                oneRow,
+                equalish:
+                  Math.max(...widths) - Math.min(...widths) <= Math.max(8, Math.round(Math.min(...widths) * 0.12)),
+              };
+            }, def.currentHref);
+            check(
+              `route tabs (${def.name}/${vp.name}): three links Overview/Map/Stages`,
+              tabs.count === 3 &&
+                tabs.hrefs.includes("/journey.html") &&
+                tabs.hrefs.includes("/route.html") &&
+                tabs.hrefs.includes("/stages.html") &&
+                /Overview/i.test(tabs.labels.join(" ")) &&
+                /Interactive map/i.test(tabs.labels.join(" ")) &&
+                /Stages/i.test(tabs.labels.join(" ")),
+              JSON.stringify(tabs),
+            );
+            check(
+              `route tabs (${def.name}/${vp.name}): aria-current=${def.currentHref}`,
+              tabs.currentHref === def.currentHref,
+              JSON.stringify(tabs),
+            );
+            check(
+              `route tabs (${def.name}/${vp.name}): ≥48px tap + one row`,
+              tabs.minH >= 48 && tabs.oneRow,
+              JSON.stringify(tabs),
+            );
+            if (vp.width <= 500) {
+              check(
+                `route tabs (${def.name}/${vp.name}): equal-width on mobile`,
+                tabs.equalish === true,
+                JSON.stringify(tabs),
+              );
+            }
+          }
+
+          // Stages page content
+          await page.goto(`${BASE}/stages.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#stages-list-root .stages-list__row", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForTimeout(SETTLE_MS);
+          const stagesInfo = await page.evaluate(() => {
+            const rows = [...document.querySelectorAll("#stages-list-root .stages-list__row")];
+            const walking = rows.filter((r) => !r.classList.contains("stages-list__row--rest"));
+            const rest = rows.filter((r) => r.classList.contains("stages-list__row--rest"));
+            const regions = [...document.querySelectorAll(".stages-list__region")];
+            const eyebrow = document.querySelector(".page-splash--stages .eyebrow")?.textContent || "";
+            const title = document.querySelector("#stages-title")?.textContent || "";
+            const chooser = document.querySelector("#stages-chooser");
+            const optCount = chooser ? [...chooser.options].filter((o) => o.value).length : 0;
+            const hasWalkingTime = /Walking time/i.test(document.body.innerText || "");
+            const hasBedCount = /\b\d+\s+beds?\b/i.test(document.body.innerText || "");
+            return {
+              rowCount: rows.length,
+              walking: walking.length,
+              rest: rest.length,
+              regions: regions.length,
+              eyebrow: eyebrow.trim(),
+              title: title.trim(),
+              optCount,
+              hasWalkingTime,
+              hasBedCount,
+            };
+          });
+          check(
+            `stages page (${vp.name}): 50 walking + rest days, 8 regions`,
+            stagesInfo.walking === 50 &&
+              stagesInfo.rest >= 8 &&
+              stagesInfo.rowCount >= 58 &&
+              stagesInfo.regions === 8,
+            JSON.stringify(stagesInfo),
+          );
+          check(
+            `stages page (${vp.name}): eyebrow The Route, title Stages, chooser`,
+            /The Route/i.test(stagesInfo.eyebrow) &&
+              stagesInfo.title === "Stages" &&
+              stagesInfo.optCount >= 58,
+            JSON.stringify(stagesInfo),
+          );
+          check(
+            `stages page (${vp.name}): no walking time / bed counts`,
+            !stagesInfo.hasWalkingTime && !stagesInfo.hasBedCount,
+            JSON.stringify(stagesInfo),
+          );
+
+          // /stage.html with no id → stages list
+          await page.goto(`${BASE}/stage.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForURL(/\/stages\.html/i, { timeout: SELECTOR_MS });
+          await page.waitForSelector("#stages-list-root .stages-list__row", {
+            timeout: SELECTOR_MS,
+          });
+          const bare = await page.evaluate(() => ({
+            path: location.pathname,
+            rows: document.querySelectorAll("#stages-list-root .stages-list__row").length,
+            title: document.querySelector("#stages-title")?.textContent?.trim() || "",
+          }));
+          check(
+            `stage.html no id (${vp.name}): shows stages list`,
+            /stages\.html$/i.test(bare.path) && bare.rows >= 58 && bare.title === "Stages",
+            JSON.stringify(bare),
           );
         } finally {
           await context.close();
