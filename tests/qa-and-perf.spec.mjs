@@ -2186,7 +2186,8 @@ async function runSuite() {
           name: "route",
           path: "/route.html",
           currentHref: "/route.html",
-          ready: "#route-splash-title",
+          // Title is CSS-hidden on mobile; crumb + tabs stay visible.
+          ready: "#route-band-crumb",
         },
         {
           name: "stage",
