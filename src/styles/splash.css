@@ -105,6 +105,41 @@
   color: rgba(199, 173, 115, 0.45);
 }
 
+/* Route-family band: HOME › THE ROUTE always visible (mobile + desktop). */
+.page-splash--journey .breadcrumbs,
+.page-splash--route .breadcrumbs,
+.page-splash--stages .breadcrumbs,
+.page-splash--stage .breadcrumbs {
+  display: block;
+  margin-bottom: 0.4rem;
+}
+
+.page-splash--journey .breadcrumbs__item a,
+.page-splash--route .breadcrumbs__item a,
+.page-splash--stages .breadcrumbs__item a,
+.page-splash--stage .breadcrumbs__item a {
+  /* Comfortable tap target on mobile without enlarging the type. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 0.15rem;
+}
+
+.page-splash--journey .breadcrumbs__item [aria-current="page"],
+.page-splash--route .breadcrumbs__item [aria-current="page"],
+.page-splash--stages .breadcrumbs__item [aria-current="page"],
+.page-splash--stage .breadcrumbs__item [aria-current="page"] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.route-band-crumb {
+  /* CLS reserve for the breadcrumb line before paint. */
+  min-height: 48px;
+  box-sizing: border-box;
+}
+
 .page-splash .eyebrow,
 .page-splash .kicker {
   color: var(--color-accent) !important;

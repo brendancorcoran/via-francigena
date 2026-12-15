@@ -1085,9 +1085,9 @@ async function main() {
     <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
   </div>
   <div class="page-splash__inner">
+    <div class="route-band-crumb" id="route-band-crumb"><nav class="breadcrumbs" aria-label="Breadcrumb"><ol class="breadcrumbs__list"><li class="breadcrumbs__item"><a href="/">Home</a></li><li class="breadcrumbs__sep" aria-hidden="true">›</li><li class="breadcrumbs__item"><span aria-current="page">The Route</span></li></ol></nav></div>
     <nav class="route-section-tabs" aria-label="Route sections">
       <div class="route-section-tabs__row">
-        <p class="route-section-tabs__kicker">The Route</p>
         <ul class="route-section-tabs__list">
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html" aria-label="Interactive map"><span class="route-section-tabs__label-full">Interactive map</span><span class="route-section-tabs__label-short" aria-hidden="true">Map</span></a></li>

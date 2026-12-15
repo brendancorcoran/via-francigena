@@ -47,7 +47,8 @@
     </script>
     <style>
       .page-splash--compact { min-height: 0; }
-      /* Reserve in-band Route tabs before JS inject (CLS). */
+      /* Reserve breadcrumb + Route tabs before JS inject (CLS). */
+      .route-band-crumb { min-height: 48px; }
       .route-section-tabs-host,
       .route-section-tabs {
         min-height: 48px;

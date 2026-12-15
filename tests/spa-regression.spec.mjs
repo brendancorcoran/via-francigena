@@ -1341,11 +1341,19 @@ async function runExhaustiveInteractions(browser) {
       splashTitle === "Interactive map" && /choose a region/i.test(splash),
       `title=${splashTitle} sub=${splash}`,
     );
-    check(
-      "Route splash: tabs inside navy band",
-      (await page.locator(".page-splash--route .route-section-tabs").count()) === 1 &&
-        (await page.locator(".page-splash .breadcrumbs").count()) === 0,
-    );
+    {
+      const crumbText = ((await page.locator(".page-splash--route .breadcrumbs").innerText()) || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      check(
+        "Route splash: HOME › THE ROUTE crumb + tabs inside navy band",
+        (await page.locator(".page-splash--route .route-section-tabs").count()) === 1 &&
+          (await page.locator(".page-splash--route .breadcrumbs").count()) === 1 &&
+          /Home/i.test(crumbText) &&
+          /The Route/i.test(crumbText),
+        crumbText,
+      );
+    }
     check(
       "Sidebar heading is Regions",
       /regions/i.test(await page.locator("#region-pills-label").innerText()) &&
