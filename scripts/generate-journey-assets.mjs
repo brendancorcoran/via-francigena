@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
  * Build static assets for /journey.html:
- * - slope-coloured region + overview SVG maps (view-only)
- * - static elevation SVGs per stage and region
+ * - region + overview maps (pre-rendered PNG/WebP from render-journey-maps.mjs)
+ * - static elevation SVGs per stage and region (distances from stages.json)
  * - optimised town / region / hero photos (JPEG + WebP) with credits
  * - HTML fragment for the guidebook body
  *
  * Safe to re-run; downloads only missing destination photos.
+ * Maps: run `node scripts/render-journey-maps.mjs` first when basemap PNGs are missing.
  */
 import {
   createWriteStream,
@@ -144,40 +145,6 @@ function escapeXml(s) {
   return escapeHtml(s).replaceAll("'", "&apos;");
 }
 
-function haversineM(a, b) {
-  const r = 6371000;
-  const toR = Math.PI / 180;
-  const lat1 = a[1] * toR;
-  const lat2 = b[1] * toR;
-  const dLat = (b[1] - a[1]) * toR;
-  const dLon = (b[0] - a[0]) * toR;
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-  return 2 * r * Math.asin(Math.sqrt(h));
-}
-
-function slopeColor(absSlope) {
-  const stops = [
-    [0, [27, 67, 50]],
-    [3, [45, 106, 79]],
-    [6, [244, 162, 97]],
-    [9, [231, 111, 81]],
-    [13, [155, 34, 38]],
-  ];
-  const v = Math.max(0, Math.min(13, absSlope));
-  let i = 0;
-  while (i < stops.length - 1 && v > stops[i + 1][0]) i += 1;
-  if (i >= stops.length - 1) {
-    const [r, g, b] = stops[stops.length - 1][1];
-    return `rgb(${r},${g},${b})`;
-  }
-  const [t0, c0] = stops[i];
-  const [t1, c1] = stops[i + 1];
-  const t = (v - t0) / Math.max(0.001, t1 - t0);
-  const mix = (a, b) => Math.round(a + (b - a) * t);
-  return `rgb(${mix(c0[0], c1[0])},${mix(c0[1], c1[1])},${mix(c0[2], c1[2])})`;
-}
-
 function townKeyMatch(town, end) {
   const a = town.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const b = end.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -203,44 +170,33 @@ function formatDate(iso) {
   });
 }
 
-function approxWalkHours(distanceKm, ascentM) {
-  const hours = distanceKm / 4 + ascentM / 600;
-  const rounded = Math.max(1, Math.round(hours * 2) / 2);
-  if (Number.isInteger(rounded)) return `${rounded} hours`;
-  return `${rounded} hours`;
+/** Compact date span matching Route list sticky headers (“29 May–3 Jun”). */
+function formatRegionDateRange(regionStages) {
+  const dates = regionStages
+    .map((s) => s.date)
+    .filter(Boolean)
+    .sort();
+  if (!dates.length) return "";
+  const start = new Date(`${dates[0]}T12:00:00Z`);
+  const end = new Date(`${dates[dates.length - 1]}T12:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
+  const day = (d) => d.getUTCDate();
+  const mon = (d) => d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
+    if (day(start) === day(end)) return `${day(start)} ${mon(start)}`;
+    return `${day(start)}–${day(end)} ${mon(start)}`;
+  }
+  return `${day(start)} ${mon(start)}–${day(end)} ${mon(end)}`;
 }
 
-function projectFactory(points, width, height, pad = 28) {
-  let minLon = Infinity,
-    maxLon = -Infinity,
-    minLat = Infinity,
-    maxLat = -Infinity;
-  for (const [lon, lat] of points) {
-    minLon = Math.min(minLon, lon);
-    maxLon = Math.max(maxLon, lon);
-    minLat = Math.min(minLat, lat);
-    maxLat = Math.max(maxLat, lat);
-  }
-  const midLat = ((minLat + maxLat) / 2) * (Math.PI / 180);
-  const cos = Math.cos(midLat) || 1;
-  const lonPad = (maxLon - minLon) * 0.08 || 0.05;
-  const latPad = (maxLat - minLat) * 0.08 || 0.05;
-  minLon -= lonPad;
-  maxLon += lonPad;
-  minLat -= latPad;
-  maxLat += latPad;
-  const plotW = width - pad * 2;
-  const plotH = height - pad * 2;
-  const lonSpan = (maxLon - minLon) * cos;
-  const latSpan = maxLat - minLat;
-  const scale = Math.min(plotW / Math.max(lonSpan, 1e-6), plotH / Math.max(latSpan, 1e-6));
-  const cx = (minLon + maxLon) / 2;
-  const cy = (minLat + maxLat) / 2;
-  return (lon, lat) => {
-    const x = pad + plotW / 2 + (lon - cx) * cos * scale;
-    const y = pad + plotH / 2 - (lat - cy) * scale;
-    return [x, y];
-  };
+/** Route-list style: “11 stages · 274 km · 5 Jul–16 Jul” */
+function regionStickyMeta(regionStages) {
+  const walking = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
+  const km = walking.reduce((sum, s) => sum + (Number.isFinite(s.distance) ? s.distance : 0), 0);
+  const stageWord = walking.length === 1 ? "stage" : "stages";
+  const range = formatRegionDateRange(regionStages);
+  const base = `${walking.length} ${stageWord} · ${Math.round(km)} km`;
+  return range ? `${base} · ${range}` : base;
 }
 
 function loadStageFeature(id) {
@@ -249,206 +205,192 @@ function loadStageFeature(id) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function buildSlopePolylines(feature, project, stride = 1) {
-  const coords = feature.geometry?.coordinates || [];
-  const elevs = feature.properties?.elevations || [];
-  const n = Math.min(coords.length, elevs.length);
-  const parts = [];
-  for (let i = 0; i < n - 1; i += stride) {
-    const j = Math.min(n - 1, i + stride);
-    const a = coords[i];
-    const b = coords[j];
-    const e0 = elevs[i];
-    const e1 = elevs[j];
-    if (!a || !b || !Number.isFinite(e0) || !Number.isFinite(e1)) continue;
-    const dist = haversineM(a, b);
-    if (dist < 2) continue;
-    const slope = ((e1 - e0) / dist) * 100;
-    const [x1, y1] = project(a[0], a[1]);
-    const [x2, y2] = project(b[0], b[1]);
-    parts.push(
-      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${slopeColor(Math.abs(slope))}" stroke-width="3.2" stroke-linecap="round" />`,
-    );
-  }
-  return parts.join("\n");
+/**
+ * Build elevation SVG using sheet distances from stages.json (not raw track km).
+ * Navy stroke always (readable on cream). Font sizes sized so ≥12px at 360px width.
+ * data-* attributes support automated QA of range and distance.
+ */
+function formatKm(km) {
+  const r = Math.round(km * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 
 function elevSvgFromFeature(feature, opts = {}) {
-  const w = opts.width || 640;
-  const h = opts.height || 160;
-  const padX = 36;
-  const padY = 22;
+  const w = opts.width || 720;
+  const h = opts.height || 260;
+  const padL = 72;
+  const padR = 28;
+  const padTop = 28;
+  const padBot = 52;
+  const fontSize = opts.fontSize || 24;
   const elevs = feature.properties?.elevations || [];
   const dists = feature.properties?.distances_m || [];
   const n = Math.min(elevs.length, dists.length);
   if (n < 2) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Elevation unavailable"></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Elevation unavailable" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>`;
   }
-  const maxPts = opts.maxPts || 120;
+  const trackKm = Math.max(0.01, (dists[n - 1] || 0) / 1000);
+  const sheetKm = Number.isFinite(opts.sheetKm) && opts.sheetKm > 0 ? opts.sheetKm : trackKm;
+  const scale = sheetKm / trackKm;
+  const maxPts = opts.maxPts || 140;
   const step = Math.max(1, Math.floor(n / maxPts));
   const idxs = [];
   for (let i = 0; i < n; i += step) idxs.push(i);
   if (idxs[idxs.length - 1] !== n - 1) idxs.push(n - 1);
   const points = idxs.map((i) => ({
-    km: dists[i] / 1000,
+    km: (dists[i] / 1000) * scale,
     elev: elevs[i],
   }));
-  const totalKm = points[points.length - 1].km || 0.01;
+  const totalKm = sheetKm;
   let minE = Infinity,
     maxE = -Infinity;
   for (const p of points) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  const span = Math.max(40, maxE - minE);
-  const plotW = w - padX * 2;
-  const plotH = h - padY * 2 - 10;
-  const xAt = (km) => padX + (km / totalKm) * plotW;
-  const yAt = (e) => padY + plotH - ((e - minE) / span) * plotH;
+  // Shared vertical scale across all stages (opts.scaleMin/Max); fallback to this stage.
+  const yMin =
+    Number.isFinite(opts.scaleMin) ? opts.scaleMin : minE;
+  const yMax =
+    Number.isFinite(opts.scaleMax) ? opts.scaleMax : Math.max(minE + 180, maxE);
+  const span = Math.max(180, yMax - yMin);
+  const plotW = w - padL - padR;
+  const plotH = h - padTop - padBot;
+  const xAt = (km) => padL + (km / totalKm) * plotW;
+  const yAt = (e) => padTop + plotH - ((e - yMin) / span) * plotH;
   const path = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const area = `${path} L${xAt(totalKm).toFixed(1)} ${(padY + plotH).toFixed(1)} L${xAt(0).toFixed(1)} ${(padY + plotH).toFixed(1)} Z`;
+  const baseline = padTop + plotH;
+  const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
   const accent = opts.accent || "#062038";
   const label = opts.label || "Elevation profile";
+  const kmLabel = formatKm(totalKm);
+  const axisMin = Math.round(yMin);
+  const axisMax = Math.round(yMax);
+  const stageMin = Math.round(minE);
+  const stageMax = Math.round(maxE);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
   <rect width="${w}" height="${h}" fill="#faf6ee"/>
-  <path d="${area}" fill="${accent}" fill-opacity="0.18"/>
-  <path d="${path}" fill="none" stroke="${accent}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
-  <text x="${padX}" y="${h - 6}" font-family="Nunito,Segoe UI,sans-serif" font-size="11" fill="#4f575e">${Math.round(minE)} m</text>
-  <text x="${w - padX}" y="${h - 6}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="11" fill="#4f575e">${totalKm.toFixed(1)} km · ${Math.round(maxE)} m</text>
+  <path d="${area}" fill="${accent}" fill-opacity="0.32"/>
+  <path d="${path}" fill="none" stroke="#062038" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="${padL - 8}" y="${padTop + 6}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMax} m</text>
+  <text x="${padL - 8}" y="${baseline}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${axisMin} m</text>
+  <text x="${padL}" y="${h - 14}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">0 km</text>
+  <text x="${w - padR}" y="${h - 14}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">${kmLabel} km</text>
 </svg>
 `;
 }
 
-function regionElevSvg(stageFeatures, accent, label) {
+function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
   const w = 720;
-  const h = 140;
-  const padX = 28;
-  const padY = 18;
+  const h = 260;
+  const padL = 56;
+  const padR = 28;
+  const padTop = 38;
+  const padBot = 72;
+  const fontSize = 26;
   const series = [];
   let kmOffset = 0;
   for (const feat of stageFeatures) {
     if (!feat) continue;
+    const id = String(feat.properties?.id || "");
     const elevs = feat.properties?.elevations || [];
     const dists = feat.properties?.distances_m || [];
     const n = Math.min(elevs.length, dists.length);
     if (n < 2) continue;
+    const trackKm = Math.max(0.01, (dists[n - 1] || 0) / 1000);
+    const sheetKm =
+      Number.isFinite(sheetKmById[id]) && sheetKmById[id] > 0 ? sheetKmById[id] : trackKm;
+    const scale = sheetKm / trackKm;
     const step = Math.max(1, Math.floor(n / 40));
     for (let i = 0; i < n; i += step) {
-      series.push({ km: kmOffset + dists[i] / 1000, elev: elevs[i] });
+      series.push({ km: kmOffset + (dists[i] / 1000) * scale, elev: elevs[i] });
     }
     const last = n - 1;
-    series.push({ km: kmOffset + dists[last] / 1000, elev: elevs[last] });
-    kmOffset += (dists[last] || 0) / 1000;
+    series.push({ km: kmOffset + sheetKm, elev: elevs[last] });
+    kmOffset += sheetKm;
   }
   if (series.length < 2) {
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"></svg>\n`;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" data-elev-min="0" data-elev-max="0" data-elev-km="0" data-elev-range="0"></svg>\n`;
   }
-  const totalKm = series[series.length - 1].km || 0.01;
+  const totalKm = kmOffset || series[series.length - 1].km || 0.01;
   let minE = Infinity,
     maxE = -Infinity;
   for (const p of series) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  const span = Math.max(40, maxE - minE);
-  const plotW = w - padX * 2;
-  const plotH = h - padY * 2 - 8;
-  const xAt = (km) => padX + (km / totalKm) * plotW;
-  const yAt = (e) => padY + plotH - ((e - minE) / span) * plotH;
+  const rawSpan = Math.max(1, maxE - minE);
+  const span = Math.max(180, rawSpan * 1.08);
+  const mid = (minE + maxE) / 2;
+  const yMin = mid - span / 2;
+  const plotW = w - padL - padR;
+  const plotH = h - padTop - padBot;
+  const xAt = (km) => padL + (km / totalKm) * plotW;
+  const yAt = (e) => padTop + plotH - ((e - yMin) / span) * plotH;
   const path = series
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const area = `${path} L${xAt(totalKm).toFixed(1)} ${(padY + plotH).toFixed(1)} L${xAt(0).toFixed(1)} ${(padY + plotH).toFixed(1)} Z`;
+  const baseline = padTop + plotH;
+  const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
+  const kmText = formatKm(totalKm);
+  const minLabel = Math.round(minE);
+  const maxLabel = Math.round(maxE);
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" data-elev-min="${minLabel}" data-elev-max="${maxLabel}" data-elev-km="${kmText}" data-elev-range="${maxLabel - minLabel}">
   <rect width="${w}" height="${h}" fill="#faf6ee"/>
-  <path d="${area}" fill="${accent}" fill-opacity="0.25"/>
-  <path d="${path}" fill="none" stroke="#062038" stroke-width="2.2" stroke-linejoin="round"/>
-  <text x="${padX}" y="${h - 4}" font-family="Nunito,Segoe UI,sans-serif" font-size="11" fill="#4f575e">${Math.round(minE)}–${Math.round(maxE)} m · ${totalKm.toFixed(0)} km</text>
+  <path d="${area}" fill="${accent}" fill-opacity="0.35"/>
+  <path d="${path}" fill="none" stroke="#062038" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="${padL}" y="${padTop - 12}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${maxLabel} m</text>
+  <text x="${padL}" y="${baseline + 28}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#062038">${minLabel} m</text>
+  <text x="${padL}" y="${h - 14}" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">0 km</text>
+  <text x="${w - padR}" y="${h - 14}" text-anchor="end" font-family="Nunito,Segoe UI,sans-serif" font-size="${fontSize}" font-weight="700" fill="#4f575e">${kmText} km</text>
 </svg>
 `;
 }
 
-function overviewMapSvg(regionStageMap) {
-  const w = 520;
-  const h = 680;
-  const allPts = [];
-  for (const feats of regionStageMap.values()) {
-    for (const f of feats) {
-      for (const c of f.geometry?.coordinates || []) allPts.push(c);
-    }
-  }
-  const project = projectFactory(allPts, w, h, 36);
-  const layers = [];
-  for (const region of REGIONS) {
-    const feats = regionStageMap.get(region.id) || [];
-    for (const f of feats) {
-      const coords = f.geometry?.coordinates || [];
-      if (coords.length < 2) continue;
-      const d = coords
-        .filter((_, i) => i % 4 === 0 || i === coords.length - 1)
-        .map((c, i) => {
-          const [x, y] = project(c[0], c[1]);
-          return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
-        })
-        .join(" ");
-      layers.push(
-        `<path d="${d}" fill="none" stroke="${region.accent}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>`,
-      );
-    }
-  }
-  // Labels for ends
-  const aigle = project(6.97005, 46.31791);
-  const rome = project(12.45741, 41.90236);
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Overview map of the Via Francigena from Aigle to Rome, coloured by region">
-  <rect width="${w}" height="${h}" fill="#f4efe4"/>
-  ${layers.join("\n  ")}
-  <circle cx="${aigle[0].toFixed(1)}" cy="${aigle[1].toFixed(1)}" r="5" fill="#062038"/>
-  <text x="${(aigle[0] + 10).toFixed(1)}" y="${(aigle[1] + 4).toFixed(1)}" font-family="Lora,Georgia,serif" font-size="14" fill="#062038">Aigle</text>
-  <circle cx="${rome[0].toFixed(1)}" cy="${rome[1].toFixed(1)}" r="5" fill="#062038"/>
-  <text x="${(rome[0] - 10).toFixed(1)}" y="${(rome[1] + 4).toFixed(1)}" text-anchor="end" font-family="Lora,Georgia,serif" font-size="14" fill="#062038">Rome</text>
-</svg>
-`;
+function elevFigureHtml(svg, className, alt) {
+  // Inline SVG so Android Chrome always paints the profile (img+svg was blank for some owners).
+  const inline = svg.replace(/^<\?xml[^>]*>\s*/i, "").replace(
+    /role="img"/,
+    `role="img" aria-label="${escapeXml(alt)}"`,
+  );
+  return `<figure class="${className}">${inline}</figure>`;
 }
 
-function regionMapSvg(region, features) {
-  const w = 720;
-  const h = 420;
-  const pts = [];
-  for (const f of features) {
-    for (const c of f.geometry?.coordinates || []) pts.push(c);
+function slopeLegendHtml() {
+  return `<div class="journey-slope-legend" aria-label="Slope key">
+  <span><i style="background:#1b4332"></i>gentle</span>
+  <span><i style="background:#f4a261"></i>moderate</span>
+  <span><i style="background:#9b2226"></i>steep</span>
+</div>`;
+}
+
+function mapFigureHtml(opts) {
+  const { srcJpg, srcWebp, width, height, alt, className, eager } = opts;
+  const loading = eager ? "eager" : "lazy";
+  const fetchpriority = eager ? ' fetchpriority="high"' : "";
+  return `<figure class="${className}">
+  <picture>
+    <source type="image/webp" srcset="${srcWebp}" />
+    <img src="${srcJpg}" width="${width}" height="${height}" alt="${escapeHtml(alt)}" loading="${loading}" decoding="async"${fetchpriority} />
+  </picture>
+  <figcaption class="journey-credit">Basemap OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors</figcaption>
+</figure>`;
+}
+
+function loadMapManifest() {
+  const path = join(outDir, "maps", "manifest.json");
+  if (!existsSync(path)) {
+    throw new Error(
+      "Missing journey map PNGs. Run: node scripts/render-journey-maps.mjs",
+    );
   }
-  if (!pts.length) {
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"></svg>\n`;
-  }
-  const project = projectFactory(pts, w, h, 40);
-  const lines = features.map((f) => buildSlopePolylines(f, project, 2)).join("\n");
-  const markers = features
-    .map((f) => {
-      const id = String(f.properties?.id || "");
-      const coords = f.geometry?.coordinates || [];
-      if (!coords.length) return "";
-      const mid = coords[Math.floor(coords.length / 2)];
-      const [x, y] = project(mid[0], mid[1]);
-      return `<g>
-      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="#faf6ee" stroke="#062038" stroke-width="1.5"/>
-      <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-family="Nunito,Segoe UI,sans-serif" font-size="11" font-weight="700" fill="#062038">${escapeXml(id)}</text>
-    </g>`;
-    })
-    .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(region.name)} stages map, numbered and coloured by slope">
-  <rect width="${w}" height="${h}" fill="#f4efe4"/>
-  <rect x="12" y="12" width="168" height="18" fill="${region.accent}" opacity="0.85"/>
-  <text x="20" y="25" font-family="Nunito,Segoe UI,sans-serif" font-size="12" font-weight="700" fill="#062038">${escapeXml(region.short)} · slope colours</text>
-  ${lines}
-  ${markers}
-</svg>
-`;
+  const data = JSON.parse(readFileSync(path, "utf8"));
+  const byId = new Map((data.maps || []).map((m) => [m.id, m]));
+  return byId;
 }
 
 async function download(url, dest) {
@@ -553,26 +495,93 @@ function loadStays(stageId) {
   }
 }
 
-function stayListHtml(stays) {
-  if (!stays.length) {
-    return `<p class="journey-stays__empty">No accommodation listed for this stage yet.</p>`;
+function isPilgrimStay(stay) {
+  const cat = String(stay?.category || "")
+    .toLowerCase()
+    .replaceAll("-", "_");
+  return cat === "pilgrim_hostel" || cat === "pilgrim";
+}
+
+/** Mirror of src/lib/accommodations.ts staySortPrice — sheet cost_note only. */
+function staySortPrice(costNote) {
+  const raw = String(costNote || "").trim();
+  if (!raw || !/\d/.test(raw)) return null;
+  const text = raw.replace(/[–—]/g, "-").replace(/(\d),(\d{2})(?!\d)/g, "$1.$2");
+  const skipAround =
+    /tourist tax|city tax|tassa|supplement|extra bed|breakfast extra|linen|towel|\bpet\b|cleaning/i;
+  const currencyTagged =
+    /(?:CHF|EUR|€|euros?)\s*~?\s*(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?|\b(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?\s*(?:CHF|EUR|€|euros?|PPPN)\b/gi;
+  let match;
+  while ((match = currencyTagged.exec(text)) !== null) {
+    const low = Number(match[1] || match[2]);
+    if (!Number.isFinite(low) || low <= 0) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    return low;
   }
-  const items = stays
-    .slice(0, 8)
-    .map((s) => {
-      const bits = [escapeHtml(s.name)];
-      if (s.category) bits.push(`<span class="journey-stay__cat">${escapeHtml(String(s.category).replaceAll("_", " "))}</span>`);
-      const meta = [];
-      if (s.cost_note) meta.push(escapeHtml(s.cost_note));
-      if (s.beds) meta.push(`${escapeHtml(s.beds)} beds`);
-      if (s.address) meta.push(escapeHtml(s.address));
-      return `<li class="journey-stay">
-      <div class="journey-stay__name">${bits.join(" ")}</div>
+  const loose = /(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*\d+(?:\.\d+)?)?/g;
+  while ((match = loose.exec(text)) !== null) {
+    const low = Number(match[1]);
+    if (!Number.isFinite(low) || low < 5 || low > 800) continue;
+    if (low >= 1900 && low <= 2100) continue;
+    const around = text.slice(Math.max(0, match.index - 48), match.index);
+    if (skipAround.test(around)) continue;
+    if (/\b(?:person|people|pax|persone)s?\b/i.test(around) && low <= 8) continue;
+    return low;
+  }
+  return null;
+}
+
+/** Cheapest stay among those closest to the trail/end (distance then price). */
+function pickFallbackStay(stays) {
+  const others = stays.filter((s) => !isPilgrimStay(s));
+  if (!others.length) return null;
+  others.sort((a, b) => {
+    const da = Number.isFinite(a.distance_from_trail_m) ? a.distance_from_trail_m : 9e9;
+    const db = Number.isFinite(b.distance_from_trail_m) ? b.distance_from_trail_m : 9e9;
+    if (da !== db) return da - db;
+    const pa = staySortPrice(a.cost_note) ?? 9e9;
+    const pb = staySortPrice(b.cost_note) ?? 9e9;
+    return pa - pb;
+  });
+  const closest = others[0];
+  const closestDist = Number.isFinite(closest.distance_from_trail_m)
+    ? closest.distance_from_trail_m
+    : 9e9;
+  const near = others.filter((s) => {
+    const d = Number.isFinite(s.distance_from_trail_m) ? s.distance_from_trail_m : 9e9;
+    return d <= closestDist + 50;
+  });
+  near.sort((a, b) => (staySortPrice(a.cost_note) ?? 9e9) - (staySortPrice(b.cost_note) ?? 9e9));
+  return near[0] || closest;
+}
+
+function stayItemHtml(s) {
+  const meta = [];
+  if (s.cost_note) meta.push(escapeHtml(s.cost_note));
+  if (s.beds) meta.push(`${escapeHtml(s.beds)} beds`);
+  if (Number.isFinite(s.distance_from_trail_m)) {
+    meta.push(`${Math.round(s.distance_from_trail_m)} m from the trail`);
+  }
+  if (s.address) meta.push(escapeHtml(s.address));
+  return `<li class="journey-stay">
+      <div class="journey-stay__name">${escapeHtml(s.name)}</div>
       ${meta.length ? `<div class="journey-stay__meta">${meta.join(" · ")}</div>` : ""}
     </li>`;
-    })
-    .join("\n");
-  return `<ul class="journey-stays">${items}</ul>`;
+}
+
+function stayListHtml(stays, stageId) {
+  const pilgrim = stays.filter(isPilgrimStay);
+  if (pilgrim.length) {
+    return `<ul class="journey-stays">${pilgrim.slice(0, 8).map(stayItemHtml).join("\n")}</ul>`;
+  }
+  const fallback = pickFallbackStay(stays);
+  if (!fallback) {
+    return `<p class="journey-stays__empty">No pilgrim hostel listed.</p>`;
+  }
+  return `<p class="journey-stays__fallback-label">No pilgrim hostel listed. A low-cost option nearby:</p>
+<ul class="journey-stays journey-stays--fallback">${stayItemHtml(fallback)}</ul>`;
 }
 
 async function main() {
@@ -606,32 +615,72 @@ async function main() {
   let townsOmitted = 0;
 
   // --- maps & elevation ---
-  const regionStageMap = new Map();
+  // Elevation strips use sheet distances from stages.json (not raw GPX track km).
+  const sheetKmById = Object.fromEntries(
+    stages.map((s) => [String(s.id), Number(s.distance) || 0]),
+  );
+  const dayIndexById = Object.fromEntries(stages.map((s, i) => [String(s.id), i + 1]));
+  const totalDays = stages.length;
+  const mapManifest = loadMapManifest();
+
+  // Shared vertical scale for every stage profile (comparable steepness).
+  let sharedScaleMin = Infinity;
+  let sharedScaleMax = -Infinity;
+  const featsByRegion = new Map();
   for (const region of REGIONS) {
     const feats = [];
     for (const id of region.stageIds) {
       if (/^[A-J]$/i.test(id)) continue;
       const feat = loadStageFeature(id);
-      if (feat) {
-        feats.push(feat);
-        const elevPath = join(outDir, "elev", `stage-${id}.svg`);
-        writeFileSync(
-          elevPath,
-          elevSvgFromFeature(feat, {
-            accent: region.accent,
-            label: `Stage ${id} elevation`,
-          }),
-        );
+      if (!feat) continue;
+      if (!feat.properties) feat.properties = {};
+      feat.properties.id = String(feat.properties.id || id);
+      feats.push(feat);
+      for (const e of feat.properties?.elevations || []) {
+        if (!Number.isFinite(e)) continue;
+        sharedScaleMin = Math.min(sharedScaleMin, e);
+        sharedScaleMax = Math.max(sharedScaleMax, e);
       }
     }
-    regionStageMap.set(region.id, feats);
-    writeFileSync(join(outDir, "maps", `region-${region.id}.svg`), regionMapSvg(region, feats));
+    featsByRegion.set(region.id, feats);
+  }
+  if (!Number.isFinite(sharedScaleMin)) sharedScaleMin = 0;
+  if (!Number.isFinite(sharedScaleMax) || sharedScaleMax <= sharedScaleMin) {
+    sharedScaleMax = sharedScaleMin + 500;
+  }
+  // Small pad so profiles don't touch the axis edges (never invent negative metres)
+  const scalePad = Math.max(40, (sharedScaleMax - sharedScaleMin) * 0.04);
+  sharedScaleMin = Math.max(0, Math.floor(sharedScaleMin - scalePad));
+  sharedScaleMax = Math.ceil(sharedScaleMax + scalePad);
+
+  for (const region of REGIONS) {
+    const feats = featsByRegion.get(region.id) || [];
+    for (const feat of feats) {
+      const id = String(feat.properties.id);
+      writeFileSync(
+        join(outDir, "elev", `stage-${id}.svg`),
+        elevSvgFromFeature(feat, {
+          accent: region.accent,
+          label: `Stage ${id} elevation`,
+          sheetKm: sheetKmById[id],
+          scaleMin: sharedScaleMin,
+          scaleMax: sharedScaleMax,
+        }),
+      );
+    }
+    const regionMapId = `region-${region.id}`;
+    if (!mapManifest.has(regionMapId)) {
+      throw new Error(`Missing pre-rendered map ${regionMapId}.jpg — run render-journey-maps.mjs`);
+    }
     writeFileSync(
       join(outDir, "elev", `region-${region.id}.svg`),
-      regionElevSvg(feats, region.accent, `${region.name} elevation`),
+      regionElevSvg(feats, sheetKmById, region.accent, `${region.name} elevation`),
     );
   }
-  writeFileSync(join(outDir, "maps", "overview.svg"), overviewMapSvg(regionStageMap));
+  // Keep stage/region elev SVGs for QA; HTML inlines them for reliable mobile paint.
+  if (!mapManifest.has("overview")) {
+    throw new Error("Missing pre-rendered overview.jpg — run render-journey-maps.mjs");
+  }
 
   // --- hero photo (Great St Bernard) ---
   const heroSrc = join(root, "public/images/stages/stage-05.jpg");
@@ -754,24 +803,81 @@ async function main() {
     { value: String(stages.length), label: "days" },
   ];
 
-  const regionLinks = REGIONS.map(
-    (r) =>
-      `<li><a href="#region-${r.id}" style="--region-accent:${r.accent}">${escapeHtml(r.short)}</a></li>`,
-  ).join("\n");
+  const regionMeta = REGIONS.map((r) => {
+    const walkingOnly = stages.filter(
+      (s) => r.stageIds.includes(String(s.id)) && !s.rest && !/^[A-J]$/i.test(String(s.id)),
+    );
+    const km = Math.round(walkingOnly.reduce((n, s) => n + (s.distance || 0), 0) * 10) / 10;
+    return { ...r, stageCount: walkingOnly.length, km };
+  });
+
+  const regionLinks = regionMeta
+    .map(
+      (r) =>
+        `<li>
+      <a class="journey-region-index__link" href="#region-${r.id}" style="--region-accent:${r.accent}">
+        <span class="journey-region-index__name">${escapeHtml(r.short)}</span>
+        <span class="journey-region-index__meta">${r.stageCount} stages · ${r.km} km</span>
+        <span class="journey-region-index__arrow" aria-hidden="true">›</span>
+      </a>
+    </li>`,
+    )
+    .join("\n");
+
+  const regionSelectOptions = regionMeta
+    .map((r) => `<option value="#region-${r.id}">${escapeHtml(r.name)}</option>`)
+    .join("\n");
 
   let body = "";
-  body += `<section class="journey-open" aria-labelledby="journey-title">
-  <div class="journey-open__inner wrap">
+  body += `<section class="page-splash page-splash--compact page-splash--journey" aria-labelledby="journey-title">
+  <div class="hero-watermark" aria-hidden="true">
+    <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
+  </div>
+  <div class="page-splash__inner">
+    <p class="eyebrow">Guidebook</p>
     <h1 id="journey-title">${escapeHtml(copy.opening.title)}</h1>
+    <p class="splash-sub">Aigle to Rome · regions, stages, maps and pilgrim lodgings</p>
+  </div>
+</section>
+<nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
+  <div class="journey-stickynav__inner wrap">
+    <label class="journey-stickynav__jump" for="journey-region-select">
+      <span class="journey-stickynav__jump-label">Go to region</span>
+      <select id="journey-region-select">
+        <option value="">Choose a region…</option>
+        ${regionSelectOptions}
+      </select>
+    </label>
+    <div class="journey-stickynav__region" id="journey-stickynav-here" aria-live="polite">
+      <span class="journey-stickynav__accent" aria-hidden="true"></span>
+      <div class="journey-stickynav__copy">
+        <span class="journey-stickynav__name">Overview</span>
+        <span class="journey-stickynav__stage" hidden></span>
+      </div>
+      <span class="journey-stickynav__meta"></span>
+    </div>
+    <a class="journey-stickynav__top" href="#journey-title">Back to top</a>
+  </div>
+</nav>
+<section class="journey-open" aria-label="Journey overview">
+  <div class="journey-open__inner wrap">
     ${pictureHtml(heroVariants, heroImg?.landmark_name || "Great St Bernard Pass", creditLine(heroCredit), "journey-hero-photo", true)}
     <p class="journey-lede">${escapeHtml(copy.opening.lede)}</p>
     <ul class="journey-stats" aria-label="Route figures">
       ${stats.map((s) => `<li><strong>${escapeHtml(s.value)}</strong><span>${escapeHtml(s.label)}</span></li>`).join("\n")}
     </ul>
-    <figure class="journey-overview-map">
-      <img src="/images/journey/maps/overview.svg" width="520" height="680" alt="Overview map of the Via Francigena coloured by region" loading="eager" decoding="async" />
-      <figcaption class="journey-credit">Route geometry © OpenStreetMap contributors (ODbL). Region colours as used on the Route page.</figcaption>
-    </figure>
+    ${(() => {
+      const m = mapManifest.get("overview");
+      return mapFigureHtml({
+        srcJpg: `/images/journey/maps/${m.id}.jpg`,
+        srcWebp: `/images/journey/maps/${m.id}.webp`,
+        width: m.width,
+        height: m.height,
+        alt: "Overview map of the Via Francigena coloured by region",
+        className: "journey-overview-map",
+        eager: true,
+      });
+    })()}
     <nav class="journey-region-index" aria-label="Regions">
       <h2 class="journey-region-index__title">Regions</h2>
       <ol>${regionLinks}</ol>
@@ -779,19 +885,23 @@ async function main() {
   </div>
 </section>`;
 
-  for (const region of REGIONS) {
+  for (let ri = 0; ri < REGIONS.length; ri += 1) {
+    const region = REGIONS[ri];
+    const nextRegion = REGIONS[ri + 1] || null;
     const regionStages = stages.filter((s) => region.stageIds.includes(String(s.id)));
-    const regionWalking = regionStages.filter((s) => !s.rest);
+    const regionWalking = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
     const km =
       Math.round(regionWalking.reduce((n, s) => n + (s.distance || 0), 0) * 10) / 10;
     const from = regionWalking[0]?.start || regionStages[0]?.start || "";
     const to = regionWalking[regionWalking.length - 1]?.end || "";
     const blurb = copy.regions[region.id]?.sentences || [];
     const regionPhoto = regionPhotoIndex[region.id];
+    const regionElev = readFileSync(join(outDir, "elev", `region-${region.id}.svg`), "utf8");
 
     const lightRegion = region.id === "switzerland" || region.id === "aosta";
+    const stickyMeta = regionStickyMeta(regionStages);
     body += `
-<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" style="--region-accent:${region.accent}">
+<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
   <header class="journey-region__banner">
     <h2>${escapeHtml(region.name)}</h2>
   </header>
@@ -801,19 +911,32 @@ async function main() {
       ${blurb.map((s) => `<p>${escapeHtml(s)}</p>`).join("\n")}
       <p class="journey-region__summary"><strong>${regionWalking.length} stages · ${km} km</strong> · from ${escapeHtml(from)} to ${escapeHtml(to)}</p>
     </div>
-    <figure class="journey-region-map">
-      <img src="/images/journey/maps/region-${region.id}.svg" width="720" height="420" alt="${escapeHtml(region.name)} stages map" loading="lazy" decoding="async" />
-      <figcaption class="journey-credit">View-only map · stages numbered · coloured by slope</figcaption>
-    </figure>
-    <figure class="journey-region-elev">
-      <img src="/images/journey/elev/region-${region.id}.svg" width="720" height="140" alt="${escapeHtml(region.name)} elevation strip" loading="lazy" decoding="async" />
-    </figure>
+    ${(() => {
+      const m = mapManifest.get(`region-${region.id}`);
+      return (
+        mapFigureHtml({
+          srcJpg: `/images/journey/maps/${m.id}.jpg`,
+          srcWebp: `/images/journey/maps/${m.id}.webp`,
+          width: m.width,
+          height: m.height,
+          alt: `${region.name} stages map`,
+          className: "journey-region-map",
+          eager: false,
+        }) +
+        "\n    " +
+        slopeLegendHtml()
+      );
+    })()}
+    ${elevFigureHtml(regionElev, "journey-region-elev", `${region.name} elevation strip`)}
     <div class="journey-stage-stack">`;
 
     for (const s of regionStages) {
+      const dayN = dayIndexById[String(s.id)] || "";
+      const dayLabel = dayN ? `Day ${dayN} of ${totalDays}` : "";
       if (s.rest) {
         body += `
-      <aside class="journey-rest" aria-label="Rest day">
+      <aside class="journey-rest" id="day-${escapeHtml(String(s.id))}" aria-label="Rest day" data-region-name="${escapeHtml(region.name)}" data-stage-label="Rest day · ${escapeHtml(s.start)}">
+        <p class="journey-day">${escapeHtml(dayLabel)}</p>
         <p><strong>Rest day</strong> · ${escapeHtml(s.start)} · ${escapeHtml(formatDate(s.date))}</p>
       </aside>`;
         continue;
@@ -822,7 +945,8 @@ async function main() {
       const photo = townPhotoIndex[s.end];
       const townBlurb = copy.towns[s.end] || "";
       const stays = loadStays(String(s.id));
-      const hours = approxWalkHours(s.distance || 0, s.ascent || 0);
+      const stageElev = readFileSync(join(outDir, "elev", `stage-${s.id}.svg`), "utf8");
+      const stageLabel = `Stage ${s.id} · ${s.start} to ${s.end}`;
       const photoBlock = photo
         ? pictureHtml(
             photo.variants,
@@ -833,8 +957,9 @@ async function main() {
         : "";
 
       body += `
-      <article class="journey-stage" id="stage-${escapeHtml(String(s.id))}">
+      <article class="journey-stage" id="stage-${escapeHtml(String(s.id))}" data-region-name="${escapeHtml(region.name)}" data-stage-label="${escapeHtml(stageLabel)}">
         <header class="journey-stage__head">
+          <p class="journey-day">${escapeHtml(dayLabel)}</p>
           <h3>Stage ${escapeHtml(String(s.id))} · ${escapeHtml(s.start)} to ${escapeHtml(s.end)}</h3>
           <p class="journey-stage__date">${escapeHtml(formatDate(s.date))}</p>
         </header>
@@ -844,20 +969,25 @@ async function main() {
           <div><dt>Distance</dt><dd>${escapeHtml(String(s.distance))} km</dd></div>
           <div><dt>Climbing</dt><dd>${escapeHtml(String(Math.round(s.ascent)))} m</dd></div>
           <div><dt>Descent</dt><dd>${escapeHtml(String(Math.round(s.descent)))} m</dd></div>
-          <div><dt>Walking time</dt><dd>about ${escapeHtml(hours)}</dd></div>
         </dl>
-        <figure class="journey-stage-elev">
-          <img src="/images/journey/elev/stage-${escapeHtml(String(s.id))}.svg" width="640" height="160" alt="Stage ${escapeHtml(String(s.id))} elevation profile" loading="lazy" decoding="async" />
-        </figure>
+        ${elevFigureHtml(stageElev, "journey-stage-elev", `Stage ${s.id} elevation profile`)}
         <div class="journey-stage__stay">
           <h4>Where to stay</h4>
-          ${stayListHtml(stays)}
+          ${stayListHtml(stays, s.id)}
         </div>
+        <p class="journey-stage__cta">
+          <a class="journey-stage__link" href="/stage.html?id=${escapeHtml(String(s.id))}">Stage details and all places to stay</a>
+        </p>
       </article>`;
     }
 
+    const nextHtml = nextRegion
+      ? `<p class="journey-region__next"><a href="#region-${nextRegion.id}">Next: ${escapeHtml(nextRegion.name)} ›</a></p>`
+      : `<p class="journey-region__next"><a href="#journey-close-title">Arriving in Rome ›</a></p>`;
+
     body += `
     </div>
+    ${nextHtml}
   </div>
 </section>`;
   }
