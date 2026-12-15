@@ -218,6 +218,10 @@ function formatKm(km) {
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
 
+function formatElevM(m) {
+  return `${Math.round(m).toLocaleString("en-GB")} m`;
+}
+
 /** Approx glyph width for region-elev__label / axis (font-size 7.5), matching route strip. */
 function estimateStripLabelWidth(text, fontSize = 7.5) {
   return Math.max(0, String(text).length) * fontSize * 0.58;
@@ -265,17 +269,42 @@ function layoutStripLabels(items, yBase, yStagger, gap = 1.5) {
   return candidates.filter(Boolean).map((c) => ({ text: c.text, x: c.x, y: c.y }));
 }
 
+/** Per-profile y domain: own min/max + pad, with a floor span so flat stages stay gentle. */
+function paddedElevDomain(minE, maxE, minRange = 300) {
+  const raw = Math.max(1, maxE - minE);
+  const pad = Math.max(16, raw * 0.1);
+  let yMin = minE - pad;
+  let yMax = maxE + pad;
+  if (yMax - yMin < minRange) {
+    const mid = (minE + maxE) / 2;
+    yMin = mid - minRange / 2;
+    yMax = mid + minRange / 2;
+  }
+  if (minE >= 0) yMin = Math.max(0, yMin);
+  return { yMin, yMax };
+}
+
+/** Absolute grade % → gentle / moderate / steep stroke (matches journey slope legend). */
+function slopeStrokeColor(elev0, elev1, distM) {
+  if (!(distM > 0) || !Number.isFinite(elev0) || !Number.isFinite(elev1)) return "#062038";
+  const pct = (Math.abs(elev1 - elev0) / distM) * 100;
+  if (pct < 6) return "#1b4332";
+  if (pct < 13) return "#f4a261";
+  return "#9b2226";
+}
+
 /**
- * Stage elev strip — same visual language as route.html #region-elev
- * (compact viewBox, shared route scale, small bold ymin/ymax).
- * CSS paints it ~90–100px tall.
+ * Stage elev strip — per-stage vertical scale (own min/max, ≥300 m span),
+ * slope-coloured segments, HTML axis/km labels. CSS paints ~70–80px plot in a ~96px card.
  */
 function elevSvgFromFeature(feature, opts = {}) {
   const w = opts.width || 320;
-  const h = opts.height || 80;
-  const padL = 34;
+  // Tall viewBox so the plot fills most of the ~96px card (CSS height ~78px).
+  const h = opts.height || 88;
+  const padL = 8;
   const padR = 8;
-  const padY = 10;
+  const padTop = 6;
+  const padBot = 10;
   const elevs = feature.properties?.elevations || [];
   const dists = feature.properties?.distances_m || [];
   const n = Math.min(elevs.length, dists.length);
@@ -285,7 +314,7 @@ function elevSvgFromFeature(feature, opts = {}) {
   const trackKm = Math.max(0.01, (dists[n - 1] || 0) / 1000);
   const sheetKm = Number.isFinite(opts.sheetKm) && opts.sheetKm > 0 ? opts.sheetKm : trackKm;
   const scale = sheetKm / trackKm;
-  const maxPts = opts.maxPts || 140;
+  const maxPts = opts.maxPts || 160;
   const step = Math.max(1, Math.floor(n / maxPts));
   const idxs = [];
   for (let i = 0; i < n; i += step) idxs.push(i);
@@ -293,6 +322,7 @@ function elevSvgFromFeature(feature, opts = {}) {
   const points = idxs.map((i) => ({
     km: (dists[i] / 1000) * scale,
     elev: elevs[i],
+    distM: dists[i],
   }));
   const totalKm = sheetKm;
   let minE = Infinity,
@@ -301,47 +331,52 @@ function elevSvgFromFeature(feature, opts = {}) {
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  const yMin = Number.isFinite(opts.scaleMin) ? opts.scaleMin : minE;
-  const yMax = Number.isFinite(opts.scaleMax)
-    ? opts.scaleMax
-    : Math.max(minE + 40, maxE);
+  const { yMin, yMax } = paddedElevDomain(minE, maxE, 300);
   const elevSpan = Math.max(40, yMax - yMin);
-  const axisMin = Math.round(yMin);
-  const axisMax = Math.round(yMax);
-  const stageMin = Math.round(minE);
-  const stageMax = Math.round(maxE);
+  const labelMin = Math.round(minE);
+  const labelMax = Math.round(maxE);
   const kmLabel = formatKm(totalKm);
   const plotW = w - padL - padR;
-  const plotH = h - padY * 2 - 8;
+  const plotH = h - padTop - padBot;
   const xAt = (km) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
-  const yAt = (e) => padY + plotH - ((e - yMin) / elevSpan) * plotH;
+  const yAt = (e) => padTop + plotH - ((e - yMin) / elevSpan) * plotH;
   const path = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const baseline = padY + plotH;
+  const baseline = padTop + plotH;
   const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
+  // Slope-coloured segments (gentle / moderate / steep).
+  const slopeSegs = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const distM = Math.max(1, (b.distM ?? b.km * 1000) - (a.distM ?? a.km * 1000));
+    const stroke = slopeStrokeColor(a.elev, b.elev, distM);
+    slopeSegs.push(
+      `<path class="region-elev__seg" d="M${xAt(a.km).toFixed(1)} ${yAt(a.elev).toFixed(1)} L${xAt(b.km).toFixed(1)} ${yAt(b.elev).toFixed(1)}" fill="none" stroke="${stroke}" />`,
+    );
+  }
   const label = opts.label || "Elevation profile";
-  // Keep journey-elev-label--y for QA clip checks; style via region-elev__axis.
+  // data-elev-scale-* hold the *labelled* min/max (actual stage extremes).
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${stageMin}" data-elev-max="${stageMax}" data-elev-km="${kmLabel}" data-elev-range="${stageMax - stageMin}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
+<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${labelMin}" data-elev-max="${labelMax}" data-elev-km="${kmLabel}" data-elev-range="${labelMax - labelMin}" data-elev-scale-min="${labelMin}" data-elev-scale-max="${labelMax}" data-elev-km-start="0" data-elev-km-end="${kmLabel}">
   <path class="region-elev__area" d="${area}" />
-  <path class="region-elev__line" d="${path}" fill="none" />
-  <text class="region-elev__axis journey-elev-label journey-elev-label--y" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
-  <text class="region-elev__axis journey-elev-label journey-elev-label--y" x="${padL - 4}" y="${baseline.toFixed(1)}" text-anchor="end">${axisMin} m</text>
+  ${slopeSegs.join("")}
 </svg>
 `;
 }
 
 /**
- * Region elev strip matching route.html #region-elev (~64px viewBox, shared
- * route scale, faint stage bands, dashed stage ticks, stage-number labels).
+ * Region elev strip — per-region vertical scale (own min/max, ≥300 m span),
+ * stage bands/ticks/numbers, HTML axis labels. Plot fills the compact card.
  */
-function regionElevSvg(stageFeatures, sheetKmById, accent, label, scaleMin, scaleMax) {
+function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
   const w = 320;
-  const h = 64;
-  const padL = 34;
+  const h = 72;
+  const padL = 8;
   const padR = 8;
-  const padY = 10;
+  const padTop = 6;
+  const padBot = 12;
   const series = [];
   const bands = [];
   const boundaries = [];
@@ -361,10 +396,20 @@ function regionElevSvg(stageFeatures, sheetKmById, accent, label, scaleMin, scal
     boundaries.push({ distanceKm: startKm, label: id });
     const step = Math.max(1, Math.floor(n / 40));
     for (let i = 0; i < n; i += step) {
-      series.push({ km: kmOffset + (dists[i] / 1000) * scale, elev: elevs[i] });
+      series.push({
+        km: kmOffset + (dists[i] / 1000) * scale,
+        elev: elevs[i],
+        distM: dists[i],
+        stageId: id,
+      });
     }
     const last = n - 1;
-    series.push({ km: kmOffset + sheetKm, elev: elevs[last] });
+    series.push({
+      km: kmOffset + sheetKm,
+      elev: elevs[last],
+      distM: dists[last],
+      stageId: id,
+    });
     kmOffset += sheetKm;
     bands.push({ startKm, endKm: kmOffset, accent, label: id });
   }
@@ -378,58 +423,64 @@ function regionElevSvg(stageFeatures, sheetKmById, accent, label, scaleMin, scal
     minE = Math.min(minE, p.elev);
     maxE = Math.max(maxE, p.elev);
   }
-  const yMin = Number.isFinite(scaleMin) ? scaleMin : minE;
-  const yMax = Number.isFinite(scaleMax) ? scaleMax : Math.max(minE + 40, maxE);
+  const { yMin, yMax } = paddedElevDomain(minE, maxE, 300);
   const elevSpan = Math.max(40, yMax - yMin);
-  const axisMin = Math.round(yMin);
-  const axisMax = Math.round(yMax);
+  const labelMin = Math.round(minE);
+  const labelMax = Math.round(maxE);
   const plotW = w - padL - padR;
-  const plotH = h - padY * 2 - 8;
+  const plotH = h - padTop - padBot;
   const xAt = (km) => padL + (km / Math.max(totalKm, 0.01)) * plotW;
-  const yAt = (e) => padY + plotH - ((e - yMin) / elevSpan) * plotH;
+  const yAt = (e) => padTop + plotH - ((e - yMin) / elevSpan) * plotH;
   const path = series
     .map((p, i) => `${i === 0 ? "M" : "L"}${xAt(p.km).toFixed(1)} ${yAt(p.elev).toFixed(1)}`)
     .join(" ");
-  const baseline = padY + plotH;
+  const baseline = padTop + plotH;
   const area = `${path} L${xAt(totalKm).toFixed(1)} ${baseline.toFixed(1)} L${xAt(0).toFixed(1)} ${baseline.toFixed(1)} Z`;
   const bandRects = bands
     .map((b) => {
       const x1 = xAt(b.startKm);
       const x2 = xAt(b.endKm);
       const width = Math.max(0.5, x2 - x1);
-      return `<rect class="region-elev__band" x="${x1.toFixed(1)}" y="${padY}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeXml(b.accent)}" opacity="0.22" />`;
+      return `<rect class="region-elev__band" x="${x1.toFixed(1)}" y="${padTop}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeXml(b.accent)}" opacity="0.22" />`;
     })
     .join("");
   const ticks = boundaries
     .map((b) => {
       const x = xAt(b.distanceKm);
-      return `<line class="region-elev__tick" x1="${x.toFixed(1)}" y1="${padY}" x2="${x.toFixed(1)}" y2="${baseline.toFixed(1)}" />`;
+      return `<line class="region-elev__tick" x1="${x.toFixed(1)}" y1="${padTop}" x2="${x.toFixed(1)}" y2="${baseline.toFixed(1)}" />`;
     })
     .join("");
+  const slopeSegs = [];
+  for (let i = 1; i < series.length; i += 1) {
+    const a = series[i - 1];
+    const b = series[i];
+    const distM = Math.max(
+      1,
+      ((b.km - a.km) / Math.max(totalKm, 0.01)) * totalKm * 1000,
+    );
+    const stroke = slopeStrokeColor(a.elev, b.elev, distM);
+    slopeSegs.push(
+      `<path class="region-elev__seg" d="M${xAt(a.km).toFixed(1)} ${yAt(a.elev).toFixed(1)} L${xAt(b.km).toFixed(1)} ${yAt(b.elev).toFixed(1)}" fill="none" stroke="${stroke}" />`,
+    );
+  }
   const labelItems = bands.map((b) => ({
     label: b.label,
     startX: xAt(b.startKm),
     endX: xAt(b.endKm),
   }));
   const placed = layoutStripLabels(labelItems, h - 1, h - 7);
-  const labelTexts = placed
-    .map(
-      (p) =>
-        `<text class="region-elev__label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="middle">${escapeXml(p.text)}</text>`,
-    )
-    .join("");
+  const underLabels = placed.map((p) => ({
+    text: p.text,
+    pct: (p.x / w) * 100,
+  }));
   const kmText = formatKm(totalKm);
-  const minLabel = Math.round(minE);
-  const maxLabel = Math.round(maxE);
+  const labelsAttr = escapeXml(JSON.stringify(underLabels));
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${minLabel}" data-elev-max="${maxLabel}" data-elev-km="${kmText}" data-elev-range="${maxLabel - minLabel}" data-elev-scale-min="${axisMin}" data-elev-scale-max="${axisMax}">
+<svg xmlns="http://www.w3.org/2000/svg" class="region-elev__svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${escapeXml(label)}" preserveAspectRatio="none" data-elev-min="${labelMin}" data-elev-max="${labelMax}" data-elev-km="${kmText}" data-elev-range="${labelMax - labelMin}" data-elev-scale-min="${labelMin}" data-elev-scale-max="${labelMax}" data-elev-km-start="0" data-elev-km-end="${kmText}" data-elev-under-labels="${labelsAttr}">
   ${bandRects}
   <path class="region-elev__area" d="${area}" />
-  <path class="region-elev__line" d="${path}" fill="none" />
+  ${slopeSegs.join("")}
   ${ticks}
-  ${labelTexts}
-  <text class="region-elev__axis" x="${padL - 4}" y="${padY + 7}" text-anchor="end">${axisMax} m</text>
-  <text class="region-elev__axis" x="${padL - 4}" y="${baseline.toFixed(1)}" text-anchor="end">${axisMin} m</text>
 </svg>
 `;
 }
@@ -443,8 +494,46 @@ function elevFigureHtml(svg, className, alt, opts = {}) {
   const title = opts.title
     ? `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(opts.title)}</span></div>`
     : "";
-  // Wrap in route-style elev card chrome (shared .region-elev* classes).
-  return `<figure class="${className}"><div class="region-elev is-expanded">${title}${inline}</div></figure>`;
+
+  // Parse scale + under-labels from the SVG so HTML overlays stay crisp at any width.
+  const scaleMinMatch = inline.match(/data-elev-scale-min="([^"]+)"/);
+  const scaleMaxMatch = inline.match(/data-elev-scale-max="([^"]+)"/);
+  const underMatch = inline.match(/data-elev-under-labels="([^"]*)"/);
+  const axisMin = scaleMinMatch ? Number(scaleMinMatch[1]) : NaN;
+  const axisMax = scaleMaxMatch ? Number(scaleMaxMatch[1]) : NaN;
+  let underLabels = [];
+  if (underMatch?.[1]) {
+    try {
+      underLabels = JSON.parse(underMatch[1].replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+    } catch {
+      underLabels = [];
+    }
+  }
+  const hasAxis = Number.isFinite(axisMin) && Number.isFinite(axisMax);
+  const kmEndMatch = inline.match(/data-elev-km-end="([^"]*)"/);
+  const kmEnd = kmEndMatch ? kmEndMatch[1] : "";
+  const underHtml = underLabels
+    .map(
+      (l) =>
+        `<span class="region-elev__label-html" style="left:${Number(l.pct).toFixed(2)}%">${escapeHtml(String(l.text))}</span>`,
+    )
+    .join("");
+  const kmHtml =
+    kmEnd !== ""
+      ? `<span class="region-elev__km-html region-elev__km-html--start">0 km</span>
+      <span class="region-elev__km-html region-elev__km-html--end">${escapeHtml(kmEnd)} km</span>`
+      : "";
+  const plot = hasAxis
+    ? `<div class="region-elev__plot">
+      ${inline}
+      <span class="region-elev__axis-html region-elev__axis-html--max journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMax))}</span>
+      <span class="region-elev__axis-html region-elev__axis-html--min journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMin))}</span>
+      ${kmHtml}
+      ${underHtml}
+    </div>`
+    : inline;
+
+  return `<figure class="${className}"><div class="region-elev is-expanded">${title}${plot}</div></figure>`;
 }
 
 function slopeLegendHtml() {
@@ -766,9 +855,8 @@ async function main() {
   const totalDays = stages.length;
   const mapManifest = loadMapManifest();
 
-  // Shared vertical scale for every stage profile (comparable steepness).
-  let sharedScaleMin = Infinity;
-  let sharedScaleMax = -Infinity;
+  // Per-stage / per-region elev scales (own min/max + ≥300 m span). Route page
+  // keeps its shared Aigle→Rome scale separately.
   const featsByRegion = new Map();
   for (const region of REGIONS) {
     const feats = [];
@@ -779,23 +867,9 @@ async function main() {
       if (!feat.properties) feat.properties = {};
       feat.properties.id = String(feat.properties.id || id);
       feats.push(feat);
-      for (const e of feat.properties?.elevations || []) {
-        if (!Number.isFinite(e)) continue;
-        sharedScaleMin = Math.min(sharedScaleMin, e);
-        sharedScaleMax = Math.max(sharedScaleMax, e);
-      }
     }
     featsByRegion.set(region.id, feats);
   }
-  if (!Number.isFinite(sharedScaleMin)) sharedScaleMin = 0;
-  if (!Number.isFinite(sharedScaleMax) || sharedScaleMax <= sharedScaleMin) {
-    sharedScaleMax = sharedScaleMin + 500;
-  }
-  // Match route.html shared scale (#63): floor at route min (not padded to 0),
-  // pad only the ceiling so Alpine vs flat stages still compare.
-  const scalePad = Math.max(40, (sharedScaleMax - sharedScaleMin) * 0.04);
-  sharedScaleMin = Math.max(0, Math.floor(sharedScaleMin));
-  sharedScaleMax = Math.ceil(sharedScaleMax + scalePad);
 
   for (const region of REGIONS) {
     const feats = featsByRegion.get(region.id) || [];
@@ -807,8 +881,6 @@ async function main() {
           accent: region.accent,
           label: `Stage ${id} elevation`,
           sheetKm: sheetKmById[id],
-          scaleMin: sharedScaleMin,
-          scaleMax: sharedScaleMax,
         }),
       );
     }
@@ -818,14 +890,7 @@ async function main() {
     }
     writeFileSync(
       join(outDir, "elev", `region-${region.id}.svg`),
-      regionElevSvg(
-        feats,
-        sheetKmById,
-        region.accent,
-        `${region.name} elevation`,
-        sharedScaleMin,
-        sharedScaleMax,
-      ),
+      regionElevSvg(feats, sheetKmById, region.accent, `${region.name} elevation`),
     );
   }
   // Keep stage/region elev SVGs for QA; HTML inlines them for reliable mobile paint.
@@ -1065,7 +1130,7 @@ async function main() {
     const stickyMeta = regionStickyMeta(regionStages);
     const regionDates = formatRegionDateRange(regionStages);
     body += `
-<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
+<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" data-region-dates="${escapeHtml(regionDates)}" style="--region-accent:${region.accent}">
   <div class="wrap journey-region__body">
     <div class="journey-region__chapter">
       <header class="journey-region__banner">

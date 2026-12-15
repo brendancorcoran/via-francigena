@@ -1712,13 +1712,16 @@ async function runSuite() {
               const stickyBottom = sticky.getBoundingClientRect().bottom;
               const h2Top = h2.getBoundingClientRect().top;
               const expected = region.getAttribute("data-region-name") || "";
+              const dates = region.getAttribute("data-region-dates") || "";
+              // Opener may show the region date range on the stage line (not a stage card).
+              const stageOk = !stageText || stageText === dates || !/^(Stage |Rest day)/i.test(stageText);
               return {
                 ok:
                   Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
                   h2Top >= stickyBottom - 2 &&
                   h2Top < stickyBottom + 160 &&
                   name === expected &&
-                  !stageText,
+                  stageOk,
                 scrollY: window.scrollY,
                 stickyTop: sticky.getBoundingClientRect().top,
                 stickyBottom,
@@ -1726,6 +1729,7 @@ async function runSuite() {
                 h2Text: h2.textContent?.trim(),
                 name,
                 stageText,
+                dates,
                 expected,
               };
             }, hash);
@@ -1736,7 +1740,10 @@ async function runSuite() {
             );
             check(
               `journey sticky (${vp.name}): jump ${hash} paints that region (no prior stage)`,
-              jump.name === jump.expected && !jump.stageText,
+              jump.name === jump.expected &&
+                (!jump.stageText ||
+                  jump.stageText === jump.dates ||
+                  !/^(Stage |Rest day)/i.test(jump.stageText || "")),
               JSON.stringify(jump),
             );
           }
@@ -1776,14 +1783,28 @@ async function runSuite() {
               const mid = midCard ? await scrollProbe(midCard, 12) : intro;
               const lastCard = stageCards[stageCards.length - 1] || null;
               const last = lastCard ? await scrollProbe(lastCard, 12) : mid;
+              const dates = region.getAttribute("data-region-dates") || "";
+              const introStageOk =
+                !intro.stage ||
+                intro.stage === dates ||
+                !/^(Stage |Rest day)/i.test(intro.stage);
               results.push({
                 expected,
                 intro,
                 mid,
                 last,
-                introOk: intro.name === expected && !intro.stage,
-                midOk: !midCard || (mid.name === expected && !!mid.stage),
-                lastOk: !lastCard || (last.name === expected && !!last.stage),
+                dates,
+                introOk: intro.name === expected && introStageOk,
+                midOk:
+                  !midCard ||
+                  (mid.name === expected &&
+                    !!mid.stage &&
+                    /^(Stage |Rest day)/i.test(mid.stage)),
+                lastOk:
+                  !lastCard ||
+                  (last.name === expected &&
+                    !!last.stage &&
+                    /^(Stage |Rest day)/i.test(last.stage)),
               });
             }
             return results;
@@ -4088,25 +4109,36 @@ async function runSuite() {
                 .filter({ hasText: /Open on the interactive map/i })
                 .count()) === 1,
             );
-            // Stage elev y-labels must stay inside the SVG (no clipped "586 m").
+            // Stage elev y-labels are HTML overlays (must stay crisp, not SVG-stretched).
             const elevClip = await page.evaluate(() => {
               const fig = document.querySelector(".journey-stage-elev");
-              const svg = fig?.querySelector("svg");
-              if (!fig || !svg) return { ok: false, reason: "missing" };
+              const plot = fig?.querySelector(".region-elev__plot") || fig;
+              if (!fig || !plot) return { ok: false, reason: "missing" };
               fig.scrollIntoView({ block: "center" });
-              const svgBox = svg.getBoundingClientRect();
-              const labels = [...svg.querySelectorAll("text.journey-elev-label--y")];
+              const plotBox = plot.getBoundingClientRect();
+              const labels = [
+                ...fig.querySelectorAll(
+                  ".region-elev__axis-html, text.journey-elev-label--y",
+                ),
+              ];
               if (!labels.length) return { ok: false, reason: "no-y-labels" };
               const clipped = labels
                 .map((t) => {
                   const b = t.getBoundingClientRect();
+                  // Crisp HTML: aspect ratio of a short elev string shouldn't look smeared.
+                  const aspect = b.height > 0 ? b.width / b.height : 99;
                   return {
                     text: t.textContent?.trim(),
                     left: b.left,
                     right: b.right,
-                    svgLeft: svgBox.left,
-                    svgRight: svgBox.right,
-                    ok: b.left >= svgBox.left - 1 && b.right <= svgBox.right + 1 && b.width > 8,
+                    plotLeft: plotBox.left,
+                    plotRight: plotBox.right,
+                    aspect,
+                    ok:
+                      b.left >= plotBox.left - 2 &&
+                      b.right <= plotBox.right + 2 &&
+                      b.width > 8 &&
+                      aspect < 14,
                   };
                 })
                 .filter((x) => !x.ok);
@@ -4118,7 +4150,7 @@ async function runSuite() {
               };
             });
             check(
-              `${label} stage elev y-labels inside svg + ~90–100px height`,
+              `${label} stage elev y-labels crisp + ~90–100px height`,
               elevClip.ok === true,
               JSON.stringify(elevClip),
             );

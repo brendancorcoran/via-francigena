@@ -107,7 +107,9 @@ function initJourneyStickyNav(): void {
     if (!target) return;
     // Paint first so the stickynav grows to the destination meta before we
     // measure clearOffset — otherwise long rows (e.g. Lazio) expand over the h2.
-    paintFromRegion(region);
+    // Opener jump: stage line shows the region date range (not a prior stage).
+    const openerLabel = region?.dataset.regionDates?.trim() || "";
+    paintFromRegion(region, openerLabel);
     const settle = () => scrollElBelowSticky(target);
     settle();
     history.replaceState(null, "", hash);
@@ -118,12 +120,12 @@ function initJourneyStickyNav(): void {
       settle();
       requestAnimationFrame(() => {
         settle();
-        paintFromRegion(region);
+        paintFromRegion(region, openerLabel);
       });
     });
     window.setTimeout(() => {
       settle();
-      paintFromRegion(region);
+      paintFromRegion(region, openerLabel);
     }, 160);
   };
 
@@ -190,6 +192,11 @@ function initJourneyStickyNav(): void {
         stageLabel = regionStages[i].dataset.stageLabel || "";
         break;
       }
+    }
+    // Region opener in view (no stage past the probe yet): show date range on
+    // the stage line so the sticky bar isn't blank until the first stage card.
+    if (!stageLabel) {
+      stageLabel = regionHit.dataset.regionDates?.trim() || "";
     }
     paintFromRegion(regionHit, stageLabel);
   };
