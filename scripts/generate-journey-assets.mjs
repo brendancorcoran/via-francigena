@@ -1067,18 +1067,18 @@ async function main() {
     body += `
 <section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
   <div class="wrap journey-region__body">
-    ${pictureHtml(
-      regionPhoto?.variants,
-      regionPhoto?.credit?.landmark_name || region.name,
-      "journey-region-photo",
-      false,
-      photoOverlay(regionPhoto?.credit, region.name),
-    )}
     <div class="journey-region__chapter">
       <header class="journey-region__banner">
         <h2>${escapeHtml(region.name)}</h2>
         ${regionDates ? `<p class="journey-region__dates">${escapeHtml(regionDates)}</p>` : ""}
       </header>
+      ${pictureHtml(
+        regionPhoto?.variants,
+        regionPhoto?.credit?.landmark_name || region.name,
+        "journey-region-photo",
+        false,
+        photoOverlay(regionPhoto?.credit, region.name),
+      )}
       <div class="journey-region__copy">
         ${blurb.map((s) => `<p>${escapeHtml(s)}</p>`).join("\n")}
         <p class="journey-region__summary"><strong>${regionWalking.length} stages · ${km} km</strong> · from ${escapeHtml(from)} to ${escapeHtml(to)}</p>

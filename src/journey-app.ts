@@ -105,11 +105,15 @@ function initJourneyStickyNav(): void {
     const target =
       region?.querySelector<HTMLElement>(".journey-region__banner") || region;
     if (!target) return;
+    // Paint first so the stickynav grows to the destination meta before we
+    // measure clearOffset — otherwise long rows (e.g. Lazio) expand over the h2.
+    paintFromRegion(region);
     scrollElBelowSticky(target);
     history.replaceState(null, "", hash);
-    // Region intro after a jump — never the previous region's stage.
-    paintFromRegion(region);
-    requestAnimationFrame(() => requestAnimationFrame(update));
+    requestAnimationFrame(() => {
+      scrollElBelowSticky(target);
+      requestAnimationFrame(update);
+    });
   };
 
   select.addEventListener("change", () => {
