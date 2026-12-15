@@ -978,9 +978,6 @@ async function main() {
         href: "/route.html",
       });
     })()}
-    <p class="journey-open-map">
-      <a class="btn btn-primary journey-open-map__btn" href="/route.html">Open the interactive map</a>
-    </p>
     <nav class="journey-region-index" aria-label="Regions">
       <h2 class="journey-region-index__title">Regions</h2>
       <ol>${regionLinks}</ol>
