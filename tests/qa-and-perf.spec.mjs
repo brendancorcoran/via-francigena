@@ -4685,6 +4685,126 @@ async function runSuite() {
       }
     }
 
+    // Elevation charts: axis units + x-axis fitted to profile length (no dead right margin).
+    {
+      logStep("Elevation chart axis units + x fit (planner itinerary + stage)");
+      for (const vp of [
+        { name: "desktop-1440", width: 1440, height: 1000 },
+        { name: "mobile-360", width: 360, height: 740 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+
+          await page.goto(`${BASE}/planner.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#shortcut-whole", { timeout: SELECTOR_MS });
+          await page.locator("#shortcut-whole").click();
+          await page.waitForSelector("#planner-elev-chart", { timeout: SELECTOR_MS });
+          await page.waitForFunction(
+            () => {
+              const c = document.querySelector("#planner-elev-chart");
+              return Boolean(c && !c.hidden && c.getAttribute("aria-label"));
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForFunction(
+            () => {
+              const c = document.querySelector("#planner-elev-chart");
+              return Boolean(c && c.getAttribute("data-elev-x-max"));
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(SETTLE_MS);
+          const plannerElev = await page.evaluate(() => {
+            const canvas = document.querySelector("#planner-elev-chart");
+            if (!canvas) return { ok: false, reason: "no-canvas" };
+            const xMin = Number(canvas.getAttribute("data-elev-x-min"));
+            const xMax = Number(canvas.getAttribute("data-elev-x-max"));
+            const xTitle = canvas.getAttribute("data-elev-x-title") || "";
+            const yTitle = canvas.getAttribute("data-elev-y-title") || "";
+            return {
+              ok: true,
+              xMin,
+              xMax,
+              xTitle,
+              yTitle,
+              xFit:
+                Number.isFinite(xMax) &&
+                xMax > 900 &&
+                xMax < 1200 &&
+                xMin === 0,
+              xTitleOk: /Distance\s*\(km\)/i.test(xTitle),
+              yTitleOk: /Height\s*\(m\)/i.test(yTitle),
+              overflowX:
+                document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+            };
+          });
+          check(
+            `planner elev (${vp.name}): Height (m) + Distance (km) titles`,
+            plannerElev.ok && plannerElev.xTitleOk && plannerElev.yTitleOk,
+            JSON.stringify(plannerElev),
+          );
+          check(
+            `planner elev (${vp.name}): x-axis fits route length (no 1500 dead space)`,
+            plannerElev.ok && plannerElev.xFit === true,
+            JSON.stringify(plannerElev),
+          );
+          check(
+            `planner elev (${vp.name}): no horizontal overflow`,
+            plannerElev.ok && plannerElev.overflowX === false,
+            JSON.stringify({ overflowX: plannerElev.overflowX }),
+          );
+
+          await page.goto(`${BASE}/stage.html?id=2`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#stage-elev-chart", { timeout: SELECTOR_MS });
+          await page.waitForFunction(
+            () => {
+              const c = document.querySelector("#stage-elev-chart");
+              return Boolean(c && c.getAttribute("data-elev-x-max"));
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(SETTLE_MS);
+          const stageElev = await page.evaluate(() => {
+            const canvas = document.querySelector("#stage-elev-chart");
+            if (!canvas) return { ok: false };
+            const xMax = Number(canvas.getAttribute("data-elev-x-max"));
+            const xTitle = canvas.getAttribute("data-elev-x-title") || "";
+            const yTitle = canvas.getAttribute("data-elev-y-title") || "";
+            return {
+              ok: true,
+              xMax,
+              xTitle,
+              yTitle,
+              xFit: Number.isFinite(xMax) && xMax > 5 && xMax < 40,
+              xTitleOk: /Distance\s*\(km\)/i.test(xTitle),
+              yTitleOk: /Height\s*\(m\)/i.test(yTitle),
+            };
+          });
+          check(
+            `stage elev (${vp.name}): Height (m) + Distance (km) + x fit`,
+            stageElev.ok && stageElev.xTitleOk && stageElev.yTitleOk && stageElev.xFit,
+            JSON.stringify(stageElev),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
     // v3.11.1: mobile footer clearance on Home / Stage / Planner too
     {
       logStep("v3.11.1 mobile footer clearance on main pages");
