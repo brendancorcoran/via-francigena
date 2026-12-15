@@ -36,6 +36,10 @@ let qInput!: HTMLInputElement;
 let typeSelect!: HTMLSelectElement;
 let diffSelect!: HTMLSelectElement;
 let regionPills!: HTMLElement;
+let regionPillsScroller: HTMLElement | null = null;
+let regionPillsPrev: HTMLButtonElement | null = null;
+let regionPillsNext: HTMLButtonElement | null = null;
+let unwireRegionPillsScroll: (() => void) | null = null;
 let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
@@ -56,6 +60,9 @@ function bindDom(): void {
   typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
   diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
   regionPills = document.querySelector<HTMLElement>("#region-pills")!;
+  regionPillsScroller = document.querySelector<HTMLElement>("#region-pills-scroller");
+  regionPillsPrev = document.querySelector<HTMLButtonElement>("#region-pills-prev");
+  regionPillsNext = document.querySelector<HTMLButtonElement>("#region-pills-next");
   mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
 }
 
@@ -440,6 +447,74 @@ async function colourRegionSlope(regionId: string): Promise<void> {
   mapApp.reassertSlopeOverlay(map);
 }
 
+function syncRegionPillsScrollChrome(): void {
+  const scroller = regionPillsScroller;
+  const row = regionPills;
+  const prev = regionPillsPrev;
+  const next = regionPillsNext;
+  if (!scroller || !row || !prev || !next) return;
+
+  // Desktop wraps — arrows/fades are CSS-hidden; clear attrs for cleanliness.
+  if (window.matchMedia("(min-width: 900px)").matches) {
+    scroller.removeAttribute("data-fade-left");
+    scroller.removeAttribute("data-fade-right");
+    prev.hidden = true;
+    next.hidden = true;
+    return;
+  }
+
+  const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth);
+  const left = row.scrollLeft;
+  const canScroll = maxScroll > 4;
+  const atStart = left <= 2;
+  const atEnd = left >= maxScroll - 2;
+
+  scroller.toggleAttribute("data-fade-left", canScroll && !atStart);
+  scroller.toggleAttribute("data-fade-right", canScroll && !atEnd);
+  prev.hidden = !(canScroll && !atStart);
+  next.hidden = !(canScroll && !atEnd);
+}
+
+function wireRegionPillsScroll(): () => void {
+  const row = regionPills;
+  const prev = regionPillsPrev;
+  const next = regionPillsNext;
+  if (!row || !prev || !next) return () => {};
+
+  const scrollByViewport = (dir: 1 | -1): void => {
+    const delta = Math.max(120, Math.round(row.clientWidth * 0.85)) * dir;
+    row.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const onScroll = (): void => {
+    syncRegionPillsScrollChrome();
+  };
+  const onResize = (): void => {
+    syncRegionPillsScrollChrome();
+  };
+  const onPrev = (): void => {
+    scrollByViewport(-1);
+  };
+  const onNext = (): void => {
+    scrollByViewport(1);
+  };
+
+  row.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onResize);
+  prev.addEventListener("click", onPrev);
+  next.addEventListener("click", onNext);
+  // Layout after paint so scrollWidth is accurate.
+  requestAnimationFrame(() => syncRegionPillsScrollChrome());
+  setTimeout(syncRegionPillsScrollChrome, 80);
+
+  return () => {
+    row.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onResize);
+    prev.removeEventListener("click", onPrev);
+    next.removeEventListener("click", onNext);
+  };
+}
+
 function renderRegionPills(): void {
   const allPressed = activeRegion == null;
   const allBtn = `<button type="button" data-region="" class="region-pills__all" aria-pressed="${allPressed}">All</button>`;
@@ -459,6 +534,7 @@ function renderRegionPills(): void {
       applyRegion(activeRegion === id ? null : id, { updateUrl: true, animate: true });
     });
   });
+  requestAnimationFrame(() => syncRegionPillsScrollChrome());
 }
 
 function updateFiltersBadge(): void {
@@ -1290,6 +1366,8 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   }
   renderRouteBreadcrumb();
   renderRegionPills();
+  unwireRegionPillsScroll?.();
+  unwireRegionPillsScroll = wireRegionPillsScroll();
   renderList();
   void updateElevStrip();
 
@@ -1424,6 +1502,8 @@ function unmountRoute(): void {
   viewAbort = null;
   unwireSlopeLegend?.();
   unwireSlopeLegend = null;
+  unwireRegionPillsScroll?.();
+  unwireRegionPillsScroll = null;
   cancelDeferredMapBoot();
   if (resizeHandler) window.removeEventListener("resize", resizeHandler);
   resizeHandler = null;

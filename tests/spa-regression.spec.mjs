@@ -1335,16 +1335,22 @@ async function runExhaustiveInteractions(browser) {
 
     const pillLayout = await page.locator("#region-pills").evaluate((el) => {
       return {
-        nowrap: getComputedStyle(el).flexWrap === "nowrap",
+        wrap: getComputedStyle(el).flexWrap,
         overflow: el.scrollWidth > el.clientWidth + 2,
         dots: el.querySelectorAll(".region-pills__dot").length,
         lazio: Boolean(el.querySelector('button[data-region="lazio"]')),
+        hint: (document.querySelector("#region-pills-hint")?.textContent || "").trim(),
       };
     });
     check(
-      "Region pills nowrap scroll row",
-      pillLayout.nowrap && pillLayout.lazio && (pillLayout.overflow || true),
+      "Region pills wrap on desktop (all visible)",
+      pillLayout.wrap === "wrap" && pillLayout.lazio && !pillLayout.overflow,
       JSON.stringify(pillLayout),
+    );
+    check(
+      "Region pills hint present",
+      /Choose a region to show it on the map/i.test(pillLayout.hint),
+      pillLayout.hint,
     );
     check("Region accent dots (8)", pillLayout.dots === 8, String(pillLayout.dots));
 

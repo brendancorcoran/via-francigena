@@ -2468,7 +2468,7 @@ async function runSuite() {
           initial.splashSub === "Aosta Valley" && !/stages in this region/i.test(initial.splashSub),
           initial.splashSub,
         );
-        check("Region pills do not wrap", initial.pillsWrap === "nowrap", initial.pillsWrap);
+        check("Region pills wrap on desktop", initial.pillsWrap === "wrap", initial.pillsWrap);
       } finally {
         await context.close();
       }
@@ -2646,6 +2646,108 @@ async function runSuite() {
         check("mobile Route reset map control present", (await page.locator("#reset-map").count()) === 1);
       } finally {
         await context.close();
+      }
+    }
+
+    // Region pills: mobile scroll fades + ›/‹ arrows; desktop wrap (no scroll).
+    {
+      logStep("Route region pills scroll affordances (mobile + desktop)");
+      for (const vp of [
+        { name: "mobile", width: 390, height: 844, expectWrap: false },
+        { name: "desktop", width: 1440, height: 1000, expectWrap: true },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: vp.expectWrap ? 1 : 2,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/route.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const state = await page.evaluate(() => {
+            const row = document.querySelector("#region-pills");
+            const scroller = document.querySelector("#region-pills-scroller");
+            const next = document.querySelector("#region-pills-next");
+            const prev = document.querySelector("#region-pills-prev");
+            const hint = document.querySelector("#region-pills-hint");
+            const btn = row?.querySelector("button");
+            return {
+              wrap: row ? getComputedStyle(row).flexWrap : "",
+              overflow: row ? row.scrollWidth > row.clientWidth + 2 : false,
+              fadeRight: scroller?.hasAttribute("data-fade-right") === true,
+              fadeLeft: scroller?.hasAttribute("data-fade-left") === true,
+              nextHidden: next?.hasAttribute("hidden") === true,
+              prevHidden: prev?.hasAttribute("hidden") === true,
+              nextSize: next ? Math.round(next.getBoundingClientRect().width) : 0,
+              minH: btn ? parseFloat(getComputedStyle(btn).minHeight) || 0 : 0,
+              hint: (hint?.textContent || "").trim(),
+              cursor: btn ? getComputedStyle(btn).cursor : "",
+            };
+          });
+
+          check(
+            `region pills hint (${vp.name})`,
+            /Choose a region to show it on the map/i.test(state.hint),
+            state.hint,
+          );
+          check(`region pills cursor pointer (${vp.name})`, state.cursor === "pointer", state.cursor);
+
+          if (vp.expectWrap) {
+            check(
+              `region pills wrap desktop (${vp.name})`,
+              state.wrap === "wrap" && !state.overflow,
+              JSON.stringify(state),
+            );
+            check(
+              `region pills nav hidden desktop (${vp.name})`,
+              state.nextHidden && state.prevHidden,
+              JSON.stringify(state),
+            );
+          } else {
+            check(
+              `region pills nowrap mobile (${vp.name})`,
+              state.wrap === "nowrap",
+              JSON.stringify(state),
+            );
+            check(
+              `region pills 48px target (${vp.name})`,
+              state.minH >= 47,
+              JSON.stringify(state),
+            );
+            if (state.overflow) {
+              check(
+                `region pills right fade+arrow (${vp.name})`,
+                state.fadeRight && !state.nextHidden && state.nextSize >= 44,
+                JSON.stringify(state),
+              );
+              await page.click("#region-pills-next");
+              await page.waitForTimeout(400);
+              const after = await page.evaluate(() => {
+                const row = document.querySelector("#region-pills");
+                const scroller = document.querySelector("#region-pills-scroller");
+                const prev = document.querySelector("#region-pills-prev");
+                return {
+                  scrollLeft: row?.scrollLeft || 0,
+                  fadeLeft: scroller?.hasAttribute("data-fade-left") === true,
+                  prevHidden: prev?.hasAttribute("hidden") === true,
+                };
+              });
+              check(
+                `region pills scrolls + left arrow (${vp.name})`,
+                after.scrollLeft > 8 && after.fadeLeft && !after.prevHidden,
+                JSON.stringify(after),
+              );
+            }
+          }
+        } finally {
+          await context.close();
+        }
       }
     }
 
@@ -4707,6 +4809,12 @@ async function runSuite() {
             const regionsLabel = await page.locator("#region-pills-label").innerText().catch(() => "");
             check(`${label} Regions heading`, /regions/i.test(regionsLabel));
             check(`${label} no REGIONS eyebrow`, (await page.locator(".region-pills-label").count()) === 0);
+            const pillsHint = await page.locator("#region-pills-hint").innerText().catch(() => "");
+            check(
+              `${label} region pills hint`,
+              /Choose a region to show it on the map/i.test(pillsHint),
+              pillsHint,
+            );
 
             const listVisible = await page.locator("#stage-list").evaluate((el) => {
               const r = el.getBoundingClientRect();
@@ -4716,20 +4824,43 @@ async function runSuite() {
 
             const pillLayout = await page.locator("#region-pills").evaluate((el) => {
               const lazio = el.querySelector('button[data-region="lazio"]');
-              if (!lazio) return { overflow: true, nowrap: false, canScroll: false };
+              if (!lazio) return { overflow: true, wrap: "unknown", canScroll: false };
+              const wrap = getComputedStyle(el).flexWrap;
+              const minH = parseFloat(getComputedStyle(el.querySelector("button") || el).minHeight) || 0;
               return {
                 overflow: el.scrollWidth > el.clientWidth + 2,
-                nowrap: getComputedStyle(el).flexWrap === "nowrap",
+                wrap,
                 canScroll: el.scrollWidth > el.clientWidth + 2,
                 lazioExists: true,
+                minH,
+                desktop: window.matchMedia("(min-width: 900px)").matches,
               };
             });
-            check(`${label} region pills nowrap row`, pillLayout.nowrap, JSON.stringify(pillLayout));
-            check(
-              `${label} region pills scrollable when needed`,
-              pillLayout.nowrap && (pillLayout.overflow ? pillLayout.canScroll : true),
-              JSON.stringify(pillLayout),
-            );
+            if (pillLayout.desktop) {
+              check(
+                `${label} region pills wrap on desktop`,
+                pillLayout.wrap === "wrap" && !pillLayout.overflow,
+                JSON.stringify(pillLayout),
+              );
+            } else {
+              check(
+                `${label} region pills nowrap scroll on mobile`,
+                pillLayout.wrap === "nowrap",
+                JSON.stringify(pillLayout),
+              );
+              check(
+                `${label} region pills 48px tap target`,
+                pillLayout.minH >= 47,
+                JSON.stringify(pillLayout),
+              );
+              const nextBtn = page.locator("#region-pills-next");
+              if (pillLayout.overflow) {
+                check(
+                  `${label} region pills next arrow when overflow`,
+                  (await nextBtn.count()) === 1 && (await nextBtn.isVisible()),
+                );
+              }
+            }
             check(`${label} Lazio pill present`, pillLayout.lazioExists === true, JSON.stringify(pillLayout));
 
             // Path is ?region=aosta — assert name-only subtitle before clearing (avoid CLS from re-select).
