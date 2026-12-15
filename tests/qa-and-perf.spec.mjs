@@ -1029,9 +1029,12 @@ function assertSitewidePerfStaticBudgets() {
       "public accommodations omit audit fields",
       !("check_notes" in sample) && !("website_status" in sample) && !("verification_status" in sample),
     );
-    // Bed headcounts belong only in the beds field (shown as Sleeps N). Notes/cost must not leak them.
-    const bedCountLeakRe =
-      /(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\d+\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s*posti(?:\s*letto)?\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\d+\s*lits?\b|\blits?\s+disponibles?\s*[:=]?\s*\d+)/i;
+    // Total-capacity headcounts belong only in beds (Sleeps N). Bed-type layout may remain.
+    const bedTypeAdj = "single|double|twin|bunk|sofa|queen|king|extra|folding|camp";
+    const bedCountLeakRe = new RegExp(
+      String.raw`(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)beds?(?:\s+available)?\s*[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\bbeds?\s*[:=]\s*\d+|(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s+posti\s+letto\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\blits?\s+disponibles?\s*[:=]?\s*\d+|\bdortoirs?\s+de\s+\d+\s+lits?\b|\bcapacity\s*[:=]?\s*\d+\b|\bmax(?:imum)?\s+\d+\s+(?:people|persons|personnes|persone)\b|\bpeut\s+accueillir\s+jusqu['']?\s*à\s+\d+\s+personnes\b|\bsleeps?\s+(?:up\s+to\s+)?\d+\b|\d+\s+dormitory\s+beds?\b|(?<![\w-])\d+(?:\s*[–—-]\s*\d+)?\s+(?!(?:${bedTypeAdj})\s)beds?\b(?!\s*rooms?\b)|(?<![\w-])\d+\s+lits?\b(?!\s+(?:simple|double|jumeau|jumeaux|superposés?)))`,
+      "i",
+    );
     const bedLeaks = (doc.accommodations || []).filter((s) => {
       const blob = [s.notes, s.cost_note].filter(Boolean).join(" · ");
       return bedCountLeakRe.test(blob);
@@ -1043,6 +1046,13 @@ function assertSitewidePerfStaticBudgets() {
         .slice(0, 8)
         .map((s) => `${s.id}:${String(s.notes || s.cost_note || "").slice(0, 80)}`)
         .join(" | "),
+    );
+    const danglingRe = /\bwith\s*;|\bwith\s*:\s*and\b|\bwith\s+and\b|\bwith\s*$|\(\)|\band\)|;{2}/i;
+    const dangling = (doc.accommodations || []).filter((s) => danglingRe.test(String(s.notes || "")));
+    check(
+      "accommodations.json notes have no dangling with;/with: and fragments",
+      dangling.length === 0,
+      dangling.slice(0, 8).map((s) => `${s.id}:${String(s.notes || "").slice(0, 80)}`).join(" | "),
     );
   }
 
@@ -2762,8 +2772,11 @@ async function runSuite() {
         await page.waitForTimeout(SETTLE_MS);
 
         const chatillon = await page.evaluate(() => {
-          const bedCountLeakRe =
-            /(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\d+\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s*posti(?:\s*letto)?\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\d+\s*lits?\b|\blits?\s+disponibles?\s*[:=]?\s*\d+)/i;
+          const bedTypeAdj = "single|double|twin|bunk|sofa|queen|king|extra|folding|camp";
+          const bedCountLeakRe = new RegExp(
+            String.raw`(?:(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)beds?(?:\s+available)?\s*[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+|\bbeds?\s*[:=]\s*\d+|(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+|\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+|\d+\s+posti\s+letto\b|\bnombre\s+de\s+lits?\s*[:=]?\s*\d+|\blits?\s+disponibles?\s*[:=]?\s*\d+|\bdortoirs?\s+de\s+\d+\s+lits?\b|\bcapacity\s*[:=]?\s*\d+\b|\bmax(?:imum)?\s+\d+\s+(?:people|persons|personnes|persone)\b|\bsleeps?\s+(?:up\s+to\s+)?\d+\b|\d+\s+dormitory\s+beds?\b|(?<![\w-])\d+(?:\s*[–—-]\s*\d+)?\s+(?!(?:${bedTypeAdj})\s)beds?\b(?!\s*rooms?\b)|(?<![\w-])\d+\s+lits?\b(?!\s+(?:simple|double|jumeau|jumeaux|superposés?)))`,
+            "i",
+          );
           const cardLinks = (id) => {
             const card = document.getElementById(`stay-${id}`);
             if (!card) return { missing: true, booking: [] };
@@ -2776,7 +2789,7 @@ async function runSuite() {
           const cards = [...document.querySelectorAll("#stage-stay .stay-card")];
           const bedLeaks = cards
             .map((c) => {
-              // Sleeps N is the only allowed capacity wording.
+              // Sleeps N is the only allowed total-capacity wording.
               const text = (c.innerText || "").replace(/\bSleeps\s+\d+\b/gi, "");
               return bedCountLeakRe.test(text) ? text.replace(/\s+/g, " ").trim().slice(0, 120) : null;
             })
