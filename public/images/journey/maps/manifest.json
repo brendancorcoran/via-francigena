@@ -1,0 +1,68 @@
+{
+  "generated": "2026-12-15",
+  "maps": [
+    {
+      "id": "overview",
+      "jpg": "images/journey/maps/overview.jpg",
+      "webp": "images/journey/maps/overview.webp",
+      "width": 800,
+      "height": 1000
+    },
+    {
+      "id": "region-switzerland",
+      "jpg": "images/journey/maps/region-switzerland.jpg",
+      "webp": "images/journey/maps/region-switzerland.webp",
+      "width": 720,
+      "height": 900
+    },
+    {
+      "id": "region-aosta",
+      "jpg": "images/journey/maps/region-aosta.jpg",
+      "webp": "images/journey/maps/region-aosta.webp",
+      "width": 720,
+      "height": 900
+    },
+    {
+      "id": "region-piedmont",
+      "jpg": "images/journey/maps/region-piedmont.jpg",
+      "webp": "images/journey/maps/region-piedmont.webp",
+      "width": 720,
+      "height": 900
+    },
+    {
+      "id": "region-lombardy",
+      "jpg": "images/journey/maps/region-lombardy.jpg",
+      "webp": "images/journey/maps/region-lombardy.webp",
+      "width": 880,
+      "height": 560
+    },
+    {
+      "id": "region-emilia",
+      "jpg": "images/journey/maps/region-emilia.jpg",
+      "webp": "images/journey/maps/region-emilia.webp",
+      "width": 880,
+      "height": 560
+    },
+    {
+      "id": "region-liguria",
+      "jpg": "images/journey/maps/region-liguria.jpg",
+      "webp": "images/journey/maps/region-liguria.webp",
+      "width": 880,
+      "height": 560
+    },
+    {
+      "id": "region-tuscany",
+      "jpg": "images/journey/maps/region-tuscany.jpg",
+      "webp": "images/journey/maps/region-tuscany.webp",
+      "width": 880,
+      "height": 560
+    },
+    {
+      "id": "region-lazio",
+      "jpg": "images/journey/maps/region-lazio.jpg",
+      "webp": "images/journey/maps/region-lazio.webp",
+      "width": 720,
+      "height": 900
+    }
+  ]
+}

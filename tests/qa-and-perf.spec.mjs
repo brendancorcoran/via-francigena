@@ -183,6 +183,88 @@ function assertCustomDomainBuild() {
       "journey.html stays out of primary nav",
       !/site-nav[^]*href=["'][^"']*journey\.html/i.test(journeyHtml),
     );
+    check(
+      "journey.html has sticky nav",
+      /id=["']journey-stickynav["']/.test(journeyHtml) && /id=["']journey-region-select["']/.test(journeyHtml),
+    );
+    check(
+      "journey.html sticky nav labelled Go to region",
+      /Go to region/i.test(journeyHtml) && /Back to top/i.test(journeyHtml),
+    );
+    check(
+      "journey.html sticky region strip matches Route header markup",
+      /journey-stickynav__accent/.test(journeyHtml) &&
+        /journey-stickynav__name/.test(journeyHtml) &&
+        /journey-stickynav__meta/.test(journeyHtml) &&
+        /data-region-meta=/.test(journeyHtml),
+    );
+    {
+      const regionOpts = [...journeyHtml.matchAll(/<option value="#region-[^"]+">/g)];
+      check(
+        "journey.html region dropdown has all 8 regions",
+        regionOpts.length === 8,
+        String(regionOpts.length),
+      );
+    }
+    check("journey.html has no walking-time fact", !/Walking time/i.test(journeyHtml));
+    check(
+      "journey.html lists pilgrim stays only",
+      /No pilgrim accommodation listed/i.test(journeyHtml) || /journey-stays/i.test(journeyHtml),
+    );
+  }
+  // Journey elevation profiles: path + km + y-axis m labels.
+  // Stage charts use a shared Y-scale (0–~2586 m); plains can have <20 m local range.
+  {
+    const elevDir = join(root, "dist/images/journey/elev");
+    check("dist/images/journey/elev present", existsSync(elevDir));
+    if (existsSync(elevDir)) {
+      const files = readdirSync(elevDir).filter((f) => f.endsWith(".svg"));
+      check("journey elev has region + stage SVGs", files.length >= 50, String(files.length));
+      let bad = 0;
+      const samples = [];
+      for (const f of files) {
+        const svg = readFileSync(join(elevDir, f), "utf8");
+        const min = Number(svg.match(/data-elev-min="([^"]+)"/)?.[1]);
+        const max = Number(svg.match(/data-elev-max="([^"]+)"/)?.[1]);
+        const range = Number(svg.match(/data-elev-range="([^"]+)"/)?.[1]);
+        const km = Number(svg.match(/data-elev-km="([^"]+)"/)?.[1]);
+        const scaleMin = Number(svg.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
+        const scaleMax = Number(svg.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
+        // Paths are written as `<path d="M…"` (attribute immediately after tag name).
+        const hasPath = /<path[^>]*\sd="M[^"]{20,}"/i.test(svg);
+        const hasYaxisM = /\d+\s*m</.test(svg);
+        const isStage = /^stage-/.test(f);
+        const sharedOk =
+          !isStage ||
+          (Number.isFinite(scaleMin) &&
+            Number.isFinite(scaleMax) &&
+            scaleMax - scaleMin >= 500);
+        // Local range may be tiny on Po-plain stages; still require a real path + km.
+        const localOk =
+          Number.isFinite(min) &&
+          Number.isFinite(max) &&
+          Number.isFinite(range) &&
+          max >= min &&
+          range >= 0 &&
+          (range >= 10 || sharedOk);
+        const ok =
+          hasPath &&
+          hasYaxisM &&
+          localOk &&
+          sharedOk &&
+          Number.isFinite(km) &&
+          km > 0;
+        if (!ok) {
+          bad += 1;
+          if (samples.length < 5) {
+            samples.push(
+              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasYaxisM })}`,
+            );
+          }
+        }
+      }
+      check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
+    }
   }
   check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
   const htmlPages = [
@@ -1378,6 +1460,97 @@ async function runSuite() {
   });
 
   try {
+    // Journey sticky nav: Go to region (all 8) + Back to top — desktop + mobile
+    {
+      logStep("Journey sticky region dropdown + Back to top");
+      for (const vp of [
+        { name: "desktop", width: 1280, height: 900 },
+        { name: "mobile", width: 390, height: 844 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/journey.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#journey-region-select", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const ui = await page.evaluate(() => {
+            const sel = document.querySelector("#journey-region-select");
+            const label = document.querySelector(".journey-stickynav__jump-label")?.textContent?.trim();
+            const top = document.querySelector(".journey-stickynav__top")?.textContent?.trim();
+            const opts = [...(sel?.options || [])].filter((o) => o.value);
+            return {
+              label,
+              top,
+              optCount: opts.length,
+              values: opts.map((o) => o.value),
+            };
+          });
+          check(
+            `journey sticky (${vp.name}): Go to region label`,
+            /Go to region/i.test(ui.label || ""),
+            JSON.stringify(ui),
+          );
+          check(
+            `journey sticky (${vp.name}): Back to top control`,
+            /Back to top/i.test(ui.top || ""),
+            JSON.stringify(ui),
+          );
+          check(
+            `journey sticky (${vp.name}): 8 region options`,
+            ui.optCount === 8,
+            JSON.stringify(ui),
+          );
+
+          const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
+          for (const hash of sampleHashes) {
+            await page.selectOption("#journey-region-select", hash);
+            await page.waitForTimeout(80);
+            const jump = await page.evaluate((h) => {
+              const sticky = document.querySelector("#journey-stickynav");
+              const h2 = document.querySelector(`${h} .journey-region__banner h2`);
+              if (!sticky || !h2) return { ok: false, reason: "missing" };
+              const stickyBottom = sticky.getBoundingClientRect().bottom;
+              const h2Top = h2.getBoundingClientRect().top;
+              return {
+                ok: h2Top >= stickyBottom - 2 && h2Top < stickyBottom + 160,
+                scrollY: window.scrollY,
+                stickyBottom,
+                h2Top,
+                h2Text: h2.textContent?.trim(),
+              };
+            }, hash);
+            check(
+              `journey sticky (${vp.name}): jump ${hash} clears bar`,
+              jump.ok === true,
+              JSON.stringify(jump),
+            );
+          }
+
+          await page.click(".journey-stickynav__top");
+          await page.waitForTimeout(80);
+          const topState = await page.evaluate(() => ({
+            scrollY: window.scrollY,
+            titleVisible: (document.querySelector("#journey-title")?.getBoundingClientRect().top ?? 999) < window.innerHeight,
+          }));
+          check(
+            `journey sticky (${vp.name}): Back to top returns to top`,
+            topState.scrollY < 40 && topState.titleVisible,
+            JSON.stringify(topState),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+
     // Dedicated Stage 5 (Great St Bernard) accommodations UX checks.
     {
       logStep("Stage 5 accommodations + Booking.com dates");
