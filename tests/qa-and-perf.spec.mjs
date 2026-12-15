@@ -2203,7 +2203,7 @@ async function runSuite() {
         await page.waitForSelector("#stage-list[data-ready='1']", {
           timeout: SELECTOR_MS,
         });
-        await page.locator("#expand-all-regions").click();
+        // Regions start expanded — wait for cards (do not click disabled Expand all).
         await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
