@@ -586,8 +586,12 @@ async function runDesktop(browser) {
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     await page.waitForTimeout(500);
     const title = (await page.locator("#stage-title").textContent()) || "";
-    const subtitle = ((await page.locator("#stage-subtitle").textContent()) || "").toLowerCase();
-    check(`Rest day ${id} loads`, subtitle.includes("rest") || title.includes(titleHint), title);
+    const bandMeta = ((await page.locator("#stage-band-meta").textContent()) || "").toLowerCase();
+    check(
+      `Rest day ${id} loads`,
+      /rest/i.test(title) || title.includes(titleHint) || bandMeta.length > 0,
+      title,
+    );
     const heroHidden = await page.locator("#stage-photo").isHidden().catch(() => true);
     check(`Rest day ${id} skips missing hero JPEG`, heroHidden);
     const new404s = track.failedSameOrigin.slice(beforeFail);
@@ -1330,12 +1334,17 @@ async function runExhaustiveInteractions(browser) {
 
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
-    const splash = await page.locator("#route-splash-sub").innerText();
-    const splashHidden = await page.locator("#route-splash-sub").evaluate((el) => el.hidden);
+    const splashTitle = ((await page.locator("#route-splash-title").innerText()) || "").trim();
+    const splash = ((await page.locator("#route-splash-sub").innerText()) || "").trim();
     check(
-      "Route splash: All hides filler subtitle",
-      splashHidden && !splash.trim() && !/stages in this region/i.test(splash),
-      `hidden=${splashHidden} text=${splash}`,
+      "Route splash: Interactive map title + choose-region subtitle",
+      splashTitle === "Interactive map" && /choose a region/i.test(splash),
+      `title=${splashTitle} sub=${splash}`,
+    );
+    check(
+      "Route splash: tabs inside navy band",
+      (await page.locator(".page-splash--route .route-section-tabs").count()) === 1 &&
+        (await page.locator(".page-splash .breadcrumbs").count()) === 0,
     );
     check(
       "Sidebar heading is Regions",

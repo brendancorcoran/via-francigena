@@ -14,36 +14,34 @@
 
 .page-splash--stage {
   min-height: 0;
-  padding: 0.7rem 0 0.85rem;
 }
 
-@media (max-width: 639px) {
-  .page-splash--stage {
-    /* CLS reserve — content fills into this band on mobile. */
-    min-height: 14.5rem;
-  }
+.page-splash--stage .route-section-tabs,
+.page-splash--stage .route-section-tabs-host {
+  margin-bottom: 0.4rem;
 }
 
-.stage-splash-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.35rem 1rem;
-  margin-bottom: 0.35rem;
+.stage-band-meta {
+  margin: 0 0 0.28rem;
+  font: 500 13px/1.35 var(--font-body);
+  color: rgba(250, 247, 240, 0.78);
+  max-width: 40rem;
 }
 
-.stage-splash-meta .breadcrumbs {
-  margin-bottom: 0;
+.stage-band-meta a {
+  color: var(--color-accent, #c7ad73) !important;
+  text-decoration: underline !important;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
-.stage-date-inline {
-  margin: 0;
-  font: 700 0.72rem/1.3 var(--font-body);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-  white-space: nowrap;
+.stage-band-meta a:hover {
+  color: #fffaf0 !important;
+}
+
+.stage-band-meta__sep {
+  margin: 0 0.35em;
+  color: rgba(199, 173, 115, 0.65);
 }
 
 .page-splash .stage-hero {
@@ -51,88 +49,174 @@
   min-height: 0;
 }
 
-.page-splash #stage-subtitle {
-  min-height: 0;
+.page-splash .stage-hero h1 {
+  margin: 0 0 0.35rem;
+  font-size: 22px;
+  line-height: 1.2;
+  color: #fffaf0;
+  max-width: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-band-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.stage-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0;
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.35;
+  padding: 0;
+  max-width: 100%;
+  min-width: 0;
+  font: 500 0.88rem/1.4 var(--font-body);
+  color: rgba(250, 247, 240, 0.88);
 }
 
-.page-splash .stage-facts {
-  min-height: 0;
+.stage-stats__item {
+  display: inline-block;
+  white-space: nowrap;
+  margin: 0;
 }
 
-.page-splash .wayfind {
-  min-height: 0;
-  margin-top: 0.55rem;
+.stage-stats__sep {
+  display: inline-block;
+  margin: 0;
+  color: rgba(199, 173, 115, 0.7);
+  white-space: pre;
+}
+
+.stage-stats strong {
+  font-weight: 700;
+  color: #fffaf0;
 }
 
 .page-splash--stage .wayfind {
-  gap: 0.3rem;
+  margin: 0;
+  gap: 0.35rem;
+  width: 100%;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .page-splash--stage .wayfind__prev,
 .page-splash--stage .wayfind__next {
-  max-width: 26%;
-  min-height: 40px;
-  padding: 0 0.5rem;
-  font-size: 0.68rem;
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  font-size: 0.82rem;
+  background: rgba(8, 19, 29, 0.55);
+  border-color: rgba(199, 173, 115, 0.45);
+  color: #fffaf0 !important;
 }
 
 .page-splash--stage .wayfind__jump {
-  flex: 1 1 16rem;
-  max-width: min(68vw, 28rem);
-  min-width: 12rem;
-  min-height: 40px;
-  font-size: 0.78rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  min-height: 48px;
+  height: 48px;
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-@media (min-width: 960px) {
-  .page-splash--stage .wayfind__jump {
-    max-width: min(48vw, 30rem);
-  }
+.page-splash--stage .wayfind__full {
+  display: none;
 }
 
-.page-splash .stage-hero h1 {
-  margin: 0 0 0.2rem;
-  font-size: clamp(1.25rem, 3.2vw, 1.85rem);
-  line-height: 1.15;
-  color: #fffaf0;
-  max-width: 28ch;
+.page-splash--stage .wayfind__compact {
+  display: inline;
 }
 
 @media (max-width: 639px) {
   .page-splash--stage {
-    min-height: 14.5rem;
-    padding-bottom: 0.85rem;
+    /* CLS reserve ~300px: tabs + meta + title + stats + wayfind. */
+    min-height: 18.75rem;
+    padding-bottom: 0.7rem;
   }
 
-  .page-splash--stage #stage-subtitle {
+  .page-splash--stage .stage-stats {
     min-height: 1.35rem;
   }
 
-  .page-splash--stage .stage-facts {
-    min-height: 2.1rem;
+  .page-splash--stage .wayfind {
+    min-height: 48px;
+  }
+}
+
+@media (min-width: 900px) {
+  .page-splash--stage {
+    /* CLS reserve ~190px desktop band. */
+    min-height: 11.9rem;
+  }
+
+  .page-splash .stage-hero h1 {
+    font-size: 28px;
+    margin-bottom: 0.4rem;
+  }
+
+  .stage-band-footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .stage-stats {
+    flex: 1 1 auto;
+    font-size: 0.9rem;
   }
 
   .page-splash--stage .wayfind {
-    min-height: 2.5rem;
+    flex: 0 1 auto;
+    width: auto;
+    max-width: min(52%, 28rem);
+    gap: 0.4rem;
   }
 
-  .stage-splash-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.2rem;
+  .page-splash--stage .wayfind__prev,
+  .page-splash--stage .wayfind__next {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 42%;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .page-splash--stage .wayfind__jump {
+    flex: 1 1 10rem;
+    max-width: 14rem;
+    min-height: 48px;
+    height: 48px;
+  }
+
+  .page-splash--stage .wayfind__full {
+    display: inline;
+  }
+
+  .page-splash--stage .wayfind__compact {
+    display: none;
   }
 }
 
-.stage-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-  margin: 0.45rem 0 0;
-}
-
+/* Legacy chip class unused on stage band — keep harmless for other pages. */
 .fact {
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);

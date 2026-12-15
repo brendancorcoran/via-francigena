@@ -37,13 +37,13 @@
     />
     <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
     <style>
-      /* Reserve splash + tabs height before CSS arrives (CLS ≤0.15). */
+      /* Reserve splash + in-band tabs height before CSS arrives (CLS ≤0.15). */
       .page-splash--stages {
         min-height: 8.5rem;
       }
-      .route-section-tabs,
-      #stages-route-tabs {
-        min-height: 3.85rem;
+      .route-section-tabs-host,
+      .route-section-tabs {
+        min-height: 48px;
       }
     </style>
   </head>

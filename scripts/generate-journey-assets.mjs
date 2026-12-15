@@ -1074,20 +1074,20 @@ async function main() {
     <img src="/assets/branding/watermark-crest-white.svg" alt="" width="220" height="212" loading="lazy" decoding="async" />
   </div>
   <div class="page-splash__inner">
-    <p class="eyebrow">The Route</p>
+    <nav class="route-section-tabs" aria-label="Route sections">
+      <div class="route-section-tabs__row">
+        <p class="route-section-tabs__kicker">The Route</p>
+        <ul class="route-section-tabs__list">
+          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
+          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html" aria-label="Interactive map"><span class="route-section-tabs__label-full">Interactive map</span><span class="route-section-tabs__label-short" aria-hidden="true">Map</span></a></li>
+          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/stages.html">Stages</a></li>
+        </ul>
+      </div>
+    </nav>
     <h1 id="journey-title">${escapeHtml(copy.opening.title)}</h1>
     <p class="splash-sub">Aigle to Rome · regions, stages, maps and pilgrim lodgings</p>
   </div>
 </section>
-<nav class="route-section-tabs" aria-label="Route sections">
-  <div class="route-section-tabs__inner wrap">
-    <ul class="route-section-tabs__list">
-      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
-      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html">Interactive map</a></li>
-      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/stages.html">Stages</a></li>
-    </ul>
-  </div>
-</nav>
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
   <div class="journey-stickynav__inner wrap">
     <label class="journey-stickynav__jump" for="journey-region-select">

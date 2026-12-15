@@ -50,6 +50,20 @@ export function formatLongDate(iso: string): string {
   });
 }
 
+/** Weekday + long date without a comma, e.g. "Monday 31 May 2027". */
+export function formatWeekdayLongDate(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(`${iso}T12:00:00Z`);
+  const weekday = d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  const rest = d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${weekday} ${rest}`;
+}
+
 export function formatShortDate(iso: string): string {
   if (!iso) return "";
   const d = new Date(`${iso}T12:00:00Z`);
