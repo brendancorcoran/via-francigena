@@ -402,8 +402,12 @@ export function stripBedCountPhrases(raw: string | undefined | null): string {
   if (!t) return "";
   const patterns: RegExp[] = [
     /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
-    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
     /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
+    /\bsleeps?\s+up\s+to\s+\d+\b/gi,
+    /\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/gi,
+    /\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/gi,
+    /\blits?\s+disponibles?\s*[:=]?\s*\d+/gi,
     /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
     /\bthere are \d+ single beds in total\.?/gi,
     /\d+\s*beds?\s+only\b/gi,
@@ -415,7 +419,7 @@ export function stripBedCountPhrases(raw: string | undefined | null): string {
     /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
     /\d+\s*sleeping\s+places?\b/gi,
     /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
-    /\d+\s*lits?\b/gi,
+    /\d+\s*lits?\b(?:\s+disponibles?)?/gi,
     /\d+\s*posti(?:\s*letto)?\b/gi,
     /\d+-beds?\b/gi,
     /\bsleeps?\s*[:=]?\s*\d+\b/gi,

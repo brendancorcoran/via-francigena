@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Allow sync-accommodations.yml to redeploy after a GITHUB_TOKEN push
-  # (token pushes do not trigger push-based workflows on their own).
+  # Optional reuse (e.g. manual callers). Nightly sync does NOT call this —
+  # deploy-key pushes to main already trigger this workflow for the new SHA.
   workflow_call:
 
 permissions:
@@ -13,6 +13,8 @@ permissions:
   pages: write
   id-token: write
 
+# Newer runs cancel older ones in this group — never the reverse — so a
+# later main push (including sync) cannot lose to a stale in-flight deploy.
 concurrency:
   group: pages
   cancel-in-progress: true

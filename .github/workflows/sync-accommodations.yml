@@ -152,14 +152,9 @@ jobs:
                   src/data/accommodations.json src/data/accommodations.csv
           git commit -m "chore: sync accommodations from Google Sheet"
           # Push over SSH with SYNC_DEPLOY_KEY (persist-credentials from checkout).
+          # Deploy-key pushes trigger deploy-pages.yml on main for THIS commit —
+          # do not workflow_call deploy here (that would check out the run's
+          # starting SHA and can cancel the push-triggered deploy via the
+          # pages concurrency group, publishing stale data).
           git remote -v
           git push origin HEAD:main
-
-  deploy:
-    needs: sync
-    if: needs.sync.outputs.changed == 'true' && needs.sync.outputs.dry_run != 'true'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy-pages.yml

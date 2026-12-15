@@ -212,6 +212,35 @@ check(
   "textHasBedCount catches 8 beds",
   textHasBedCount("Municipal Hostel, 8 beds") === true,
 );
+check(
+  "stripBedCountPhrases removes No. of beds available N",
+  sanitizeStayNotes("No. of beds available 3 Washing machine Wifi") === "Washing machine Wifi" &&
+    !textHasBedCount(sanitizeStayNotes("No. of beds available 3 Washing machine Wifi")),
+);
+check(
+  "stripBedCountPhrases removes Number of beds available: maximum N",
+  !textHasBedCount(
+    sanitizeStayNotes("Number of beds available: maximum 7 Essential amenities are provided"),
+  ) && /Essential amenities/.test(
+    sanitizeStayNotes("Number of beds available: maximum 7 Essential amenities are provided"),
+  ),
+);
+check(
+  "stripBedCountPhrases removes posti letto N / nombre de lits",
+  !textHasBedCount(sanitizeStayNotes("posti letto 12 cucina")) &&
+    !textHasBedCount(sanitizeStayNotes("nombre de lits: 8 wifi")) &&
+    /wifi/i.test(sanitizeStayNotes("nombre de lits: 8 wifi")),
+);
+check(
+  "textHasBedCount catches No. of beds available N",
+  textHasBedCount("No. of beds available 3 Washing machine") === true,
+);
+check(
+  "stripBedCountPhrases removes Sleeps up to N and trailing places",
+  sanitizeStayNotes("Sleeps up to 10, washing machine") === "washing machine" &&
+    sanitizeStayNotes("No. of beds available 4 places Enclosed bike parking") ===
+      "Enclosed bike parking",
+);
 
 if (failed) {
   console.error(`\n${failed} stay-quality unit test(s) failed`);
