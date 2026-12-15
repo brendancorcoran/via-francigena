@@ -52,7 +52,10 @@ export type SharedElevScale = { min: number; max: number };
 
 /**
  * Compute a fixed elev scale from stage GeoJSON features (all walking stages).
- * Matches journey guidebook: one domain so Alpine vs flat stages compare visually.
+ * One domain so Alpine vs flat stages compare visually (same idea as /journey.html).
+ *
+ * Floor is the route's lowest point rounded down — not forced to 0 via padding,
+ * so stage profiles keep usable vertical range in the compact Route strip.
  */
 export function computeSharedElevScale(
   featuresById: Map<string, GeoJSON.Feature | null | undefined>,
@@ -75,7 +78,8 @@ export function computeSharedElevScale(
   }
   const pad = Math.max(40, (maxElev - minElev) * 0.04);
   return {
-    min: Math.max(0, Math.floor(minElev - pad)),
+    // Honest common floor: lowest sample rounded down (clamp only true negatives).
+    min: Math.max(0, Math.floor(minElev)),
     max: Math.ceil(maxElev + pad),
   };
 }
@@ -239,9 +243,31 @@ export function renderRegionElevationStrip(
   const ticks = boundaries
     .map((b) => {
       const x = xAt(b.distanceKm);
-      return `<line class="region-elev__tick" x1="${x.toFixed(1)}" y1="${padY}" x2="${x.toFixed(1)}" y2="${(padY + plotH).toFixed(1)}" />
-        <text class="region-elev__label" x="${x.toFixed(1)}" y="${(h - 1).toFixed(1)}" text-anchor="middle">${escapeXml(b.label)}</text>`;
+      return `<line class="region-elev__tick" x1="${x.toFixed(1)}" y1="${padY}" x2="${x.toFixed(1)}" y2="${(padY + plotH).toFixed(1)}" />`;
     })
+    .join("");
+
+  // Region (or stage) labels: never overlap. Prefer short forms; hide when the
+  // band is too narrow; stagger y when neighbours still collide.
+  const labelItems: ElevLabelItem[] =
+    bands.length > 0
+      ? bands.map((b) => ({
+          label: b.label,
+          startX: xAt(b.startKm),
+          endX: xAt(b.endKm),
+        }))
+      : boundaries.map((b, i, arr) => {
+          const startX = xAt(b.distanceKm);
+          const endX =
+            i + 1 < arr.length ? xAt(arr[i + 1].distanceKm) : padL + plotW;
+          return { label: b.label, startX, endX };
+        });
+  const placedLabels = layoutElevStripLabels(labelItems, h - 1, h - 7);
+  const labelTexts = placedLabels
+    .map(
+      (p) =>
+        `<text class="region-elev__label" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="middle">${escapeXml(p.text)}</text>`,
+    )
     .join("");
 
   const axisLabels = `
@@ -258,6 +284,7 @@ export function renderRegionElevationStrip(
       <path class="region-elev__area" d="${areaD}" />
       <path class="region-elev__line" d="${pathD}" fill="none" />
       ${ticks}
+      ${labelTexts}
       ${axisLabels}
       <circle class="region-elev__cursor" r="3.5" cx="-20" cy="-20" hidden />
     </svg>`;
@@ -331,4 +358,94 @@ export function renderRegionElevationStrip(
 
 function escapeXml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** Compact region names for narrow elev bands (All-route strip on phones). */
+const ELEV_LABEL_SHORT: Record<string, string> = {
+  CH: "CH",
+  Aosta: "AO",
+  Piedmont: "Pie",
+  Lombardy: "Lom",
+  Emilia: "Emi",
+  Liguria: "Lig",
+  Tuscany: "Tus",
+  Lazio: "Laz",
+};
+
+type ElevLabelItem = { label: string; startX: number; endX: number };
+
+export type PlacedElevLabel = { text: string; x: number; y: number };
+
+/** Approx glyph width in viewBox units for region-elev__label (font-size 7.5). */
+function estimateElevLabelWidth(text: string, fontSize = 7.5): number {
+  return Math.max(0, text.length) * fontSize * 0.58;
+}
+
+function shortenElevLabel(label: string): string {
+  if (ELEV_LABEL_SHORT[label]) return ELEV_LABEL_SHORT[label];
+  if (label.length <= 3) return label;
+  return label.slice(0, 3);
+}
+
+/**
+ * Place elev-strip labels centered in their bands without overlap.
+ * Tries full label → short abbrev → hide; staggers y when neighbours still collide.
+ */
+export function layoutElevStripLabels(
+  items: ElevLabelItem[],
+  yBase: number,
+  yStagger: number,
+  gap = 1.5,
+): PlacedElevLabel[] {
+  type Candidate = {
+    text: string;
+    x: number;
+    halfW: number;
+    bandW: number;
+    y: number;
+  };
+
+  const candidates: Array<Candidate | null> = items.map((item) => {
+    const bandW = Math.max(0, item.endX - item.startX);
+    const x = (item.startX + item.endX) / 2;
+    const full = item.label.trim();
+    if (!full || bandW < 4) return null;
+
+    let text = full;
+    let halfW = estimateElevLabelWidth(text) / 2;
+    if (halfW * 2 + gap > bandW) {
+      text = shortenElevLabel(full);
+      halfW = estimateElevLabelWidth(text) / 2;
+    }
+    if (halfW * 2 + gap > bandW) return null;
+
+    return { text, x, halfW, bandW, y: yBase };
+  });
+
+  // Resolve leftover collisions left→right: stagger, else drop the narrower band.
+  for (let i = 0; i < candidates.length; i += 1) {
+    const cur = candidates[i];
+    if (!cur) continue;
+    for (let j = 0; j < i; j += 1) {
+      const prev = candidates[j];
+      if (!prev) continue;
+      const sep = Math.abs(cur.x - prev.x);
+      const need = cur.halfW + prev.halfW + gap;
+      if (sep >= need) continue;
+      if (prev.y === cur.y) {
+        cur.y = yStagger;
+        if (sep >= need * 0.72) continue; // stagger often enough on phones
+      }
+      // Still colliding after stagger — keep the wider band.
+      if (cur.bandW < prev.bandW) {
+        candidates[i] = null;
+        break;
+      }
+      candidates[j] = null;
+    }
+  }
+
+  return candidates
+    .filter((c): c is Candidate => Boolean(c))
+    .map((c) => ({ text: c.text, x: c.x, y: c.y }));
 }

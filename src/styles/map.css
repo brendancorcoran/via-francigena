@@ -1281,6 +1281,12 @@ button.map-corner-pill.route-stays-toggle {
   font-size: 7.5px;
   font-family: var(--font-body);
   font-weight: 700;
+  pointer-events: none;
+  /* Prefer crisp glyphs when the strip is stretched via preserveAspectRatio=none. */
+  paint-order: stroke fill;
+  stroke: color-mix(in srgb, var(--color-bg, #f4efe4) 88%, transparent);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
 }
 
 .region-elev__axis {

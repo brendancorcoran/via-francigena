@@ -2356,6 +2356,121 @@ async function runSuite() {
       }
     }
 
+    // Route elev: All-view region labels must not overlap; stage shared scale uses route floor (not pad→0).
+    for (const vp of [
+      { name: "desktop 1440", width: 1440, height: 1000, isMobile: false },
+      { name: "360×800", width: 360, height: 800, isMobile: true },
+      { name: "412×915", width: 412, height: 915, isMobile: true },
+    ]) {
+      logStep(`Route elev labels + shared floor (${vp.name})`);
+      const context = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        deviceScaleFactor: vp.isMobile ? 2 : 1,
+        isMobile: vp.isMobile,
+        hasTouch: vp.isMobile,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#region-elev:not([hidden]) svg.region-elev__svg", {
+          timeout: SELECTOR_MS,
+        });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const allView = await page.evaluate(() => {
+          const labels = [...document.querySelectorAll("#region-elev .region-elev__label")];
+          const boxes = labels.map((el) => {
+            const b = el.getBBox();
+            return {
+              text: (el.textContent || "").trim(),
+              x: b.x,
+              y: b.y,
+              w: b.width,
+              h: b.height,
+              right: b.x + b.width,
+              bottom: b.y + b.height,
+            };
+          });
+          let overlap = null;
+          for (let i = 0; i < boxes.length; i += 1) {
+            for (let j = i + 1; j < boxes.length; j += 1) {
+              const a = boxes[i];
+              const b = boxes[j];
+              const hit =
+                a.x < b.right - 0.5 &&
+                a.right > b.x + 0.5 &&
+                a.y < b.bottom - 0.5 &&
+                a.bottom > b.y + 0.5;
+              if (hit) {
+                overlap = `${a.text}↔${b.text}`;
+                break;
+              }
+            }
+            if (overlap) break;
+          }
+          const joined = boxes.map((b) => b.text).join("");
+          return {
+            count: boxes.length,
+            texts: boxes.map((b) => b.text),
+            overlap,
+            smashed: /AostaPiedmont|PiedmontLombardy|LombardyEmilia|LiguriaTuscany/i.test(joined),
+          };
+        });
+        check(
+          `route elev region labels present (${vp.name})`,
+          allView.count >= 4,
+          JSON.stringify(allView.texts),
+        );
+        check(
+          `route elev region labels no overlap (${vp.name})`,
+          !allView.overlap && !allView.smashed,
+          JSON.stringify(allView),
+        );
+
+        // Focus first walking stage — shared Y floor should be route min (≈2 m), not pad→0.
+        await page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest/i }).first().click({
+          position: { x: 40, y: 18 },
+        });
+        await page.waitForFunction(() => {
+          const title = document.querySelector("#region-elev .region-elev__title")?.textContent || "";
+          const svg = document.querySelector("#region-elev:not([hidden]) svg.region-elev__svg");
+          return Boolean(svg && /Stage\s+\d+/i.test(title));
+        }, { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+        const stageScale = await page.evaluate(() => {
+          const svg = document.querySelector("#region-elev svg.region-elev__svg");
+          return {
+            min: Number(svg?.getAttribute("data-elev-scale-min")),
+            max: Number(svg?.getAttribute("data-elev-scale-max")),
+            axis: [...document.querySelectorAll("#region-elev .region-elev__axis")].map(
+              (el) => el.textContent || "",
+            ),
+          };
+        });
+        check(
+          `route stage elev shared floor > 0 (${vp.name})`,
+          Number.isFinite(stageScale.min) &&
+            stageScale.min > 0 &&
+            stageScale.min < 50 &&
+            Number.isFinite(stageScale.max) &&
+            stageScale.max - stageScale.min >= 500,
+          JSON.stringify(stageScale),
+        );
+        check(
+          `route stage elev axis shows floor m (${vp.name})`,
+          stageScale.axis.some((t) => new RegExp(`^${stageScale.min}\\s*m$`).test(t.trim())),
+          JSON.stringify(stageScale.axis),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     // v3.11.1: mobile Route footer must sit below the full stage list (no mid-list footer)
     for (const vp of [
       { name: "390×844", width: 390, height: 844 },
