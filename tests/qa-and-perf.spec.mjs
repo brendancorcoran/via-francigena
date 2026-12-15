@@ -3089,9 +3089,22 @@ async function runSuite() {
           });
 
         const elevBox = async () => {
-          await page.locator("#region-elev svg.region-elev__svg").scrollIntoViewIfNeeded();
-          await page.waitForTimeout(40);
-          return page.locator("#region-elev svg.region-elev__svg").boundingBox();
+          // Region elev SVG is rewritten when profiles load — wait for a live node.
+          await page.waitForSelector("#region-elev:not([hidden]) svg.region-elev__svg", {
+            timeout: SELECTOR_MS,
+          });
+          try {
+            await page
+              .locator("#region-elev:not([hidden]) svg.region-elev__svg")
+              .scrollIntoViewIfNeeded({ timeout: 2500 });
+          } catch {
+            /* detach during async elev re-render — retry below */
+          }
+          await page.waitForTimeout(60);
+          await page.waitForSelector("#region-elev:not([hidden]) svg.region-elev__svg", {
+            timeout: SELECTOR_MS,
+          });
+          return page.locator("#region-elev:not([hidden]) svg.region-elev__svg").boundingBox();
         };
 
         const runRouteSequence = async (label, url) => {
