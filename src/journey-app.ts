@@ -107,7 +107,9 @@ function initJourneyStickyNav(): void {
     if (!target) return;
     // Paint first so the stickynav grows to the destination meta before we
     // measure clearOffset — otherwise long rows (e.g. Lazio) expand over the h2.
-    paintFromRegion(region);
+    // Opener jump: stage line shows the region date range (not a prior stage).
+    const openerLabel = region?.dataset.regionDates?.trim() || "";
+    paintFromRegion(region, openerLabel);
     const settle = () => scrollElBelowSticky(target);
     settle();
     history.replaceState(null, "", hash);
@@ -118,12 +120,12 @@ function initJourneyStickyNav(): void {
       settle();
       requestAnimationFrame(() => {
         settle();
-        paintFromRegion(region);
+        paintFromRegion(region, openerLabel);
       });
     });
     window.setTimeout(() => {
       settle();
-      paintFromRegion(region);
+      paintFromRegion(region, openerLabel);
     }, 160);
   };
 
@@ -167,6 +169,31 @@ function initJourneyStickyNav(): void {
     const regionProbe = y + regionSlack;
     const stageProbe = y + 20;
 
+    // Prefer a stage/rest card that is still near the sticky band. That keeps
+    // the last stage of a region active when the next region's header peeks
+    // into regionProbe, without letting a previous stage (scrolled far above)
+    // override the next region's opener.
+    const allStageCards = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
+      ),
+    ];
+    let stageCard: HTMLElement | null = null;
+    for (let i = allStageCards.length - 1; i >= 0; i -= 1) {
+      const top = allStageCards[i].getBoundingClientRect().top;
+      if (top <= stageProbe && top >= barBottom - 48) {
+        stageCard = allStageCards[i];
+        break;
+      }
+    }
+    if (stageCard) {
+      const regionFromStage = stageCard.closest<HTMLElement>(".journey-region[data-region-name]");
+      if (regionFromStage) {
+        paintFromRegion(regionFromStage, stageCard.dataset.stageLabel || "");
+        return;
+      }
+    }
+
     let regionHit: HTMLElement | null = null;
     for (let i = regions.length - 1; i >= 0; i -= 1) {
       if (regions[i].getBoundingClientRect().top <= regionProbe) {
@@ -179,6 +206,7 @@ function initJourneyStickyNav(): void {
       return;
     }
 
+    // Fall back to stages inside the hit region (may be above the near-band).
     const regionStages = [
       ...regionHit.querySelectorAll<HTMLElement>(
         ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
@@ -190,6 +218,10 @@ function initJourneyStickyNav(): void {
         stageLabel = regionStages[i].dataset.stageLabel || "";
         break;
       }
+    }
+    // Region opener in view: show date range so the sticky stage line isn't blank.
+    if (!stageLabel) {
+      stageLabel = regionHit.dataset.regionDates?.trim() || "";
     }
     paintFromRegion(regionHit, stageLabel);
   };

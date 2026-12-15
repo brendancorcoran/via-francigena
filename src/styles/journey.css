@@ -409,6 +409,14 @@
   color: var(--color-primary);
 }
 
+/* Plot host: SVG stretches; axis/stage labels are crisp HTML overlays. */
+.journey-region-elev .region-elev__plot,
+.journey-stage-elev .region-elev__plot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
 .journey-region-elev .region-elev__svg,
 .journey-stage-elev .region-elev__svg {
   display: block;
@@ -419,10 +427,68 @@
 }
 
 .journey-region-elev .region-elev__svg {
-  height: 56px;
+  height: 60px;
 }
 
-/* Stage profiles: ~90–100px; reserved height avoids CLS. */
+.journey-region-elev .region-elev__axis-html,
+.journey-stage-elev .region-elev__axis-html {
+  position: absolute;
+  left: 0.15rem;
+  z-index: 1;
+  font: 700 0.68rem/1 var(--font-body);
+  color: var(--color-primary);
+  pointer-events: none;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.journey-region-elev .region-elev__axis-html--max,
+.journey-stage-elev .region-elev__axis-html--max {
+  top: 0.1rem;
+}
+
+.journey-region-elev .region-elev__axis-html--min,
+.journey-stage-elev .region-elev__axis-html--min {
+  bottom: 0.95rem;
+}
+
+.journey-stage-elev .region-elev__axis-html--min {
+  bottom: 0.85rem;
+}
+
+.journey-region-elev .region-elev__km-html,
+.journey-stage-elev .region-elev__km-html {
+  position: absolute;
+  bottom: 0.08rem;
+  z-index: 1;
+  font: 600 0.62rem/1 var(--font-body);
+  color: var(--color-text-muted, #5c6670);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.journey-region-elev .region-elev__km-html--start,
+.journey-stage-elev .region-elev__km-html--start {
+  left: 0.15rem;
+}
+
+.journey-region-elev .region-elev__km-html--end,
+.journey-stage-elev .region-elev__km-html--end {
+  right: 0.15rem;
+}
+
+/* Stage numbers sit in the SVG footer band (route-strip style), not below the card. */
+.journey-region-elev .region-elev__label-html {
+  position: absolute;
+  bottom: 0.08rem;
+  transform: translateX(-50%);
+  font: 700 0.65rem/1 var(--font-body);
+  color: var(--color-accent-dark, #8a7349);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+/* Stage profiles: ~90–100px card; ~78px plot fills most of the height. */
 .journey-stage-elev {
   height: 96px;
   max-height: 96px;
@@ -437,18 +503,21 @@
 }
 
 .journey-stage-elev .region-elev__svg {
-  height: 72px;
+  height: 78px;
 }
 
 .journey-region-elev .region-elev__area,
 .journey-stage-elev .region-elev__area {
-  fill: rgba(6, 32, 56, 0.16);
+  fill: rgba(6, 32, 56, 0.14);
 }
 
 .journey-region-elev .region-elev__line,
-.journey-stage-elev .region-elev__line {
-  stroke: var(--color-primary);
-  stroke-width: 1.6;
+.journey-stage-elev .region-elev__line,
+.journey-region-elev .region-elev__seg,
+.journey-stage-elev .region-elev__seg {
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
@@ -457,26 +526,6 @@
   stroke-width: 1;
   stroke-dasharray: 2 2;
   vector-effect: non-scaling-stroke;
-}
-
-.journey-region-elev .region-elev__label {
-  fill: var(--color-accent-dark, #8a7349);
-  font-size: 7.5px;
-  font-family: var(--font-body);
-  font-weight: 700;
-  pointer-events: none;
-  paint-order: stroke fill;
-  stroke: color-mix(in srgb, var(--color-bg, #f4efe4) 88%, transparent);
-  stroke-width: 2.5px;
-  stroke-linejoin: round;
-}
-
-.journey-region-elev .region-elev__axis,
-.journey-stage-elev .region-elev__axis {
-  fill: var(--color-primary);
-  font-size: 7.5px;
-  font-family: var(--font-body);
-  font-weight: 700;
 }
 
 .journey-region-elev {
@@ -677,23 +726,29 @@
   background: #f3ecdf;
 }
 
-/* Desktop: center and cap ~560×420 so the chapter card stays compact. */
+/* Desktop: max 560px wide; portrait maps shrink (max-height ~460), never crop. */
 @media (min-width: 900px) {
   .journey-region-map {
     max-width: min(100%, 35rem);
     margin-inline: auto;
+    text-align: center;
   }
 
   .journey-region-map .journey-map-link {
-    display: block;
-    max-height: 26.25rem;
-    overflow: hidden;
+    display: inline-block;
+    max-width: 100%;
     line-height: 0;
   }
 
   .journey-region-map img {
-    width: 100%;
+    display: block;
+    width: auto;
+    max-width: 100%;
+    max-height: 28.75rem; /* ~460px — full map visible via object-fit */
     height: auto;
+    object-fit: contain;
+    object-position: center top;
+    /* width/height attrs reserve aspect-ratio → CLS ≤0.15 */
   }
 }
 

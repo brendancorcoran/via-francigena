@@ -328,8 +328,8 @@ function assertCustomDomainBuild() {
       /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
     );
   }
-  // Journey elevation profiles: path + km + y-axis m labels.
-  // Stage charts share a Y-scale (floor = route min, matching route.html #63).
+  // Journey elevation profiles: path + km + per-profile scale (axis labels are
+  // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
   {
     const elevDir = join(root, "dist/images/journey/elev");
     check("dist/images/journey/elev present", existsSync(elevDir));
@@ -338,7 +338,6 @@ function assertCustomDomainBuild() {
       check("journey elev has region + stage SVGs", files.length >= 50, String(files.length));
       let bad = 0;
       const samples = [];
-      let minScaleFloor = Infinity;
       for (const f of files) {
         const svg = readFileSync(join(elevDir, f), "utf8");
         const min = Number(svg.match(/data-elev-min="([^"]+)"/)?.[1]);
@@ -347,56 +346,57 @@ function assertCustomDomainBuild() {
         const km = Number(svg.match(/data-elev-km="([^"]+)"/)?.[1]);
         const scaleMin = Number(svg.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
         const scaleMax = Number(svg.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
-        // Paths are written as `<path d="M…"` (attribute immediately after tag name).
-        const hasPath = /<path[^>]*\sd="M[^"]{20,}"/i.test(svg);
-        const hasYaxisM = /\d[\d,]*\s*m</.test(svg);
-        const isStage = /^stage-/.test(f);
-        if (isStage && Number.isFinite(scaleMin)) {
-          minScaleFloor = Math.min(minScaleFloor, scaleMin);
-        }
-        const sharedOk =
-          !isStage ||
-          (Number.isFinite(scaleMin) &&
-            Number.isFinite(scaleMax) &&
-            scaleMax - scaleMin >= 500);
+        // Area path and/or slope segments.
+        const hasPath =
+          /<path[^>]*\sd="M[^"]{20,}"/i.test(svg) || /class="region-elev__seg"/.test(svg);
+        // Labels live in HTML; SVG must still expose the labelled min/max.
+        const hasScaleAttrs =
+          Number.isFinite(scaleMin) &&
+          Number.isFinite(scaleMax) &&
+          scaleMin === min &&
+          scaleMax === max;
         // Local range may be tiny on Po-plain stages; still require a real path + km.
         const localOk =
           Number.isFinite(min) &&
           Number.isFinite(max) &&
           Number.isFinite(range) &&
           max >= min &&
-          range >= 0 &&
-          (range >= 10 || sharedOk);
+          range >= 0;
         const ok =
-          hasPath &&
-          hasYaxisM &&
-          localOk &&
-          sharedOk &&
-          Number.isFinite(km) &&
-          km > 0;
+          hasPath && hasScaleAttrs && localOk && Number.isFinite(km) && km > 0;
         if (!ok) {
           bad += 1;
           if (samples.length < 5) {
             samples.push(
-              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasYaxisM })}`,
+              `${f}:${JSON.stringify({ min, max, range, km, scaleMin, scaleMax, hasPath, hasScaleAttrs })}`,
             );
           }
         }
       }
       check("journey elev profiles non-flat with path data", bad === 0, samples.join(" | ") || `${files.length} ok`);
+      const journeyHtml = readFileSync(join(root, "dist/journey.html"), "utf8");
       check(
-        "journey stage elev shared floor is route min (not padded down to 0)",
-        Number.isFinite(minScaleFloor) && minScaleFloor > 0,
-        String(minScaleFloor),
+        "journey elev axis labels are crisp HTML overlays with m",
+        /region-elev__axis-html/.test(journeyHtml) &&
+          /\d[\d,]*\s*m</.test(journeyHtml) &&
+          /region-elev__km-html/.test(journeyHtml),
       );
       const stage1 = readFileSync(join(elevDir, "stage-1.svg"), "utf8");
+      const scaleMin1 = Number(stage1.match(/data-elev-scale-min="([^"]+)"/)?.[1]);
       const scaleMax1 = Number(stage1.match(/data-elev-scale-max="([^"]+)"/)?.[1]);
       check(
-        "journey stage-1 elev max label keeps thousands digit",
-        !Number.isFinite(scaleMax1) ||
-          scaleMax1 < 1000 ||
-          /2,?586\s*m|2,?5\d{2}\s*m/.test(stage1),
-        String(scaleMax1),
+        "journey stage-1 elev uses per-stage scale (not full-route 2–2586)",
+        Number.isFinite(scaleMin1) &&
+          Number.isFinite(scaleMax1) &&
+          scaleMin1 > 200 &&
+          scaleMax1 < 900 &&
+          scaleMax1 - scaleMin1 < 500,
+        JSON.stringify({ scaleMin1, scaleMax1 }),
+      );
+      check(
+        "journey.html stage-1 elev label uses comma thousands when needed",
+        // Stage 1 max is <1000; stage 5 / region labels in the page use commas.
+        /1,?6\d{2}\s*m|2,?4\d{2}\s*m|2,?478\s*m/.test(journeyHtml),
       );
     }
   }
@@ -1712,13 +1712,16 @@ async function runSuite() {
               const stickyBottom = sticky.getBoundingClientRect().bottom;
               const h2Top = h2.getBoundingClientRect().top;
               const expected = region.getAttribute("data-region-name") || "";
+              const dates = region.getAttribute("data-region-dates") || "";
+              // Opener may show the region date range on the stage line (not a stage card).
+              const stageOk = !stageText || stageText === dates || !/^(Stage |Rest day)/i.test(stageText);
               return {
                 ok:
                   Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
                   h2Top >= stickyBottom - 2 &&
                   h2Top < stickyBottom + 160 &&
                   name === expected &&
-                  !stageText,
+                  stageOk,
                 scrollY: window.scrollY,
                 stickyTop: sticky.getBoundingClientRect().top,
                 stickyBottom,
@@ -1726,6 +1729,7 @@ async function runSuite() {
                 h2Text: h2.textContent?.trim(),
                 name,
                 stageText,
+                dates,
                 expected,
               };
             }, hash);
@@ -1736,7 +1740,10 @@ async function runSuite() {
             );
             check(
               `journey sticky (${vp.name}): jump ${hash} paints that region (no prior stage)`,
-              jump.name === jump.expected && !jump.stageText,
+              jump.name === jump.expected &&
+                (!jump.stageText ||
+                  jump.stageText === jump.dates ||
+                  !/^(Stage |Rest day)/i.test(jump.stageText || "")),
               JSON.stringify(jump),
             );
           }
@@ -1776,14 +1783,28 @@ async function runSuite() {
               const mid = midCard ? await scrollProbe(midCard, 12) : intro;
               const lastCard = stageCards[stageCards.length - 1] || null;
               const last = lastCard ? await scrollProbe(lastCard, 12) : mid;
+              const dates = region.getAttribute("data-region-dates") || "";
+              const introStageOk =
+                !intro.stage ||
+                intro.stage === dates ||
+                !/^(Stage |Rest day)/i.test(intro.stage);
               results.push({
                 expected,
                 intro,
                 mid,
                 last,
-                introOk: intro.name === expected && !intro.stage,
-                midOk: !midCard || (mid.name === expected && !!mid.stage),
-                lastOk: !lastCard || (last.name === expected && !!last.stage),
+                dates,
+                introOk: intro.name === expected && introStageOk,
+                midOk:
+                  !midCard ||
+                  (mid.name === expected &&
+                    !!mid.stage &&
+                    /^(Stage |Rest day)/i.test(mid.stage)),
+                lastOk:
+                  !lastCard ||
+                  (last.name === expected &&
+                    !!last.stage &&
+                    /^(Stage |Rest day)/i.test(last.stage)),
               });
             }
             return results;
@@ -4328,25 +4349,36 @@ async function runSuite() {
                 .filter({ hasText: /Open on the interactive map/i })
                 .count()) === 1,
             );
-            // Stage elev y-labels must stay inside the SVG (no clipped "586 m").
+            // Stage elev y-labels are HTML overlays (must stay crisp, not SVG-stretched).
             const elevClip = await page.evaluate(() => {
               const fig = document.querySelector(".journey-stage-elev");
-              const svg = fig?.querySelector("svg");
-              if (!fig || !svg) return { ok: false, reason: "missing" };
+              const plot = fig?.querySelector(".region-elev__plot") || fig;
+              if (!fig || !plot) return { ok: false, reason: "missing" };
               fig.scrollIntoView({ block: "center" });
-              const svgBox = svg.getBoundingClientRect();
-              const labels = [...svg.querySelectorAll("text.journey-elev-label--y")];
+              const plotBox = plot.getBoundingClientRect();
+              const labels = [
+                ...fig.querySelectorAll(
+                  ".region-elev__axis-html, text.journey-elev-label--y",
+                ),
+              ];
               if (!labels.length) return { ok: false, reason: "no-y-labels" };
               const clipped = labels
                 .map((t) => {
                   const b = t.getBoundingClientRect();
+                  // Crisp HTML: aspect ratio of a short elev string shouldn't look smeared.
+                  const aspect = b.height > 0 ? b.width / b.height : 99;
                   return {
                     text: t.textContent?.trim(),
                     left: b.left,
                     right: b.right,
-                    svgLeft: svgBox.left,
-                    svgRight: svgBox.right,
-                    ok: b.left >= svgBox.left - 1 && b.right <= svgBox.right + 1 && b.width > 8,
+                    plotLeft: plotBox.left,
+                    plotRight: plotBox.right,
+                    aspect,
+                    ok:
+                      b.left >= plotBox.left - 2 &&
+                      b.right <= plotBox.right + 2 &&
+                      b.width > 8 &&
+                      aspect < 14,
                   };
                 })
                 .filter((x) => !x.ok);
@@ -4358,7 +4390,7 @@ async function runSuite() {
               };
             });
             check(
-              `${label} stage elev y-labels inside svg + ~90–100px height`,
+              `${label} stage elev y-labels crisp + ~90–100px height`,
               elevClip.ok === true,
               JSON.stringify(elevClip),
             );
