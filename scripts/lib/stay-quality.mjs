@@ -310,26 +310,140 @@ const TYPE_PREFIX =
 const PLACES_RE =
   /(?:no\.?\s*of\s*(?:places|beds|rooms)\s*available|number of beds(?: available)?|sleeps)\s*:?\s*(\d+(?:\s*[+/]\s*\d+)*)/i;
 
+/** Phrases that state a headcount (beds/lits/posti/places). Room counts stay. */
+const BED_COUNT_PHRASE_RES = [
+  // Parentheticals that contain a bed headcount (drop the whole group).
+  /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
+  /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
+  /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
+  /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
+  /\bthere are \d+ single beds in total\.?/gi,
+  /\d+\s*beds?\s+only\b/gi,
+  /\d+\s*beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?/gi,
+  /\d+\s*beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
+  /\d+\s*dormitory\s*beds?\b/gi,
+  /\d+\s*bed\s+dormitor(?:y|ies)\b/gi,
+  /\d+\s*places?\s*total\b/gi,
+  /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
+  /\d+\s*sleeping\s+places?\b/gi,
+  /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
+  /\d+\s*(?:single\s+|double\s+)?(?:bed|beds)\b(?!\s*rooms?\b)/gi,
+  /\d+\s*lits?\b/gi,
+  /\d+\s*posti(?:\s*letto)?\b/gi,
+  /\d+-beds?\b/gi,
+  /\bsleeps?\s*[:=]?\s*\d+\b/gi,
+];
+
+/**
+ * Remove bed/lit/posti headcounts from free text so the only capacity shown
+ * on the site is the structured "Sleeps N" label. Leaves room counts alone.
+ */
+export function stripBedCountPhrases(raw) {
+  let t = String(raw ?? "");
+  if (!t) return "";
+  // Keep the hostel label; drop only the bed count that follows it.
+  t = t.replace(/\bmunicipal\s+hostel,?\s*\d+\s*beds?\b/gi, "Municipal Hostel");
+  for (const re of BED_COUNT_PHRASE_RES) {
+    t = t.replace(re, "");
+  }
+  t = t.replace(/\(\s*[;,]?\s*\)/g, "");
+  t = t.replace(/\[\s*]/g, "");
+  t = t.replace(/\s*[;,](?:\s*[;,])+/g, ";");
+  t = t.replace(/\s+[–—-]\s+[–—-]/g, " — ");
+  t = t.replace(/\bfor a total of\.?/gi, "");
+  t = t.replace(/\bin \d+ dormitor(?:y|ies)\b/gi, "");
+  t = t.replace(/^[;,:.\s\-–—]+/, "");
+  t = t.replace(/[;,:.\s\-–—]+$/, "");
+  t = t.replace(/\s{2,}/g, " ");
+  t = t.replace(/\s+([;,.])/g, "$1");
+  t = t.replace(/([;,])\s*([;,])/g, "$1");
+  t = collapseWhitespace(t);
+  return t;
+}
+
+/**
+ * Parse a capacity value into a single integer (people it sleeps).
+ * Accepts "10", "4 + 1", "8/2". Returns "" when not a clear headcount.
+ */
+export function parseBedsCapacity(raw) {
+  const s = collapseWhitespace(raw);
+  if (!s) return "";
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return n > 0 ? String(n) : "";
+  }
+  if (/^\d+(?:\s*[+/]\s*\d+)+$/.test(s)) {
+    const parts = s.split(/\s*[+/]\s*/).map(Number);
+    if (parts.every((n) => Number.isFinite(n) && n >= 0)) {
+      const sum = parts.reduce((a, b) => a + b, 0);
+      return sum > 0 ? String(sum) : "";
+    }
+  }
+  return "";
+}
+
+/** Public label for a verified capacity, or "" when unknown. */
+export function formatSleepsLabel(raw) {
+  const n = parseBedsCapacity(raw);
+  return n ? `Sleeps ${n}` : "";
+}
+
+/**
+ * True when rendered stay text still contains a bed headcount.
+ * Word boundaries avoid false positives on "bedrooms" / "bedding".
+ */
+export function textHasBedCount(raw) {
+  return /\d+\s*(?:single\s+|double\s+|bunk\s+)?(beds?|lits?|posti\s*letto)\b/i.test(
+    String(raw ?? ""),
+  );
+}
+
 export function extractBedsFromNotes(notes) {
   const t = String(notes || "");
+  const placesTotal = t.match(/(\d+)\s*places?\s*total/i);
+  if (placesTotal) return placesTotal[1];
+  const sleepingPlaces = t.match(/total of\s+(\d+)\s+sleeping\s+places?\b/i);
+  if (sleepingPlaces) return sleepingPlaces[1];
+  const singleTotal = t.match(/there are (\d+) single beds in total/i);
+  if (singleTotal) return singleTotal[1];
+  const dormBeds = t.match(/(\d+)\s*dormitory\s*beds?\b/i);
+  if (dormBeds) return dormBeds[1];
+  const nBeds = t.match(/(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*[:=]\s*(\d+)/i);
+  if (nBeds) return nBeds[1];
+  // Ambiguous ranges like "places available: 8/10" — do not invent.
+  if (/(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+\s*[/–—-]\s*\d+/i.test(t)) return "";
   const m = t.match(PLACES_RE);
-  if (!m) return "";
-  return collapseWhitespace(m[1]);
+  if (m) {
+    if (/[+/]/.test(m[1]) || /\//.test(String(notes).slice(m.index, m.index + m[0].length + 2))) {
+      const raw = collapseWhitespace(m[1]);
+      if (/^\d+(?:\s*[+/]\s*\d+)+$/.test(raw)) return parseBedsCapacity(raw);
+      return "";
+    }
+    return collapseWhitespace(m[1]);
+  }
+  const glued = t.match(/(?:guesthouse|hostel|ostello)\s*(\d+)\s*beds?\b/i);
+  if (glued) return glued[1];
+  const leading = t.match(/(?:^|[;,]\s*)(\d+)\s*beds?\b/i);
+  if (leading) return leading[1];
+  const municipal = t.match(/\bmunicipal\s+hostel,?\s*(\d+)\s*beds?\b/i);
+  if (municipal) return municipal[1];
+  const inDorm = t.match(/(\d+)\s*beds?\s+in\s+(?:one\s+)?dorm/i);
+  if (inDorm) return inDorm[1];
+  return "";
 }
 
 /**
  * Strip OSM/sheet dump leftovers that should never appear on a public card.
+ * Always strips bed headcounts — capacity is shown only as "Sleeps N".
  */
-export function sanitizeStayNotes(raw, { beds } = {}) {
+export function sanitizeStayNotes(raw, { beds: _beds } = {}) {
   let t = decodeHtmlEntities(raw);
   t = t.replace(/\bstars?\s*[:=]\s*[1-5](?:[.,]\d)?\b/gi, "");
   t = t.replace(/\bosm\s+tourism\s*=\s*\S+/gi, "");
   t = t.replace(/\b(null|undefined|NaN)\b/gi, "");
   t = t.replace(/^["'\\]+|["'\\]+$/g, "");
   t = t.replace(TYPE_PREFIX, "");
-  if (beds) {
-    t = t.replace(PLACES_RE, "");
-  }
+  t = stripBedCountPhrases(t);
   t = t.replace(/^,\s*/, "");
   t = collapseWhitespace(t);
   if (/^(high|low|medium|n\/a|na|none|nil|-|—|–|\.|:)+$/i.test(t)) return "";
@@ -341,6 +455,7 @@ export function sanitizeCostNote(raw, { country } = {}) {
   let t = decodeHtmlEntities(raw);
   t = t.replace(/^\\+"|^"+|"+$/g, "");
   t = t.replace(/\\"/g, '"');
+  t = stripBedCountPhrases(t);
   t = collapseWhitespace(t);
   if (!t) return "";
   if (/^(null|undefined|NaN|n\/a|none|-)$/i.test(t)) return "";
@@ -409,6 +524,7 @@ export function loadOverrides(root) {
 export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
   const next = { ...stay };
   const ov = overrides[next.id] || {};
+  const bedsOverridden = Object.prototype.hasOwnProperty.call(ov, "beds");
 
   if (ov.name) next.name = ov.name;
   if (ov.town) next.town = ov.town;
@@ -416,7 +532,7 @@ export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
   if (ov.category) next.category = ov.category;
   if (ov.notes != null) next.notes = ov.notes;
   if (ov.cost_note != null) next.cost_note = ov.cost_note;
-  if (ov.beds != null) next.beds = ov.beds;
+  if (bedsOverridden) next.beds = ov.beds;
   if (ov.website != null) next.website = ov.website;
   if (ov.booking_url != null) next.booking_url = ov.booking_url;
   if (ov.lat != null) next.lat = Number(ov.lat);
@@ -439,15 +555,22 @@ export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
     next.category = normalizeSheetCategory(next.category);
   }
 
-  let notes = sanitizeStayNotes(next.notes, { beds: next.beds });
-  if (!String(next.beds || "").trim()) {
+  // Extract capacity from raw notes before stripping bed phrases for display.
+  if (!bedsOverridden && !String(next.beds || "").trim()) {
     const fromNotes = extractBedsFromNotes(next.notes);
     if (fromNotes) next.beds = fromNotes;
-    notes = sanitizeStayNotes(next.notes, { beds: next.beds });
   }
-  next.notes = notes;
+  // Also check cost_note for "N° Beds: N" when beds still empty.
+  if (!bedsOverridden && !String(next.beds || "").trim()) {
+    const fromCost = extractBedsFromNotes(next.cost_note);
+    if (fromCost) next.beds = fromCost;
+  }
+
+  next.notes = sanitizeStayNotes(next.notes, { beds: next.beds });
   next.cost_note = sanitizeCostNote(next.cost_note, { country });
-  next.beds = collapseWhitespace(next.beds);
+  next.beds = bedsOverridden
+    ? parseBedsCapacity(next.beds) || collapseWhitespace(String(next.beds ?? ""))
+    : parseBedsCapacity(next.beds);
   next.opening_hours = collapseWhitespace(decodeHtmlEntities(next.opening_hours));
   next.phone = collapseWhitespace(next.phone);
   next.email = collapseWhitespace(next.email);

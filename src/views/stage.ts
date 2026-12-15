@@ -32,6 +32,7 @@ import {
   distanceToDestinationM,
   filterStays,
   formatBookingDateLabel,
+  formatSleepsLabel,
   formatStarLabel,
   websiteHref,
   isPilgrimStyle,
@@ -363,7 +364,8 @@ function stayCardHtml(
   const meta: string[] = [];
   const notes = sanitizeCardNotes(stay.notes);
   const cost = sanitizeCardCost(stay.cost_note);
-  if (stay.beds) meta.push(`<div><strong>Beds:</strong> ${escapeHtml(stay.beds)}</div>`);
+  const sleeps = formatSleepsLabel(stay.beds);
+  if (sleeps) meta.push(`<div><strong>${escapeHtml(sleeps)}</strong></div>`);
   if (cost) meta.push(`<div><strong>Cost:</strong> ${escapeHtml(cost)}</div>`);
   if (stay.opening_hours) {
     const seasonal = seasonalOpensAfterStage(stay.opening_hours, stageDate);

@@ -5,14 +5,19 @@
 import {
   EXPECTED_REST_STAY_SOURCE,
   extractStars,
+  formatSleepsLabel,
   formatStarLabel,
   improveStay,
   inferStayCategory,
   looksLikeRawKv,
   normalizeSheetCategory,
+  parseBedsCapacity,
+  sanitizeCostNote,
   sanitizeStayNotes,
   stayHasCoords,
   staySourceStageId,
+  stripBedCountPhrases,
+  textHasBedCount,
   titleCaseName,
 } from "./lib/stay-quality.mjs";
 import { loadStages } from "./lib/accommodations-sheet.mjs";
@@ -140,6 +145,72 @@ check(
   pinned.lat === 45.2825888 &&
     pinned.lon === 8.5920972 &&
     pinned.osm_url.endsWith("/node/8261913389"),
+);
+
+check("formatSleepsLabel 10", formatSleepsLabel("10") === "Sleeps 10");
+check("formatSleepsLabel blank when unknown", formatSleepsLabel("") === "");
+check("formatSleepsLabel blank when ?", formatSleepsLabel("?") === "");
+check("parseBedsCapacity sums 4 + 1", parseBedsCapacity("4 + 1") === "5");
+{
+  const stripped = stripBedCountPhrases("Municipal Hostel, 8 beds. Possibility of using the kitchen");
+  check(
+    "stripBedCountPhrases removes Municipal Hostel, 8 beds",
+    !textHasBedCount(stripped) && /Municipal Hostel/i.test(stripped) && /Possibility of using the kitchen/i.test(stripped),
+  );
+}
+check(
+  "stripBedCountPhrases removes N° Beds: 21",
+  !textHasBedCount(stripBedCountPhrases("N° Beds: 21 Free Wi-Fi")),
+);
+check(
+  "stripBedCountPhrases keeps bedrooms / rooms",
+  /2 bedrooms/.test(stripBedCountPhrases("2 bedrooms with private bathrooms")) &&
+    /30 rooms/.test(stripBedCountPhrases("30 rooms (22 with private bathroom)")),
+);
+check(
+  "sanitizeStayNotes strips 10 places total",
+  !textHasBedCount(sanitizeStayNotes("10 places total")) &&
+    sanitizeStayNotes("10 places total") === "",
+);
+check(
+  "sanitizeCostNote strips N° Beds from price line",
+  !textHasBedCount(
+    sanitizeCostNote("N° Beds: 8. Price per night: Visit the following link: https://example.com"),
+  ),
+);
+check(
+  "vf-024 override forces Sleeps 10 capacity",
+  improveStay(
+    {
+      id: "vf-024",
+      name: "Gîte Accueil St-Bernard",
+      beds: "2",
+      notes: "10 places total",
+      category: "hostel",
+    },
+    { overrides: { "vf-024": { beds: "10" } } },
+  ).beds === "10",
+);
+check(
+  "explicit blank beds override is not refilled from notes",
+  improveStay(
+    {
+      id: "vf-107",
+      name: "Hospitale Sancti Eusebi",
+      beds: "23",
+      notes: "25 beds",
+      category: "pilgrim_hostel",
+    },
+    { overrides: { "vf-107": { beds: "" } } },
+  ).beds === "",
+);
+check(
+  "textHasBedCount ignores bedrooms",
+  textHasBedCount("2 bedrooms with private bathrooms") === false,
+);
+check(
+  "textHasBedCount catches 8 beds",
+  textHasBedCount("Municipal Hostel, 8 beds") === true,
 );
 
 if (failed) {

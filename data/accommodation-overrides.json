@@ -1,5 +1,5 @@
 {
-  "comment": "Per-id field overrides applied on every Google Sheet sync. Use this for corrections that cannot be inferred from name/stars/notes. Nightly sync will not overwrite these. Do not put secrets here.",
+  "comment": "Per-id field overrides applied on every Google Sheet sync. Use this for corrections that cannot be inferred from name/stars/notes. Nightly sync will not overwrite these. Do not put secrets here. beds = person capacity shown as Sleeps N (blank = show nothing).",
   "overrides": {
     "vf-116": {
       "lat": 45.2825888,
@@ -7,6 +7,78 @@
       "osm_url": "https://www.openstreetmap.org/node/8261913389",
       "geocode_method": "osm node 8261913389 Cascina Miradolo",
       "coord_precision": "osm isolated_dwelling"
+    },
+    "vf-015": {
+      "beds": "5"
+    },
+    "vf-024": {
+      "beds": "10"
+    },
+    "vf-025": {
+      "beds": "16"
+    },
+    "vf-037": {
+      "beds": ""
+    },
+    "vf-048": {
+      "beds": "18"
+    },
+    "vf-064": {
+      "beds": "3"
+    },
+    "vf-100": {
+      "beds": "25"
+    },
+    "vf-107": {
+      "beds": ""
+    },
+    "vf-115": {
+      "beds": "5"
+    },
+    "vf-117": {
+      "beds": "8"
+    },
+    "vf-123": {
+      "beds": "6"
+    },
+    "vf-125": {
+      "beds": "12"
+    },
+    "vf-212": {
+      "beds": ""
+    },
+    "vf-213": {
+      "beds": ""
+    },
+    "vf-251": {
+      "beds": ""
+    },
+    "vf-285": {
+      "beds": "6"
+    },
+    "vf-311": {
+      "beds": ""
+    },
+    "vf-383": {
+      "beds": "5"
+    },
+    "vf-392": {
+      "beds": ""
+    },
+    "vf-404": {
+      "beds": "10"
+    },
+    "vf-458": {
+      "beds": "5"
+    },
+    "vf-460": {
+      "beds": ""
+    },
+    "vf-528": {
+      "beds": ""
+    },
+    "vf-576": {
+      "beds": ""
     }
   }
 }
