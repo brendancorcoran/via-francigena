@@ -921,13 +921,20 @@ function assertSitewidePerfStaticBudgets() {
     "index.html",
     "route.html",
     "stage.html",
+    "stages.html",
     "planner.html",
     "join.html",
     "pray.html",
     "follow.html",
     "history.html",
     "credits.html",
+    "journey.html",
+    "photo-credits.html",
+    "404.html",
   ];
+  const goatScript =
+    'data-goatcounter="https://threescoreyearsandten.goatcounter.com/count"';
+  const goatSrc = 'src="https://gc.zgo.at/count.js"';
   for (const page of pages) {
     const htmlPath = join(root, "dist", page);
     check(`${page} exists in dist`, existsSync(htmlPath));
@@ -961,6 +968,24 @@ function assertSitewidePerfStaticBudgets() {
       blockingScripts.length === 0,
       blockingScripts.slice(0, 2).join(" | "),
     );
+    // GoatCounter: one async https snippet per page (cookieless; no SPA virtual hits).
+    const goatTags = [...html.matchAll(/<script\b[^>]*data-goatcounter=/gi)];
+    check(
+      `${page} has GoatCounter snippet once`,
+      goatTags.length === 1 && html.includes(goatScript) && html.includes(goatSrc) && /async/.test(goatTags[0][0]),
+      `count=${goatTags.length}`,
+    );
+    const cspMeta = html.match(
+      /<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/i,
+    );
+    if (cspMeta) {
+      const tag = cspMeta[0];
+      check(
+        `${page} CSP allows GoatCounter script + connect hosts`,
+        /gc\.zgo\.at/i.test(tag) && /threescoreyearsandten\.goatcounter\.com/i.test(tag),
+        tag.slice(0, 160),
+      );
+    }
   }
 
   // Image size cap
@@ -1463,7 +1488,9 @@ function isMapTile(url) {
 
 function isExternalHangRisk(url) {
   // totalgiving.co.uk returns 403 to bots — stub rather than fail CI.
-  return /arcgisonline\.com|tile\.opentopomap\.org|openfreemap\.org|elevation-tiles-prod|amazonaws\.com|upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|fonts\.googleapis\.com|fonts\.gstatic\.com|totalgiving\.co\.uk/.test(
+  // GoatCounter is cookieless analytics; stub in CI so stalls/transfer stay out of budgets
+  // (Playwright hits 127.0.0.1, which GoatCounter also ignores for counts).
+  return /arcgisonline\.com|tile\.opentopomap\.org|openfreemap\.org|elevation-tiles-prod|amazonaws\.com|upload\.wikimedia\.org|thumb\.wikimedia\.org|commons\.wikimedia\.org|fonts\.googleapis\.com|fonts\.gstatic\.com|totalgiving\.co\.uk|gc\.zgo\.at|goatcounter\.com/.test(
     url,
   );
 }
@@ -1635,6 +1662,23 @@ async function fulfillExternalHangRisk(route) {
       status: 200,
       contentType: "text/html",
       body: "<!doctype html><title>TotalGiving stub</title>",
+    });
+    return;
+  }
+  // GoatCounter analytics — cookieless; stub script + beacon so CI never hangs or counts.
+  if (/gc\.zgo\.at/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: "/* goatcounter stubbed in CI */",
+    });
+    return;
+  }
+  if (/goatcounter\.com/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/gif",
+      body: Buffer.alloc(0),
     });
     return;
   }

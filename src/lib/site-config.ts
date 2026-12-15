@@ -12,6 +12,10 @@ export const SPONSOR_URL = "https://www.totalgiving.co.uk/mypage/threescoreyears
  */
 export const EXTERNAL_LINK_CHECK_EXCLUDES = ["totalgiving.co.uk"] as const;
 
+/** GoatCounter (cookieless). Injected into every HTML shell at build time. */
+export const GOATCOUNTER_SCRIPT_SRC = "https://gc.zgo.at/count.js";
+export const GOATCOUNTER_ENDPOINT = "https://threescoreyearsandten.goatcounter.com/count";
+
 /** Pilgrimage contact — used by Join, Pray intentions, and mailto CTAs. */
 export const CONTACT_EMAIL = "OLWViaFrancigena@proton.me";
 
