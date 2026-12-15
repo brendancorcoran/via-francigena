@@ -308,41 +308,89 @@ const TYPE_PREFIX =
   /^(hotel|albergo|b\s*&\s*b|bed and breakfast|bed & breakfast|agriturismo|apartment|appartamento|holiday home|holiday apartments?|farmhouse|tourist rental|tourist accommodation|private (?:house|apartment)|casa per ferie|monastic guesthouse|accessible pilgrim accommodation|hostel|ostello|guesthouse|guest house|non-professional guest house|lombard guesthouse|relax room|vacation home)\s*,?\s*/i;
 
 const PLACES_RE =
-  /(?:no\.?\s*of\s*(?:places|beds|rooms)\s*available|number of beds(?: available)?|nombre\s+de\s+lits?|posti\s+letto(?:\s+disponibili)?|sleeps(?:\s+up\s+to)?)\s*:?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?(\d+(?:\s*[+/]\s*\d+)*)/i;
+  /(?:no\.?\s*of\s*(?:places|beds|rooms)\s*available|number of beds(?: available)?|nombre\s+de\s+lits?|posti\s+letto(?:\s+disponibili)?|sleeps(?:\s+up\s+to)?|capacity|max(?:imum)?)\s*:?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+|jusqu['']?\s*à\s+)?(\d+(?:\s*[+/]\s*\d+)*)/i;
 
-/** Phrases that state a headcount (beds/lits/posti/places). Room counts stay. */
+/**
+ * Total-capacity phrases only (EN/IT/FR).
+ * Keep bed-TYPE / room-layout wording: "1 double bed", "2 single beds",
+ * "sofa bed", "bunk beds", "a 5-bed room", "extra bed €15", "2 bedrooms".
+ */
+const BED_TYPE_ADJ = String.raw`single|double|twin|bunk|sofa|queen|king|extra|folding|camp`;
+
 const BED_COUNT_PHRASE_RES = [
-  // Parentheticals that contain a bed headcount (drop the whole group).
-  /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
-  // "No. of beds available 3" / "Number of beds available: maximum 7" / "beds: 12"
-  /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
+  // Explicit capacity labels.
+  /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)beds?(?:\s+available)?\s*[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
+  /\bbeds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
   /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
-  /\bsleeps?\s+up\s+to\s+\d+\b/gi,
-  // Italian / French capacity labels (number after the word).
   /\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/gi,
+  /\d+\s+posti\s+letto\b/gi,
   /\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/gi,
   /\blits?\s+disponibles?\s*[:=]?\s*\d+/gi,
+  /\bdortoirs?\s+de\s+\d+\s+lits?\b/gi,
+  /\bcapacity\s*[:=]?\s*\d+\b/gi,
+  /\bmax(?:imum)?\s+\d+\s+(?:people|persons|personnes|persone)\b/gi,
+  /\bpeut\s+accueillir\s+jusqu['']?\s*à\s+\d+\s+personnes\b/gi,
+  /\bsleeps?\s+(?:up\s+to\s+)?\d+\b/gi,
+  /\bsleeps?\s*[:=]\s*\d+\b/gi,
+  // Capacity parentheticals only — not "(1 double bed)".
+  /\(\s*\d+\s+beds?\s*\)/gi,
+  /\(\s*sleeps?\s+\d+\s*\)/gi,
+  /\(\s*\d+\s+posti\s+letto\s*\)/gi,
+  /\(\s*\d+\s+lits?\s*\)/gi,
   /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
   /\bthere are \d+ single beds in total\.?/gi,
-  /\d+\s*beds?\s+only\b/gi,
-  /\d+\s*beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?/gi,
-  /\d+\s*beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
-  /\d+\s*dormitory\s*beds?\b/gi,
-  /\d+\s*bed\s+dormitor(?:y|ies)\b/gi,
+  /\b(?:for\s+a\s+)?total(?:\s+of)?\s*:?\s*\d+\s+(?:people|persons|personnes|persone|sleeping\s+places?|beds?)\b/gi,
   /\d+\s*places?\s*total\b/gi,
   /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
   /\d+\s*sleeping\s+places?\b/gi,
-  /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
-  /\d+\s*(?:single\s+|double\s+)?(?:bed|beds)\b(?!\s*rooms?\b)/gi,
-  /\d+\s*lits?\b(?:\s+disponibles?)?/gi,
-  /\d+\s*posti(?:\s*letto)?\b/gi,
-  /\d+-beds?\b/gi,
-  /\bsleeps?\s*[:=]?\s*\d+\b/gi,
+  // Bare totals: "20 beds", "16 dormitory beds" — never "1 double bed" / "2 single beds".
+  /\d+\s+dormitory\s+beds?\b/gi,
+  /\d+\s+beds?\s+only\b/gi,
+  /\d+\s+beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?\b/gi,
+  /\d+\s+beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
+  /\d+\s+bed\s+dormitor(?:y|ies)\b/gi,
+  /\d+\s+beds?\s+each\b/gi,
+  new RegExp(
+    String.raw`(?<![\w-])\d+(?:\s*[–—-]\s*\d+)?\s+(?!(?:${BED_TYPE_ADJ})\s)beds?\b(?!\s*rooms?\b)`,
+    "gi",
+  ),
+  // French bare "8 lits" (not "1 lit double").
+  /(?<![\w-])\d+\s+lits?\b(?!\s+(?:simple|double|jumeau|jumeaux|superposés?))/gi,
 ];
 
+/** Tidy connectors left after capacity phrases are cut out. */
+function cleanupAfterBedStrip(t) {
+  let s = String(t ?? "");
+  s = s.replace(/\(\s*[;,]?\s*\)/g, "");
+  s = s.replace(/\[\s*]/g, "");
+  s = s.replace(/\band\s*\)/gi, ")");
+  s = s.replace(/\(\s*and\b/gi, "(");
+  // Orphaned "with;" / "with: and" / trailing "with"/"with." (capacity cut after "with").
+  s = s.replace(/\beach\s+with\s*[;:,]*\s*and\b/gi, "");
+  s = s.replace(/\bwith\s*;+/gi, "");
+  s = s.replace(/\bwith\s*:\s*(?=and\b|[;,.)]|$)/gi, "");
+  s = s.replace(/\bwith\s+and\b/gi, "");
+  s = s.replace(/\bwith\s*(?=[.,;)]|$)/gi, "");
+  // Orphan capacity word left before a layout parenthetical: "places (2 double beds)"
+  s = s.replace(/(?:^|[,;]\s*)places\s*(?=\()/gi, (m) => m.replace(/places\s*/i, ""));
+  s = s.replace(/\s*[;,](?:\s*[;,])+/g, ";");
+  s = s.replace(/\s+[–—-]\s+[–—-]/g, " — ");
+  s = s.replace(/\bfor a total of\.?/gi, "");
+  s = s.replace(/\bin \d+ dormitor(?:y|ies)\b/gi, "");
+  s = s.replace(/^\s*and\b\s*/i, "");
+  s = s.replace(/\s+and\s*[;,.]*$/i, "");
+  s = s.replace(/^[;,:.\s\-–—]+/, "");
+  s = s.replace(/[;,:.\s\-–—]+$/, "");
+  s = s.replace(/\s{2,}/g, " ");
+  s = s.replace(/\s+([;,.])/g, "$1");
+  s = s.replace(/([;,])\s*([;,])/g, "$1");
+  s = s.replace(/\(\s*\)/g, "");
+  return collapseWhitespace(s);
+}
+
 /**
- * Remove bed/lit/posti headcounts from free text so the only capacity shown
- * on the site is the structured "Sleeps N" label. Leaves room counts alone.
+ * Remove total-capacity bed/lit/posti phrases so capacity is shown only as
+ * "Sleeps N". Keeps bed-type and room-layout wording.
  */
 export function stripBedCountPhrases(raw) {
   let t = String(raw ?? "");
@@ -352,19 +400,7 @@ export function stripBedCountPhrases(raw) {
   for (const re of BED_COUNT_PHRASE_RES) {
     t = t.replace(re, "");
   }
-  t = t.replace(/\(\s*[;,]?\s*\)/g, "");
-  t = t.replace(/\[\s*]/g, "");
-  t = t.replace(/\s*[;,](?:\s*[;,])+/g, ";");
-  t = t.replace(/\s+[–—-]\s+[–—-]/g, " — ");
-  t = t.replace(/\bfor a total of\.?/gi, "");
-  t = t.replace(/\bin \d+ dormitor(?:y|ies)\b/gi, "");
-  t = t.replace(/^[;,:.\s\-–—]+/, "");
-  t = t.replace(/[;,:.\s\-–—]+$/, "");
-  t = t.replace(/\s{2,}/g, " ");
-  t = t.replace(/\s+([;,.])/g, "$1");
-  t = t.replace(/([;,])\s*([;,])/g, "$1");
-  t = collapseWhitespace(t);
-  return t;
+  return cleanupAfterBedStrip(t);
 }
 
 /**
@@ -395,28 +431,50 @@ export function formatSleepsLabel(raw) {
 }
 
 /**
- * True when rendered stay text still contains a bed headcount.
- * Word boundaries avoid false positives on "bedrooms" / "bedding".
+ * True when rendered stay text still contains a total-capacity headcount.
+ * Bed-type layout ("1 double bed", "sofa bed", "5-bed room") is allowed.
  */
 export function textHasBedCount(raw) {
   const t = String(raw ?? "");
+  if (!t) return false;
   if (
-    /\d+\s*(?:single\s+|double\s+|bunk\s+)?(beds?|lits?|posti\s*letto)\b/i.test(t)
-  ) {
-    return true;
-  }
-  // Number-after forms: "No. of beds available 3", "posti letto 12", "nombre de lits: 8"
-  if (
-    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+/i.test(
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)beds?(?:\s+available)?\s*[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+/i.test(
       t,
     )
   ) {
     return true;
   }
+  if (/\bbeds?\s*[:=]\s*\d+/i.test(t)) return true;
+  if (/(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+/i.test(t)) return true;
   if (/\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/i.test(t)) {
     return true;
   }
+  if (/\d+\s+posti\s+letto\b/i.test(t)) return true;
   if (/\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/i.test(t) || /\blits?\s+disponibles?\s*[:=]?\s*\d+/i.test(t)) {
+    return true;
+  }
+  if (/\bdortoirs?\s+de\s+\d+\s+lits?\b/i.test(t)) return true;
+  if (/\bcapacity\s*[:=]?\s*\d+\b/i.test(t)) return true;
+  if (/\bmax(?:imum)?\s+\d+\s+(?:people|persons|personnes|persone)\b/i.test(t)) return true;
+  if (/\bpeut\s+accueillir\s+jusqu['']?\s*à\s+\d+\s+personnes\b/i.test(t)) return true;
+  if (/\bsleeps?\s+(?:up\s+to\s+)?\d+\b/i.test(t) || /\bsleeps?\s*[:=]\s*\d+\b/i.test(t)) return true;
+  if (/\d+\s+dormitory\s+beds?\b/i.test(t)) return true;
+  if (/\d+\s+beds?\s+only\b/i.test(t)) return true;
+  if (/\d+\s+beds?\s+in\s+(?:one\s+)?dorm/i.test(t)) return true;
+  if (/\d+\s+bed\s+dormitor/i.test(t)) return true;
+  if (/\d+\s+beds?\s+each\b/i.test(t)) return true;
+  if (/\d+\s*places?\s*total\b/i.test(t) || /\d+\s*sleeping\s+places?\b/i.test(t)) return true;
+  if (/\bthere are \d+ single beds in total/i.test(t)) return true;
+  // Bare "20 beds" — not "1 double bed" / "2 single beds".
+  if (
+    new RegExp(
+      String.raw`(?<![\w-])\d+(?:\s*[–—-]\s*\d+)?\s+(?!(?:${BED_TYPE_ADJ})\s)beds?\b(?!\s*rooms?\b)`,
+      "i",
+    ).test(t)
+  ) {
+    return true;
+  }
+  if (/(?<![\w-])\d+\s+lits?\b(?!\s+(?:simple|double|jumeau|jumeaux|superposés?))/i.test(t)) {
     return true;
   }
   return false;

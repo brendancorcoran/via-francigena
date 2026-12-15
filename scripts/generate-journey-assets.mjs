@@ -765,33 +765,44 @@ function pickFallbackStay(stays) {
 function stripBedCountPhrases(raw) {
   let t = String(raw ?? "");
   if (!t) return "";
+  const bedTypeAdj = String.raw`single|double|twin|bunk|sofa|queen|king|extra|folding|camp`;
   const patterns = [
-    /\([^)]*\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?(?:beds?|lits?|posti(?:\s*letto)?|places?|sleeping\s+places?)\b[^)]*\)/gi,
-    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)?beds?\s*(?:available\s*)?[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
+    /(?:n[°o.]?\s*|no\.?\s*of\s*|number\s+of\s+)beds?(?:\s+available)?\s*[:=]?\s*(?:maximum\s+|max\.?\s+|up\s+to\s+)?\d+(?:\s*[+/]\s*\d+)*(?:\s*places?)?/gi,
+    /\bbeds?\s*[:=]\s*\d+(?:\s*[+/]\s*\d+)*/gi,
     /(?:no\.?\s*of\s*)?places?\s*available\s*:?\s*\d+(?:\s*[/–—-]\s*\d+)?/gi,
-    /\bsleeps?\s+up\s+to\s+\d+\b/gi,
     /\b(?:n[°o.]?\s*|numero\s+di\s+)?posti\s+letto(?:\s+disponibili)?\s*[:=]?\s*\d+/gi,
+    /\d+\s+posti\s+letto\b/gi,
     /\bnombre\s+de\s+lits?\s*[:=]?\s*\d+/gi,
     /\blits?\s+disponibles?\s*[:=]?\s*\d+/gi,
-    /\brooms?\s+of\s+\d+\s+to\s+\d+\s*beds?\b/gi,
-    /\bthere are \d+ single beds in total\.?/gi,
-    /\d+\s*beds?\s+only\b/gi,
-    /\d+\s*beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?/gi,
-    /\d+\s*beds?\s+in\s+\d+\s+dormitor(?:y|ies)\b/gi,
-    /\d+\s*dormitory\s*beds?\b/gi,
-    /\d+\s*bed\s+dormitor(?:y|ies)\b/gi,
+    /\bdortoirs?\s+de\s+\d+\s+lits?\b/gi,
+    /\bcapacity\s*[:=]?\s*\d+\b/gi,
+    /\bmax(?:imum)?\s+\d+\s+(?:people|persons|personnes|persone)\b/gi,
+    /\bpeut\s+accueillir\s+jusqu['']?\s*à\s+\d+\s+personnes\b/gi,
+    /\bsleeps?\s+(?:up\s+to\s+)?\d+\b/gi,
+    /\bsleeps?\s*[:=]\s*\d+\b/gi,
+    /\(\s*\d+\s+beds?\s*\)/gi,
+    /\(\s*sleeps?\s+\d+\s*\)/gi,
+    /\d+\s+dormitory\s+beds?\b/gi,
+    /\d+\s+beds?\s+only\b/gi,
+    /\d+\s+beds?\s+in\s+(?:one\s+)?dorm(?:itory)?s?\b/gi,
+    /\d+\s+bed\s+dormitor(?:y|ies)\b/gi,
     /\d+\s*places?\s*total\b/gi,
     /(?:for\s+a\s+)?total of\s+\d+\s+sleeping\s+places?\b/gi,
     /\d+\s*sleeping\s+places?\b/gi,
-    /\d+(?:\s*[–—-]\s*\d+)?\s*(?:single\s+|double\s+|bunk\s+)?beds?\b(?!\s*rooms?\b)/gi,
-    /\d+\s*lits?\b(?:\s+disponibles?)?/gi,
-    /\d+\s*posti(?:\s*letto)?\b/gi,
-    /\d+-beds?\b/gi,
-    /\bsleeps?\s*[:=]?\s*\d+\b/gi,
+    new RegExp(
+      String.raw`(?<![\w-])\d+(?:\s*[–—-]\s*\d+)?\s+(?!(?:${bedTypeAdj})\s)beds?\b(?!\s*rooms?\b)`,
+      "gi",
+    ),
+    /(?<![\w-])\d+\s+lits?\b(?!\s+(?:simple|double|jumeau|jumeaux|superposés?))/gi,
   ];
   t = t.replace(/\bmunicipal\s+hostel,?\s*\d+\s*beds?\b/gi, "Municipal Hostel");
   for (const re of patterns) t = t.replace(re, "");
   t = t.replace(/\(\s*[;,]?\s*\)/g, "");
+  t = t.replace(/\beach\s+with\s*[;:,]*\s*and\b/gi, "");
+  t = t.replace(/\bwith\s*;+/gi, "");
+  t = t.replace(/\bwith\s*:\s*(?=and\b|[;,.)]|$)/gi, "");
+  t = t.replace(/\bwith\s+and\b/gi, "");
+  t = t.replace(/\bwith\s*$/i, "");
   t = t.replace(/^[;,:.\s\-–—]+/, "").replace(/[;,:.\s\-–—]+$/, "");
   return t.replace(/\s{2,}/g, " ").trim();
 }

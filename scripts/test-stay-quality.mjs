@@ -213,27 +213,90 @@ check(
   textHasBedCount("Municipal Hostel, 8 beds") === true,
 );
 check(
+  "textHasBedCount ignores bed-type layout",
+  textHasBedCount("1 double bed") === false &&
+    textHasBedCount("2 single beds") === false &&
+    textHasBedCount("sofa bed") === false &&
+    textHasBedCount("a 5-bed room") === false &&
+    textHasBedCount("extra bed €15") === false,
+);
+{
+  const keep = [
+    "1 double bed",
+    "1 single bed",
+    "2 single beds",
+    "double bed or 2 twin beds",
+    "a double bed and a single bed",
+    "sofa bed",
+    "bunk beds",
+    "a 5-bed room",
+    "2 bedrooms",
+    "1 bedroom",
+    "extra bed €15",
+  ];
+  const keepOk = keep.every((s) => {
+    const out = sanitizeStayNotes(s);
+    return out === s || out.includes(s) || (s === "a 5-bed room" && /5-bed room/i.test(out));
+  });
+  check("sanitize keeps bed-type / room-layout phrases", keepOk, keep.map((s) => `${s}=>${sanitizeStayNotes(s)}`).join(" | "));
+}
+{
+  const remove = [
+    ["No. of beds available 3", ""],
+    ["Number of beds: 4", ""],
+    ["20 beds", ""],
+    ["16 dormitory beds", ""],
+    ["beds: 12", ""],
+    ["12 posti letto", ""],
+    ["posti letto: 8", ""],
+    ["8 lits", ""],
+    ["dortoir de 10 lits", ""],
+    ["sleeps 6", ""],
+    ["sleeps up to 10", ""],
+    ["capacity 20", ""],
+    ["N° Beds: 8", ""],
+    ["No. of places available: 16", ""],
+    ["Max 6 people", ""],
+    ["peut accueillir jusqu'à 6 personnes", ""],
+  ];
+  const bad = remove.filter(([s]) => textHasBedCount(sanitizeStayNotes(s)) || /beds?\s*[:=]?\s*\d+|posti letto|dormitory beds|sleeps?\s+\d+|capacity\s+\d+|max\s+\d+\s+people|accueillir/i.test(sanitizeStayNotes(s)));
+  check(
+    "sanitize removes total-capacity phrases (EN/IT/FR)",
+    bad.length === 0,
+    bad.map(([s]) => `${s}=>${sanitizeStayNotes(s)}`).join(" | "),
+  );
+}
+check(
   "stripBedCountPhrases removes No. of beds available N",
   sanitizeStayNotes("No. of beds available 3 Washing machine Wifi") === "Washing machine Wifi" &&
     !textHasBedCount(sanitizeStayNotes("No. of beds available 3 Washing machine Wifi")),
 );
 check(
-  "stripBedCountPhrases removes Number of beds available: maximum N",
-  !textHasBedCount(
-    sanitizeStayNotes("Number of beds available: maximum 7 Essential amenities are provided"),
-  ) && /Essential amenities/.test(
-    sanitizeStayNotes("Number of beds available: maximum 7 Essential amenities are provided"),
-  ),
+  "layout sentence keeps beds after capacity strip",
+  /1 double bed/.test(
+    sanitizeStayNotes(
+      "1 bedroom with 1 double bed, 1 single bed, 1 kitchen, 1 bathroom with shower",
+    ),
+  ) &&
+    /1 single bed/.test(
+      sanitizeStayNotes(
+        "1 bedroom with 1 double bed, 1 single bed, 1 kitchen, 1 bathroom with shower",
+      ),
+    ) &&
+    !/with;/.test(
+      sanitizeStayNotes(
+        "1 bedroom with 1 double bed, 1 single bed, 1 kitchen, 1 bathroom with shower",
+      ),
+    ),
 );
 check(
-  "stripBedCountPhrases removes posti letto N / nombre de lits",
-  !textHasBedCount(sanitizeStayNotes("posti letto 12 cucina")) &&
-    !textHasBedCount(sanitizeStayNotes("nombre de lits: 8 wifi")) &&
-    /wifi/i.test(sanitizeStayNotes("nombre de lits: 8 wifi")),
-);
-check(
-  "textHasBedCount catches No. of beds available N",
-  textHasBedCount("No. of beds available 3 Washing machine") === true,
+  "each with layout does not leave with: and",
+  /1 double bed/.test(
+    sanitizeStayNotes("2 rooms, each with: 1 double bed and 1 single bed Breakfast included"),
+  ) &&
+    !/with:\s*and/i.test(
+      sanitizeStayNotes("2 rooms, each with: 1 double bed and 1 single bed Breakfast included"),
+    ),
 );
 check(
   "stripBedCountPhrases removes Sleeps up to N and trailing places",
