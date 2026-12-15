@@ -1269,7 +1269,6 @@ function assertSitewidePerfStaticBudgets() {
     const html = readFileSync(orderSrc, "utf8");
     const order = [
       html.indexOf('class="home-hero"'),
-      html.indexOf('id="home-intention"'),
       html.indexOf('id="fr-nicholas"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
       html.indexOf('id="where"'),
@@ -1277,10 +1276,11 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → intention → Fr Nicholas → gallery → locator → stats → history",
+      "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
     );
+    check("home template has no intention card", !/id="home-intention"|home-intention__/i.test(html));
     check(
       "home locator links via-locator.svg to route page",
       /home-locator__map[\s\S]*href="\.\/route\.html"[\s\S]*via-locator\.svg/i.test(html) ||
@@ -7682,7 +7682,6 @@ async function runSuite() {
         const order = await page.evaluate(() => {
           const nodes = [
             { id: "home-hero", el: document.querySelector(".home-hero") },
-            { id: "home-intention", el: document.getElementById("home-intention") },
             { id: "fr-nicholas", el: document.getElementById("fr-nicholas") },
             { id: "home-gallery", el: document.getElementById("home-gallery") },
             { id: "where", el: document.getElementById("where") },
@@ -7698,35 +7697,31 @@ async function runSuite() {
         });
         const tops = order.map((o) => o.top);
         check(
-          "home vertical order: hero → intention → Fr Nicholas → gallery → locator → stats → history",
+          "home vertical order: hero → Fr Nicholas → gallery → locator → stats → history",
           tops[0] != null &&
             tops[1] != null &&
             tops[2] != null &&
             tops[3] != null &&
             tops[4] != null &&
             tops[5] != null &&
-            tops[6] != null &&
             tops[1] > tops[0] &&
             tops[2] > tops[1] &&
             tops[3] > tops[2] &&
             tops[4] > tops[3] &&
             tops[5] > tops[4] &&
-            tops[6] > tops[5] &&
-            tops[7] == null,
+            tops[6] == null,
           JSON.stringify(order),
         );
-        const intentionCta = await page.locator("#home-intention a.home-intention__cta").getAttribute("href");
         check(
-          "home intention CTA links to /pray.html#intention",
-          intentionCta === "/pray.html#intention",
-          intentionCta || "(missing)",
+          "home has no intention card",
+          (await page.locator("#home-intention").count()) === 0,
         );
         const footerIntention = await page.locator('.site-footer a[href="/pray.html#intention"]').count();
         check("footer prayer intention link present", footerIntention >= 1, `count=${footerIntention}`);
         check(
-          "home Fr Nicholas near top (after compact intention card, not deep footer)",
-          tops[2] != null && tops[2] < 1400,
-          `letterTop=${tops[2]}`,
+          "home Fr Nicholas near top (right after hero, not deep footer)",
+          tops[1] != null && tops[1] < 1200,
+          `letterTop=${tops[1]}`,
         );
 
         await page.waitForTimeout(1200);

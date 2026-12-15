@@ -96,14 +96,8 @@
   padding: 0.45rem 0.5rem;
 }
 
-.pray-intention__privacy {
-  margin: 0.45rem 0 0;
-  font-size: 0.82rem;
-  line-height: 1.35;
-}
-
 .pray-intention__status {
-  margin: 0.35rem 0 0;
+  margin: 0.45rem 0 0;
   min-height: 1.25em;
   font-size: 0.88rem;
 }
