@@ -1430,13 +1430,17 @@ body.map-expanded-lock {
   left: calc(0.55rem + env(safe-area-inset-left, 0px));
 }
 
-.slope-legend {
+/* One compact row: [icon] gentle · moderate · steep (no visible “GRADIENT”). */
+.slope-legend,
+.slope-legend.map-corner-pill {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.35rem;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.75rem;
   color: #2a3a44;
+  padding: 0.2rem 0.45rem 0.2rem 0.2rem;
 }
 
 .slope-legend[hidden] {
@@ -1446,17 +1450,16 @@ body.map-expanded-lock {
 .slope-legend__toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 32px;
   min-height: 32px;
-  padding: 0.15rem 0.35rem;
+  padding: 0.2rem;
   margin: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: #062038;
-  font: 700 0.72rem/1 var(--font-body);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -1474,9 +1477,10 @@ body.map-expanded-lock {
 
 .slope-legend__body {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
   align-items: center;
+  min-width: 0;
 }
 
 .slope-legend__body[hidden] {
