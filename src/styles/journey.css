@@ -408,22 +408,6 @@
   font-size: 0.95rem;
 }
 
-.journey-open-map {
-  margin: 1.25rem 0 1.75rem;
-}
-
-.journey-open-map__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3.25rem;
-  padding: 0.85rem 1.5rem;
-  font-size: 1.15rem;
-  font-weight: 700;
-  width: min(100%, 22rem);
-  text-decoration: none !important;
-}
-
 .journey-map-link {
   display: block;
   color: inherit !important;
