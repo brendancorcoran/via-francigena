@@ -1699,7 +1699,8 @@ async function runSuite() {
           const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
           for (const hash of sampleHashes) {
             await page.selectOption("#journey-region-select", hash);
-            await page.waitForTimeout(120);
+            // Allow jump settle (rAF + 160ms re-park after late image layout).
+            await page.waitForTimeout(220);
             const jump = await page.evaluate((h) => {
               const sticky = document.querySelector("#journey-stickynav");
               const region = document.querySelector(h);
