@@ -78,7 +78,34 @@
               </div>
             </div>
             <div class="region-pills-wrap">
-              <div class="region-pills" id="region-pills" role="group" aria-labelledby="region-pills-label"></div>
+              <p class="region-pills__hint" id="region-pills-hint">Choose a region to show it on the map</p>
+              <div class="region-pills-scroller" id="region-pills-scroller">
+                <button
+                  type="button"
+                  class="region-pills__nav region-pills__nav--prev"
+                  id="region-pills-prev"
+                  aria-label="Show earlier regions"
+                  hidden
+                >
+                  ‹
+                </button>
+                <div
+                  class="region-pills"
+                  id="region-pills"
+                  role="group"
+                  aria-labelledby="region-pills-label"
+                  aria-describedby="region-pills-hint"
+                ></div>
+                <button
+                  type="button"
+                  class="region-pills__nav region-pills__nav--next"
+                  id="region-pills-next"
+                  aria-label="Show more regions"
+                  hidden
+                >
+                  ›
+                </button>
+              </div>
             </div>
             <form class="filters" id="filters" role="search">
               <div class="filter-q-wrap" id="filter-q-wrap" hidden>
