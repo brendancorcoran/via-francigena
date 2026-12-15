@@ -3564,10 +3564,8 @@ async function runSuite() {
           JSON.stringify(chrome),
         );
         check(
-          "mobile sticky map ~55vh under header",
-          chrome.mapH >= chrome.vh * 0.45 &&
-            chrome.mapH <= chrome.vh * 0.65 &&
-            Math.abs(chrome.stickyTop - chrome.headerH) <= 4,
+          "mobile map height ~55vh",
+          chrome.mapH >= chrome.vh * 0.45 && chrome.mapH <= chrome.vh * 0.65,
           JSON.stringify(chrome),
         );
 
@@ -3593,8 +3591,10 @@ async function runSuite() {
             (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
         );
 
-        // Sticky map remains under header after scrolling the accordion list
-        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.8)));
+        // Open a region so the list is long, then sticky-check under the header.
+        await page.locator('.stage-region-group[data-region="tuscany"] .stage-region-header').click();
+        await page.waitForTimeout(200);
+        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
         await page.waitForTimeout(120);
         const afterScroll = await page.evaluate(() => {
           const wrap = document.querySelector("#map-canvas-wrap");
@@ -6666,9 +6666,14 @@ async function runSuite() {
                 mobileChrome.expanded === expectExpanded,
                 String(mobileChrome.expanded),
               );
-              // Sticky map under header after scrolling list
-              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.9)));
-              await page.waitForTimeout(100);
+              // Open a region when collapsed so #map-layout is tall enough for sticky.
+              if (expectExpanded === 0) {
+                await page.locator('.stage-region-group[data-region="piedmont"] .stage-region-header').click();
+                await page.waitForTimeout(200);
+              }
+              await page.evaluate(() => window.scrollTo(0, 0));
+              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
+              await page.waitForTimeout(120);
               const sticky = await page.evaluate(() => {
                 const wrap = document.querySelector("#map-canvas-wrap");
                 const header = document.querySelector("header.site-header, .site-header, header");

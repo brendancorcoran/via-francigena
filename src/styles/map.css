@@ -2168,7 +2168,9 @@ body.map-expanded-lock {
     flex: none;
     overflow: visible;
     max-height: none !important;
-    min-height: 14rem;
+    /* Tall enough that sticky map stays pinned while scrolling collapsed headers
+       (sticky ends when #map-layout ends). */
+    min-height: max(28rem, 70vh);
     height: auto;
   }
 
