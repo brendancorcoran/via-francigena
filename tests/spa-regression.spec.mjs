@@ -2065,11 +2065,12 @@ async function runExhaustiveInteractions(browser) {
     return cards;
   });
   check(
-    "Pray intention sits above Pray along",
-    prayOrder.indexOf("intention-title") >= 0 &&
+    "Pray intention sits at top above prayers and Pray along",
+    prayOrder.indexOf("intention-title") === 0 &&
       prayOrder.indexOf("calendar-title") >= 0 &&
-      prayOrder.indexOf("intention-title") < prayOrder.indexOf("calendar-title") &&
-      prayOrder.indexOf("itinerarium-title") < prayOrder.indexOf("intention-title"),
+      prayOrder.indexOf("collect-guidance-title") >= 0 &&
+      prayOrder.indexOf("intention-title") < prayOrder.indexOf("collect-guidance-title") &&
+      prayOrder.indexOf("intention-title") < prayOrder.indexOf("calendar-title"),
     JSON.stringify(prayOrder),
   );
   const addr = page.locator("#pray-intention-address");
@@ -2077,9 +2078,13 @@ async function runExhaustiveInteractions(browser) {
   check(
     "Pray intention address is mailto",
     ((await addr.getAttribute("href")) || "").startsWith("mailto:") &&
-      /OLWViaFrancigena@proton\.me/i.test((await addr.textContent()) || ""),
+      /70prayers@gmail\.com/i.test((await addr.textContent()) || ""),
   );
   check("Pray intention mailto CTA kept", await page.locator("#pray-intention-mail").isVisible());
+  check(
+    "Pray intention block has #intention anchor",
+    (await page.locator("#intention").count()) === 1,
+  );
   const copyBtn = page.locator("#pray-intention-copy");
   check("Pray intention Copy button", await copyBtn.isVisible());
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});

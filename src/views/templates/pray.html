@@ -12,6 +12,28 @@
       </div>
     </section>
     <main id="main" class="wrap pray-page">
+      <section class="pray-card pray-intention" id="intention" aria-labelledby="intention-title">
+        <h2 id="intention-title">Send a prayer intention</h2>
+        <p>
+          Email a prayer intention to Fr Nicholas. Only he reads this mailbox, and he will hold your intention in prayer along the way.
+        </p>
+        <div class="pray-intention__actions">
+          <a class="btn btn-primary" id="pray-intention-mail" href="mailto:70prayers@gmail.com">
+            EMAIL FR NICHOLAS
+          </a>
+        </div>
+        <div class="pray-intention__email-row">
+          <a
+            class="pray-intention__address"
+            id="pray-intention-address"
+            href="mailto:70prayers@gmail.com"
+          >70prayers@gmail.com</a>
+          <button class="btn btn-ghost" type="button" id="pray-intention-copy">Copy</button>
+        </div>
+        <p class="muted pray-intention__privacy">Read only by Fr Nicholas</p>
+        <p class="muted pray-intention__status" id="pray-intention-copy-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="pray-card" aria-labelledby="collect-guidance-title">
         <h2 id="collect-guidance-title">A Collect for Guidance</h2>
         <blockquote class="pray-prayer" cite="https://www.churchofengland.org/prayer-and-worship/worship-texts-and-resources/book-common-prayer">
@@ -39,27 +61,6 @@
       </section>
 
       <!-- From Fr Nicholas: add a pray-card here when he supplies the text. No visible placeholder. -->
-
-      <section class="pray-card pray-intention" aria-labelledby="intention-title">
-        <h2 id="intention-title">Send a prayer intention</h2>
-        <p>
-          Email a short intention if you would like it held in prayer with the pilgrimage.
-        </p>
-        <div class="pray-intention__actions">
-          <a class="btn btn-primary" id="pray-intention-mail" href="mailto:OLWViaFrancigena@proton.me">
-            Email a prayer intention
-          </a>
-        </div>
-        <div class="pray-intention__email-row">
-          <a
-            class="pray-intention__address"
-            id="pray-intention-address"
-            href="mailto:OLWViaFrancigena@proton.me"
-          >OLWViaFrancigena@proton.me</a>
-          <button class="btn btn-ghost" type="button" id="pray-intention-copy">Copy</button>
-        </div>
-        <p class="muted pray-intention__status" id="pray-intention-copy-status" role="status" aria-live="polite"></p>
-      </section>
 
       <section class="pray-card" aria-labelledby="calendar-title">
         <h2 id="calendar-title">Pray along</h2>
