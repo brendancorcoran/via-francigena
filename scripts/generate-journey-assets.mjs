@@ -170,7 +170,10 @@ function formatDate(iso) {
   });
 }
 
-/** Compact date span matching Route list sticky headers (“29 May–3 Jun”). */
+/**
+ * Plain UK date span for region UI (“29 May – 2 June”, “27 June – 3 July”).
+ * Includes rest days that fall in the region. No year.
+ */
 function formatRegionDateRange(regionStages) {
   const dates = regionStages
     .map((s) => s.date)
@@ -181,15 +184,15 @@ function formatRegionDateRange(regionStages) {
   const end = new Date(`${dates[dates.length - 1]}T12:00:00Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
   const day = (d) => d.getUTCDate();
-  const mon = (d) => d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  const mon = (d) => d.toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
   if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
     if (day(start) === day(end)) return `${day(start)} ${mon(start)}`;
-    return `${day(start)}–${day(end)} ${mon(start)}`;
+    return `${day(start)} – ${day(end)} ${mon(start)}`;
   }
-  return `${day(start)} ${mon(start)}–${day(end)} ${mon(end)}`;
+  return `${day(start)} ${mon(start)} – ${day(end)} ${mon(end)}`;
 }
 
-/** Route-list style: “11 stages · 274 km · 5 Jul–16 Jul” */
+/** Route-list style sticky meta: “11 stages · 274 km · 5 July – 16 July” */
 function regionStickyMeta(regionStages) {
   const walking = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
   const km = walking.reduce((sum, s) => sum + (Number.isFinite(s.distance) ? s.distance : 0), 0);
@@ -815,28 +818,33 @@ async function main() {
   ];
 
   const regionMeta = REGIONS.map((r) => {
-    const walkingOnly = stages.filter(
-      (s) => r.stageIds.includes(String(s.id)) && !s.rest && !/^[A-J]$/i.test(String(s.id)),
-    );
+    const regionStages = stages.filter((s) => r.stageIds.includes(String(s.id)));
+    const walkingOnly = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
     const km = Math.round(walkingOnly.reduce((n, s) => n + (s.distance || 0), 0) * 10) / 10;
-    return { ...r, stageCount: walkingOnly.length, km };
+    const dateRange = formatRegionDateRange(regionStages);
+    return { ...r, stageCount: walkingOnly.length, km, dateRange, regionStages };
   });
 
   const regionLinks = regionMeta
-    .map(
-      (r) =>
-        `<li>
+    .map((r) => {
+      const metaBits = [`${r.stageCount} stages · ${r.km} km`];
+      if (r.dateRange) metaBits.push(r.dateRange);
+      return `<li>
       <a class="journey-region-index__link" href="#region-${r.id}" style="--region-accent:${r.accent}">
         <span class="journey-region-index__name">${escapeHtml(r.short)}</span>
-        <span class="journey-region-index__meta">${r.stageCount} stages · ${r.km} km</span>
+        <span class="journey-region-index__meta">${escapeHtml(metaBits.join(" · "))}</span>
         <span class="journey-region-index__arrow" aria-hidden="true">›</span>
       </a>
-    </li>`,
-    )
+    </li>`;
+    })
     .join("\n");
 
+  // Dropdown always includes date range (owner-required): “Switzerland · 29 May – 2 June”
   const regionSelectOptions = regionMeta
-    .map((r) => `<option value="#region-${r.id}">${escapeHtml(r.name)}</option>`)
+    .map((r) => {
+      const label = r.dateRange ? `${r.name} · ${r.dateRange}` : r.name;
+      return `<option value="#region-${r.id}">${escapeHtml(label)}</option>`;
+    })
     .join("\n");
 
   let body = "";
@@ -917,10 +925,12 @@ async function main() {
 
     const lightRegion = region.id === "switzerland" || region.id === "aosta";
     const stickyMeta = regionStickyMeta(regionStages);
+    const regionDates = formatRegionDateRange(regionStages);
     body += `
 <section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
   <header class="journey-region__banner">
     <h2>${escapeHtml(region.name)}</h2>
+    ${regionDates ? `<p class="journey-region__dates">${escapeHtml(regionDates)}</p>` : ""}
   </header>
   <div class="wrap journey-region__body">
     ${pictureHtml(

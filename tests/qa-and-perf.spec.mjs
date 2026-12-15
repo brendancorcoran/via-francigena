@@ -200,13 +200,27 @@ function assertCustomDomainBuild() {
         /data-region-meta=/.test(journeyHtml),
     );
     {
-      const regionOpts = [...journeyHtml.matchAll(/<option value="#region-[^"]+">/g)];
+      const regionOpts = [...journeyHtml.matchAll(/<option value="#region-[^"]+">([^<]*)<\/option>/g)];
       check(
         "journey.html region dropdown has all 8 regions",
         regionOpts.length === 8,
         String(regionOpts.length),
       );
+      const withDates = regionOpts.filter(([, label]) => /·\s*\d+\s+[A-Za-z]+/.test(label));
+      check(
+        "journey.html region dropdown options include date ranges",
+        withDates.length === 8,
+        regionOpts.map(([, label]) => label).join(" | "),
+      );
     }
+    check(
+      "journey.html region index bars include date ranges",
+      /journey-region-index__meta[^>]*>[^<]*\d+\s+(?:May|June|July)/i.test(journeyHtml),
+    );
+    check(
+      "journey.html region banners include date ranges",
+      (journeyHtml.match(/class="journey-region__dates"/g) || []).length === 8,
+    );
     check("journey.html has no walking-time fact", !/Walking time/i.test(journeyHtml));
     check(
       "journey.html lists pilgrim stays only",
