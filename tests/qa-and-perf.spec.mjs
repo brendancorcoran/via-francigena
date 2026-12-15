@@ -264,13 +264,14 @@ function assertCustomDomainBuild() {
       /class=["']eyebrow["'][^>]*>\s*The Route\s*</i.test(journeyHtml) && !/>\s*Guidebook\s*</i.test(journeyHtml),
     );
     check(
-      "journey.html has Open the interactive map CTA",
-      /Open the interactive map/i.test(journeyHtml) &&
-        /journey-open-map__btn[^>]*href=["']\/route\.html["']/i.test(journeyHtml),
+      "journey.html has no gold Open the interactive map button",
+      !/journey-open-map__btn/i.test(journeyHtml) &&
+        !/Open the interactive map/i.test(journeyHtml.replace(/Open on the interactive map/gi, "")),
     );
     check(
       "journey.html overview map links to interactive map",
-      /journey-overview-map[\s\S]*journey-map-link[^>]*href=["']\/route\.html["']/i.test(journeyHtml),
+      /journey-overview-map[\s\S]*journey-map-link[^>]*href=["']\/route\.html["']/i.test(journeyHtml) &&
+        /journey-overview-map[\s\S]*journey-map-open[\s\S]*Open on the interactive map\s*›/i.test(journeyHtml),
     );
     check(
       "journey.html region maps link to route.html?region=",
@@ -4034,8 +4035,15 @@ async function runSuite() {
               (await page.locator('#site-nav a[data-page="route"][aria-current="page"]').count()) === 1,
             );
             check(
-              `${label} Open the interactive map CTA`,
-              (await page.locator('a.journey-open-map__btn[href="/route.html"]').count()) === 1,
+              `${label} no gold Open the interactive map button`,
+              (await page.locator("a.journey-open-map__btn").count()) === 0,
+            );
+            check(
+              `${label} overview map text link to interactive map`,
+              (await page
+                .locator('.journey-overview-map .journey-map-open a[href="/route.html"]')
+                .filter({ hasText: /Open on the interactive map/i })
+                .count()) === 1,
             );
             // Stage elev y-labels must stay inside the SVG (no clipped "586 m").
             const elevClip = await page.evaluate(() => {
