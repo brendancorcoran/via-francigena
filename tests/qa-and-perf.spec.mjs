@@ -6667,11 +6667,22 @@ async function runSuite() {
                 const root = document.querySelector(sel);
                 const toggle = root?.querySelector(".slope-legend__toggle");
                 const body = root?.querySelector(".slope-legend__body");
+                const visibleLabel = [...(toggle?.querySelectorAll("span") || [])].find(
+                  (el) => !el.classList.contains("sr-only") && !el.classList.contains("visually-hidden"),
+                );
+                const sr = toggle?.querySelector(".sr-only, .visually-hidden");
+                const aria = (toggle?.getAttribute("aria-label") || "").trim();
                 return {
                   hidden: root?.hasAttribute("hidden") || root?.hidden === true,
                   expanded: toggle?.getAttribute("aria-expanded") === "true",
                   bodyHidden: Boolean(body?.hidden),
                   hasToggle: Boolean(toggle),
+                  hasIcon: Boolean(toggle?.querySelector("svg")),
+                  visibleGradientWord: (visibleLabel?.textContent || "").trim(),
+                  srGradient: /gradient/i.test(sr?.textContent || "") || /gradient/i.test(aria),
+                  rowLayout:
+                    root &&
+                    getComputedStyle(root).flexDirection === "row",
                 };
               }, pageDef.legend);
               if (!legendMeta.hidden) {
@@ -6680,6 +6691,14 @@ async function runSuite() {
                   legendMeta.hasToggle &&
                     legendMeta.expanded === vp.expectLegendExpanded &&
                     legendMeta.bodyHidden === !vp.expectLegendExpanded,
+                  JSON.stringify(legendMeta),
+                );
+                check(
+                  `Slope legend icon-only row ${pageDef.id} ${vp.name} ×${attempt}`,
+                  legendMeta.hasIcon &&
+                    legendMeta.rowLayout &&
+                    !legendMeta.visibleGradientWord &&
+                    legendMeta.srGradient,
                   JSON.stringify(legendMeta),
                 );
               }

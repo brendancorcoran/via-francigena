@@ -25,7 +25,8 @@ export function ensureSlopeLegendStructure(root: HTMLElement): {
     toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "slope-legend__toggle";
-    toggle.innerHTML = `${TOGGLE_ICON}<span>Gradient</span>`;
+    toggle.innerHTML = `${TOGGLE_ICON}<span class="sr-only">Gradient</span>`;
+    toggle.setAttribute("aria-label", "Gradient");
     body = document.createElement("div");
     body.className = "slope-legend__body";
     body.innerHTML = existing.includes("gentle") ? existing : LEGEND_BODY;
