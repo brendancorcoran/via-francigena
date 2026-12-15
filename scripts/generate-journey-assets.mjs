@@ -170,6 +170,35 @@ function formatDate(iso) {
   });
 }
 
+/** Compact date span matching Route list sticky headers (“29 May–3 Jun”). */
+function formatRegionDateRange(regionStages) {
+  const dates = regionStages
+    .map((s) => s.date)
+    .filter(Boolean)
+    .sort();
+  if (!dates.length) return "";
+  const start = new Date(`${dates[0]}T12:00:00Z`);
+  const end = new Date(`${dates[dates.length - 1]}T12:00:00Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
+  const day = (d) => d.getUTCDate();
+  const mon = (d) => d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
+    if (day(start) === day(end)) return `${day(start)} ${mon(start)}`;
+    return `${day(start)}–${day(end)} ${mon(start)}`;
+  }
+  return `${day(start)} ${mon(start)}–${day(end)} ${mon(end)}`;
+}
+
+/** Route-list style: “11 stages · 274 km · 5 Jul–16 Jul” */
+function regionStickyMeta(regionStages) {
+  const walking = regionStages.filter((s) => !s.rest && !/^[A-J]$/i.test(String(s.id)));
+  const km = walking.reduce((sum, s) => sum + (Number.isFinite(s.distance) ? s.distance : 0), 0);
+  const stageWord = walking.length === 1 ? "stage" : "stages";
+  const range = formatRegionDateRange(regionStages);
+  const base = `${walking.length} ${stageWord} · ${Math.round(km)} km`;
+  return range ? `${base} · ${range}` : base;
+}
+
 function loadStageFeature(id) {
   const path = join(root, `public/data/geojson/stage-${id}.geojson`);
   if (!existsSync(path)) return null;
@@ -819,7 +848,14 @@ async function main() {
         ${regionSelectOptions}
       </select>
     </label>
-    <p class="journey-stickynav__here" id="journey-stickynav-here" aria-live="polite">Overview</p>
+    <div class="journey-stickynav__region" id="journey-stickynav-here" aria-live="polite">
+      <span class="journey-stickynav__accent" aria-hidden="true"></span>
+      <div class="journey-stickynav__copy">
+        <span class="journey-stickynav__name">Overview</span>
+        <span class="journey-stickynav__stage" hidden></span>
+      </div>
+      <span class="journey-stickynav__meta"></span>
+    </div>
     <a class="journey-stickynav__top" href="#journey-title">Back to top</a>
   </div>
 </nav>
@@ -863,8 +899,9 @@ async function main() {
     const regionElev = readFileSync(join(outDir, "elev", `region-${region.id}.svg`), "utf8");
 
     const lightRegion = region.id === "switzerland" || region.id === "aosta";
+    const stickyMeta = regionStickyMeta(regionStages);
     body += `
-<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-name="${escapeHtml(region.name)}" style="--region-accent:${region.accent}">
+<section class="journey-region${lightRegion ? " journey-region--light" : ""}" id="region-${region.id}" data-region-id="${region.id}" data-region-name="${escapeHtml(region.name)}" data-region-meta="${escapeHtml(stickyMeta)}" style="--region-accent:${region.accent}">
   <header class="journey-region__banner">
     <h2>${escapeHtml(region.name)}</h2>
   </header>

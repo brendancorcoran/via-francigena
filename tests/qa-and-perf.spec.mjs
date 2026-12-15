@@ -191,6 +191,13 @@ function assertCustomDomainBuild() {
       "journey.html sticky nav labelled Go to region",
       /Go to region/i.test(journeyHtml) && /Back to top/i.test(journeyHtml),
     );
+    check(
+      "journey.html sticky region strip matches Route header markup",
+      /journey-stickynav__accent/.test(journeyHtml) &&
+        /journey-stickynav__name/.test(journeyHtml) &&
+        /journey-stickynav__meta/.test(journeyHtml) &&
+        /data-region-meta=/.test(journeyHtml),
+    );
     {
       const regionOpts = [...journeyHtml.matchAll(/<option value="#region-[^"]+">/g)];
       check(
