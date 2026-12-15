@@ -28,7 +28,7 @@
   position: sticky;
   top: var(--header-h, 4.25rem);
   z-index: 35;
-  min-height: 3.6rem;
+  min-height: 4.25rem;
   background: color-mix(in srgb, #faf6ee 92%, var(--color-primary));
   border-bottom: 2px solid var(--color-accent);
   box-shadow: 0 4px 14px rgba(8, 19, 29, 0.08);
@@ -36,18 +36,34 @@
 
 .journey-stickynav__inner {
   display: grid;
-  grid-template-columns: minmax(7.5rem, 11rem) 1fr auto;
+  grid-template-columns: minmax(11rem, 16rem) 1fr auto;
   gap: 0.65rem 0.85rem;
   align-items: center;
-  min-height: 3.6rem;
-  padding-block: 0.45rem;
+  min-height: 4.25rem;
+  padding-block: 0.55rem;
+}
+
+.journey-stickynav__jump {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.journey-stickynav__jump-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  /* accent-dark (#7b6432) fails WCAG AA on the sticky cream/teal mix */
+  color: var(--color-primary-dark);
 }
 
 .journey-stickynav__jump select {
   width: 100%;
-  min-height: var(--touch, 44px);
-  padding: 0.45rem 0.65rem;
-  font: 700 1rem/1.2 var(--font-body);
+  min-height: 2.85rem;
+  padding: 0.55rem 0.75rem;
+  font: 700 1.05rem/1.2 var(--font-body);
   color: var(--color-primary-dark);
   background: #fff;
   border: 2px solid var(--color-primary);
@@ -111,13 +127,14 @@
   }
 }
 
-/* Anchors clear sticky header + stickynav */
+/* Anchors clear sticky header + stickynav (taller with labelled dropdown) */
 .page-splash--journey h1,
 .journey-region,
+.journey-region__banner,
 .journey-stage,
 .journey-rest,
 .journey-close {
-  scroll-margin-top: calc(var(--header-h, 4.25rem) + 4rem);
+  scroll-margin-top: calc(var(--header-h, 4.25rem) + 5.5rem);
 }
 
 .journey-open {
@@ -332,7 +349,7 @@
   grid-row: 2;
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--color-text-muted);
+  color: var(--color-primary-dark);
 }
 
 .journey-region-index__arrow {
@@ -422,7 +439,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-accent-dark);
+  color: var(--color-primary-dark);
 }
 
 .journey-stage__head h3 {

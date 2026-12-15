@@ -18,15 +18,54 @@ function initJourneyStickyNav(): void {
   const here = document.querySelector<HTMLElement>("#journey-stickynav-here");
   if (!select || !here) return;
 
+  const stickyEl = () => document.querySelector<HTMLElement>("#journey-stickynav");
+  const headerEl = () => document.querySelector<HTMLElement>(".site-header");
+
+  /** Document Y so `el` sits just below sticky header + stickynav when both are stuck. */
+  const clearOffset = () => {
+    const headerH = headerEl()?.offsetHeight || 68;
+    const stickyH = stickyEl()?.offsetHeight || 72;
+    return headerH + stickyH + 8;
+  };
+
+  /**
+   * Instant scroll — base.css sets html { scroll-behavior: smooth }, so the
+   * two-arg scrollTo / behavior:"auto" animate and leave headings under the bar
+   * (and make Playwright/sync checks look broken).
+   */
+  const scrollInstant = (top: number) => {
+    window.scrollTo({ top: Math.max(0, top), left: 0, behavior: "instant" });
+  };
+
+  const scrollElBelowSticky = (el: HTMLElement) => {
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    scrollInstant(top - clearOffset());
+  };
+
+  const jumpToRegion = (hash: string) => {
+    const target =
+      document.querySelector<HTMLElement>(`${hash} .journey-region__banner`) ||
+      document.querySelector<HTMLElement>(hash);
+    if (!target) return;
+    scrollElBelowSticky(target);
+    history.replaceState(null, "", hash);
+    // Region banner sits just under the bar — show that region immediately
+    const regionName = document.querySelector<HTMLElement>(hash)?.dataset.regionName;
+    if (regionName) here.textContent = regionName;
+  };
+
   select.addEventListener("change", () => {
     const hash = select.value;
     if (!hash) return;
-    const target = document.querySelector(hash);
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-      history.replaceState(null, "", hash);
-    }
-    select.value = "";
+    jumpToRegion(hash);
+    select.selectedIndex = 0;
+  });
+
+  // Back to top — scroll the splash/title clear of sticky chrome
+  document.querySelector<HTMLAnchorElement>(".journey-stickynav__top")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    scrollInstant(0);
+    history.replaceState(null, "", "#journey-title");
   });
 
   const stages = [
@@ -53,6 +92,17 @@ function initJourneyStickyNav(): void {
 
   const update = () => {
     const y = stickyBottom();
+    // Region banner parked just under the bar (dropdown jump) wins over the
+    // prior stage still intersecting the sticky probe line.
+    for (const region of regions) {
+      const banner =
+        region.querySelector<HTMLElement>(".journey-region__banner") || region;
+      const top = banner.getBoundingClientRect().top;
+      if (top >= y - 12 && top <= y + 200) {
+        paint(region.dataset.regionName || "Overview");
+        return;
+      }
+    }
     let stageHit: HTMLElement | null = null;
     for (const el of stages) {
       const r = el.getBoundingClientRect();

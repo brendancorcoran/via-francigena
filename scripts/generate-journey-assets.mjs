@@ -812,10 +812,10 @@ async function main() {
 </section>
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
   <div class="journey-stickynav__inner wrap">
-    <label class="journey-stickynav__jump">
-      <span class="sr-only">Jump to region</span>
-      <select id="journey-region-select" aria-label="Jump to region">
-        <option value="">Regions…</option>
+    <label class="journey-stickynav__jump" for="journey-region-select">
+      <span class="journey-stickynav__jump-label">Go to region</span>
+      <select id="journey-region-select">
+        <option value="">Choose a region…</option>
         ${regionSelectOptions}
       </select>
     </label>
