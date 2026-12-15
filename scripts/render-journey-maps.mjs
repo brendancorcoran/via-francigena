@@ -3,7 +3,13 @@
  * Pre-render static journey maps (overview + 8 regions) with the same
  * OpenFreeMap parchment basemap the Route page uses.
  *
- * Output: public/images/journey/maps/{overview,region-*}.{jpg,webp} + manifest.json
+ * Each region canvas matches that region's geographic aspect ratio so tall
+ * routes are not forced into a landscape frame (and vice versa). fitBounds
+ * uses ≥6% padding on every side (plus marker/label clearance) and does not
+ * clamp maxZoom, so the full line and every stage marker stay in frame.
+ *
+ * Output: public/images/journey/maps/{overview,region-*}.{jpg,webp}
+ *         + manifest.json + marker-bounds.json (QA inset checks)
  * Requires Playwright Chromium and network access to tiles.openfreemap.org.
  *
  * Run: node scripts/render-journey-maps.mjs
@@ -114,6 +120,85 @@ function boundsOf(features) {
   ];
 }
 
+/** Minimum fraction of each canvas edge kept clear of content. */
+const PAD_FRAC = 0.06;
+const MARKER_RADIUS_PX = 16;
+/** Town labels use text-offset below the anchor; wrapped names need ~2 lines. */
+const LABEL_EXTRA_PX = 64;
+/** Landscape strips need a usable band so labels/markers aren't crushed. */
+const MIN_LANDSCAPE_H = 340;
+const MAX_CANVAS_W = 880;
+const MAX_CANVAS_H = 900;
+
+function boundsAspectMeters(b) {
+  const [[minX, minY], [maxX, maxY]] = b;
+  const midLat = (minY + maxY) / 2;
+  const wM = haversineM([minX, midLat], [maxX, midLat]);
+  const hM = haversineM([minX, minY], [minX, maxY]);
+  return { wM, hM, ar: wM / Math.max(hM, 1) };
+}
+
+/** Size the raster to the route's aspect — portrait regions get a narrower width. */
+function canvasSizeForBounds(b) {
+  const { ar } = boundsAspectMeters(b);
+  let width;
+  let height;
+  if (ar >= 1) {
+    // Landscape: fix width, shrink height to match geography (floor so labels fit).
+    width = MAX_CANVAS_W;
+    height = Math.max(MIN_LANDSCAPE_H, Math.round(width / ar));
+    if (height > MAX_CANVAS_H) {
+      height = MAX_CANVAS_H;
+      width = Math.round(height * ar);
+    }
+  } else {
+    // Portrait: fix height, reduce width so we never crop a tall route.
+    height = MAX_CANVAS_H;
+    width = Math.max(200, Math.round(height * ar));
+    if (width > MAX_CANVAS_W) {
+      width = MAX_CANVAS_W;
+      height = Math.round(width / Math.max(ar, 0.01));
+    }
+  }
+  width = Math.max(200, width - (width % 2));
+  height = Math.max(200, height - (height % 2));
+  return { width, height, ar };
+}
+
+function paddingForCanvas(width, height) {
+  const minFrac = Math.round(Math.min(width, height) * PAD_FRAC);
+  const portrait = height >= width;
+  // Long place names (e.g. Col du Grand-Saint-Bernard) extend ~half their
+  // glyph width past the anchor — keep generous side gutters.
+  const padX = Math.max(
+    Math.round(width * Math.max(PAD_FRAC, portrait ? 0.12 : 0.1)),
+    MARKER_RADIUS_PX + 18,
+    minFrac,
+    portrait ? 56 : 72,
+  );
+  const padTop = Math.max(Math.round(height * PAD_FRAC), MARKER_RADIUS_PX + 18, minFrac);
+  // Extra floor: wrapped labels (Col du Grand-Saint-Bernard) sit below anchors.
+  const padBottom = Math.max(
+    Math.round(height * Math.max(PAD_FRAC, portrait ? 0.16 : 0.12)),
+    MARKER_RADIUS_PX + LABEL_EXTRA_PX,
+    minFrac,
+    portrait ? 120 : 64,
+  );
+  return { top: padTop, bottom: padBottom, left: padX, right: padX };
+}
+
+/** Expand lon/lat bounds so endpoint towns and mid-stage markers are not flush. */
+function expandBounds(b, frac = 0.08) {
+  const [[minX, minY], [maxX, maxY]] = b;
+  const dx = Math.max((maxX - minX) * frac, 0.014);
+  const dy = Math.max((maxY - minY) * frac, 0.012);
+  // Strong south bias for below-anchor / wrapped labels (e.g. Col du GSB).
+  return [
+    [minX - dx * 1.25, minY - dy * 1.75],
+    [maxX + dx * 1.25, maxY + dy * 1.1],
+  ];
+}
+
 function townLabelsForRegion(stages, stageIds) {
   const set = new Set(stageIds);
   const towns = [];
@@ -163,19 +248,25 @@ function buildPayload() {
       });
     }
   }
-  maps.push({
-    id: "overview",
-    title: "Via Francigena overview",
-    width: 800,
-    height: 1000,
-    mode: "region",
-    padding: 36,
-    lineWidth: 5.5,
-    features: overviewFeats,
-    markers: [],
-    labels: overviewLabels,
-    bounds: boundsOf(overviewFeats),
-  });
+  {
+    const bounds = boundsOf(overviewFeats);
+    // Overview stays slightly taller for the full Aigle→Rome strip.
+    const ovW = 800;
+    const ovH = 1000;
+    maps.push({
+      id: "overview",
+      title: "Via Francigena overview",
+      width: ovW,
+      height: ovH,
+      mode: "region",
+      padding: paddingForCanvas(ovW, ovH),
+      lineWidth: 5.5,
+      features: overviewFeats,
+      markers: [],
+      labels: overviewLabels,
+      bounds,
+    });
+  }
 
   for (const region of REGIONS) {
     const slopeFeats = [];
@@ -194,24 +285,34 @@ function buildPayload() {
         markers.push({ id, lon: mid[0], lat: mid[1] });
       }
     }
-    const tall =
-      region.id === "switzerland" ||
-      region.id === "aosta" ||
-      region.id === "piedmont" ||
-      region.id === "lazio";
+    const labels = townLabelsForRegion(stages, region.stageIds);
+    const rawBounds = boundsOf(stageFeats);
+    // Include marker + label anchors in the geographic box before padding.
+    const pointFeats = [
+      ...markers.map((m) => ({
+        geometry: { coordinates: [[m.lon, m.lat]] },
+      })),
+      ...labels.map((t) => ({
+        geometry: { coordinates: [[t.lon, t.lat]] },
+      })),
+    ];
+    const withPoints = boundsOf([...stageFeats, ...pointFeats]);
+    const bounds = expandBounds(withPoints, 0.08);
+    const { width, height } = canvasSizeForBounds(rawBounds);
     maps.push({
       id: `region-${region.id}`,
       title: `${region.name} stages`,
-      width: tall ? 720 : 880,
-      height: tall ? 900 : 560,
+      width,
+      height,
       mode: "slope",
-      padding: 40,
+      padding: paddingForCanvas(width, height),
       lineWidth: 7.5,
       features: slopeFeats,
       markers,
-      labels: townLabelsForRegion(stages, region.stageIds),
-      bounds: boundsOf(stageFeats),
+      labels,
+      bounds,
       accent: region.accent,
+      stageIds: region.stageIds,
     });
   }
 
@@ -403,10 +504,10 @@ const RENDER_HTML = `<!doctype html>
             'text-field': ['get', 'name'],
             'text-font': ['Noto Sans Bold'],
             'text-size': spec.id === 'overview' ? 14 : 13,
-            'text-offset': [0, 1.1],
+            'text-offset': [0, 1.15],
             'text-anchor': 'top',
-            'text-max-width': 8,
-            'text-optional': true,
+            'text-max-width': 7,
+            'text-optional': false,
           },
           paint: {
             'text-color': '#062038',
@@ -416,7 +517,10 @@ const RENDER_HTML = `<!doctype html>
         });
       }
       const b = spec.bounds;
-      map.fitBounds(b, { padding: spec.padding, animate: false, maxZoom: 12.5 });
+      // Resize first so fitBounds uses the real canvas size (avoids clipped routes).
+      map.resize();
+      // No maxZoom clamp — large regions must zoom out enough to fit with padding.
+      map.fitBounds(b, { padding: spec.padding, animate: false });
       map.resize();
       await new Promise((resolve) => {
         const done = () => {
@@ -430,6 +534,80 @@ const RENDER_HTML = `<!doctype html>
       });
       // Extra settle for late labels / tiles
       await new Promise((r) => setTimeout(r, 600));
+      // Re-assert camera after tiles (some basemaps nudge layout).
+      map.resize();
+      map.fitBounds(b, { padding: spec.padding, animate: false });
+      await new Promise((r) => setTimeout(r, 400));
+
+      const pad = spec.padding || { top: 0, bottom: 0, left: 0, right: 0 };
+      const markerPixels = (spec.markers || []).map((m) => {
+        const p = map.project([m.lon, m.lat]);
+        return {
+          id: String(m.id),
+          x: Math.round(p.x * 10) / 10,
+          y: Math.round(p.y * 10) / 10,
+        };
+      });
+      const labelPixels = (spec.labels || []).map((t) => {
+        const p = map.project([t.lon, t.lat]);
+        return {
+          name: t.name,
+          x: Math.round(p.x * 10) / 10,
+          y: Math.round(p.y * 10) / 10,
+        };
+      });
+      const failures = [];
+      const minX = pad.left;
+      const maxX = spec.width - pad.right;
+      const minY = pad.top;
+      const maxY = spec.height - pad.bottom;
+      for (const m of markerPixels) {
+        if (m.x < minX || m.x > maxX || m.y < minY || m.y > maxY) {
+          failures.push(
+            'marker ' + m.id + ' at (' + m.x + ',' + m.y + ') outside pad box ' +
+            minX + '..' + maxX + ' x ' + minY + '..' + maxY
+          );
+        }
+      }
+      // Labels sit below their anchor (text-offset ~1.15em) and may wrap to
+      // two lines — require the estimated glyph box inside the frame with ≥6%.
+      const labelBelow = 13 * 1.15 + 28; // offset + ~2 lines
+      const edgeFrac = Math.min(spec.width, spec.height) * 0.06;
+      for (const t of labelPixels) {
+        const textBottom = t.y + labelBelow;
+        const textTop = t.y;
+        if (
+          t.x < edgeFrac ||
+          t.x > spec.width - edgeFrac ||
+          textTop < edgeFrac ||
+          textBottom > spec.height - edgeFrac
+        ) {
+          failures.push(
+            'label ' + t.name + ' glyphs near edge at (' + t.x + ',' + t.y +
+            ') textBottom=' + textBottom.toFixed(0) + ' need ≥' + edgeFrac.toFixed(0) + 'px inset'
+          );
+        }
+        if (t.x < minX || t.x > maxX || t.y < minY || t.y > maxY) {
+          failures.push(
+            'label ' + t.name + ' at (' + t.x + ',' + t.y + ') outside pad box ' +
+            minX + '..' + maxX + ' x ' + minY + '..' + maxY
+          );
+        }
+      }
+      if (failures.length) {
+        throw new Error(spec.id + ' bounds check failed: ' + failures.join('; '));
+      }
+
+      window.__vfLastMarkerCheck = {
+        id: spec.id,
+        width: spec.width,
+        height: spec.height,
+        padding: pad,
+        padFrac: 0.06,
+        markers: markerPixels,
+        labels: labelPixels,
+        stageIds: spec.stageIds || markerPixels.map((m) => m.id),
+      };
       // Keep HTML markers on screen — parent screenshots #frame (canvas alone omits them)
       window.__vfActiveMap = map;
       window.__vfActiveMarkers = markers;
@@ -507,6 +685,7 @@ async function main() {
   await page.waitForFunction(() => window.__vfReady === true, null, { timeout: 30000 });
 
   const manifest = [];
+  const markerBounds = {};
   for (const spec of maps) {
     process.stdout.write(`rendering ${spec.id} (${spec.width}×${spec.height})… `);
     await page.setViewportSize({ width: spec.width, height: spec.height });
@@ -515,6 +694,8 @@ async function main() {
       const err = await page.evaluate(() => window.__vfError);
       throw new Error(`render failed for ${spec.id}: ${err}`);
     }
+    const check = await page.evaluate(() => window.__vfLastMarkerCheck);
+    if (check?.id) markerBounds[check.id] = check;
     const rawPng = join(outDir, `${spec.id}.raw.png`);
     // Screenshot the framed map so HTML stage-number markers are included
     await page.locator("#frame").screenshot({ path: rawPng, type: "png" });
@@ -547,6 +728,7 @@ async function main() {
   });
 
   writeManifest(manifest);
+  writeFileSync(join(outDir, "marker-bounds.json"), JSON.stringify(markerBounds, null, 2));
   await browser.close();
   server.close();
   console.log(`wrote ${manifest.length} maps → ${outDir}`);

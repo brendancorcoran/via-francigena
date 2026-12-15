@@ -12,56 +12,56 @@
       "id": "region-switzerland",
       "jpg": "images/journey/maps/region-switzerland.jpg",
       "webp": "images/journey/maps/region-switzerland.webp",
-      "width": 720,
+      "width": 334,
       "height": 900
     },
     {
       "id": "region-aosta",
       "jpg": "images/journey/maps/region-aosta.jpg",
       "webp": "images/journey/maps/region-aosta.webp",
-      "width": 720,
-      "height": 900
+      "width": 880,
+      "height": 530
     },
     {
       "id": "region-piedmont",
       "jpg": "images/journey/maps/region-piedmont.jpg",
       "webp": "images/journey/maps/region-piedmont.webp",
-      "width": 720,
-      "height": 900
+      "width": 880,
+      "height": 512
     },
     {
       "id": "region-lombardy",
       "jpg": "images/journey/maps/region-lombardy.jpg",
       "webp": "images/journey/maps/region-lombardy.webp",
       "width": 880,
-      "height": 560
+      "height": 340
     },
     {
       "id": "region-emilia",
       "jpg": "images/journey/maps/region-emilia.jpg",
       "webp": "images/journey/maps/region-emilia.webp",
-      "width": 880,
-      "height": 560
+      "width": 546,
+      "height": 900
     },
     {
       "id": "region-liguria",
       "jpg": "images/journey/maps/region-liguria.jpg",
       "webp": "images/journey/maps/region-liguria.webp",
-      "width": 880,
-      "height": 560
+      "width": 386,
+      "height": 900
     },
     {
       "id": "region-tuscany",
       "jpg": "images/journey/maps/region-tuscany.jpg",
       "webp": "images/journey/maps/region-tuscany.webp",
       "width": 880,
-      "height": 560
+      "height": 850
     },
     {
       "id": "region-lazio",
       "jpg": "images/journey/maps/region-lazio.jpg",
       "webp": "images/journey/maps/region-lazio.webp",
-      "width": 720,
+      "width": 462,
       "height": 900
     }
   ]
