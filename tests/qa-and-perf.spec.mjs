@@ -1516,7 +1516,7 @@ async function runSuite() {
     {
       logStep("Journey sticky region dropdown + Back to top");
       for (const vp of [
-        { name: "desktop", width: 1280, height: 900 },
+        { name: "desktop-1440", width: 1440, height: 1000 },
         { name: "mobile-412", width: 412, height: 915 },
         { name: "mobile-360", width: 360, height: 800 },
       ]) {
@@ -1606,29 +1606,109 @@ async function runSuite() {
           const sampleHashes = ["#region-tuscany", "#region-switzerland", "#region-lazio"];
           for (const hash of sampleHashes) {
             await page.selectOption("#journey-region-select", hash);
-            await page.waitForTimeout(80);
+            await page.waitForTimeout(120);
             const jump = await page.evaluate((h) => {
               const sticky = document.querySelector("#journey-stickynav");
-              const h2 = document.querySelector(`${h} .journey-region__banner h2`);
-              if (!sticky || !h2) return { ok: false, reason: "missing" };
+              const region = document.querySelector(h);
+              const h2 = region?.querySelector(".journey-region__banner h2");
+              const name = document.querySelector(".journey-stickynav__name")?.textContent?.trim();
+              const stage = document.querySelector(".journey-stickynav__stage");
+              const stageText = stage && !stage.hidden ? stage.textContent?.trim() : "";
+              if (!sticky || !h2 || !region) return { ok: false, reason: "missing" };
               const stickyBottom = sticky.getBoundingClientRect().bottom;
               const h2Top = h2.getBoundingClientRect().top;
+              const expected = region.getAttribute("data-region-name") || "";
               return {
                 ok:
                   Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
                   h2Top >= stickyBottom - 2 &&
-                  h2Top < stickyBottom + 160,
+                  h2Top < stickyBottom + 160 &&
+                  name === expected &&
+                  !stageText,
                 scrollY: window.scrollY,
                 stickyTop: sticky.getBoundingClientRect().top,
                 stickyBottom,
                 h2Top,
                 h2Text: h2.textContent?.trim(),
+                name,
+                stageText,
+                expected,
               };
             }, hash);
             check(
               `journey sticky (${vp.name}): jump ${hash} clears bar`,
               jump.ok === true,
               JSON.stringify(jump),
+            );
+            check(
+              `journey sticky (${vp.name}): jump ${hash} paints that region (no prior stage)`,
+              jump.name === jump.expected && !jump.stageText,
+              JSON.stringify(jump),
+            );
+          }
+
+          // Active-region tracking: intro / mid / last-stage for every region.
+          // Regression: intro must not keep the previous region's last stage.
+          const tracking = await page.evaluate(async () => {
+            const sticky = document.querySelector("#journey-stickynav");
+            const nameEl = document.querySelector(".journey-stickynav__name");
+            const stageEl = document.querySelector(".journey-stickynav__stage");
+            const regions = [...document.querySelectorAll(".journey-region[data-region-name]")];
+            const read = () => ({
+              name: nameEl?.textContent?.trim() || "",
+              stage: stageEl && !stageEl.hidden ? stageEl.textContent?.trim() || "" : "",
+            });
+            const scrollProbe = async (el, offset = 8) => {
+              const top = el.getBoundingClientRect().top + window.scrollY;
+              const stickyH = sticky?.getBoundingClientRect().height || 72;
+              window.scrollTo({ top: Math.max(0, top - stickyH - offset), left: 0, behavior: "instant" });
+              await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+              return read();
+            };
+            const results = [];
+            for (const region of regions) {
+              const expected = region.getAttribute("data-region-name") || "";
+              const banner = region.querySelector(".journey-region__banner") || region;
+              const summary =
+                region.querySelector(".journey-region__summary") ||
+                region.querySelector(".journey-region__copy") ||
+                region.querySelector(".journey-region-photo") ||
+                banner;
+              const stageCards = [
+                ...region.querySelectorAll(".journey-stage[data-stage-label], .journey-rest[data-stage-label]"),
+              ];
+              const intro = await scrollProbe(summary, 24);
+              const midCard = stageCards[Math.min(1, Math.max(0, stageCards.length - 1))] || null;
+              const mid = midCard ? await scrollProbe(midCard, 12) : intro;
+              const lastCard = stageCards[stageCards.length - 1] || null;
+              const last = lastCard ? await scrollProbe(lastCard, 12) : mid;
+              results.push({
+                expected,
+                intro,
+                mid,
+                last,
+                introOk: intro.name === expected && !intro.stage,
+                midOk: !midCard || (mid.name === expected && !!mid.stage),
+                lastOk: !lastCard || (last.name === expected && !!last.stage),
+              });
+            }
+            return results;
+          });
+          for (const row of tracking) {
+            check(
+              `journey sticky (${vp.name}): ${row.expected} intro shows region, no prior stage`,
+              row.introOk === true,
+              JSON.stringify(row),
+            );
+            check(
+              `journey sticky (${vp.name}): ${row.expected} mid-region shows its stage`,
+              row.midOk === true,
+              JSON.stringify(row),
+            );
+            check(
+              `journey sticky (${vp.name}): ${row.expected} last stage stays in region`,
+              row.lastOk === true,
+              JSON.stringify(row),
             );
           }
 
