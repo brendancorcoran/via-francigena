@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) {
+            reg.unregister();
+          });
+        });
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) {
+              caches.delete(k);
+            });
+          });
+        }
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Photo credits | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="Photo credits for the Via Francigena journey guidebook and stage pages, sourced from Wikimedia Commons."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#08131d" />
+  </head>
+  <body class="page-photo-credits">
+    <div id="app-chrome-header"></div>
+    <div id="photo-credits-root">
+      <div id="photo-credits-fragment"></div>
+    </div>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/photo-credits-app.ts"></script>
+  </body>
+</html>

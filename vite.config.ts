@@ -24,20 +24,11 @@ const SHELL_VIEWS: Record<string, string> = {
   "credits.html": "credits",
 };
 
-/** Standalone guidebook page — not a SPA view; fragment injected at build time. */
-function injectJourneyPage(html: string): string {
-  const fragPath = join(root, "public/data/journey-content.fragment.html");
-  if (!existsSync(fragPath)) {
-    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
-  }
-  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
-  let out = html.replace(
-    '<div id="journey-fragment"></div>',
-    `<div id="journey-fragment">${frag}</div>`,
-  );
+/** Inject chrome header/footer into a standalone (non-SPA) HTML shell. */
+function injectStandaloneChrome(html: string): string {
   const header = readFileSync(join(root, "src/views/templates/chrome-header.html"), "utf8");
   const footer = readFileSync(join(root, "src/views/templates/chrome-footer.html"), "utf8");
-  out = out.replace(
+  let out = html.replace(
     '<div id="app-chrome-header"></div>',
     `<div id="app-chrome-header" data-ready="1">${header}</div>`,
   );
@@ -46,6 +37,34 @@ function injectJourneyPage(html: string): string {
     `<div id="app-chrome-footer" data-ready="1">${footer}</div>`,
   );
   return out;
+}
+
+/** Standalone guidebook page — not a SPA view; fragment injected at build time. */
+function injectJourneyPage(html: string): string {
+  const fragPath = join(root, "public/data/journey-content.fragment.html");
+  if (!existsSync(fragPath)) {
+    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
+  }
+  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
+  const out = html.replace(
+    '<div id="journey-fragment"></div>',
+    `<div id="journey-fragment">${frag}</div>`,
+  );
+  return injectStandaloneChrome(out);
+}
+
+/** Companion photo-credits page for the journey guidebook. */
+function injectPhotoCreditsPage(html: string): string {
+  const fragPath = join(root, "public/data/photo-credits.fragment.html");
+  if (!existsSync(fragPath)) {
+    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
+  }
+  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
+  const out = html.replace(
+    '<div id="photo-credits-fragment"></div>',
+    `<div id="photo-credits-fragment">${frag}</div>`,
+  );
+  return injectStandaloneChrome(out);
 }
 
 function readViewHtml(viewId: string): string {
@@ -82,6 +101,7 @@ function spaShellPlugin(): Plugin {
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
         if (baseName === "journey.html") return injectJourneyPage(html);
+        if (baseName === "photo-credits.html") return injectPhotoCreditsPage(html);
         const viewId = SHELL_VIEWS[baseName];
         if (!viewId) return html;
         const viewHtml = readViewHtml(viewId);
@@ -137,6 +157,7 @@ export default defineConfig({
         history: resolve(root, "history.html"),
         credits: resolve(root, "credits.html"),
         journey: resolve(root, "journey.html"),
+        photoCredits: resolve(root, "photo-credits.html"),
       },
     },
     target: "es2022",

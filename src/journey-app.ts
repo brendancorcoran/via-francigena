@@ -3,6 +3,7 @@
  * Guidebook HTML is prerendered at build time into #journey-fragment.
  */
 import "./styles/base.css";
+import "./styles/accommodations.css"; // stage-photo__meta caption overlay (shared with Stage page)
 import "./styles/journey.css";
 import { ensureChrome } from "./lib/chrome";
 import { purgeServiceWorkers } from "./runtime/sw-purge";

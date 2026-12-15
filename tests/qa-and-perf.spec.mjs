@@ -168,6 +168,7 @@ function assertCustomDomainBuild() {
       xml.includes("https://threescoreyearsandten.org/") && !/github\.io\/via-francigena/i.test(xml),
     );
     check("sitemap omits journey.html", !/journey\.html/i.test(xml));
+    check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const journeyPath = join(root, "dist/journey.html");
   check("dist/journey.html present", existsSync(journeyPath));
@@ -210,6 +211,40 @@ function assertCustomDomainBuild() {
     check(
       "journey.html lists pilgrim stays only",
       /No pilgrim accommodation listed/i.test(journeyHtml) || /journey-stays/i.test(journeyHtml),
+    );
+    check(
+      "journey.html uses stage-style photo caption overlays",
+      /stage-photo__meta/.test(journeyHtml) && /journey-photo-frame/.test(journeyHtml),
+    );
+    check(
+      "journey.html has no under-photo credit lines",
+      !/<p class="journey-credit">Photo:/i.test(journeyHtml),
+    );
+    check(
+      "journey.html keeps map tile attribution",
+      /Basemap OpenFreeMap \/ OpenMapTiles/i.test(journeyHtml),
+    );
+    check(
+      "journey.html links to photo credits page",
+      /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
+    );
+  }
+  const photoCreditsPath = join(root, "dist/photo-credits.html");
+  check("dist/photo-credits.html present", existsSync(photoCreditsPath));
+  if (existsSync(photoCreditsPath)) {
+    const creditsHtml = readFileSync(photoCreditsPath, "utf8");
+    check(
+      "photo-credits.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(creditsHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(creditsHtml),
+    );
+    check(
+      "photo-credits.html stays out of primary nav",
+      !/site-nav[^]*href=["'][^"']*photo-credits\.html/i.test(creditsHtml),
+    );
+    check(
+      "photo-credits.html lists Wikimedia Commons entries",
+      /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
     );
   }
   // Journey elevation profiles: path + km + y-axis m labels.
@@ -278,6 +313,7 @@ function assertCustomDomainBuild() {
     "history.html",
     "pray.html",
     "journey.html",
+    "photo-credits.html",
     "404.html",
   ];
   const pagesWithManifestLink = [];
