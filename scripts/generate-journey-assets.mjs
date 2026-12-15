@@ -301,7 +301,8 @@ function elevSvgFromFeature(feature, opts = {}) {
   const w = opts.width || 320;
   // Tall viewBox so the plot fills most of the ~96px card (CSS height ~78px).
   const h = opts.height || 88;
-  const padL = 8;
+  // Axis labels live in an HTML column beside the SVG — keep a modest SVG pad.
+  const padL = 10;
   const padR = 8;
   const padTop = 6;
   const padBot = 10;
@@ -373,7 +374,8 @@ function elevSvgFromFeature(feature, opts = {}) {
 function regionElevSvg(stageFeatures, sheetKmById, accent, label) {
   const w = 320;
   const h = 72;
-  const padL = 8;
+  // Axis labels live in an HTML column beside the SVG — keep a modest SVG pad.
+  const padL = 10;
   const padR = 8;
   const padTop = 6;
   const padBot = 12;
@@ -525,11 +527,15 @@ function elevFigureHtml(svg, className, alt, opts = {}) {
       : "";
   const plot = hasAxis
     ? `<div class="region-elev__plot">
-      ${inline}
-      <span class="region-elev__axis-html region-elev__axis-html--max journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMax))}</span>
-      <span class="region-elev__axis-html region-elev__axis-html--min journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMin))}</span>
-      ${kmHtml}
-      ${underHtml}
+      <div class="region-elev__axis" aria-hidden="true">
+        <span class="region-elev__axis-html region-elev__axis-html--max journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMax))}</span>
+        <span class="region-elev__axis-html region-elev__axis-html--min journey-elev-label journey-elev-label--y">${escapeHtml(formatElevM(axisMin))}</span>
+      </div>
+      <div class="region-elev__canvas">
+        ${inline}
+        ${kmHtml}
+        ${underHtml}
+      </div>
     </div>`
     : inline;
 

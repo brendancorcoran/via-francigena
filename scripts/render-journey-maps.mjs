@@ -123,8 +123,8 @@ function boundsOf(features) {
 /** Minimum fraction of each canvas edge kept clear of content. */
 const PAD_FRAC = 0.06;
 const MARKER_RADIUS_PX = 16;
-/** Town labels use text-offset below the anchor — keep extra floor clearance. */
-const LABEL_EXTRA_PX = 44;
+/** Town labels use text-offset below the anchor; wrapped names need ~2 lines. */
+const LABEL_EXTRA_PX = 64;
 /** Landscape strips need a usable band so labels/markers aren't crushed. */
 const MIN_LANDSCAPE_H = 340;
 const MAX_CANVAS_W = 880;
@@ -167,33 +167,35 @@ function canvasSizeForBounds(b) {
 
 function paddingForCanvas(width, height) {
   const minFrac = Math.round(Math.min(width, height) * PAD_FRAC);
+  const portrait = height >= width;
   // Long place names (e.g. Col du Grand-Saint-Bernard) extend ~half their
   // glyph width past the anchor — keep generous side gutters.
   const padX = Math.max(
-    Math.round(width * Math.max(PAD_FRAC, 0.1)),
+    Math.round(width * Math.max(PAD_FRAC, portrait ? 0.12 : 0.1)),
     MARKER_RADIUS_PX + 18,
     minFrac,
-    72,
+    portrait ? 56 : 72,
   );
   const padTop = Math.max(Math.round(height * PAD_FRAC), MARKER_RADIUS_PX + 18, minFrac);
-  // Extra floor: symbol labels sit below anchors (text-offset).
+  // Extra floor: wrapped labels (Col du Grand-Saint-Bernard) sit below anchors.
   const padBottom = Math.max(
-    Math.round(height * Math.max(PAD_FRAC, 0.12)),
+    Math.round(height * Math.max(PAD_FRAC, portrait ? 0.16 : 0.12)),
     MARKER_RADIUS_PX + LABEL_EXTRA_PX,
     minFrac,
+    portrait ? 120 : 64,
   );
   return { top: padTop, bottom: padBottom, left: padX, right: padX };
 }
 
 /** Expand lon/lat bounds so endpoint towns and mid-stage markers are not flush. */
-function expandBounds(b, frac = 0.06) {
+function expandBounds(b, frac = 0.08) {
   const [[minX, minY], [maxX, maxY]] = b;
-  const dx = Math.max((maxX - minX) * frac, 0.012);
-  const dy = Math.max((maxY - minY) * frac, 0.01);
-  // Bias south + east/west slightly for below-anchor labels and long place names.
+  const dx = Math.max((maxX - minX) * frac, 0.014);
+  const dy = Math.max((maxY - minY) * frac, 0.012);
+  // Strong south bias for below-anchor / wrapped labels (e.g. Col du GSB).
   return [
-    [minX - dx * 1.2, minY - dy * 1.45],
-    [maxX + dx * 1.2, maxY + dy * 1.05],
+    [minX - dx * 1.25, minY - dy * 1.75],
+    [maxX + dx * 1.25, maxY + dy * 1.1],
   ];
 }
 
@@ -295,7 +297,7 @@ function buildPayload() {
       })),
     ];
     const withPoints = boundsOf([...stageFeats, ...pointFeats]);
-    const bounds = expandBounds(withPoints, 0.07);
+    const bounds = expandBounds(withPoints, 0.08);
     const { width, height } = canvasSizeForBounds(rawBounds);
     maps.push({
       id: `region-${region.id}`,
@@ -567,9 +569,24 @@ const RENDER_HTML = `<!doctype html>
           );
         }
       }
-      // Labels sit below their anchor (text-offset ~1.1em). Require the anchor
-      // inside the pad box so glyphs stay on-canvas.
+      // Labels sit below their anchor (text-offset ~1.15em) and may wrap to
+      // two lines — require the estimated glyph box inside the frame with ≥6%.
+      const labelBelow = 13 * 1.15 + 28; // offset + ~2 lines
+      const edgeFrac = Math.min(spec.width, spec.height) * 0.06;
       for (const t of labelPixels) {
+        const textBottom = t.y + labelBelow;
+        const textTop = t.y;
+        if (
+          t.x < edgeFrac ||
+          t.x > spec.width - edgeFrac ||
+          textTop < edgeFrac ||
+          textBottom > spec.height - edgeFrac
+        ) {
+          failures.push(
+            'label ' + t.name + ' glyphs near edge at (' + t.x + ',' + t.y +
+            ') textBottom=' + textBottom.toFixed(0) + ' need ≥' + edgeFrac.toFixed(0) + 'px inset'
+          );
+        }
         if (t.x < minX || t.x > maxX || t.y < minY || t.y > maxY) {
           failures.push(
             'label ' + t.name + ' at (' + t.x + ',' + t.y + ') outside pad box ' +

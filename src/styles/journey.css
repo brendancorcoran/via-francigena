@@ -409,11 +409,27 @@
   color: var(--color-primary);
 }
 
-/* Plot host: SVG stretches; axis/stage labels are crisp HTML overlays. */
+/* Plot host: axis column + SVG canvas so elev labels never cover the fill. */
 .journey-region-elev .region-elev__plot,
 .journey-stage-elev .region-elev__plot {
-  position: relative;
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  column-gap: 0.25rem;
+  align-items: stretch;
   width: 100%;
+  min-width: 0;
+}
+
+.journey-region-elev .region-elev__axis,
+.journey-stage-elev .region-elev__axis {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.journey-region-elev .region-elev__canvas,
+.journey-stage-elev .region-elev__canvas {
+  position: relative;
   min-width: 0;
 }
 
@@ -433,27 +449,32 @@
 .journey-region-elev .region-elev__axis-html,
 .journey-stage-elev .region-elev__axis-html {
   position: absolute;
-  left: 0.15rem;
+  left: 0;
+  right: 0;
   z-index: 1;
-  font: 700 0.68rem/1 var(--font-body);
+  font: 700 0.62rem/1.05 var(--font-body);
   color: var(--color-primary);
   pointer-events: none;
   white-space: nowrap;
   letter-spacing: 0;
+  text-align: right;
+  padding: 0.06rem 0.1rem;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--paper, #f4efe4) 78%, #fff);
 }
 
 .journey-region-elev .region-elev__axis-html--max,
 .journey-stage-elev .region-elev__axis-html--max {
-  top: 0.1rem;
+  top: 0.05rem;
 }
 
 .journey-region-elev .region-elev__axis-html--min,
 .journey-stage-elev .region-elev__axis-html--min {
-  bottom: 0.95rem;
+  bottom: 0.15rem;
 }
 
 .journey-stage-elev .region-elev__axis-html--min {
-  bottom: 0.85rem;
+  bottom: 0.2rem;
 }
 
 .journey-region-elev .region-elev__km-html,
@@ -469,12 +490,12 @@
 
 .journey-region-elev .region-elev__km-html--start,
 .journey-stage-elev .region-elev__km-html--start {
-  left: 0.15rem;
+  left: 0.1rem;
 }
 
 .journey-region-elev .region-elev__km-html--end,
 .journey-stage-elev .region-elev__km-html--end {
-  right: 0.15rem;
+  right: 0.1rem;
 }
 
 /* Stage numbers sit in the SVG footer band (route-strip style), not below the card. */

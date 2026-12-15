@@ -390,6 +390,27 @@ function assertCustomDomainBuild() {
             outside.length === 0,
             outside.slice(0, 4).join(" | "),
           );
+          // Wrapped town labels (e.g. Col du Grand-Saint-Bernard) need room below the anchor.
+          const labelBelow = 13 * 1.15 + 28;
+          const labelOutside = [];
+          for (const t of entry.labels || []) {
+            const textBottom = t.y + labelBelow;
+            if (
+              t.x < minInsetX - 0.5 ||
+              man.width - t.x < minInsetX - 0.5 ||
+              t.y < minInsetY - 0.5 ||
+              man.height - textBottom < minInsetY - 0.5
+            ) {
+              labelOutside.push(
+                `${t.name}@(${t.x},${t.y}) textBottom=${textBottom.toFixed(0)}`,
+              );
+            }
+          }
+          check(
+            `journey map ${key} labels (incl. wrap) inside ≥6% frame`,
+            labelOutside.length === 0,
+            labelOutside.slice(0, 3).join(" | "),
+          );
           // Portrait routes must ship a portrait (or square) raster — never a wide crop box.
           const imgAr = man.width / man.height;
           if (imgAr < 0.95) {
@@ -490,6 +511,10 @@ function assertCustomDomainBuild() {
         "journey.html stage-1 elev label uses comma thousands when needed",
         // Stage 1 max is <1000; stage 5 / region labels in the page use commas.
         /1,?6\d{2}\s*m|2,?4\d{2}\s*m|2,?478\s*m/.test(journeyHtml),
+      );
+      check(
+        "journey elev axis labels sit in a dedicated column",
+        /region-elev__axis/.test(journeyHtml) && /region-elev__canvas/.test(journeyHtml),
       );
     }
   }
@@ -4525,36 +4550,31 @@ async function runSuite() {
                 .filter({ hasText: /Open on the interactive map/i })
                 .count()) === 1,
             );
-            // Stage elev y-labels are HTML overlays (must stay crisp, not SVG-stretched).
+            // Stage elev y-labels are HTML in a side column (never over the SVG fill).
             const elevClip = await page.evaluate(() => {
               const fig = document.querySelector(".journey-stage-elev");
               const plot = fig?.querySelector(".region-elev__plot") || fig;
-              if (!fig || !plot) return { ok: false, reason: "missing" };
+              const canvas = fig?.querySelector(".region-elev__canvas") || plot;
+              const svg = canvas?.querySelector("svg.region-elev__svg");
+              if (!fig || !plot || !svg) return { ok: false, reason: "missing" };
               fig.scrollIntoView({ block: "center" });
-              const plotBox = plot.getBoundingClientRect();
-              const labels = [
-                ...fig.querySelectorAll(
-                  ".region-elev__axis-html, text.journey-elev-label--y",
-                ),
-              ];
+              const svgBox = svg.getBoundingClientRect();
+              const labels = [...fig.querySelectorAll(".region-elev__axis-html")];
               if (!labels.length) return { ok: false, reason: "no-y-labels" };
               const clipped = labels
                 .map((t) => {
                   const b = t.getBoundingClientRect();
-                  // Crisp HTML: aspect ratio of a short elev string shouldn't look smeared.
                   const aspect = b.height > 0 ? b.width / b.height : 99;
                   return {
                     text: t.textContent?.trim(),
-                    left: b.left,
-                    right: b.right,
-                    plotLeft: plotBox.left,
-                    plotRight: plotBox.right,
+                    right: Math.round(b.right),
+                    svgLeft: Math.round(svgBox.left),
                     aspect,
                     ok:
-                      b.left >= plotBox.left - 2 &&
-                      b.right <= plotBox.right + 2 &&
                       b.width > 8 &&
-                      aspect < 14,
+                      aspect < 14 &&
+                      // Label column must end at/before the SVG plot.
+                      b.right <= svgBox.left + 2,
                   };
                 })
                 .filter((x) => !x.ok);
@@ -4566,7 +4586,7 @@ async function runSuite() {
               };
             });
             check(
-              `${label} stage elev y-labels crisp + ~90–100px height`,
+              `${label} stage elev y-labels crisp + clear of SVG plot`,
               elevClip.ok === true,
               JSON.stringify(elevClip),
             );
