@@ -234,41 +234,69 @@
 
 .journey-stats {
   list-style: none;
-  margin: 0 0 2.25rem;
+  margin: 0 0 1.5rem;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem 1rem;
-}
-
-@media (min-width: 640px) {
-  .journey-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+  /* Phone: one compact row of four (was 2×2 and ~170–220px tall). */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem 0.35rem;
 }
 
 .journey-stats li {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  padding: 0.35rem 0;
-  border-top: 2px solid var(--color-accent);
+  min-width: 0;
+  padding: 0.95rem 0 0.65rem;
+  border-top: 1.5px solid var(--color-accent);
 }
 
 .journey-stats strong {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5vw, 2.75rem);
-  line-height: 1;
+  font-size: clamp(1.5rem, 6.2vw, 1.625rem); /* ~24–26px */
+  line-height: 1.05;
   color: var(--color-primary-dark);
   font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: clip;
 }
 
 .journey-stats span {
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem; /* 13px */
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--color-text-muted);
   font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Tablet/desktop: restore the larger figures (4-across already). */
+@media (min-width: 640px) {
+  .journey-stats {
+    margin: 0 0 2.25rem;
+    gap: 1.25rem 1rem;
+  }
+
+  .journey-stats li {
+    gap: 0.2rem;
+    padding: 0.35rem 0;
+    border-top-width: 2px;
+  }
+
+  .journey-stats strong {
+    font-size: clamp(2rem, 5vw, 2.75rem);
+    line-height: 1;
+    letter-spacing: normal;
+    overflow: visible;
+  }
+
+  .journey-stats span {
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    line-height: normal;
+  }
 }
 
 .journey-hero-photo,
