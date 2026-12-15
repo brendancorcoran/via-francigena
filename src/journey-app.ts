@@ -169,8 +169,10 @@ function initJourneyStickyNav(): void {
     const regionProbe = y + regionSlack;
     const stageProbe = y + 20;
 
-    // Prefer the stage/rest card under the probe — keeps the last stage of a
-    // region active even when the next region's section top has entered view.
+    // Prefer a stage/rest card that is still near the sticky band. That keeps
+    // the last stage of a region active when the next region's header peeks
+    // into regionProbe, without letting a previous stage (scrolled far above)
+    // override the next region's opener.
     const allStageCards = [
       ...document.querySelectorAll<HTMLElement>(
         ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
@@ -178,7 +180,8 @@ function initJourneyStickyNav(): void {
     ];
     let stageCard: HTMLElement | null = null;
     for (let i = allStageCards.length - 1; i >= 0; i -= 1) {
-      if (allStageCards[i].getBoundingClientRect().top <= stageProbe) {
+      const top = allStageCards[i].getBoundingClientRect().top;
+      if (top <= stageProbe && top >= barBottom - 48) {
         stageCard = allStageCards[i];
         break;
       }
@@ -203,9 +206,23 @@ function initJourneyStickyNav(): void {
       return;
     }
 
-    // Region opener in view (no stage past the probe yet): show date range on
-    // the stage line so the sticky bar isn't blank until the first stage card.
-    const stageLabel = regionHit.dataset.regionDates?.trim() || "";
+    // Fall back to stages inside the hit region (may be above the near-band).
+    const regionStages = [
+      ...regionHit.querySelectorAll<HTMLElement>(
+        ".journey-stage[data-stage-label], .journey-rest[data-stage-label]",
+      ),
+    ];
+    let stageLabel = "";
+    for (let i = regionStages.length - 1; i >= 0; i -= 1) {
+      if (regionStages[i].getBoundingClientRect().top <= stageProbe) {
+        stageLabel = regionStages[i].dataset.stageLabel || "";
+        break;
+      }
+    }
+    // Region opener in view: show date range so the sticky stage line isn't blank.
+    if (!stageLabel) {
+      stageLabel = regionHit.dataset.regionDates?.trim() || "";
+    }
     paintFromRegion(regionHit, stageLabel);
   };
 
