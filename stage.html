@@ -36,6 +36,12 @@
     <link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <style>
+      /* Reserve Route section tabs before JS inject (keep stage CLS ≤0.10). */
+      #stage-route-tabs,
+      .route-section-tabs {
+        min-height: 3.85rem;
+        box-sizing: border-box;
+      }
       .stage-map { position: relative; min-height: 16rem; }
       .map-loading {
         position: absolute; inset: 0; z-index: 6;

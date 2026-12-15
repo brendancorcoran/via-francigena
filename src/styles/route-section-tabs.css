@@ -2,18 +2,29 @@
  * Route section tabs — parchment strip under the dark splash on
  * journey / route / stage / stages. Compact on desktop; equal-width
  * one-row layout on mobile (≥48px taps).
+ *
+ * Reserved height must match final paint (48px taps + padding + border)
+ * so JS-injected hosts and late CSS do not push CLS over budget.
  */
 
+.route-section-tabs,
+#route-section-tabs,
+#stage-route-tabs,
+#stages-route-tabs {
+  /* 48px link + 0.35rem×2 padding + 1px border ≈ 60px */
+  --rst-min-h: 3.85rem;
+  min-height: var(--rst-min-h);
+  box-sizing: border-box;
+}
+
 .route-section-tabs {
-  --rst-min-h: 3.15rem;
   background: color-mix(in srgb, var(--color-surface, #f4efe4) 92%, #fff);
   border-bottom: 1px solid color-mix(in srgb, var(--color-border, #c9b896) 70%, transparent);
-  /* Reserve height before fonts paint — CLS ≤0.15 */
-  min-height: var(--rst-min-h);
 }
 
 .route-section-tabs__inner {
   padding-block: 0.35rem;
+  box-sizing: border-box;
 }
 
 .route-section-tabs__list {
@@ -25,10 +36,17 @@
   list-style: none;
 }
 
+.route-section-tabs__item {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
 .route-section-tabs__link {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   min-height: 48px;
   padding: 0.35rem 0.45rem;
   box-sizing: border-box;
@@ -61,8 +79,11 @@
 }
 
 @media (min-width: 900px) {
-  .route-section-tabs {
-    --rst-min-h: 2.85rem;
+  .route-section-tabs,
+  #route-section-tabs,
+  #stage-route-tabs,
+  #stages-route-tabs {
+    --rst-min-h: 3.7rem;
   }
 
   .route-section-tabs__inner {
@@ -77,8 +98,12 @@
     margin-inline: auto;
   }
 
-  .route-section-tabs__link {
+  .route-section-tabs__item {
     flex: 0 1 auto;
+  }
+
+  .route-section-tabs__link {
+    width: auto;
     min-width: 8.75rem;
     /* Keep ≥48px taps on desktop too — compact width, not short height. */
     min-height: 48px;

@@ -14,15 +14,15 @@ const TABS: { id: RouteSectionTab; label: string; href: string }[] = [
 
 /** Markup for the three Route section tabs. */
 export function routeSectionTabsHTML(current: RouteSectionTab): string {
-  const links = TABS.map((t) => {
+  const items = TABS.map((t) => {
     const currentAttr = t.id === current ? ' aria-current="page"' : "";
-    return `<a class="route-section-tabs__link" href="${t.href}"${currentAttr}>${t.label}</a>`;
+    return `<li class="route-section-tabs__item"><a class="route-section-tabs__link" href="${t.href}"${currentAttr}>${t.label}</a></li>`;
   }).join("\n      ");
   return `<nav class="route-section-tabs" aria-label="Route sections">
   <div class="route-section-tabs__inner wrap">
-    <div class="route-section-tabs__list" role="list">
-      ${links}
-    </div>
+    <ul class="route-section-tabs__list">
+      ${items}
+    </ul>
   </div>
 </nav>`;
 }

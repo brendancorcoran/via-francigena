@@ -47,6 +47,12 @@
     </script>
     <style>
       .page-splash--compact { min-height: 0; }
+      /* Reserve Route section tabs before JS inject (CLS). */
+      #route-section-tabs,
+      .route-section-tabs {
+        min-height: 3.85rem;
+        box-sizing: border-box;
+      }
       #route-breadcrumb { min-height: 0; }
       .map-canvas-wrap { height: clamp(280px, 42vh, 400px); position: relative; }
       #stage-list { min-height: 14rem; }
