@@ -1066,6 +1066,15 @@ async function main() {
     <p class="splash-sub">Aigle to Rome · regions, stages, maps and pilgrim lodgings</p>
   </div>
 </section>
+<nav class="route-section-tabs" aria-label="Route sections">
+  <div class="route-section-tabs__inner wrap">
+    <ul class="route-section-tabs__list">
+      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
+      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html">Interactive map</a></li>
+      <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/stages.html">Stages</a></li>
+    </ul>
+  </div>
+</nav>
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
   <div class="journey-stickynav__inner wrap">
     <label class="journey-stickynav__jump" for="journey-region-select">

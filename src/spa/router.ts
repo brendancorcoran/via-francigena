@@ -34,6 +34,7 @@ const VIEW_FILE: Record<ViewId, string> = {
   route: "route.html",
   planner: "planner.html",
   stage: "stage.html",
+  stages: "stages.html",
   join: "join.html",
   pray: "pray.html",
   follow: "follow.html",
@@ -46,6 +47,7 @@ const TITLES: Record<ViewId, string> = {
   route: "Route map | Via Francigena 2027",
   planner: "Pilgrimage Planner | Via Francigena 2027",
   stage: "Stage details | Via Francigena 2027",
+  stages: "Stages | Via Francigena 2027",
   join: "Join the pilgrimage | Via Francigena 2027",
   pray: "Pray | Via Francigena 2027",
   follow: "Follow the walk | Via Francigena 2027",
@@ -69,7 +71,11 @@ export function parseLocation(url: URL = new URL(location.href)): RouteState {
 
   if (/\/route\.html$/i.test(path) || path.endsWith("/route")) viewId = "route";
   else if (/\/planner\.html$/i.test(path) || path.endsWith("/planner")) viewId = "planner";
-  else if (/\/stage\.html$/i.test(path) || path.endsWith("/stage")) viewId = "stage";
+  else if (/\/stages\.html$/i.test(path) || path.endsWith("/stages")) viewId = "stages";
+  else if (/\/stage\.html$/i.test(path) || path.endsWith("/stage")) {
+    // /stage.html with no id must show the stages list, never an empty stage.
+    viewId = url.searchParams.get("id") ? "stage" : "stages";
+  }
   else if (/\/join\.html$/i.test(path) || path.endsWith("/join")) viewId = "join";
   else if (/\/pray\.html$/i.test(path) || path.endsWith("/pray")) viewId = "pray";
   else if (/\/follow\.html$/i.test(path) || path.endsWith("/follow")) viewId = "follow";
@@ -127,7 +133,7 @@ function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
 
   const path = stripBase(url.pathname);
   const isApp =
-    /\/(index|route|planner|stage|join|pray|follow|history|credits)\.html$/i.test(path) ||
+    /\/(index|route|planner|stage|stages|join|pray|follow|history|credits)\.html$/i.test(path) ||
     path === "/" ||
     path === "";
   return isApp;

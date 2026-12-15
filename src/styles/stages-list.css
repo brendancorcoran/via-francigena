@@ -1,0 +1,162 @@
+/**
+ * Stages index page — plain rows grouped by region for older readers.
+ */
+
+.page-stages .page-splash--stages {
+  /* Compact splash; tabs sit directly underneath */
+}
+
+.stages-page {
+  padding: 1.25rem 0 3.5rem;
+}
+
+.stages-page__chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0 0 1.5rem;
+  max-width: 28rem;
+}
+
+.stages-page__chooser label {
+  font: 700 0.95rem/1.3 var(--font-body);
+  color: var(--color-primary-dark, #062038);
+}
+
+.stages-page__chooser select {
+  min-height: 48px;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  font: 600 1rem/1.3 var(--font-body);
+  color: var(--color-primary-dark, #062038);
+  background: #fff;
+  border: 1.5px solid color-mix(in srgb, var(--color-primary, #062038) 28%, transparent);
+  border-radius: 6px;
+}
+
+.stages-list__today-block {
+  margin: 0 0 1.75rem;
+  padding: 0.85rem 0.9rem 1rem;
+  border: 1.5px solid color-mix(in srgb, var(--color-accent, #c7ad73) 55%, var(--color-primary));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-accent-soft, #e8dcc4) 40%, #fff);
+}
+
+.stages-list__today-heading {
+  margin: 0 0 0.55rem;
+  font: 700 1.05rem/1.25 var(--font-display, var(--font-body));
+  color: var(--color-primary-dark, #062038);
+}
+
+.stages-list__today {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.12rem 0.4rem;
+  font: 700 0.72rem/1 var(--font-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-primary-dark, #062038);
+  background: color-mix(in srgb, var(--color-accent, #c7ad73) 55%, #fff);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.stages-list__region {
+  --region-accent: var(--color-accent, #c7ad73);
+  margin: 0 0 1.75rem;
+}
+
+.stages-list__region-head {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin: 0 0 0.55rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--region-accent) 35%, var(--color-border, #c9b896));
+}
+
+.stages-list__region-bar {
+  flex: 0 0 0.45rem;
+  border-radius: 2px;
+  background: var(--region-accent);
+}
+
+.stages-list__region-name {
+  margin: 0;
+  font: 700 1.15rem/1.25 var(--font-display, var(--font-body));
+  color: var(--color-primary-dark, #062038);
+}
+
+.stages-list__region-dates {
+  margin: 0.15rem 0 0;
+  font: 600 0.9rem/1.3 var(--font-body);
+  color: color-mix(in srgb, var(--color-primary, #062038) 72%, #5c6670);
+}
+
+.stages-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.stages-list__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.15rem 0.75rem;
+  min-height: 48px;
+  padding: 0.7rem 0.85rem;
+  text-decoration: none !important;
+  color: var(--color-primary-dark, #062038);
+  background: color-mix(in srgb, var(--color-surface, #f4efe4) 55%, #fff);
+  border: 1px solid color-mix(in srgb, var(--color-border, #c9b896) 65%, transparent);
+  border-left: 4px solid color-mix(in srgb, var(--region-accent, var(--color-accent)) 70%, transparent);
+  border-radius: 6px;
+}
+
+.stages-list__row:hover {
+  background: #fff;
+  border-color: color-mix(in srgb, var(--region-accent, var(--color-accent)) 45%, var(--color-border));
+}
+
+.stages-list__row.is-today,
+.stages-list__today-block .stages-list__row {
+  border-left-width: 5px;
+  border-left-color: var(--color-accent, #c7ad73);
+}
+
+.stages-list__row--rest {
+  background: color-mix(in srgb, var(--color-surface-alt, #f3eee3) 80%, #fff);
+}
+
+.stages-list__num {
+  font: 700 1.02rem/1.3 var(--font-body);
+}
+
+.stages-list__date,
+.stages-list__places,
+.stages-list__km {
+  font: 600 0.92rem/1.35 var(--font-body);
+  color: color-mix(in srgb, var(--color-primary, #062038) 78%, #5c6670);
+}
+
+.stages-list__km {
+  font-weight: 700;
+  color: var(--color-primary-dark, #062038);
+}
+
+@media (min-width: 640px) {
+  .stages-list__row {
+    grid-template-columns: minmax(9rem, 0.9fr) minmax(6.5rem, 0.7fr) minmax(0, 1.4fr) auto;
+    align-items: center;
+  }
+}
+
+@media (min-width: 900px) {
+  .stages-page {
+    padding-top: 1.5rem;
+  }
+
+  .stages-list__row {
+    padding: 0.65rem 1rem;
+  }
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          regs.forEach(function (reg) {
+            reg.unregister();
+          });
+        });
+        if (window.caches && caches.keys) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) {
+              caches.delete(k);
+            });
+          });
+        }
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stages | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="All 50 Via Francigena walking stages and rest days from Aigle to Rome, grouped by region with dates and distances."
+    />
+    <link rel="canonical" href="https://threescoreyearsandten.org/stages.html" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#08131d" />
+    <link
+      rel="preload"
+      href="/assets/branding/ordinariate-crest.png"
+      as="image"
+      type="image/png"
+      fetchpriority="high"
+    />
+    <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
+    <style>
+      /* Reserve splash + tabs height before CSS arrives (CLS ≤0.15). */
+      .page-splash--stages {
+        min-height: 8.5rem;
+      }
+      .route-section-tabs,
+      #stages-route-tabs {
+        min-height: 3.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-chrome-header"></div>
+    <div id="app-view"></div>
+    <div id="app-chrome-footer"></div>
+    <script type="module" src="/src/app.ts"></script>
+  </body>
+</html>
