@@ -2288,6 +2288,8 @@ async function runSuite() {
                 const fr = footer?.getBoundingClientRect();
                 const sr = splash?.getBoundingClientRect();
                 const footerCs = footer ? getComputedStyle(footer) : null;
+                const controlsBottom = Math.max(pr?.bottom || 0, nr?.bottom || 0, jr?.bottom || 0);
+                const gapBelow = sr ? Math.round(sr.bottom - controlsBottom) : -1;
                 return {
                   bandMeta: (document.querySelector("#stage-band-meta")?.textContent || "")
                     .replace(/\s+/g, " ")
@@ -2303,6 +2305,7 @@ async function runSuite() {
                   nextH: nr ? Math.round(nr.height) : 0,
                   jumpH: jr ? Math.round(jr.height) : 0,
                   splashH: sr ? Math.round(sr.height) : 0,
+                  gapBelow,
                   footerDir: footerCs?.flexDirection || "",
                   overflowX:
                     document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -2354,18 +2357,12 @@ async function runSuite() {
                   stageBand.footerDir === "row" && stageBand.statsLeftOfWayfind,
                   JSON.stringify(stageBand),
                 );
-                check(
-                  `stage band (${vp.name}): desktop height ~190px`,
-                  stageBand.splashH >= 160 && stageBand.splashH <= 220,
-                  JSON.stringify({ splashH: stageBand.splashH }),
-                );
-              } else if (vp.width === 412) {
-                check(
-                  `stage band (${vp.name}): mobile height ~300px`,
-                  stageBand.splashH >= 250 && stageBand.splashH <= 340,
-                  JSON.stringify({ splashH: stageBand.splashH }),
-                );
               }
+              check(
+                `stage band (${vp.name}): ~16px below controls (no empty navy)`,
+                stageBand.gapBelow >= 12 && stageBand.gapBelow <= 22,
+                JSON.stringify({ gapBelow: stageBand.gapBelow, splashH: stageBand.splashH }),
+              );
               check(
                 `stage band (${vp.name}): no overflow`,
                 stageBand.overflowX === false,
