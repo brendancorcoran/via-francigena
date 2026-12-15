@@ -206,7 +206,9 @@ function assertCustomDomainBuild() {
         regionOpts.length === 8,
         String(regionOpts.length),
       );
-      const withDates = regionOpts.filter(([, label]) => /·\s*\d+\s+[A-Za-z]+/.test(label));
+      const withDates = regionOpts.filter(([, label]) =>
+        /·\s*\d/.test(label) && /\b(?:May|June|July)\b/.test(label),
+      );
       check(
         "journey.html region dropdown options include date ranges",
         withDates.length === 8,
