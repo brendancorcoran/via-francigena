@@ -129,7 +129,8 @@ const OPENFREEMAP_PLANET_TILEJSON = JSON.stringify({
 });
 
 function isExternalHangRisk(href) {
-  return /fonts\.googleapis\.com|fonts\.gstatic\.com|arcgisonline\.com|opentopomap\.org|openfreemap\.org|upload\.wikimedia\.org|tile\.|basemaps/i.test(
+  // totalgiving.co.uk returns 403 to bots — stub rather than fail CI.
+  return /fonts\.googleapis\.com|fonts\.gstatic\.com|arcgisonline\.com|opentopomap\.org|openfreemap\.org|upload\.wikimedia\.org|tile\.|basemaps|totalgiving\.co\.uk/i.test(
     href,
   );
 }
@@ -161,6 +162,15 @@ async function fulfillExternalHangRisk(route) {
       status: 200,
       contentType: "application/x-protobuf",
       body: Buffer.alloc(0),
+    });
+    return;
+  }
+  // TotalGiving blocks bots with 403 — do not treat as a site failure.
+  if (/totalgiving\.co\.uk/i.test(url)) {
+    await route.fulfill({
+      status: 200,
+      contentType: "text/html",
+      body: "<!doctype html><title>TotalGiving stub</title>",
     });
     return;
   }
@@ -2069,9 +2079,43 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForSelector("#credits-title", { timeout: SELECTOR_MS });
   check("Credits links to Home", await page.locator('a[href*="index.html"]').first().isVisible());
   check("Header Sponsor button present", await page.locator("a.btn-sponsor").first().isVisible());
+  const sponsorHref = (await page.locator("a.btn-sponsor").first().getAttribute("href")) || "";
+  check(
+    "Header Sponsor points to TotalGiving",
+    sponsorHref === "https://www.totalgiving.co.uk/mypage/threescoreyearsandten",
+    sponsorHref,
+  );
+  check(
+    "Header Sponsor opens in new tab with noopener",
+    (await page.locator("a.btn-sponsor").first().getAttribute("target")) === "_blank" &&
+      ((await page.locator("a.btn-sponsor").first().getAttribute("rel")) || "").includes("noopener"),
+  );
+  check(
+    "Header Sponsor is enabled",
+    (await page.locator("a.btn-sponsor").first().getAttribute("aria-disabled")) !== "true",
+  );
+  check(
+    "Footer Sponsor points to TotalGiving",
+    (await page.locator('a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) >= 1,
+  );
   await page.locator('.breadcrumbs a[href*="index.html"]').first().click();
   await page.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
   check("Credits breadcrumb → Home", await page.locator("#hero-title").isVisible());
+  const heroSponsor = page.locator(".hero-actions a.btn-sponsor").first();
+  check("Home hero Sponsor present", await heroSponsor.isVisible());
+  check(
+    "Home hero Sponsor points to TotalGiving",
+    ((await heroSponsor.getAttribute("href")) || "") ===
+      "https://www.totalgiving.co.uk/mypage/threescoreyearsandten",
+  );
+  check(
+    "Letter sponsor me link points to TotalGiving",
+    (await page.locator('#fr-nicholas a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) === 1,
+  );
+  check(
+    "No sponsorship coming-soon wording",
+    !/Sponsorship page coming soon|link to follow/i.test((await page.locator("body").innerText()) || ""),
+  );
 
   track.assertClean("Exhaustive interactions");
   await context.close();
