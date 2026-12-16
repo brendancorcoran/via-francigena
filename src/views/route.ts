@@ -20,23 +20,26 @@ import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { iconChevronRight, iconMapPin } from "../lib/map-icons";
 import { wireSlopeLegend } from "../lib/slope-legend";
-import {
-  getRegionElevView,
-  getStageElevView,
-  getWholeElevView,
-  loadElevProfile,
-  type ElevProfileFile,
-} from "../lib/elev-profile";
-import {
-  renderMapElevStrip,
-  type ElevStripTapDetail,
-} from "../lib/map-elev-strip";
-import {
-  ensureTownLabelsLayer,
-  lightenBasemapPlaceLabels,
-  removeTownLabelsLayer,
-} from "../lib/route-town-labels";
+import type { ElevProfileFile } from "../lib/elev-profile";
+import type { ElevStripTapDetail } from "../lib/map-elev-strip";
 import { getStageImages, imageForStage, imageUrl } from "../lib/stage-images";
+
+/** Lazy elev / town-label helpers — keep out of the eager home app chunk. */
+type ElevProfileMod = typeof import("../lib/elev-profile");
+type MapElevStripMod = typeof import("../lib/map-elev-strip");
+type TownLabelsMod = typeof import("../lib/route-town-labels");
+let elevProfileCached: ElevProfileMod | null = null;
+let mapElevStripCached: MapElevStripMod | null = null;
+let townLabelsCached: TownLabelsMod | null = null;
+async function elevProfileMod(): Promise<ElevProfileMod> {
+  return (elevProfileCached ??= await import("../lib/elev-profile"));
+}
+async function mapElevStripMod(): Promise<MapElevStripMod> {
+  return (mapElevStripCached ??= await import("../lib/map-elev-strip"));
+}
+async function townLabelsMod(): Promise<TownLabelsMod> {
+  return (townLabelsCached ??= await import("../lib/route-town-labels"));
+}
 
 /** Map elev strip preference (localStorage; default ON). */
 const MAP_ELEV_ON_KEY = "vf.route.mapElevOn";
@@ -587,6 +590,7 @@ function setElevStripOn(on: boolean, persist = true): void {
 async function ensureElevProfile(): Promise<ElevProfileFile | null> {
   if (elevProfileCache) return elevProfileCache;
   try {
+    const { loadElevProfile } = await elevProfileMod();
     elevProfileCache = await loadElevProfile(viewAbort?.signal);
     return elevProfileCache;
   } catch (err) {
@@ -611,6 +615,7 @@ async function onElevStripTap(detail: ElevStripTapDetail): Promise<void> {
   if (!stage) return;
 
   const profile = await ensureElevProfile();
+  const { getStageElevView } = await elevProfileMod();
   const stageView = profile ? getStageElevView(profile, stageId) : null;
   const stageKm = stageView
     ? Math.max(0, detail.wholeKm - stageView.offsetKm)
@@ -666,6 +671,10 @@ async function updateElevStrip(): Promise<void> {
     return;
   }
 
+  const { getRegionElevView, getWholeElevView } = await elevProfileMod();
+  const { renderMapElevStrip } = await mapElevStripMod();
+  if (gen !== mapElevGen || !elevStripOn) return;
+
   const view = activeRegion
     ? getRegionElevView(profile, activeRegion) ?? getWholeElevView(profile)
     : getWholeElevView(profile);
@@ -707,6 +716,9 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
   stageCardElevDestroy = null;
   const profile = await ensureElevProfile();
   if (!profile || String(stage.id) !== activeId) return;
+  const { getStageElevView } = await elevProfileMod();
+  const { renderMapElevStrip } = await mapElevStripMod();
+  if (String(stage.id) !== activeId) return;
   const view = getStageElevView(profile, String(stage.id));
   if (!view) {
     host.innerHTML = "";
@@ -1001,8 +1013,9 @@ async function reapplyLayers(): Promise<void> {
     const id = String(f.properties?.id ?? "");
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
-  lightenBasemapPlaceLabels(map);
-  ensureTownLabelsLayer(map, stages);
+  const towns = await townLabelsMod();
+  towns.lightenBasemapPlaceLabels(map);
+  towns.ensureTownLabelsLayer(map, stages);
 
   if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
@@ -1559,7 +1572,7 @@ function unmountRoute(): void {
   closeRegionChooser();
   closeStageCard({ updateUrl: false });
   clearElevTapMarker();
-  removeTownLabelsLayer(map);
+  townLabelsCached?.removeTownLabelsLayer(map);
   cancelDeferredMapBoot();
   if (resizeHandler) {
     window.removeEventListener("resize", resizeHandler);
