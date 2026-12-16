@@ -1881,8 +1881,14 @@ async function runExhaustiveInteractions(browser) {
     );
     check(
       "Show on map stays on stage.html (no route.html navigation)",
-      /\/stage\.html$/.test(new URL(page.url()).pathname) && page.url() === beforeShowUrl,
+      /\/stage\.html$/.test(new URL(page.url()).pathname) &&
+        new URL(page.url()).search === new URL(beforeShowUrl).search,
       `${beforeShowUrl} → ${page.url()}`,
+    );
+    check(
+      "Show on map pushes #stay-map- history entry",
+      page.url().includes(`#stay-map-${mapStayId}`),
+      page.url(),
     );
     const connectorOk = await page
       .waitForFunction(
@@ -2348,7 +2354,17 @@ async function runStayPopupNavAudit(browser) {
       }
       await clickPopupLink(POPUP_JUMP);
       await page.waitForTimeout(400);
-      check(`${label} View details stays on stage.html`, page.url() === urlBefore, page.url());
+      const urlAfter = page.url();
+      const before = new URL(urlBefore);
+      const after = new URL(urlAfter);
+      // From a stay-map history entry, View details calls history.back() (drops #stay-map-).
+      check(
+        `${label} View details stays on stage.html`,
+        /\/stage\.html$/i.test(after.pathname) &&
+          after.searchParams.get("id") === before.searchParams.get("id") &&
+          !after.hash.startsWith("#stay-map-"),
+        `${urlBefore} → ${urlAfter}`,
+      );
       await page.waitForSelector(`#stay-${stayId}`, { timeout: SELECTOR_MS });
       await page
         .waitForFunction(
@@ -2474,7 +2490,16 @@ async function runStayPopupNavAudit(browser) {
         .then(() => true)
         .catch(() => false);
       check(`${name}: ${stayId} Show on map focuses stage pin + popup`, focused);
-      check(`${name}: ${stayId} Show on map stays on stage.html`, page.url() === urlBefore, page.url());
+      check(
+        `${name}: ${stayId} Show on map stays on stage.html`,
+        /\/stage\.html/.test(page.url()) && new URL(page.url()).search === new URL(urlBefore).search,
+        page.url(),
+      );
+      check(
+        `${name}: ${stayId} Show on map pushes #stay-map- history`,
+        page.url().includes(`#stay-map-${stayId}`),
+        page.url(),
+      );
       await clickViewDetailsAndAssert(stayId, { expanded: false });
     }
 
@@ -2509,6 +2534,340 @@ async function runStayPopupNavAudit(browser) {
   await runViewport("Desktop stay-popup", { width: 1366, height: 900 });
   await runViewport(
     "Mobile stay-popup",
+    { width: 412, height: 915 },
+    { hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+  );
+}
+
+/**
+ * Back-button fixes: accommodation Show on map / View details history, and SPA
+ * scroll memory keyed by history.state.idx (not the post-navigation URL).
+ * Phone 412×915 + desktop 1440×900. Clicks use dispatch/coordinates so Playwright
+ * does not scroll the target into view and fake a lost scroll position.
+ */
+async function runBackButtonScrollAudit(browser) {
+  console.log("\n=== Back-button scroll + stay-map history audit ===");
+
+  async function dispatchClick(page, selector) {
+    const ok = await page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      if (!el) return false;
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+      return true;
+    }, selector);
+    check(`dispatch click ${selector}`, ok);
+  }
+
+  async function waitSmoothScrollSettle(page) {
+    await page.waitForTimeout(2000);
+  }
+
+  async function openStageWithStayCard(page, stageId = "37") {
+    await page.goto(`${BASE}/stage.html?id=${stageId}`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.waitForSelector('#stage-stay .stay-card[data-geo="1"] button.stay-show-map', {
+      timeout: SELECTOR_MS,
+    });
+    // Bring a geocoded card into view without Playwright's click-scroll side effect later.
+    await page.evaluate(() => {
+      const card = document.querySelector('#stage-stay .stay-card[data-geo="1"]');
+      card?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page);
+    const info = await page.evaluate(() => {
+      const card = document.querySelector('#stage-stay .stay-card[data-geo="1"]');
+      const btn = card?.querySelector("button.stay-show-map");
+      return {
+        stayId: card?.getAttribute("data-stay") || "",
+        scrollY: Math.round(window.scrollY),
+        btnSel: btn
+          ? `#stay-${card.getAttribute("data-stay")} button.stay-show-map`
+          : "",
+      };
+    });
+    return info;
+  }
+
+  async function expectStayMapOpen(page, stayId) {
+    return page
+      .waitForFunction(
+        (id) => {
+          const popup = document.querySelector(
+            `#stage-map-wrap .maplibregl-popup a.stay-jump-card[data-stay-id="${id}"]`,
+          );
+          const pin = document.querySelector(
+            `#stage-map-wrap .vf-stay-marker.is-active[data-stay="${id}"]`,
+          );
+          const hashOk = location.hash === `#stay-map-${id}`;
+          return Boolean(popup && pin && hashOk);
+        },
+        stayId,
+        { timeout: SELECTOR_MS },
+      )
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  async function runViewport(name, viewport, opts = {}) {
+    console.log(`  — ${name} —`);
+    const context = await browser.newContext({
+      viewport,
+      hasTouch: Boolean(opts.hasTouch),
+      isMobile: Boolean(opts.isMobile),
+      deviceScaleFactor: opts.deviceScaleFactor || 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    const track = trackPage(page);
+
+    // --- Stay Show on map → Back → Forward (via Stages so history exists) ---
+    await page.goto(`${BASE}/stages.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stages-list, .stages-list, h1", { timeout: SELECTOR_MS }).catch(() => null);
+    await page.goto(`${BASE}/stage.html?id=37`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector('#stage-stay .stay-card[data-geo="1"] button.stay-show-map', {
+      timeout: SELECTOR_MS,
+    });
+    await page.evaluate(() => {
+      document
+        .querySelector('#stage-stay .stay-card[data-geo="1"]')
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page);
+    const cardInfo = await page.evaluate(() => {
+      const card = document.querySelector('#stage-stay .stay-card[data-geo="1"]');
+      return {
+        stayId: card?.getAttribute("data-stay") || "",
+        scrollY: Math.round(window.scrollY),
+      };
+    });
+    check(`${name}: stage 37 geocoded stay ready`, Boolean(cardInfo.stayId), JSON.stringify(cardInfo));
+    const yBeforeShow = cardInfo.scrollY;
+    await dispatchClick(page, `#stay-${cardInfo.stayId} button.stay-show-map`);
+    check(
+      `${name}: Show on map opens pin + popup + #stay-map-`,
+      await expectStayMapOpen(page, cardInfo.stayId),
+      page.url(),
+    );
+    await waitSmoothScrollSettle(page);
+    await page.goBack();
+    await waitSmoothScrollSettle(page);
+    const afterBack = await page.evaluate((id) => {
+      const card = document.getElementById(`stay-${id}`);
+      const r = card?.getBoundingClientRect();
+      return {
+        scrollY: Math.round(window.scrollY),
+        hash: location.hash,
+        path: location.pathname + location.search,
+        popup: Boolean(document.querySelector("#stage-map-wrap .maplibregl-popup")),
+        cardInView: Boolean(r && r.bottom > 0 && r.top < window.innerHeight),
+        active: Boolean(card?.classList.contains("is-active")),
+      };
+    }, cardInfo.stayId);
+    check(
+      `${name}: Back from Show on map stays on stage`,
+      /\/stage\.html/.test(afterBack.path) && !afterBack.hash.startsWith("#stay-map-"),
+      JSON.stringify(afterBack),
+    );
+    check(
+      `${name}: Back restores card scroll (±100px)`,
+      Math.abs(afterBack.scrollY - yBeforeShow) <= 100,
+      `before=${yBeforeShow} after=${afterBack.scrollY}`,
+    );
+    check(
+      `${name}: Back closes popup and highlights card`,
+      !afterBack.popup && (afterBack.active || afterBack.cardInView),
+      JSON.stringify(afterBack),
+    );
+    await page.goForward();
+    await waitSmoothScrollSettle(page);
+    check(
+      `${name}: Forward restores stay map + popup`,
+      await expectStayMapOpen(page, cardInfo.stayId),
+      page.url(),
+    );
+
+    // --- Same flow on a stage opened directly (no prior history) ---
+    await context.close();
+    const context2 = await browser.newContext({
+      viewport,
+      hasTouch: Boolean(opts.hasTouch),
+      isMobile: Boolean(opts.isMobile),
+      deviceScaleFactor: opts.deviceScaleFactor || 1,
+    });
+    const page2 = await context2.newPage();
+    await installGuards(page2);
+    const direct = await openStageWithStayCard(page2, "37");
+    const yDirect = direct.scrollY;
+    await dispatchClick(page2, direct.btnSel);
+    check(
+      `${name}: direct stage Show on map opens`,
+      await expectStayMapOpen(page2, direct.stayId),
+      page2.url(),
+    );
+    await waitSmoothScrollSettle(page2);
+    await page2.goBack();
+    await waitSmoothScrollSettle(page2);
+    const directBack = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: direct stage Back restores card scroll (±100px)`,
+      Math.abs(directBack - yDirect) <= 100,
+      `before=${yDirect} after=${directBack}`,
+    );
+    check(
+      `${name}: direct stage Back still on stage.html`,
+      /\/stage\.html/.test(page2.url()) && !page2.url().includes("#stay-map-"),
+      page2.url(),
+    );
+
+    // --- popup View details → Back (history.back from stayMap) ---
+    await page2.evaluate(() => {
+      document
+        .querySelector('#stage-stay .stay-card[data-geo="1"]')
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    const yForDetails = await page2.evaluate(() => Math.round(window.scrollY));
+    const stayForDetails = await page2.evaluate(
+      () => document.querySelector('#stage-stay .stay-card[data-geo="1"]')?.getAttribute("data-stay") || "",
+    );
+    await dispatchClick(page2, `#stay-${stayForDetails} button.stay-show-map`);
+    await expectStayMapOpen(page2, stayForDetails);
+    await waitSmoothScrollSettle(page2);
+    await page2.evaluate(() => {
+      const a = document.querySelector("#stage-map-wrap .maplibregl-popup a.stay-jump-card");
+      a?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+    });
+    await waitSmoothScrollSettle(page2);
+    const afterDetails = await page2.evaluate((id) => {
+      const card = document.getElementById(`stay-${id}`);
+      const r = card?.getBoundingClientRect();
+      return {
+        scrollY: Math.round(window.scrollY),
+        hash: location.hash,
+        popup: Boolean(document.querySelector("#stage-map-wrap .maplibregl-popup")),
+        cardInView: Boolean(r && r.bottom > 0 && r.top < window.innerHeight),
+        stayMap: Boolean(history.state && history.state.stayMap),
+      };
+    }, stayForDetails);
+    check(
+      `${name}: View details backs out of stay-map entry`,
+      !afterDetails.hash.startsWith("#stay-map-") && !afterDetails.stayMap,
+      JSON.stringify(afterDetails),
+    );
+    check(
+      `${name}: View details returns near card scroll (±100px)`,
+      Math.abs(afterDetails.scrollY - yForDetails) <= 100,
+      `before=${yForDetails} after=${afterDetails.scrollY}`,
+    );
+    check(
+      `${name}: View details shows card (popup closed)`,
+      !afterDetails.popup && afterDetails.cardInView,
+      JSON.stringify(afterDetails),
+    );
+
+    // --- Home footer → prayer intention → Back restores Home scroll ---
+    await page2.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page2.waitForSelector("#hero-title, h1", { timeout: SELECTOR_MS });
+    await page2.evaluate(() => {
+      const footer = document.querySelector(".site-footer");
+      footer?.scrollIntoView({ block: "end", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    const homeY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(`${name}: Home scrolled toward footer`, homeY > 400, `y=${homeY}`);
+    // Click without Playwright auto-scroll: use page coordinates of the in-view link.
+    const intentionClicked = await page2.evaluate(() => {
+      const a = document.querySelector('.site-footer a[href="/pray.html#intention"]');
+      if (!a) return false;
+      a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+      return true;
+    });
+    check(`${name}: prayer intention link clicked`, intentionClicked);
+    await page2.waitForURL(/pray\.html/, { timeout: SELECTOR_MS });
+    await page2.waitForSelector("#pray-intention-address, #intention, h1", { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    await page2.goBack();
+    await page2.waitForSelector("#hero-title, h1", { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    const homeBackY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: Back from prayer restores Home scroll (±100px)`,
+      Math.abs(homeBackY - homeY) <= 100,
+      `homeY=${homeY} backY=${homeBackY}`,
+    );
+    check(`${name}: Back from prayer lands on Home`, /index\.html|\/$/.test(new URL(page2.url()).pathname), page2.url());
+
+    // --- stage → Map tab → Back restores stage scroll ---
+    await page2.goto(`${BASE}/stage.html?id=37`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page2.evaluate(() => {
+      document
+        .querySelector('#stage-stay .stay-card, #stage-content')
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    const stageY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(`${name}: stage scrolled before Map tab`, stageY > 80, `y=${stageY}`);
+    const mapTabClicked = await page2.evaluate(() => {
+      const a =
+        document.querySelector('.route-section-tabs a[href="/route.html"]') ||
+        document.querySelector('a[aria-label="Interactive map"]');
+      if (!a) return false;
+      a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+      return true;
+    });
+    check(`${name}: Map tab clicked`, mapTabClicked);
+    await page2.waitForURL(/route\.html/, { timeout: SELECTOR_MS });
+    await waitRouteReady(page2).catch(() => null);
+    await waitSmoothScrollSettle(page2);
+    await page2.goBack();
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    const stageBackY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: Back from Map tab restores stage scroll (±100px)`,
+      Math.abs(stageBackY - stageY) <= 100,
+      `stageY=${stageY} backY=${stageBackY}`,
+    );
+
+    // Overview tab (full-document journey.html) — same scroll memory via pagehide + idx.
+    await page2.evaluate(() => {
+      document
+        .querySelector('#stage-stay .stay-card, #stage-content')
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    const stageY2 = await page2.evaluate(() => Math.round(window.scrollY));
+    const overviewClicked = await page2.evaluate(() => {
+      const a = document.querySelector('.route-section-tabs a[href="/journey.html"]');
+      if (!a) return false;
+      // Full navigation — allow default; dispatch click without preventDefault.
+      a.click();
+      return true;
+    });
+    check(`${name}: Overview tab clicked`, overviewClicked);
+    await page2.waitForURL(/journey\.html/, { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    await page2.goBack();
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    const stageBackY2 = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: Back from Overview tab restores stage scroll (±100px)`,
+      Math.abs(stageBackY2 - stageY2) <= 100,
+      `stageY=${stageY2} backY=${stageBackY2}`,
+    );
+
+    track.assertClean(`${name} back-button scroll`);
+    await context2.close();
+  }
+
+  await runViewport("Desktop back-button", { width: 1440, height: 900 });
+  await runViewport(
+    "Phone back-button",
     { width: 412, height: 915 },
     { hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   );
@@ -3031,8 +3390,14 @@ async function runMobileInteractions(browser) {
     check("Mobile Show on map focuses the stay on the stage map", mobileFocused, page.url());
     check(
       "Mobile Show on map stays on stage.html",
-      page.url() === urlBeforeShow && /\/stage\.html$/.test(new URL(page.url()).pathname),
+      /\/stage\.html$/.test(new URL(page.url()).pathname) &&
+        new URL(page.url()).search === new URL(urlBeforeShow).search,
       `${urlBeforeShow} → ${page.url()}`,
+    );
+    check(
+      "Mobile Show on map pushes #stay-map- history entry",
+      Boolean(stayId) && page.url().includes(`#stay-map-${stayId}`),
+      page.url(),
     );
   } else {
     check("Mobile Show on map button present on a geocoded stay", false);
@@ -3665,6 +4030,20 @@ async function main() {
     /<button type="button" class="btn btn-ghost stay-show-map" data-stay-map=/.test(stageViewSrc) &&
       !/route\.html\?stay=/.test(stageViewSrc),
   );
+  check(
+    "stage Show on map writes stayReturn + stayMap history",
+    /stayReturn:\s*\{\s*id:\s*stayId,\s*y\s*\}/.test(stageViewSrc) &&
+      /#stay-map-\$\{stayId\}/.test(stageViewSrc) &&
+      /st\.stayMap/.test(stageViewSrc),
+  );
+  const routerSrc = readFileSync(join(root, "src/spa/router.ts"), "utf8");
+  check(
+    "SPA router keys scroll memory by history.state.idx",
+    /scrollByIdx/.test(routerSrc) &&
+      /vf\.spa\.scrollByIdx/.test(routerSrc) &&
+      /pagehide/.test(routerSrc) &&
+      !/addEventListener\(\s*["']unload["']/.test(routerSrc),
+  );
   const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
   check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
   check(
@@ -3693,6 +4072,7 @@ async function main() {
     await runStayOcclusionBadge(browser);
     await runExhaustiveInteractions(browser);
     await runStayPopupNavAudit(browser);
+    await runBackButtonScrollAudit(browser);
     await runHistoryAudit(browser);
     await runMobileInteractions(browser);
     const hops = await runMobile(browser);
