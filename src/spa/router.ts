@@ -12,6 +12,17 @@ export type RouteState = {
   href: string;
 };
 
+/** History.state shape used by the SPA router (and stage stay-map entries). */
+export type SpaHistoryState = {
+  spa: true;
+  /** Monotonic id for this history entry — keys scroll memory. */
+  idx: number;
+  /** Stage accommodation: return target after closing the stay-map entry. */
+  stayReturn?: { id: string; y: number };
+  /** Stage accommodation: stay id shown on the map for this entry. */
+  stayMap?: string;
+};
+
 type RouterHooks = {
   getView: (id: ViewId) => ViewModule | Promise<ViewModule>;
   onBeforeNavigate?: () => void;
@@ -26,8 +37,12 @@ let navigating = false;
 /** Coalesce rapid Back/Forward / navigate so only the latest route wins. */
 let activateGen = 0;
 let activateLock: Promise<void> = Promise.resolve();
-let scrollPositions = new Map<string, number>();
-let historyKey = () => `${location.pathname}${location.search}${location.hash}`;
+
+const SCROLL_STORAGE_KEY = "vf.spa.scrollByIdx";
+/** Next idx to assign on pushState / first-entry init. */
+let nextHistoryIdx = 1;
+/** Scroll Y keyed by history.state.idx (sessionStorage-backed). */
+let scrollByIdx = new Map<number, number>();
 
 const VIEW_FILE: Record<ViewId, string> = {
   home: "index.html",
@@ -54,6 +69,107 @@ const TITLES: Record<ViewId, string> = {
   history: "History of the Via Francigena | Via Francigena 2027",
   credits: "Photo Credits | Via Francigena 2027",
 };
+
+function loadScrollMap(): void {
+  try {
+    const raw = sessionStorage.getItem(SCROLL_STORAGE_KEY);
+    if (!raw) return;
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    for (const [k, v] of Object.entries(obj)) {
+      const idx = Number(k);
+      if (Number.isFinite(idx) && typeof v === "number") {
+        scrollByIdx.set(idx, v);
+        // Never reuse an idx that still has a remembered scroll from this tab.
+        if (idx >= nextHistoryIdx) nextHistoryIdx = idx + 1;
+      }
+    }
+  } catch {
+    /* private mode / quota */
+  }
+}
+
+function persistScrollMap(): void {
+  try {
+    const obj: Record<string, number> = {};
+    for (const [k, v] of scrollByIdx) obj[String(k)] = v;
+    sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(obj));
+  } catch {
+    /* private mode / quota */
+  }
+}
+
+function readState(): Partial<SpaHistoryState> {
+  const s = history.state;
+  if (s && typeof s === "object") return { ...(s as object) } as Partial<SpaHistoryState>;
+  return {};
+}
+
+function currentIdx(): number | null {
+  const idx = readState().idx;
+  return typeof idx === "number" && Number.isFinite(idx) ? idx : null;
+}
+
+function noteIdx(idx: number): void {
+  if (idx >= nextHistoryIdx) nextHistoryIdx = idx + 1;
+}
+
+function allocIdx(): number {
+  return nextHistoryIdx++;
+}
+
+/** Persist the current entry's scrollY under its idx (no-op if idx missing). */
+export function saveCurrentScroll(): void {
+  const idx = currentIdx();
+  if (typeof idx !== "number") return;
+  scrollByIdx.set(idx, window.scrollY);
+  persistScrollMap();
+}
+
+/**
+ * replaceState on the current entry, preserving idx (or assigning one).
+ * Saves the leaving scroll first unless `saveScroll` is false.
+ */
+export function replaceSpaState(
+  url: string,
+  patch: Record<string, unknown> = {},
+  opts: { saveScroll?: boolean } = {},
+): void {
+  if (opts.saveScroll !== false) saveCurrentScroll();
+  const prev = readState();
+  const idx = typeof prev.idx === "number" ? prev.idx : allocIdx();
+  noteIdx(idx);
+  history.replaceState({ ...prev, ...patch, spa: true as const, idx }, "", url);
+}
+
+/**
+ * pushState a new entry with a fresh idx. Saves the leaving entry's scroll first.
+ * Clears stayReturn / stayMap from the previous entry unless overridden in patch.
+ */
+export function pushSpaState(url: string, patch: Record<string, unknown> = {}): void {
+  saveCurrentScroll();
+  const prev = readState();
+  const { stayReturn: _sr, stayMap: _sm, ...rest } = prev;
+  const idx = allocIdx();
+  history.pushState({ ...rest, ...patch, spa: true as const, idx }, "", url);
+}
+
+function scrollToY(y: number): void {
+  window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+}
+
+/**
+ * Re-apply scroll after layout. Mobile remounts often clamp scrollY before
+ * images/fonts grow the document, so a single scrollTo loses ~100px+.
+ */
+function scrollToYPersistent(y: number): void {
+  scrollToY(y);
+  requestAnimationFrame(() => {
+    scrollToY(y);
+    requestAnimationFrame(() => scrollToY(y));
+  });
+  window.setTimeout(() => scrollToY(y), 120);
+  window.setTimeout(() => scrollToY(y), 400);
+}
 
 /** Strip Vite/GitHub Pages base prefix from a pathname. */
 export function stripBase(pathname: string): string {
@@ -146,7 +262,8 @@ function makeCtx(route: RouteState): ViewContext {
     hash: route.hash,
     go: (href, opts) => navigate(href, opts),
     replaceUrl: (href) => {
-      history.replaceState({ spa: true }, "", href);
+      // Soft URL sync — keep the same idx; do not treat as leaving the page.
+      replaceSpaState(href, {}, { saveScroll: false });
     },
   };
 }
@@ -155,11 +272,23 @@ function setBodyClass(view: ViewModule): void {
   document.body.className = view.bodyClass || "";
 }
 
-function saveScroll(): void {
-  scrollPositions.set(historyKey(), window.scrollY);
+function restoreScrollForState(state: unknown): boolean {
+  const idx =
+    state && typeof state === "object" && typeof (state as SpaHistoryState).idx === "number"
+      ? (state as SpaHistoryState).idx
+      : currentIdx();
+  if (typeof idx !== "number") return false;
+  const y = scrollByIdx.get(idx);
+  if (typeof y !== "number") return false;
+  scrollToYPersistent(y);
+  return true;
 }
 
-async function activateImpl(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }, gen: number): Promise<void> {
+async function activateImpl(
+  route: RouteState,
+  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown },
+  gen: number,
+): Promise<void> {
   if (!hooks || !viewRoot) return;
   // Drop superseded work only before destructive DOM/map ops. Once unmount /
   // template swap begins, finish mount so the next queued activation can remount cleanly.
@@ -179,9 +308,16 @@ async function activateImpl(route: RouteState, opts: { restoreScroll: boolean; s
       if (gen !== activateGen) return;
       document.title = view.title || TITLES[view.id];
       hooks.onViewChange?.(view.id);
+      // Stay-map / stay-return entries manage their own scroll inside the view.
+      const st = (opts.historyState ?? history.state) as Partial<SpaHistoryState> | null;
+      if (st?.stayReturn || st?.stayMap) return;
+      if (opts.restoreScroll && restoreScrollForState(opts.historyState ?? history.state)) return;
       if (route.hash) {
         const id = route.hash.slice(1);
-        document.getElementById(id)?.scrollIntoView({ block: "start" });
+        // #stay-map-* is not a DOM id — stage update already handled it.
+        if (!id.startsWith("stay-map-")) {
+          document.getElementById(id)?.scrollIntoView({ block: "start" });
+        }
       }
       return;
     }
@@ -189,7 +325,6 @@ async function activateImpl(route: RouteState, opts: { restoreScroll: boolean; s
 
   if (gen !== activateGen) return;
   hooks.onBeforeNavigate?.();
-  saveScroll();
 
   // Abort in-flight work, then unmount (deferred WebGL/marker teardown — never
   // on pointerdown). Incoming template swaps immediately so hop-ready nodes
@@ -223,25 +358,28 @@ async function activateImpl(route: RouteState, opts: { restoreScroll: boolean; s
   if (gen !== activateGen) return;
 
   if (opts.restoreScroll) {
-    const y = scrollPositions.get(historyKey());
-    if (typeof y === "number") {
-      window.scrollTo(0, y);
-      return;
-    }
+    if (restoreScrollForState(opts.historyState ?? history.state)) return;
+    // Nothing stored for this idx — leave the browser's own restoration alone
+    // (fall through only for hash anchors when moving forward with no memory).
   }
 
   if (route.hash) {
     const id = route.hash.slice(1);
-    requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start" });
-    });
+    if (!id.startsWith("stay-map-")) {
+      requestAnimationFrame(() => {
+        document.getElementById(id)?.scrollIntoView({ block: "start" });
+      });
+    }
   } else if (!opts.restoreScroll) {
     window.scrollTo(0, 0);
   }
 }
 
 /** Serialize activations; stale generations no-op so rapid Back/Forward cannot interleave. */
-function activate(route: RouteState, opts: { restoreScroll: boolean; soft: boolean }): Promise<void> {
+function activate(
+  route: RouteState,
+  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown },
+): Promise<void> {
   const gen = ++activateGen;
   const run = () => activateImpl(route, opts, gen);
   activateLock = activateLock.then(run, run);
@@ -257,10 +395,11 @@ export async function navigate(
     const url = new URL(href, location.href);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const cur = `${location.pathname}${location.search}${location.hash}`;
+    // Save the LEAVING entry before the address changes (pushSpaState saves too).
     if (opts.replace || next === cur) {
-      history.replaceState({ spa: true }, "", next);
+      replaceSpaState(next, {});
     } else {
-      history.pushState({ spa: true }, "", next);
+      pushSpaState(next, {});
     }
     const route = parseLocation(url);
     const soft = opts.soft ?? currentView?.id === route.viewId;
@@ -273,6 +412,7 @@ export async function navigate(
 export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): Promise<void> {
   hooks = routerHooks;
   viewRoot = root;
+  loadScrollMap();
 
   document.addEventListener(
     "click",
@@ -287,14 +427,39 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
     true,
   );
 
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", (event) => {
     const route = parseLocation();
-    void activate(route, { restoreScroll: true, soft: currentView?.id === route.viewId });
+    void activate(route, {
+      restoreScroll: true,
+      soft: currentView?.id === route.viewId,
+      historyState: event.state,
+    });
+  });
+
+  // pagehide (not unload) keeps bfcache working and still catches full-document leaves.
+  window.addEventListener("pagehide", () => {
+    saveCurrentScroll();
   });
 
   // Initial route from the HTML shell that was loaded (index/route/stage/…).
-  history.replaceState({ spa: true }, "", `${location.pathname}${location.search}${location.hash}`);
-  await activate(parseLocation(), { restoreScroll: false, soft: false });
+  // Preserve any prior idx / stay* fields when returning via Back (full reload or bfcache).
+  const prev = readState();
+  const idx = typeof prev.idx === "number" ? prev.idx : allocIdx();
+  noteIdx(idx);
+  const bootState = { ...prev, spa: true as const, idx };
+  history.replaceState(
+    bootState,
+    "",
+    `${location.pathname}${location.search}${location.hash}`,
+  );
+  // Full-document Back (e.g. stage → Overview/journey.html → Back) reloads the
+  // shell; restore scroll when this entry still has a remembered Y.
+  const restoreBoot = scrollByIdx.has(idx);
+  await activate(parseLocation(), {
+    restoreScroll: restoreBoot,
+    soft: false,
+    historyState: bootState,
+  });
 }
 
 export function currentViewId(): ViewId | null {

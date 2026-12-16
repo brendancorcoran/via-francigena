@@ -8,6 +8,7 @@ import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { clearMapExpandedLock } from "../lib/map-expand-lock";
 import { destroyAllMaps } from "../runtime/map-registry";
 import { loadStaysForStagePage } from "../spa/store";
+import { pushSpaState, replaceSpaState, type SpaHistoryState } from "../spa/router";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { stageTemplate } from "./templates/stage";
 import { regionForStage } from "../lib/regions";
@@ -66,6 +67,8 @@ let stageGo: ViewContext["go"] | null = null;
 let stageMountedId: string | null = null;
 /** Soft-update / deep-link helper set by mount — focuses stay card + map popup. */
 let stageFocusStayById: ((stayId: string) => boolean) | null = null;
+/** Close map popup + jump back to the accommodation card (Back from stay-map). */
+let stageRestoreStayReturn: ((ret: { id: string; y: number }) => void) | null = null;
 
 function escapeHtml(s: string): string {
   return s
@@ -451,6 +454,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     e.preventDefault();
     btn.classList.add("is-busy");
     btn.setAttribute("aria-busy", "true");
+    // Remember the card scroll on this history entry, then push a stay-map entry
+    // so Back returns here instead of leaving the stage page.
+    const y = window.scrollY;
+    const here = `${location.pathname}${location.search}`;
+    replaceSpaState(here, { stayReturn: { id: stayId, y } });
+    pushSpaState(`${here}#stay-map-${stayId}`, { stayMap: stayId });
     const focused = stageFocusStayById?.(stayId);
     document.querySelector<HTMLElement>("#stage-map-wrap")?.scrollIntoView({
       behavior: "smooth",
@@ -495,6 +504,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       stageGo = null;
       stageMountedId = null;
       stageFocusStayById = null;
+      stageRestoreStayReturn = null;
     };
     return;
   }
@@ -700,6 +710,28 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   }
   stageFocusStayById = applyStayDeepLink;
 
+  // Available before MapLibre boots so Back from a stay-map entry still works.
+  stageRestoreStayReturn = (ret) => {
+    pendingFocusStay = null;
+    window.scrollTo({ top: ret.y, behavior: "instant" as ScrollBehavior });
+    if (filter !== "all") {
+      filter = "all";
+      renderFilters();
+      renderStayList();
+    }
+    activeStayId = ret.id;
+    renderStayList();
+    const card = document.getElementById(`stay-${ret.id}`);
+    if (!card) return;
+    card.classList.add("is-active");
+    card.classList.remove("is-flash");
+    void card.offsetWidth;
+    card.classList.add("is-flash");
+    window.setTimeout(() => card.classList.remove("is-flash"), 2100);
+    const focusable = card.querySelector<HTMLElement>("a, button");
+    focusable?.focus?.({ preventScroll: true });
+  };
+
   // Cold load: stage.html?id=N&stay=vf-xxx — focus card + queue map popup.
   if (stayParam) {
     applyStayDeepLink(stayParam);
@@ -765,19 +797,6 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     }
     highlightStayCard = jumpToStayCard;
 
-    mapShell.addEventListener("click", (e) => {
-      const link = (e.target as Element | null)?.closest?.(
-        "a.stay-jump-card",
-      ) as HTMLAnchorElement | null;
-      if (!link) return;
-      const stayId =
-        link.getAttribute("data-stay-id") || link.getAttribute("href")?.replace(/^#stay-/, "");
-      if (!stayId) return;
-      e.preventDefault();
-      e.stopPropagation();
-      jumpToStayCard(stayId);
-    });
-
     async function ensureSlopeColouring(): Promise<void> {
       if (!map || !mapApp || !feature || !mapApp.featureHasElevations(feature)) return;
       const ok = await mapApp.addSlopeRoute(map, feature);
@@ -795,6 +814,52 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       }
       document.querySelector("#stage-map-wrap")?.removeAttribute("data-connector");
     }
+
+    function closeStayPopup(): void {
+      popup?.remove();
+      popup = null;
+      map?.getContainer().querySelectorAll(".maplibregl-popup").forEach((el) => el.remove());
+      clearConnector();
+      stayMarkers.forEach((m) => m.getElement().classList.remove("is-active"));
+    }
+
+    stageRestoreStayReturn = (ret) => {
+      mapExpand?.collapse();
+      closeStayPopup();
+      window.scrollTo({ top: ret.y, behavior: "instant" as ScrollBehavior });
+      if (filter !== "all") {
+        filter = "all";
+        renderFilters();
+        renderStayList();
+      }
+      activeStayId = ret.id;
+      renderStayList();
+      const card = document.getElementById(`stay-${ret.id}`);
+      if (!card) return;
+      card.classList.add("is-active");
+      flashStayCard(card);
+      const focusable = card.querySelector<HTMLElement>("a, button");
+      focusable?.focus?.({ preventScroll: true });
+    };
+
+    mapShell.addEventListener("click", (e) => {
+      const link = (e.target as Element | null)?.closest?.(
+        "a.stay-jump-card",
+      ) as HTMLAnchorElement | null;
+      if (!link) return;
+      const stayId =
+        link.getAttribute("data-stay-id") || link.getAttribute("href")?.replace(/^#stay-/, "");
+      if (!stayId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Show-on-map pushed a stayMap entry — Back returns to the card scroll.
+      const st = history.state as SpaHistoryState | null;
+      if (st && typeof st === "object" && st.stayMap) {
+        history.back();
+        return;
+      }
+      jumpToStayCard(stayId);
+    });
 
     async function drawConnector(stay: Stay): Promise<void> {
       if (!map) return;
@@ -950,7 +1015,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
         }
 
         const hash = location.hash.replace(/^#/, "");
-        if (hash.startsWith("stay-")) {
+        if (hash.startsWith("stay-map-")) {
+          const stayId = hash.slice("stay-map-".length);
+          if (stayId) {
+            const stay = allStays.find((s) => s.id === stayId);
+            if (stay) focusStayLive?.(stay);
+          }
+        } else if (hash.startsWith("stay-")) {
           const stayId = hash.slice("stay-".length);
           if (stayId) {
             requestAnimationFrame(() => jumpToStayCard(stayId));
@@ -1108,6 +1179,8 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       stageCleanup = null;
       stageGo = null;
       stageMountedId = null;
+      stageFocusStayById = null;
+      stageRestoreStayReturn = null;
     };
     return;
   }
@@ -1144,11 +1217,18 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     stageGo = null;
     stageMountedId = null;
     stageFocusStayById = null;
+    stageRestoreStayReturn = null;
   };
 }
 
 function highlightStayFromHash(hash: string): boolean {
   const h = hash.replace(/^#/, "");
+  // #stay-map-<id> is history for "Show on map", not a card deep-link.
+  if (h.startsWith("stay-map-")) {
+    const stayId = h.slice("stay-map-".length);
+    if (!stayId) return false;
+    return Boolean(stageFocusStayById?.(stayId));
+  }
   if (!h.startsWith("stay-")) return false;
   const stayId = h.slice("stay-".length);
   if (!stayId) return false;
@@ -1175,6 +1255,7 @@ export const stageView: ViewModule = {
   unmount() {
     stageCleanup?.();
     stageCleanup = null;
+    stageRestoreStayReturn = null;
     clearMapExpandedLock();
     destroyAllMaps();
   },
@@ -1182,6 +1263,20 @@ export const stageView: ViewModule = {
     const id = ctx.params.get("id");
     if (!id) return false;
     if (id !== stageMountedId) return false;
+    const st = history.state as SpaHistoryState | null;
+    // Same-stage popstate: restore card scroll or re-open the map popup — never remount.
+    if (st && typeof st === "object" && st.stayReturn) {
+      stageRestoreStayReturn?.(st.stayReturn);
+      return true;
+    }
+    if (st && typeof st === "object" && st.stayMap) {
+      stageFocusStayById?.(st.stayMap);
+      document.querySelector<HTMLElement>("#stage-map-wrap")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      return true;
+    }
     const stayParam = ctx.params.get("stay");
     if (stayParam && stageFocusStayById?.(stayParam)) return true;
     if (ctx.hash) return highlightStayFromHash(ctx.hash);
