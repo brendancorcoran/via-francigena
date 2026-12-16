@@ -7,6 +7,9 @@
  * and the suite continues; exit non-zero if any fail (budgets unchanged).
  *
  * Run: npm run test:spa
+ *
+ * CI sharding: VF_SHARD=1/2 (or VF_SHARD + VF_SHARDS). Hop-budget section
+ * ("mobile stress hops") is isolated on the last shard when VF_PERF_ISOLATE=1.
  */
 import { spawn } from "node:child_process";
 import http from "node:http";
@@ -15,6 +18,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { createShardedSection } from "./lib/shard.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_SPA_PORT || 4175);
@@ -240,16 +244,21 @@ function check(name, ok, detail = "") {
   console.log(`  ${mark} ${name}${detail && !ok ? ` (${detail})` : ""}`);
 }
 
-/** Run a named audit/section. Thrown errors are recorded as FAIL and the suite continues. */
-async function section(name, fn) {
-  try {
-    await fn();
-  } catch (err) {
-    const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
-    check(`SECTION ${name}`, false, msg);
-    console.error(`\n[spa] section "${name}" aborted: ${msg}\n`);
-  }
-}
+/** Hop avg < 600ms lives here — isolate on last shard under VF_PERF_ISOLATE=1. */
+const PERF_SECTIONS = ["mobile stress hops"];
+const ALWAYS_SECTIONS = ["ensureBuild", "static SPA checks"];
+
+/**
+ * Run a named audit/section. Thrown errors are recorded as FAIL and the suite continues.
+ * Top-level sections honor VF_SHARD / VF_PERF_ISOLATE (nested sections always run).
+ */
+const { section, shardSummary } = createShardedSection({
+  check,
+  logPrefix: "spa",
+  always: ALWAYS_SECTIONS,
+  perf: PERF_SECTIONS,
+  log: (msg) => console.log(msg),
+});
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -4459,6 +4468,7 @@ async function main() {
     await server.close();
   }
 
+  shardSummary();
   console.log(`\n${pass.length} passed, ${fail.length} failed`);
   if (fail.length) {
     console.log("\nFailures:");

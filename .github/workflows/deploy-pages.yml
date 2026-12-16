@@ -12,6 +12,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  # Needed to list PRs associated with this commit when deciding whether to
+  # re-run the full QA suite.
+  pull-requests: read
+  checks: read
 
 # Newer runs cancel older ones in this group — never the reverse — so a
 # later main push (including sync) cannot lose to a stale in-flight deploy.
@@ -20,43 +24,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Deploy must never race ahead of a failing QA suite.
-  qa:
+  # ---------------------------------------------------------------------------
+  # Skip duplicate QA for commits that already passed required check `qa` on a
+  # merged PR (ruleset 29595271). Detection: GitHub API
+  #   GET /repos/{owner}/{repo}/commits/{sha}/pulls
+  # If any associated PR has merged_at set, this push is a PR merge (squash /
+  # merge / rebase) and we skip the suite — the PR gate already ran every
+  # check. Nightly accommodation sync pushes directly to main with the deploy
+  # key (author github-actions[bot], message "chore: sync accommodations from
+  # Google Sheet") and has NO associated PR, so run_full_qa=true and the full
+  # sharded suite (including data validation in qa-setup) still guards deploy.
+  # workflow_dispatch / unknown direct pushes also run the full suite.
+  # ---------------------------------------------------------------------------
+  decide-qa:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      run_full_qa: ${{ steps.decide.outputs.run_full_qa }}
+      reason: ${{ steps.decide.outputs.reason }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Install Google Chrome (exact VT screenshot QA)
+      - name: Decide whether this main push still needs full QA
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if command -v google-chrome >/dev/null 2>&1 || command -v google-chrome-stable >/dev/null 2>&1; then
-            google-chrome --version || google-chrome-stable --version
+          if [ "$EVENT" != "push" ]; then
+            echo "run_full_qa=true" >> "$GITHUB_OUTPUT"
+            echo "reason=non-push event ($EVENT) — always run full QA" >> "$GITHUB_OUTPUT"
+            echo "Decision: run full QA (event=$EVENT)"
             exit 0
           fi
-          wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/chrome.deb
-          sudo apt-get update -qq
-          sudo apt-get install -y /tmp/chrome.deb
-          google-chrome --version || google-chrome-stable --version
-      - name: Build + QA / performance suite
-        run: CI=true npm run test:qa
-        env:
-          CI: "true"
-      - name: SPA regression suite
-        run: CI=true VF_SKIP_BUILD=1 npm run test:spa
-        env:
-          CI: "true"
+
+          # List PRs associated with this commit (works for squash/merge/rebase).
+          response="$(curl -sS -f -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${REPO}/commits/${SHA}/pulls")"
+
+          merged_count="$(echo "$response" | jq '[.[] | select(.merged_at != null)] | length')"
+          echo "Associated merged PRs for $SHA: $merged_count"
+          echo "$response" | jq -r '.[] | select(.merged_at != null) | "#\(.number) \(.title) merged_at=\(.merged_at)"' || true
+
+          if [ "$merged_count" -gt 0 ]; then
+            echo "run_full_qa=false" >> "$GITHUB_OUTPUT"
+            echo "reason=commit belongs to a merged PR that already required status check qa" >> "$GITHUB_OUTPUT"
+            echo "Decision: SKIP full QA (merged PR already gated by ruleset 29595271)"
+          else
+            echo "run_full_qa=true" >> "$GITHUB_OUTPUT"
+            echo "reason=no merged PR for commit (direct push / nightly sync / deploy-key) — run full QA" >> "$GITHUB_OUTPUT"
+            echo "Decision: RUN full QA (no merged PR — e.g. accommodations sync)"
+          fi
+
+  # Full sharded suite — only when decide-qa says so (sync / direct pushes).
+  qa-suite:
+    needs: decide-qa
+    if: needs.decide-qa.outputs.run_full_qa == 'true'
+    uses: ./.github/workflows/qa.yml
+    secrets: inherit
 
   build:
-    needs: qa
+    needs: [decide-qa, qa-suite]
+    # Proceed when QA was skipped (PR merge) or when the reusable suite succeeded.
+    if: |
+      always() &&
+      needs.decide-qa.result == 'success' &&
+      (
+        needs.decide-qa.outputs.run_full_qa != 'true' ||
+        needs.qa-suite.result == 'success'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Log QA gate decision
+        run: |
+          echo "run_full_qa=${{ needs.decide-qa.outputs.run_full_qa }}"
+          echo "reason=${{ needs.decide-qa.outputs.reason }}"
+          echo "qa-suite.result=${{ needs.qa-suite.result }}"
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
