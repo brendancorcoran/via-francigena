@@ -38,9 +38,23 @@ export function isIsoWithinWalk(iso: string): boolean {
   return Boolean(iso) && iso >= WALK_START_ISO && iso <= WALK_END_ISO;
 }
 
-/** Clamp an ISO date string into the walk window (or return "" if empty/invalid shape). */
+/**
+ * True only for a real calendar day (rejects 2027-02-31, half-typed values, NaN).
+ * Shape must be YYYY-MM-DD.
+ */
+export function isValidIsoCalendarDate(iso: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const y = Number(iso.slice(0, 4));
+  const m = Number(iso.slice(5, 7));
+  const d = Number(iso.slice(8, 10));
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+/** Clamp an ISO date string into the walk window (or return "" if empty/invalid). */
 export function clampIsoToWalk(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+  if (!isValidIsoCalendarDate(iso)) return "";
   if (iso < WALK_START_ISO) return WALK_START_ISO;
   if (iso > WALK_END_ISO) return WALK_END_ISO;
   return iso;
@@ -56,7 +70,7 @@ export function selectionFromDateRange(
   toIso: string,
 ): DateRangeResult {
   if (!fromIso || !toIso) return { ok: false, reason: "empty" };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fromIso) || !/^\d{4}-\d{2}-\d{2}$/.test(toIso)) {
+  if (!isValidIsoCalendarDate(fromIso) || !isValidIsoCalendarDate(toIso)) {
     return { ok: false, reason: "invalid" };
   }
   if (!isIsoWithinWalk(fromIso) || !isIsoWithinWalk(toIso)) {
