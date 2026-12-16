@@ -212,12 +212,10 @@ async function clickAllAndWaitExpanded(page, { tap = false } = {}) {
       return false;
     }
   }
-  // Desktop: collapse any open region header → whole route (0 expanded).
-  const openHeader = page.locator("#stage-list .stage-region-header[aria-expanded='true']").first();
-  if (await openHeader.count()) {
-    if (tap) await openHeader.tap();
-    else await openHeader.click();
-  }
+  // Desktop: sidebar Whole route row (same as mobile chooser / map-whole-route).
+  const whole = page.locator("#stage-list-whole-route");
+  if (tap) await whole.tap();
+  else await whole.click();
   try {
     await waitExpandedHeaderCount(page, 0, SELECTOR_MS);
     return true;
@@ -574,7 +572,7 @@ async function runDesktop(browser) {
   await assertActiveNav(page, "route", "Journey via nav");
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
-  check("Route stage list rendered", (await page.locator("#stage-list .stage-region-group").count()) === 8);
+  check("Route stage list rendered", (await page.locator("#stage-list .stage-region-group[data-region]").count()) === 8);
   check("Route map has no Stays toggle", (await page.locator("#toggle-stays").count()) === 0);
   check("Route has no 2D/3D tools toggle", (await page.locator("#route-map-tools-toggle").count()) === 0);
   check("Route has no alpine terrain button", (await page.locator("#basemap-alpine").count()) === 0);
@@ -1544,12 +1542,29 @@ async function runExhaustiveInteractions(browser) {
 
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
-    const splashTitle = ((await page.locator("#route-splash-title").innerText()) || "").trim();
-    const splash = ((await page.locator("#route-splash-sub").innerText()) || "").trim();
+    const splashState = await page.evaluate(() => {
+      const title = document.querySelector("#route-splash-title");
+      const sub = document.querySelector("#route-splash-sub");
+      const vis = (el) => {
+        if (!el) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      return {
+        titleText: (title?.textContent || "").trim(),
+        titleVisible: vis(title),
+        titleSrOnly: title?.classList.contains("sr-only") === true,
+        subText: (sub?.textContent || "").trim(),
+      };
+    });
     check(
-      "Route splash: Map title + choose-region subtitle",
-      splashTitle === "Map" && /choose a region/i.test(splash),
-      `title=${splashTitle} sub=${splash}`,
+      "Route splash: Map title sr-only + choose-region subtitle in DOM",
+      splashState.titleText === "Map" &&
+        splashState.titleSrOnly &&
+        /choose a region/i.test(splashState.subText),
+      JSON.stringify(splashState),
     );
     {
       const crumbText = ((await page.locator(".page-splash--route .breadcrumbs").innerText()) || "")
@@ -1578,13 +1593,25 @@ async function runExhaustiveInteractions(browser) {
     );
     check("Route has no panel elevation host", (await page.locator("#region-elev").count()) === 0);
 
-    const groups = await page.locator("#stage-list .stage-region-group").count();
+    const groups = await page.locator("#stage-list .stage-region-group[data-region]").count();
     check("Sidebar region accordion groups (8)", groups === 8, String(groups));
+    check(
+      "Sidebar Whole route first + selected",
+      (await page.locator("#stage-list-whole-route").count()) === 1 &&
+        (await page.locator("#stage-list-whole-route").getAttribute("aria-pressed")) === "true" &&
+        (await page
+          .locator("#stage-list .stage-region-group")
+          .first()
+          .evaluate((el) => el.classList.contains("stage-region-group--whole"))),
+    );
+    check("Route has no Reset map", (await page.locator("#reset-map").count()) === 0);
     const expanded = await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count();
     check("Region groups collapsed by default", expanded === 0, String(expanded));
 
-    const firstHeader = page.locator("#stage-list .stage-region-header").first();
-    const firstRegion = await page.locator("#stage-list .stage-region-group").first().getAttribute("data-region");
+    const firstRegion = await page.locator("#stage-list .stage-region-group[data-region]").first().getAttribute("data-region");
+    const firstHeader = page.locator(
+      `#stage-list .stage-region-group[data-region="${firstRegion}"] .stage-region-header`,
+    );
     await firstHeader.click();
     await page.waitForTimeout(80);
     check(

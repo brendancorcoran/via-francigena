@@ -391,12 +391,7 @@ function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
   }
   if (url.origin !== location.origin) return false;
 
-  const path = stripBase(url.pathname);
-  const isApp =
-    /\/(index|route|planner|stage|stages|join|pray|follow|history|credits)\.html$/i.test(path) ||
-    path === "/" ||
-    path === "";
-  return isApp;
+  return isSpaAppPath(url.pathname);
 }
 
 function makeCtx(route: RouteState): ViewContext {
@@ -544,6 +539,16 @@ function activate(
   return activateLock;
 }
 
+/** Paths the History API router owns (everything else is a full document load). */
+function isSpaAppPath(pathname: string): boolean {
+  const path = stripBase(pathname);
+  return (
+    /\/(index|route|planner|stage|stages|join|pray|follow|history|credits)\.html$/i.test(path) ||
+    path === "/" ||
+    path === ""
+  );
+}
+
 export async function navigate(
   href: string,
   opts: { replace?: boolean; soft?: boolean } = {},
@@ -551,6 +556,14 @@ export async function navigate(
   navigating = true;
   scrollTrackingPaused = true;
   try {
+    const url = new URL(href, location.href);
+    // Standalone pages (e.g. journey.html) are not SPA views — full load so
+    // parseLocation cannot fall through to home while the URL says journey.
+    if (url.origin === location.origin && !isSpaAppPath(url.pathname)) {
+      saveCurrentScroll();
+      location.assign(`${url.pathname}${url.search}${url.hash}`);
+      return;
+    }
     // Mark in-app hops so the Map view can push a {mapFs:true} sentinel
     // (cold landings on /route.html must not).
     try {
@@ -558,7 +571,6 @@ export async function navigate(
     } catch {
       /* private mode */
     }
-    const url = new URL(href, location.href);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const cur = `${location.pathname}${location.search}${location.hash}`;
     // Drop any in-flight scroll restore from the page we are leaving.

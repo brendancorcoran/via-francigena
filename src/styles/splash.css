@@ -62,13 +62,8 @@
    * aligned with journey/stages/stage) so ≥4 RHS cards still fit at 1280×800.
    */
   .page-splash--route.page-splash--compact {
-    padding-bottom: 0.35rem;
-  }
-
-  .page-splash--route.page-splash--compact h1 {
-    margin: 0;
-    font-size: 1.05rem;
-    line-height: 1.15;
+    /* Title is sr-only — tighten under the tabs so the map docks higher. */
+    padding-bottom: 0.2rem;
   }
 
   .page-splash--route.page-splash--compact .splash-sub {
@@ -257,8 +252,7 @@
     display: none;
   }
 
-  .page-splash--route h1,
-  .page-splash--compact h1 {
+  .page-splash--compact:not(.page-splash--route) h1 {
     font-size: 1.1rem;
     min-height: 1.35rem;
   }
@@ -268,7 +262,8 @@
   }
 }
 
-/* Mobile Interactive map: crumb + tabs only; ~16px under tabs; title/subtitle gone. */
+/* Mobile Interactive map: crumb + tabs only; ~16px under tabs.
+   Map h1 stays sr-only (in the a11y tree); subtitle stays display:none. */
 @media (max-width: 959px) {
   .page-splash--route.page-splash--compact {
     padding-top: 12px;
@@ -276,7 +271,6 @@
     min-height: 0;
   }
 
-  .page-splash--route.page-splash--compact h1,
   .page-splash--route.page-splash--compact .splash-sub {
     display: none !important;
     min-height: 0 !important;

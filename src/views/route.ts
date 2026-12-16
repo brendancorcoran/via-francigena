@@ -3,6 +3,7 @@ import "../styles/map.css";
 import "../styles/route-section-tabs.css";
 import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { destroyAllMaps } from "../runtime/map-registry";
+import { pushSpaState, replaceSpaState } from "../spa/router";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
@@ -68,7 +69,6 @@ let regionChooserWholeMeta: HTMLElement | null = null;
 let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
-let goFn: ViewContext["go"] | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 /** Whether the map elev strip is shown (user preference / default ON). */
 let elevStripOn = true;
@@ -153,6 +153,7 @@ function syncMobileMapChrome(): void {
 
 function updateMapRegionLabel(): void {
   if (!mapRegionLabelEl) return;
+  // Pill tracks the selected region only — Whole route + open stage keeps it hidden.
   if (!isMobileRouteLayout() || !activeRegion) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
@@ -173,9 +174,24 @@ function updateMapRegionLabel(): void {
   mapCanvasWrapEl?.classList.add("is-map-region-open");
 }
 
+/**
+ * Mirror visualViewport into CSS vars so fullscreen map chrome (strip, card,
+ * Hide) stays above Android Chrome's bottom toolbar — 100dvh alone is not enough
+ * when the address bar is visible.
+ */
+function syncVisualViewportCss(): void {
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  const height = vv && vv.height > 0 ? vv.height : window.innerHeight;
+  const top = vv ? vv.offsetTop : 0;
+  root.style.setProperty("--vf-vv-height", `${Math.round(height)}px`);
+  root.style.setProperty("--vf-vv-top", `${Math.round(top)}px`);
+}
+
 /** Keep map + RHS stage panel inside the desktop viewport below chrome/splash.
- *  Never apply fixed heights on narrow/mobile. */
+ *  On mobile, sync visualViewport CSS vars for fullscreen map height. */
 function fitMapLayoutToViewport(): void {
+  syncVisualViewportCss();
   if (!window.matchMedia("(min-width: 960px)").matches) {
     layoutEl.style.removeProperty("height");
     layoutEl.style.removeProperty("max-height");
@@ -306,10 +322,10 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
-  // Mobile: restore region/whole strip when card closes.
-  if (isMobileRouteLayout() && elevStripOn) void updateElevStrip();
-  else syncElevStripDom();
-  scheduleMapLayoutInvalidate();
+  syncElevStripDom();
+  // Revert strip to region / whole-route (cached profile — no extra network).
+  if (elevStripOn) void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
+  else scheduleMapLayoutInvalidate();
   if (opts.updateUrl !== false) syncStageUrl(null);
 }
 
@@ -364,9 +380,8 @@ function mapHistoryState(extra: MapHistoryState = {}): MapHistoryState {
   return { ...prev, spa: true, ...extra, ...(keepFs ? { mapFs: true } : {}) };
 }
 
-/** replaceState for region/stage query — never push (one Back still closes the map). */
-function replaceMapUrl(mutate: (url: URL) => void): void {
-  if (suppressUrlSync) return;
+/** Build the next route.html href after mutating search params. */
+function nextMapHref(mutate: (url: URL) => void): string | null {
   const url = new URL(location.href);
   mutate(url);
   url.searchParams.delete("id");
@@ -374,14 +389,41 @@ function replaceMapUrl(mutate: (url: URL) => void): void {
   url.searchParams.delete("accommodations");
   const next = `${url.pathname}${url.search}${url.hash}`;
   const cur = `${location.pathname}${location.search}${location.hash}`;
-  if (next === cur) return;
-  const state = mapHistoryState();
-  history.replaceState(state, "", next);
-  if (state.mapFs) pushedMapFs = true;
+  return next === cur ? null : next;
 }
 
-function syncRegionUrl(regionId: string | null): void {
-  replaceMapUrl((url) => {
+/** Keep mapFs on SPA history writes when the phone map sentinel is active. */
+function mapFsPatch(): { mapFs?: true } {
+  return pushedMapFs || historyHasMapFs() ? { mapFs: true } : {};
+}
+
+/**
+ * replaceState for in-place region/stage query updates (same-region stage open,
+ * close card, chooser region). Preserves SPA idx + mapFs via replaceSpaState.
+ */
+function replaceMapUrl(mutate: (url: URL) => void): void {
+  if (suppressUrlSync) return;
+  const next = nextMapHref(mutate);
+  if (!next) return;
+  replaceSpaState(next, mapFsPatch(), { saveScroll: false });
+  if (mapFsPatch().mapFs) pushedMapFs = true;
+}
+
+/**
+ * pushState for a distinct map step (cross-region stage: region entry, then stage).
+ * Back walks these entries; mapFs is preserved so Close/Back still leave the map.
+ */
+function pushMapUrl(mutate: (url: URL) => void): void {
+  if (suppressUrlSync) return;
+  const next = nextMapHref(mutate);
+  if (!next) return;
+  pushSpaState(next, mapFsPatch());
+  if (mapFsPatch().mapFs) pushedMapFs = true;
+}
+
+function syncRegionUrl(regionId: string | null, opts: { push?: boolean } = {}): void {
+  const write = opts.push ? pushMapUrl : replaceMapUrl;
+  write((url) => {
     if (regionId) url.searchParams.set("region", regionId);
     else url.searchParams.delete("region");
     // Changing region clears the open stage card deep link.
@@ -389,11 +431,13 @@ function syncRegionUrl(regionId: string | null): void {
   });
 }
 
-function syncStageUrl(stageId: string | null): void {
-  replaceMapUrl((url) => {
+function syncStageUrl(stageId: string | null, opts: { push?: boolean } = {}): void {
+  const write = opts.push ? pushMapUrl : replaceMapUrl;
+  write((url) => {
     if (stageId) {
       url.searchParams.set("stage", stageId);
       if (activeRegion) url.searchParams.set("region", activeRegion);
+      else url.searchParams.delete("region");
     } else {
       url.searchParams.delete("stage");
     }
@@ -432,44 +476,10 @@ function paintRegionEmphasis(): void {
   mapApp.setRegionEmphasis(map, activeRegion);
 }
 
-/** Instant in-memory region focus — no network, no map teardown. */
-function applyRegion(
-  regionId: string | null,
-  opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
-): void {
-  const { updateUrl = true, animate = true, collapseOthers = true } = opts;
-
-  activeRegion = regionId;
-  activeId = null;
-  closeStageCard({ updateUrl: false });
-  clearElevTapMarker();
-
-  if (collapseOthers) applyRegionCollapseState(regionId);
-
-  // Publish URL before any list/map work so SPA hop ready checks settle early.
-  if (updateUrl) syncRegionUrl(regionId);
-  renderRouteSplashChrome();
-  renderList();
-  syncMobileMapChrome();
-
-  if (regionId && !isMobileRouteLayout()) {
-    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
-  }
-
-  // Elev strip + slope colour are non-critical — fit/markers first.
-  scheduleAfterPaint(() => {
-    if (viewAbort?.signal.aborted) return;
-    void updateElevStrip();
-  });
-
-  if (!map || !mapApp) {
-    // Region chooser must not pay MapLibre boot; start it after URL/list settle.
-    if (!mapReady && !mapInitPromise) {
-      showMapLoading();
-      void initMap();
-    }
-    return;
-  }
+/** MapLibre focus for the current activeRegion — deferred off the chooser tap path. */
+function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
+  if (!map || !mapApp || viewAbort?.signal.aborted) return;
+  if (activeRegion !== regionId) return;
 
   restoreOverviewGeometries();
 
@@ -509,6 +519,53 @@ function applyRegion(
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
     paintRegionEmphasis();
   }
+}
+
+/** Instant in-memory region focus — no network, no map teardown. */
+function applyRegion(
+  regionId: string | null,
+  opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
+): void {
+  const { updateUrl = true, animate = true, collapseOthers = true } = opts;
+
+  activeRegion = regionId;
+  activeId = null;
+  if (collapseOthers) applyRegionCollapseState(regionId);
+
+  // Publish URL before card/list/map work so SPA hop ready checks settle early.
+  // Chooser taps are timed until ?region= updates — keep that path sync + tiny.
+  if (updateUrl) syncRegionUrl(regionId);
+
+  closeStageCard({ updateUrl: false });
+  clearElevTapMarker();
+  renderRouteSplashChrome();
+  renderList();
+  syncMobileMapChrome();
+
+  if (regionId && !isMobileRouteLayout()) {
+    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
+  }
+
+  if (!map || !mapApp) {
+    // Region chooser must not pay MapLibre boot; start it after URL/list settle.
+    if (!mapReady && !mapInitPromise) {
+      showMapLoading();
+      void initMap();
+    }
+    scheduleAfterPaint(() => {
+      if (viewAbort?.signal.aborted) return;
+      void updateElevStrip();
+    });
+    return;
+  }
+
+  // Marker remount + fit are the expensive part under 4× CPU — defer so the
+  // chooser click handler returns as soon as URL + list chrome are updated.
+  scheduleAfterPaint(() => {
+    if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
+    applyRegionMapFocus(regionId, animate);
+    void updateElevStrip();
+  });
 }
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
@@ -606,16 +663,46 @@ function stageCardOpen(): boolean {
   return Boolean(mapStageCardEl && !mapStageCardEl.hidden);
 }
 
-/** Mobile stage card replaces the bottom strip; desktop keeps strip for region/whole. */
+/** Card elev only when the bottom strip is hidden — never both (no duplicate profile). */
+function stageCardElevShouldShow(): boolean {
+  return stageCardOpen() && !elevStripOn;
+}
+
+/**
+ * Bottom strip visibility follows elevStripOn on mobile and desktop alike.
+ * Stage card no longer replaces the strip; Hide swaps strip ↔ card elev.
+ */
 function syncElevStripDom(): void {
-  const mobileCard = isMobileRouteLayout() && stageCardOpen();
-  const show = elevStripOn && !mobileCard;
+  const show = elevStripOn;
   mapCanvasWrapEl?.classList.toggle("is-map-elev-on", show);
   if (!mapElevStripEl) return;
   mapElevStripEl.classList.toggle("is-expanded", show);
   mapElevStripEl.classList.toggle("is-collapsed", !show);
   mapElevStripEl.hidden = !show;
   mapElevStripEl.setAttribute("aria-hidden", show ? "false" : "true");
+  syncStageCardElevVisibility();
+}
+
+/** Show/hide #map-stage-card-elev without layout thrash (fixed [hidden] collapse in CSS). */
+function syncStageCardElevVisibility(): void {
+  const host = mapStageCardEl?.querySelector<HTMLElement>("#map-stage-card-elev");
+  if (!host) return;
+  const show = stageCardElevShouldShow();
+  host.hidden = !show;
+  host.setAttribute("aria-hidden", show ? "false" : "true");
+  mapStageCardEl?.classList.toggle("has-elev", show);
+  if (!show) {
+    stageCardElevDestroy?.();
+    stageCardElevDestroy = null;
+    host.innerHTML = "";
+  }
+}
+
+async function syncStageCardElevContent(): Promise<void> {
+  syncStageCardElevVisibility();
+  if (!stageCardElevShouldShow() || !activeId) return;
+  const stage = stages.find((s) => String(s.id) === activeId);
+  if (stage) await renderStageCardElev(stage);
 }
 
 function syncElevToggleUi(): void {
@@ -635,9 +722,12 @@ function setElevStripOn(on: boolean, persist = true): void {
     clearElevTapMarker();
     if (mapElevPlotEl) mapElevPlotEl.innerHTML = "";
     syncElevStripDom();
-    scheduleMapLayoutInvalidate();
+    // Strip hidden → paint stage elev inside the open card (live toggle).
+    void syncStageCardElevContent().finally(() => scheduleMapLayoutInvalidate());
     return;
   }
+  // Strip on → clear card elev and refresh the bottom strip.
+  syncStageCardElevVisibility();
   void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
 }
 
@@ -661,58 +751,99 @@ function approxLngLatAlongStage(stage: Stage, stageKm: number): [number, number]
   return [stage.lon + (endLon - stage.lon) * t, stage.lat + (endLat - stage.lat) * t];
 }
 
-async function onElevStripTap(detail: ElevStripTapDetail): Promise<void> {
+/** Pan only when the scrub marker would leave the padded viewport (no zoom). */
+function panMapIfMarkerOffscreen(ll: [number, number]): void {
+  if (!map) return;
+  try {
+    const p = map.project(ll);
+    const canvas = map.getCanvas();
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const pad = 56;
+    if (p.x >= pad && p.x <= w - pad && p.y >= pad && p.y <= h - pad) return;
+    map.panTo(ll, { duration: 0, essential: true });
+  } catch {
+    /* map mid-teardown */
+  }
+}
+
+/**
+ * Continuous elev-strip scrub (hover / drag / tap). Reuses the marker; prefers
+ * cached stage GeoJSON so scrub stays sync + hop-budget friendly.
+ */
+function onElevStripScrub(detail: ElevStripTapDetail): void {
   if (!detail || !map || !mapApp || !MarkerCtor || !PopupCtor) return;
-  const stageId = detail.stageId;
+  const stageId = detail.stageId || activeId;
   if (!stageId) return;
   const stage = stages.find((s) => String(s.id) === stageId);
   if (!stage) return;
 
-  const profile = await ensureElevProfile();
-  const { getStageElevView } = await elevProfileMod();
-  const stageView = profile ? getStageElevView(profile, stageId) : null;
-  const stageKm = stageView
-    ? Math.max(0, detail.wholeKm - stageView.offsetKm)
-    : detail.distanceKm;
+  // Stage-strip samples are stage-local; region/whole convert via stage offsetKm.
+  const stageEntry = elevProfileCache?.stages[String(stageId)];
+  const stageKm =
+    stageCardOpen() && activeId === String(stageId)
+      ? detail.distanceKm
+      : stageEntry
+        ? Math.max(0, detail.wholeKm - stageEntry.offsetKm)
+        : detail.distanceKm;
 
   let ll: [number, number] | null = null;
-  const feature = await loadStageFeature(stage);
-  if (feature) ll = mapApp.pointAlongTrack(feature, stageKm);
+  const cached = stageFeatures.get(String(stageId));
+  if (cached) ll = mapApp.pointAlongTrack(cached, stageKm);
   if (!ll) ll = approxLngLatAlongStage(stage, stageKm);
 
-  const place = stage.end || stage.start || stage.title;
-  const tip = `${place} · ${Math.round(detail.elevation)} m · km ${Math.round(detail.wholeKm)}`;
+  // Warm the cache without blocking this scrub frame.
+  if (!cached && !stage.rest) void loadStageFeature(stage);
 
-  clearElevTapMarker();
-  elevTapMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
-  elevTapPopup = new PopupCtor({
-    offset: 12,
-    closeButton: false,
-    maxWidth: "220px",
-    className: "vf-elev-tap-popup",
-  })
-    .setLngLat(ll)
-    .setText(tip)
-    .addTo(map);
+  const place =
+    elevProfileCache?.stages[String(stageId)]?.place ||
+    stage.end ||
+    stage.start ||
+    stage.title;
+  const tip = `${place} · ${Math.round(detail.elevation)} m · ${stageKm.toFixed(1)} km`;
+
+  if (!elevTapMarker) {
+    elevTapMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
+    elevTapMarker.getElement().classList.add("vf-elev-tap-marker");
+  } else {
+    elevTapMarker.setLngLat(ll);
+  }
+
+  if (!elevTapPopup) {
+    elevTapPopup = new PopupCtor({
+      offset: 12,
+      closeButton: false,
+      maxWidth: "220px",
+      className: "vf-elev-tap-popup",
+    })
+      .setLngLat(ll)
+      .setText(tip)
+      .addTo(map);
+  } else {
+    elevTapPopup.setLngLat(ll).setText(tip);
+    try {
+      if (typeof elevTapPopup.isOpen === "function" && !elevTapPopup.isOpen()) {
+        elevTapPopup.addTo(map);
+      }
+    } catch {
+      elevTapPopup.addTo(map);
+    }
+  }
+
+  panMapIfMarkerOffscreen(ll);
 }
 
 /**
  * Bottom elevation strip:
  * - whole route by default (region colour bands)
  * - active region → region view
- * - mobile + stage card open → stage elev lives under the card (strip hidden)
+ * - open stage card → that stage's profile (0…stage km, local y-scale)
+ * - card close / region change → back to region or whole
+ * Fix 6: while strip is on, card elev stays hidden (no duplicate).
  */
 async function updateElevStrip(): Promise<void> {
   syncElevStripDom();
   if (!elevStripOn) return;
-
-  // Mobile stage card owns the elev plot.
-  if (isMobileRouteLayout() && stageCardOpen()) {
-    mapElevDestroy?.();
-    mapElevDestroy = null;
-    if (mapElevPlotEl) mapElevPlotEl.innerHTML = "";
-    return;
-  }
 
   const plot = mapElevPlotEl;
   if (!plot || !mapElevStripEl) return;
@@ -725,22 +856,38 @@ async function updateElevStrip(): Promise<void> {
     return;
   }
 
-  const { getRegionElevView, getWholeElevView } = await elevProfileMod();
+  const { getRegionElevView, getWholeElevView, getStageElevView } = await elevProfileMod();
   const { renderMapElevStrip } = await mapElevStripMod();
   if (gen !== mapElevGen || !elevStripOn) return;
 
-  const view = activeRegion
-    ? getRegionElevView(profile, activeRegion) ?? getWholeElevView(profile)
-    : getWholeElevView(profile);
+  const stageId = stageCardOpen() && activeId ? activeId : null;
+  const stageView = stageId ? getStageElevView(profile, stageId) : null;
+  const stage = stageId ? stages.find((s) => String(s.id) === stageId) : null;
+
+  const view =
+    stageView ??
+    (activeRegion
+      ? getRegionElevView(profile, activeRegion) ?? getWholeElevView(profile)
+      : getWholeElevView(profile));
+
+  const title = stageView
+    ? `Elevation · ${stageView.place || stage?.title || `Stage ${stageId}`}`
+    : activeRegion
+      ? "Elevation"
+      : "Elevation · Aigle to Rome";
+  const ariaLabel = stageView
+    ? `Elevation profile for ${stageView.place || stage?.title || `stage ${stageId}`}`
+    : activeRegion
+      ? "Region elevation profile"
+      : "Full route elevation profile from Aigle to Rome";
 
   mapElevDestroy?.();
   mapElevDestroy = null;
-  const control = renderMapElevStrip(plot, view, (d) => void onElevStripTap(d), {
-    title: activeRegion ? "Elevation" : "Elevation · Aigle to Rome",
-    ariaLabel: activeRegion
-      ? "Region elevation profile"
-      : "Full route elevation profile from Aigle to Rome",
-    showAxisTitles: false,
+  const control = renderMapElevStrip(plot, view, (d) => onElevStripScrub(d), {
+    title,
+    ariaLabel,
+    showAxisTitles: true,
+    placeForStage: (id) => profile.stages[String(id)]?.place,
   });
   mapElevDestroy = control.destroy;
   syncElevStripDom();
@@ -765,23 +912,25 @@ function restoreStageHighlight(): void {
 
 async function renderStageCardElev(stage: Stage): Promise<void> {
   const host = mapStageCardEl?.querySelector<HTMLElement>("#map-stage-card-elev");
-  if (!host) return;
+  if (!host || !stageCardElevShouldShow()) return;
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
   const profile = await ensureElevProfile();
-  if (!profile || String(stage.id) !== activeId) return;
+  if (!profile || String(stage.id) !== activeId || !stageCardElevShouldShow()) return;
   const { getStageElevView } = await elevProfileMod();
   const { renderMapElevStrip } = await mapElevStripMod();
-  if (String(stage.id) !== activeId) return;
+  if (String(stage.id) !== activeId || !stageCardElevShouldShow()) return;
   const view = getStageElevView(profile, String(stage.id));
   if (!view) {
     host.innerHTML = "";
     return;
   }
-  const control = renderMapElevStrip(host, view, (d) => void onElevStripTap(d), {
+  host.hidden = false;
+  host.setAttribute("aria-hidden", "false");
+  const control = renderMapElevStrip(host, view, (d) => onElevStripScrub(d), {
     title: "Stage elevation",
     ariaLabel: `Elevation profile for ${stage.title}`,
-    showAxisTitles: false,
+    showAxisTitles: true,
   });
   stageCardElevDestroy = control.destroy;
 }
@@ -805,7 +954,7 @@ function paintStageCardShell(stage: Stage, thumbHtml = ""): void {
         <a class="map-stage-card__cta" href="/stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>
     </div>
-    <div class="map-stage-card__elev" id="map-stage-card-elev"></div>`;
+    <div class="map-stage-card__elev" id="map-stage-card-elev" hidden></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
@@ -840,15 +989,18 @@ async function fillStageCardThumb(stage: Stage): Promise<void> {
   }
 }
 
-async function openStageCard(stage: Stage): Promise<void> {
+async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Promise<void> {
   if (!mapStageCardEl) return;
   // Publish ?stage= immediately — do not wait on optional stage photos / elev.
-  syncStageUrl(String(stage.id));
+  // pushUrl: region-switch history pushes region first, then stage on top.
+  syncStageUrl(String(stage.id), { push: opts.pushUrl });
   paintStageCardShell(stage);
   syncElevStripDom();
+  // Strip switches to this stage's profile (cached); card elev only if strip is Hide'd.
+  if (elevStripOn) void updateElevStrip();
+  void syncStageCardElevContent();
   scheduleMapLayoutInvalidate();
   void fillStageCardThumb(stage);
-  void renderStageCardElev(stage);
 }
 
 function appendStageCard(host: HTMLElement, stage: Stage): void {
@@ -935,6 +1087,14 @@ function trySyncListState(): boolean {
   const groups = [...listEl.querySelectorAll<HTMLElement>(".stage-region-group[data-region]")];
   if (!groups.length) return false;
 
+  // Whole route row is outside [data-region] groups — keep pressed/selected in sync.
+  const wholeGroup = listEl.querySelector<HTMLElement>(".stage-region-group--whole");
+  const wholeBtn = listEl.querySelector<HTMLButtonElement>("#stage-list-whole-route");
+  if (wholeGroup && wholeBtn) {
+    wholeGroup.classList.toggle("is-selected", !activeRegion);
+    wholeBtn.setAttribute("aria-pressed", String(!activeRegion));
+  }
+
   for (const group of groups) {
     const rid = group.dataset.region;
     if (!rid) return false;
@@ -978,6 +1138,27 @@ function renderList(): void {
     listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match.</li>`;
     return;
   }
+
+  // Desktop sidebar: Whole route first (same action as mobile chooser / map-whole-route).
+  const wholeGroup = document.createElement("li");
+  wholeGroup.className = "stage-region-group stage-region-group--whole";
+  wholeGroup.style.setProperty("--region-accent", "#062038");
+  if (!activeRegion) wholeGroup.classList.add("is-selected");
+  const wholeBtn = document.createElement("button");
+  wholeBtn.type = "button";
+  wholeBtn.id = "stage-list-whole-route";
+  wholeBtn.className = "stage-region-header stage-region-header--whole";
+  wholeBtn.setAttribute("aria-pressed", String(!activeRegion));
+  wholeBtn.innerHTML = `
+      <span class="stage-region-header__accent" aria-hidden="true"></span>
+      <span class="stage-region-header__chevron stage-region-header__chevron--spacer" aria-hidden="true"></span>
+      <span class="stage-region-header__name">Whole route</span>
+      <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(visible))}</span>`;
+  wholeBtn.addEventListener("click", () => {
+    applyRegion(null, { updateUrl: true, animate: true });
+  });
+  wholeGroup.appendChild(wholeBtn);
+  listEl.appendChild(wholeGroup);
 
   const byRegion = new Map<string, Stage[]>();
   for (const stage of visible) {
@@ -1050,26 +1231,46 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   regionSlopeGen += 1;
   activeId = String(stage.id);
-  ensureRegionExpanded(regionForStage(stage).id);
-  // Keep region context if already in one; otherwise adopt stage's region.
-  if (!activeRegion) {
-    activeRegion = regionForStage(stage).id;
-    applyRegionCollapseState(activeRegion);
-    if (isMobileRouteLayout() && mapWholeRouteBtn) mapWholeRouteBtn.hidden = false;
+  const stageRegionId = regionForStage(stage).id;
+  // Region follows stage only when a region is already selected. Whole route
+  // stays Whole route — pill/polygon/accordion do not flip to a chapter.
+  const switchingRegion = Boolean(activeRegion) && activeRegion !== stageRegionId;
+  let pushStageUrl = false;
+  if (switchingRegion) {
+    // Own history entry for the region change (no stage yet), then stage pushes
+    // on top — Close replaces stage away; Back, Back returns to the prior region.
+    syncRegionUrl(stageRegionId, { push: true });
+    activeRegion = stageRegionId;
+    applyRegionCollapseState(stageRegionId);
+    paintRegionEmphasis();
+    if (map && mapApp) {
+      const region = REGIONS.find((r) => r.id === stageRegionId);
+      if (region) mapApp.highlightRegionStages(map, region.stageIds);
+    }
+    pushStageUrl = true;
+  } else if (activeRegion) {
+    ensureRegionExpanded(activeRegion);
+  } else {
+    // Whole route: expand the stage's group in the list for desktop context only.
+    ensureRegionExpanded(stageRegionId);
+  }
+  if (isMobileRouteLayout() && mapWholeRouteBtn) {
+    mapWholeRouteBtn.hidden = !activeRegion;
   }
   renderList();
   scrollStageCardIntoView(activeId);
   clearElevTapMarker();
 
   if (!map || !mapApp) {
-    if (openCard) void openStageCard(stage);
+    if (openCard) void openStageCard(stage, { pushUrl: pushStageUrl });
+    syncMobileMapChrome();
     return;
   }
   progressive?.setForceDetail(true);
   progressive?.setActiveStageId(activeId);
   mapApp.highlightStageLine(map, activeId);
 
-  if (openCard) void openStageCard(stage);
+  if (openCard) void openStageCard(stage, { pushUrl: pushStageUrl });
 
   const feature = await loadStageFeature(stage);
   if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
@@ -1302,18 +1503,22 @@ async function doInitMap(): Promise<void> {
     );
 
     const focus = stageIdFromParams(params);
+    // Prefer live activeRegion over the URL snapshot taken at boot start — the
+    // user may have picked a region (or stage) while layers were still loading,
+    // when progressive was null and applyRegion's setForceDetail was a no-op.
+    const regionToApply = activeRegion || initialRegion;
 
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
       if (stage) {
         await selectStage(stage, true);
-      } else if (initialRegion) {
-        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      } else if (regionToApply) {
+        applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else if (overviewFc) {
         mapApp.fitToCollection(map, overviewFc, 48, false);
       }
-    } else if (initialRegion) {
-      applyRegion(initialRegion, { updateUrl: false, animate: false });
+    } else if (regionToApply) {
+      applyRegion(regionToApply, { updateUrl: false, animate: false });
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
     }
@@ -1354,11 +1559,16 @@ function fillRegionChooser(): void {
   if (regionChooserWholeMeta) {
     regionChooserWholeMeta.textContent = regionGroupSummary(stages);
   }
+  if (regionChooserWhole) {
+    regionChooserWhole.classList.toggle("is-selected", !activeRegion);
+    regionChooserWhole.setAttribute("aria-pressed", String(!activeRegion));
+  }
   if (!regionChooserList) return;
   regionChooserList.innerHTML = REGIONS.map((r) => {
     const regionStages = stagesInActiveRegion(r.id);
+    const selected = activeRegion === r.id;
     return `<li>
-      <button type="button" class="region-chooser__row" data-region="${escapeHtml(r.id)}">
+      <button type="button" class="region-chooser__row${selected ? " is-selected" : ""}" data-region="${escapeHtml(r.id)}" aria-pressed="${selected}">
         <span class="region-chooser__accent" style="background:${escapeHtml(r.accent)}" aria-hidden="true"></span>
         <span class="region-chooser__body">
           <span class="region-chooser__name">${escapeHtml(r.groupLabel)}</span>
@@ -1392,22 +1602,19 @@ function leaveMapToJourney(): void {
   leavingMapFs = true;
   pushedMapFs = false;
   setRouteMapFullscreen(false);
-  goFn?.("./journey.html");
+  // journey.html is a standalone page (not in the SPA view map). Using go()
+  // would pushState /journey.html then parseLocation → home.
+  const href = new URL("./journey.html", location.href).href;
+  location.assign(href);
 }
 
 function closeMapNavigation(): void {
-  // Prefer history.back() when we pushed {mapFs:true}; cold landings go to journey.
+  // Prefer the same path as browser Back: pop {mapFs}; onMapFsPopState may
+  // history.back() again when the under-entry is still /route.html.
+  // Do not set leavingMapFs here — that blocked the second Back and the old
+  // 80ms fallback then SPA-navigated to /journey.html while rendering home.
   if (pushedMapFs || historyHasMapFs()) {
-    leavingMapFs = true;
-    pushedMapFs = false;
-    setRouteMapFullscreen(false);
     history.back();
-    // Fallback if Back did not leave /route.html (stacked same-URL entries).
-    window.setTimeout(() => {
-      if (leavingMapFs && /route\.html/i.test(location.pathname)) {
-        leaveMapToJourney();
-      }
-    }, 80);
     return;
   }
   leaveMapToJourney();
@@ -1542,7 +1749,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   leavingMapFs = false;
   viewAbort = new AbortController();
   ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
-  goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
   const tabsHost = document.querySelector("#route-section-tabs");
   if (tabsHost) tabsHost.innerHTML = routeSectionTabsHTML("map");
@@ -1588,8 +1794,14 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     if (focusedStage) {
       activeId = String(focusedStage.id);
       const rid = regionForStage(focusedStage).id;
-      collapsedRegions.delete(rid);
-      if (!activeRegion) activeRegion = rid;
+      if (activeRegion) {
+        // ?region= was present — stage's chapter wins over a mismatched region.
+        activeRegion = rid;
+        applyRegionCollapseState(rid);
+      } else {
+        // Whole-route deep link with ?stage= — keep Whole route selected.
+        ensureRegionExpanded(rid);
+      }
     }
   }
   renderRouteSplashChrome();
@@ -1644,6 +1856,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   };
   window.addEventListener("resize", resizeHandler);
   window.addEventListener("orientationchange", resizeHandler);
+  // Android Chrome toolbar: visualViewport shrinks while innerHeight may not.
+  window.visualViewport?.addEventListener("resize", resizeHandler);
+  window.visualViewport?.addEventListener("scroll", resizeHandler);
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
@@ -1659,18 +1874,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   mapOptionsBtn?.addEventListener("click", bootMapNow, { once: true });
   // Do NOT boot MapLibre on Choose region — opening the sheet must stay cheap.
   // applyRegion() starts the map after the URL settles when a region is picked.
-  document.querySelector("#reset-map")?.addEventListener("click", () => {
-    void (async () => {
-      cancelDeferredMapBoot();
-      showMapLoading();
-      try {
-        await initMap();
-        applyRegion(null, { updateUrl: true, animate: true });
-      } finally {
-        hideMapLoading();
-      }
-    })();
-  });
+  // Reset map was removed — Whole route covers that action (sidebar / chooser / pill).
   document.querySelector("#map-canvas-wrap")?.addEventListener(
     "pointerdown",
     bootMapNow,
@@ -1698,7 +1902,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 }
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
-  goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
   const stayId = ctx.params.get("stay");
   if (stayId) {
@@ -1716,8 +1919,13 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
       if (stage) {
         activeId = String(stage.id);
         const rid = regionForStage(stage).id;
-        ensureRegionExpanded(rid);
-        if (!activeRegion) activeRegion = rid;
+        if (activeRegion) {
+          activeRegion = rid;
+          applyRegionCollapseState(rid);
+        } else {
+          // Whole-route + ?stage= — keep Whole route (Fix 12).
+          ensureRegionExpanded(rid);
+        }
         paintStageCardShell(stage);
         syncElevStripDom();
         void fillStageCardThumb(stage);
@@ -1770,8 +1978,12 @@ function unmountRoute(): void {
   if (resizeHandler) {
     window.removeEventListener("resize", resizeHandler);
     window.removeEventListener("orientationchange", resizeHandler);
+    window.visualViewport?.removeEventListener("resize", resizeHandler);
+    window.visualViewport?.removeEventListener("scroll", resizeHandler);
   }
   resizeHandler = null;
+  document.documentElement.style.removeProperty("--vf-vv-height");
+  document.documentElement.style.removeProperty("--vf-vv-top");
   mapCanvasWrapEl?.classList.remove(
     "is-map-tools-open",
     "is-map-region-open",

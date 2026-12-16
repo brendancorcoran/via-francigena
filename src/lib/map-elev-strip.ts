@@ -1,11 +1,14 @@
 /**
- * Map elevation strip: prebuilt profile, tap-to-mark (no scrub / no slider).
+ * Map elevation strip: prebuilt profile with direct pointer scrub (no hold delay,
+ * no slider). Chart SVG may stretch with preserveAspectRatio=none; tick labels +
+ * axis titles are HTML overlays so glyphs stay undistorted.
  */
 import {
   buildElevXTickValues,
   type ElevProfileBand,
   type ElevProfileView,
 } from "./elev-profile";
+import { wireElevTouchScrub } from "./elev-touch-scrub";
 import { computeLocalElevScale, formatElevMetres } from "./region-elevation";
 
 export type ElevStripTapDetail = {
@@ -21,9 +24,11 @@ export type RenderMapElevStripOpts = {
   ariaLabel?: string;
   /** Height (m) / Distance (km) axis titles. */
   showAxisTitles?: boolean;
+  /** Resolve place name for a sample's stageId (region/whole scrub readout). */
+  placeForStage?: (stageId: string) => string | undefined;
 };
 
-function escapeXml(s: string): string {
+function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -39,14 +44,21 @@ function formatKmTick(n: number): string {
   return kmTickFmt.format(Math.round(n * 10) / 10);
 }
 
+/** Percent of viewBox → CSS % for HTML overlays aligned to the stretched SVG. */
+function pct(n: number, total: number): string {
+  return `${((n / Math.max(total, 0.01)) * 100).toFixed(3)}%`;
+}
+
 /**
- * Render a compact SVG elev strip into `host`.
- * Interaction is a single tap/click — not press-and-hold scrubbing.
+ * Render a compact elev strip into `host`.
+ * - Touch/pen: direct horizontal drag (pan-y frees vertical scroll).
+ * - Mouse: hover + drag scrub continuously; click/tap still places.
+ * Continuous updates are rAF-throttled.
  */
 export function renderMapElevStrip(
   host: HTMLElement,
   view: ElevProfileView,
-  onTap?: (detail: ElevStripTapDetail) => void,
+  onScrub?: (detail: ElevStripTapDetail) => void,
   opts: RenderMapElevStripOpts = {},
 ): { destroy: () => void } {
   const { samples, totalKm, minElev, maxElev, bands, offsetKm } = view;
@@ -62,10 +74,10 @@ export function renderMapElevStrip(
   const ariaLabel = opts.ariaLabel ?? "Elevation profile";
   const showTitles = opts.showAxisTitles !== false;
 
-  const padL = 28;
-  const padR = 10;
+  const padL = showTitles ? 36 : 30;
+  const padR = 14;
   const padTop = 10;
-  const padBot = 18;
+  const padBot = showTitles ? 28 : 20;
   const w = 640;
   const h = 88;
   const plotW = w - padL - padR;
@@ -85,56 +97,71 @@ export function renderMapElevStrip(
       const x1 = xAt(b.startKm);
       const x2 = xAt(b.endKm);
       const width = Math.max(0.5, x2 - x1);
-      return `<rect class="map-elev-strip__band" x="${x1.toFixed(1)}" y="${padTop}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeXml(b.accent)}" opacity="0.28" />`;
+      return `<rect class="map-elev-strip__band" x="${x1.toFixed(1)}" y="${padTop}" width="${width.toFixed(1)}" height="${plotH.toFixed(1)}" fill="${escapeHtml(b.accent)}" opacity="0.28" />`;
     })
     .join("");
 
   const xTicks = buildElevXTickValues(totalKm);
-  const xTickEls = xTicks
+  const xTickMarks = xTicks
     .map((km) => {
       const x = xAt(km);
-      return `<line class="map-elev-strip__xtick" x1="${x.toFixed(1)}" y1="${(padTop + plotH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(padTop + plotH + 4).toFixed(1)}" />
-        <text class="map-elev-strip__xlabel" x="${x.toFixed(1)}" y="${(h - 3).toFixed(1)}" text-anchor="middle">${escapeXml(formatKmTick(km))}</text>`;
+      return `<line class="map-elev-strip__xtick" x1="${x.toFixed(1)}" y1="${(padTop + plotH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(padTop + plotH + 4).toFixed(1)}" />`;
+    })
+    .join("");
+
+  const xLabelEls = xTicks
+    .map((km, i) => {
+      const x = xAt(km);
+      const edge = i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "mid";
+      return `<span class="map-elev-strip__xlabel map-elev-strip__xlabel--${edge}" style="left:${pct(x, w)};top:${pct(padTop + plotH + 6, h)}">${escapeHtml(formatKmTick(km))}</span>`;
     })
     .join("");
 
   const yTicks = [yMax, yMin];
-  const yTickEls = yTicks
+  const yLabelEls = yTicks
     .map((elev, i) => {
       const y = yAt(elev);
-      const anchor = i === 0 ? "start" : "start";
-      return `<text class="map-elev-strip__ylabel" x="${(padL - 4).toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="end">${escapeXml(formatElevMetres(elev))}</text>`;
+      const edge = i === 0 ? "max" : "min";
+      return `<span class="map-elev-strip__ylabel map-elev-strip__ylabel--${edge}" style="left:${pct(padL - 6, w)};top:${pct(y, h)}">${escapeHtml(formatElevMetres(elev))}</span>`;
     })
     .join("");
 
-  const axisTitles = showTitles
-    ? `<text class="map-elev-strip__axis-title map-elev-strip__axis-title--y" x="10" y="${(padTop + plotH / 2).toFixed(1)}" text-anchor="middle" transform="rotate(-90 10 ${(padTop + plotH / 2).toFixed(1)})">Height (m)</text>
-       <text class="map-elev-strip__axis-title map-elev-strip__axis-title--x" x="${(padL + plotW / 2).toFixed(1)}" y="${(h - 1).toFixed(1)}" text-anchor="middle">Distance (km)</text>`
+  // Titles sit inside the pad gutters so overflow:hidden on the labels layer
+  // does not clip the rotated Y title or the X title baseline.
+  const axisTitleEls = showTitles
+    ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(padL * 0.42, w)};top:${pct(padTop + plotH / 2, h)}">Height (m)</span>
+       <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 11, h)}">Distance (km)</span>`
     : "";
 
   host.innerHTML = `
     <div class="map-elev-strip__head">
-      <span class="map-elev-strip__title">${escapeXml(title)}</span>
-      <span class="map-elev-strip__live" aria-live="polite"></span>
+      <span class="map-elev-strip__title">${escapeHtml(title)}</span>
     </div>
-    <svg class="map-elev-strip__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeXml(ariaLabel)}" preserveAspectRatio="none"
-      data-elev-x-min="0"
-      data-elev-x-max="${totalKm}"
-      data-elev-x-ticks="${xTicks.map((v) => formatKmTick(v)).join("|")}"
-      data-elev-x-title="Distance (km)"
-      data-elev-y-title="Height (m)"
-      data-elev-scale-min="${Math.round(yMin)}"
-      data-elev-scale-max="${Math.round(yMax)}"
-    >
-      ${bandRects}
-      <path class="map-elev-strip__area" d="${areaD}" />
-      <path class="map-elev-strip__line" d="${pathD}" fill="none" />
-      ${yTickEls}
-      ${xTickEls}
-      ${axisTitles}
-      <circle class="map-elev-strip__cursor" r="4" cx="-20" cy="-20" hidden />
-    </svg>`;
+    <div class="map-elev-strip__chart">
+      <svg class="map-elev-strip__svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${escapeHtml(ariaLabel)}" preserveAspectRatio="none"
+        data-elev-x-min="0"
+        data-elev-x-max="${totalKm}"
+        data-elev-x-ticks="${xTicks.map((v) => formatKmTick(v)).join("|")}"
+        data-elev-x-title="Distance (km)"
+        data-elev-y-title="Height (m)"
+        data-elev-scale-min="${Math.round(yMin)}"
+        data-elev-scale-max="${Math.round(yMax)}"
+      >
+        ${bandRects}
+        <path class="map-elev-strip__area" d="${areaD}" />
+        <path class="map-elev-strip__line" d="${pathD}" fill="none" />
+        ${xTickMarks}
+        <circle class="map-elev-strip__cursor" r="4" cx="-20" cy="-20" hidden />
+      </svg>
+      <div class="map-elev-strip__labels" aria-hidden="true">
+        ${axisTitleEls}
+        ${yLabelEls}
+        ${xLabelEls}
+      </div>
+      <span class="map-elev-strip__live" aria-live="polite"></span>
+    </div>`;
 
+  const chart = host.querySelector<HTMLElement>(".map-elev-strip__chart")!;
   const svg = host.querySelector<SVGSVGElement>("svg.map-elev-strip__svg")!;
   const cursor = host.querySelector<SVGCircleElement>(".map-elev-strip__cursor")!;
   const live = host.querySelector<HTMLElement>(".map-elev-strip__live");
@@ -143,7 +170,6 @@ export function renderMapElevStrip(
     const rect = svg.getBoundingClientRect();
     if (!rect.width) return null;
     const t = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    // Account for left pad in viewBox vs stretched SVG: use plot fraction.
     const plotLeftFrac = padL / w;
     const plotRightFrac = (padL + plotW) / w;
     const plotT = Math.min(1, Math.max(0, (t - plotLeftFrac) / (plotRightFrac - plotLeftFrac)));
@@ -176,24 +202,104 @@ export function renderMapElevStrip(
     cursor.setAttribute("cx", xAt(detail.distanceKm).toFixed(1));
     cursor.setAttribute("cy", yAt(detail.elevation).toFixed(1));
     if (live) {
-      live.textContent = `${detail.distanceKm.toFixed(1)} km · ${Math.round(detail.elevation)} m`;
+      const placeName =
+        view.place ||
+        (detail.stageId && opts.placeForStage ? opts.placeForStage(detail.stageId) : "") ||
+        "";
+      const place = placeName ? `${placeName} · ` : "";
+      live.textContent = `${place}${Math.round(detail.elevation)} m · ${detail.distanceKm.toFixed(1)} km`;
     }
   };
 
-  const onPointerUp = (e: PointerEvent): void => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    const detail = sampleAt(e.clientX);
+  let raf = 0;
+  let pendingX: number | null = null;
+  let lastDetail: ElevStripTapDetail = null;
+
+  const flush = (): void => {
+    raf = 0;
+    if (pendingX == null) return;
+    const x = pendingX;
+    pendingX = null;
+    const detail = sampleAt(x);
+    lastDetail = detail;
     paint(detail);
-    onTap?.(detail);
+    onScrub?.(detail);
   };
 
-  svg.addEventListener("pointerup", onPointerUp);
-  svg.style.touchAction = "manipulation";
-  svg.style.cursor = "crosshair";
+  const scrubAtClientX = (clientX: number): void => {
+    pendingX = clientX;
+    if (!raf) raf = requestAnimationFrame(flush);
+  };
+
+  // —— Mouse: hover + drag (no click required for hover) ——
+  let mouseDown = false;
+
+  const onMouseMove = (e: PointerEvent): void => {
+    if (e.pointerType !== "mouse") return;
+    if (e.buttons === 1 || mouseDown || e.buttons === 0) {
+      // Hover (buttons===0) and drag both scrub.
+      scrubAtClientX(e.clientX);
+    }
+  };
+
+  const onMouseDown = (e: PointerEvent): void => {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    mouseDown = true;
+    try {
+      chart.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    scrubAtClientX(e.clientX);
+  };
+
+  const onMouseUp = (e: PointerEvent): void => {
+    if (e.pointerType !== "mouse") return;
+    mouseDown = false;
+    // Final place (tap / click end) — flush immediately so marker lands.
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+    pendingX = null;
+    const detail = sampleAt(e.clientX);
+    lastDetail = detail;
+    paint(detail);
+    onScrub?.(detail);
+  };
+
+  const onMouseLeave = (e: PointerEvent): void => {
+    if (e.pointerType !== "mouse") return;
+    if (!mouseDown) {
+      // Leave hover — keep last placed marker; clear only the strip cursor if desired.
+      // Keep cursor/live at last scrub so tap-to-place context remains.
+    }
+  };
+
+  chart.addEventListener("pointermove", onMouseMove);
+  chart.addEventListener("pointerdown", onMouseDown);
+  chart.addEventListener("pointerup", onMouseUp);
+  chart.addEventListener("pointerleave", onMouseLeave);
+
+  // —— Touch/pen: direct horizontal drag; vertical scroll via pan-y ——
+  const unwireTouch = wireElevTouchScrub(chart, {
+    scrubAtClientX,
+  });
+
+  chart.style.touchAction = "pan-y";
+  chart.style.cursor = "crosshair";
 
   return {
     destroy: () => {
-      svg.removeEventListener("pointerup", onPointerUp);
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      pendingX = null;
+      chart.removeEventListener("pointermove", onMouseMove);
+      chart.removeEventListener("pointerdown", onMouseDown);
+      chart.removeEventListener("pointerup", onMouseUp);
+      chart.removeEventListener("pointerleave", onMouseLeave);
+      unwireTouch();
+      void lastDetail;
       host.innerHTML = "";
     },
   };

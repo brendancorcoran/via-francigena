@@ -435,17 +435,41 @@ function regionRampMatch(
   return expr;
 }
 
-/** Light fills need more ink on the gray canvas; dark fills stay lighter so they aren't blobs. */
+/**
+ * Whole-route + selected fill ramp (Switzerland → Lazio). Same values in both modes
+ * so selection never darkens the wash. Kept light (~½ of the pre-redesign 0.28→0.12
+ * ramp) so basemap place names stay readable under the tint. Exported for QA.
+ * Hues come from region.accent — pill dots / list bars are untouched.
+ */
+export const REGION_FILL_OPACITY_ALL = { start: 0.15, end: 0.07 } as const;
+
+/** Dim non-selected regions when one is focused (still lighter than the old wash). */
+const REGION_FILL_OPACITY_OTHER = { start: 0.055, end: 0.03 } as const;
+
+/**
+ * Selected fill uses the same ramp as whole-route — never darken on selection.
+ * Selection is marked by outline only (see regionLine*).
+ */
 function regionFillOpacity(selectedId: string | null): unknown {
-  return regionRampMatch(selectedId, 0.28, 0.12, 0.42, 0.28, 0.1, 0.05);
+  const { start, end } = REGION_FILL_OPACITY_ALL;
+  return regionRampMatch(
+    selectedId,
+    start,
+    end,
+    start,
+    end,
+    REGION_FILL_OPACITY_OTHER.start,
+    REGION_FILL_OPACITY_OTHER.end,
+  );
 }
 
+/** Subtle outline emphasis for the selected region (parchment / navy / bronze theme). */
 function regionLineOpacity(selectedId: string | null): unknown {
-  return regionRampMatch(selectedId, 0.58, 0.32, 0.88, 0.7, 0.28, 0.12);
+  return regionRampMatch(selectedId, 0.5, 0.28, 0.62, 0.4, 0.22, 0.1);
 }
 
 function regionLineWidth(selectedId: string | null): unknown {
-  return regionRampMatch(selectedId, 1.4, 1.1, 1.95, 1.7, 0.95, 0.8);
+  return regionRampMatch(selectedId, 1.25, 1.0, 1.45, 1.2, 0.9, 0.75);
 }
 
 /** First symbol/label layer id — overlays must stay below place names. */
