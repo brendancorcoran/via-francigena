@@ -1517,9 +1517,17 @@ export function highlightStageLine(map: MapLibreMap, stageId: string | null): vo
     if (!stageId) {
       map.setPaintProperty("vf-route-line", "line-opacity", 0.95);
       map.setPaintProperty("vf-route-line", "line-width", 3.5);
+      map.setPaintProperty("vf-route-line", "line-color", "#062038");
       if (mapHasLayer(map, "vf-route-halo")) map.setPaintProperty("vf-route-halo", "line-opacity", 0.55);
       return;
     }
+    // Selected stage: gold; others dimmed navy.
+    map.setPaintProperty("vf-route-line", "line-color", [
+      "case",
+      ["==", ["get", "id"], stageId],
+      "#c7ad73",
+      "#062038",
+    ]);
     map.setPaintProperty("vf-route-line", "line-opacity", [
       "case",
       ["==", ["get", "id"], stageId],

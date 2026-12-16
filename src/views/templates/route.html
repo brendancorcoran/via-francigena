@@ -26,39 +26,60 @@
             <span class="map-loading__label">Loading map…</span>
           </div>
 
-          <button
-            type="button"
-            class="map-controls-fab"
-            id="map-controls-fab"
-            aria-expanded="false"
-            aria-controls="map-tools-panel"
-            aria-label="Map tools"
-            hidden
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.4 10.4L13.5 13.5"/></svg>
-          </button>
+          <div class="route-map-topbar" id="route-map-topbar" hidden>
+            <button type="button" id="map-close" class="route-map-topbar__close">✕ Close map</button>
+            <button type="button" id="map-choose-region" class="route-map-topbar__choose">Choose a region</button>
+          </div>
 
-          <div class="map-glass map-glass--tl" id="map-tools-panel" aria-label="Map controls">
+          <div class="map-glass map-glass--tl map-zoom-stack" id="map-zoom-stack" aria-label="Zoom">
             <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
             <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-            <button type="button" id="locate-me" class="map-icon-btn" aria-label="Show my location">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.5v2.4M8 12.1v2.4M1.5 8h2.4M12.1 8h2.4"/></svg>
-            </button>
-            <button type="button" id="reset-map" class="map-icon-btn" aria-label="Reset map" title="Reset map">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M5 10.2l2.1-3.2 1.7 2.2 1.9-3.2"/></svg>
-            </button>
+          </div>
+
+          <div class="map-options" id="map-options">
             <button
               type="button"
-              id="map-elev-toggle"
-              class="map-icon-btn map-elev-toggle"
-              aria-pressed="false"
-              aria-controls="map-elev-strip"
-              aria-label="Elevation profile"
-              title="Elevation"
-              hidden
+              id="map-options-btn"
+              class="map-options-btn"
+              aria-expanded="false"
+              aria-controls="map-options-panel"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h12M2 8h12M2 11.5h12"/><circle cx="5" cy="4.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="11" cy="8" r="1.2" fill="currentColor" stroke="none"/><circle cx="7" cy="11.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+              Map options
             </button>
+            <div id="map-options-panel" class="map-options-panel" hidden role="group" aria-label="Map options">
+              <button type="button" id="locate-me" class="map-icon-btn" aria-label="Show my location">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.5v2.4M8 12.1v2.4M1.5 8h2.4M12.1 8h2.4"/></svg>
+                Locate me
+              </button>
+              <button type="button" id="reset-map" class="map-icon-btn" aria-label="Reset map" title="Reset map">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/><path d="M5 10.2l2.1-3.2 1.7 2.2 1.9-3.2"/></svg>
+                Reset map
+              </button>
+              <button
+                type="button"
+                id="map-elev-toggle"
+                class="map-icon-btn map-elev-toggle"
+                aria-pressed="true"
+                aria-controls="map-elev-strip"
+                aria-label="Elevation profile"
+                title="Elevation"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/></svg>
+                Elevation
+              </button>
+              <button
+                type="button"
+                id="map-slope-toggle"
+                class="map-icon-btn"
+                aria-pressed="true"
+                aria-label="Slope colours"
+                title="Slope colours"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M2 12.5 L6 4.5 L10 9.5 L14 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12.5 H14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.45"/></svg>
+                Slope colours
+              </button>
+            </div>
           </div>
 
           <button type="button" class="map-whole-route" id="map-whole-route" aria-label="Whole route" hidden>
@@ -68,11 +89,22 @@
           <div class="map-region-label" id="map-region-label" hidden></div>
 
           <div
+            class="map-stage-card"
+            id="map-stage-card"
+            hidden
+            role="dialog"
+            aria-label="Stage details"
+          ></div>
+
+          <div
             class="map-elev-strip"
             id="map-elev-strip"
             hidden
             aria-hidden="true"
-          ></div>
+          >
+            <button type="button" class="map-elev-strip__hide" id="map-elev-hide">Hide</button>
+            <div class="map-elev-strip__plot" id="map-elev-plot"></div>
+          </div>
 
           <div class="route-map-tr-controls">
             <div class="slope-legend map-corner-pill" id="slope-legend" hidden data-slope-legend>
@@ -93,145 +125,27 @@
           <div class="stage-panel__header">
             <div class="stage-panel__title-row">
               <h2 id="region-pills-label">Regions</h2>
-              <div class="stage-panel__header-actions">
-                <button
-                  type="button"
-                  class="search-toggle"
-                  id="search-toggle"
-                  aria-expanded="false"
-                  aria-controls="filter-q-wrap"
-                  aria-label="Search stages"
-                  title="Search stages"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.4 10.4L13.5 13.5"/></svg>
-                </button>
-                <button
-                  type="button"
-                  class="filters-toggle"
-                  id="filters-toggle"
-                  aria-expanded="false"
-                  aria-controls="filters-extra"
-                >
-                  Filters <span class="filters-toggle__chevron" aria-hidden="true">▾</span>
-                  <span class="filters-toggle__badge" id="filters-badge" hidden>0</span>
-                </button>
-              </div>
             </div>
-            <div class="region-pills-wrap">
-              <p class="region-pills__hint" id="region-pills-hint">Choose a region to show it on the map</p>
-              <div class="region-pills-scroller" id="region-pills-scroller">
-                <button
-                  type="button"
-                  class="region-pills__nav region-pills__nav--prev"
-                  id="region-pills-prev"
-                  aria-label="Show earlier regions"
-                  hidden
-                >
-                  ‹
-                </button>
-                <div class="region-pills-track" id="region-pills-track">
-                  <div
-                    class="region-pills"
-                    id="region-pills"
-                    role="group"
-                    aria-labelledby="region-pills-label"
-                    aria-describedby="region-pills-hint"
-                  ></div>
-                </div>
-                <button
-                  type="button"
-                  class="region-pills__nav region-pills__nav--next"
-                  id="region-pills-next"
-                  aria-label="Show more regions"
-                  hidden
-                >
-                  ›
-                </button>
-              </div>
-            </div>
-            <form class="filters" id="filters" role="search">
-              <div class="filter-q-wrap" id="filter-q-wrap" hidden>
-                <label class="sr-only" for="filter-q">Search stages</label>
-                <input id="filter-q" type="search" placeholder="Search stages…" autocomplete="off" />
-              </div>
-              <div class="filters-extra" id="filters-extra" hidden>
-                <label class="sr-only" for="filter-type">Stage type</label>
-                <select id="filter-type">
-                  <option value="all">All days</option>
-                  <option value="walking">Walking stages</option>
-                  <option value="rest">Rest days</option>
-                </select>
-                <label class="sr-only" for="filter-difficulty">Difficulty</label>
-                <select id="filter-difficulty">
-                  <option value="all">Any difficulty</option>
-                  <option value="Easy">Easy</option>
-                  <option value="Average">Average</option>
-                  <option value="Demanding">Demanding</option>
-                  <option value="Very Demanding">Very Demanding</option>
-                  <option value="Rest">Rest</option>
-                </select>
-              </div>
-            </form>
-            <div class="stage-list-toolbar" id="stage-list-toolbar" role="toolbar" aria-label="Elevation and region groups">
-              <button
-                type="button"
-                class="stage-list-toolbar__btn stage-list-toolbar__elev"
-                id="elev-toggle"
-                aria-expanded="true"
-                aria-controls="region-elev"
-              >
-                <span class="stage-list-toolbar__elev-icon" aria-hidden="true">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" focusable="false" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/></svg>
-                </span>
-                Elevation
-                <span class="stage-list-toolbar__elev-chevron" aria-hidden="true">▾</span>
-              </button>
-              <span class="stage-list-toolbar__spacer" aria-hidden="true"></span>
-              <button type="button" class="stage-list-toolbar__btn" id="expand-all-regions" disabled>
-                Expand all
-              </button>
-              <button type="button" class="stage-list-toolbar__btn" id="collapse-all-regions">
-                Collapse all
-              </button>
-            </div>
-            <!-- Expanded by default on desktop and mobile (critical CSS reserves height for CLS). -->
-            <div class="region-elev is-expanded" id="region-elev" aria-hidden="false">
-              <div class="region-elev__head">
-                <span class="region-elev__title">Elevation</span>
-                <span class="region-elev__live" aria-live="polite"></span>
-              </div>
-              <p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>
-            </div>
-            <script>
-              (function () {
-                try {
-                  var elev = document.getElementById("region-elev");
-                  var btn = document.getElementById("elev-toggle");
-                  if (!elev || !btn) return;
-                  // Honour session preference only — default is expanded on all viewports.
-                  var pref = null;
-                  try { pref = sessionStorage.getItem("vf.route.elevExpanded"); } catch (e) { /* private */ }
-                  if (pref === "0") {
-                    elev.hidden = true;
-                    elev.classList.remove("is-expanded");
-                    elev.classList.add("is-collapsed");
-                    elev.setAttribute("aria-hidden", "true");
-                    elev.innerHTML = "";
-                    btn.setAttribute("aria-expanded", "false");
-                    var chev = btn.querySelector(".stage-list-toolbar__elev-chevron");
-                    if (chev) chev.textContent = "▸";
-                  } else {
-                    elev.hidden = false;
-                    elev.classList.add("is-expanded");
-                    elev.classList.remove("is-collapsed");
-                    elev.setAttribute("aria-hidden", "false");
-                    btn.setAttribute("aria-expanded", "true");
-                  }
-                } catch (e) { /* ignore */ }
-              })();
-            </script>
           </div>
           <ul class="stage-list" id="stage-list"></ul>
         </aside>
       </div>
     </main>
+
+    <div id="region-chooser" class="region-chooser" hidden>
+      <div class="region-chooser__backdrop" id="region-chooser-backdrop"></div>
+      <div class="region-chooser__sheet" role="dialog" aria-modal="true" aria-labelledby="region-chooser-title">
+        <header class="region-chooser__head">
+          <h2 id="region-chooser-title">Choose a region</h2>
+          <button type="button" id="region-chooser-close" class="region-chooser__close" aria-label="Close">✕</button>
+        </header>
+        <button type="button" class="region-chooser__row region-chooser__whole" id="region-chooser-whole" data-region="">
+          <span class="region-chooser__accent" aria-hidden="true"></span>
+          <span class="region-chooser__body">
+            <span class="region-chooser__name">Whole route</span>
+            <span class="region-chooser__meta" id="region-chooser-whole-meta"></span>
+          </span>
+        </button>
+        <ul class="region-chooser__list" id="region-chooser-list"></ul>
+      </div>
+    </div>
