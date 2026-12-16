@@ -1,9 +1,9 @@
 /**
  * Stage-end town labels on the Route map — zoom-driven, MapLibre collision.
+ * Keep this module free of a static map-app import so MapLibre stays lazy.
  */
 import type { Map as MapLibreMap, GeoJSONSource } from "maplibre-gl";
 import type { Stage } from "./types";
-import { mapHasLayer, mapStyleAlive } from "./map-app";
 
 export const TOWN_LABELS_SOURCE = "vf-town-labels";
 export const TOWN_LABELS_LAYER = "vf-town-labels";
@@ -21,6 +21,23 @@ const PLACE_LABEL_LAYERS = [
   "place_town",
   "place_city",
 ];
+
+function mapStyleAlive(map: MapLibreMap | null | undefined): boolean {
+  try {
+    return Boolean(map && map.getStyle?.());
+  } catch {
+    return false;
+  }
+}
+
+function mapHasLayer(map: MapLibreMap, id: string): boolean {
+  try {
+    if (!mapStyleAlive(map)) return false;
+    return Boolean(map.getLayer(id));
+  } catch {
+    return false;
+  }
+}
 
 function firstLabelLayerId(map: MapLibreMap): string | undefined {
   for (const id of PLACE_LABEL_LAYERS) {
