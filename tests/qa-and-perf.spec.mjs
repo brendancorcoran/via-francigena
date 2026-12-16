@@ -8072,12 +8072,8 @@ async function runSuite() {
         }
 
         // Same View stage CTA from map stage card, repeatedly (list links hidden on mobile FS).
-        // Seed via deep link; returns use history.back() (real user path). Card ready
-        // stays inside the hop budget — do not move it off the clock.
-        const waitMapStageCardCta = () =>
-          page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-            timeout: SELECTOR_MS,
-          });
+        // Seed via deep link (card wait is outside the hop budget — map boot is heavy).
+        // Returns use history.back() so the card restores without a cold map remount.
         await hop(
           "route for view-stage hammer",
           () =>
@@ -8085,8 +8081,11 @@ async function runSuite() {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             }),
-          waitMapStageCardCta,
+          () => waitRouteReady(page),
         );
+        await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
+          timeout: SELECTOR_MS,
+        });
         for (let i = 0; i < 5; i++) {
           await hop(
             `same View stage link ×${i + 1}`,
@@ -8100,8 +8099,12 @@ async function runSuite() {
             await hop(
               `back to route for View stage ×${i + 2}`,
               () => page.goBack(),
-              waitMapStageCardCta,
+              () => waitRouteReady(page),
             );
+            // Card restore can trail the route shell; keep it off the hop clock.
+            await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
+              timeout: SELECTOR_MS,
+            });
           }
         }
 

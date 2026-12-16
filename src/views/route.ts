@@ -743,68 +743,48 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
   stageCardElevDestroy = control.destroy;
 }
 
-function stageCardMeta(stage: Stage): string {
-  return stage.rest
+async function openStageCard(stage: Stage): Promise<void> {
+  if (!mapStageCardEl) return;
+  const metaBits = stage.rest
     ? `${formatShortDate(stage.date)} · Rest day`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
-}
 
-function paintStageCardShell(stage: Stage, thumbHtml = ""): void {
-  if (!mapStageCardEl) return;
+  let thumbHtml = "";
+  try {
+    const bundle = await getStageImages();
+    const img = imageForStage(bundle, stage.id);
+    const src = img ? imageUrl(img.local_url || img.thumb_url || img.full_url, 160) : "";
+    if (src) {
+      thumbHtml = `<img class="map-stage-card__thumb" src="${escapeHtml(src)}" alt="" width="68" height="68" loading="lazy" decoding="async" />`;
+    }
+  } catch {
+    /* photos optional */
+  }
+  if (String(stage.id) !== activeId) return;
+
   mapStageCardEl.innerHTML = `
     <div class="map-stage-card__row">
       ${thumbHtml}
       <div class="map-stage-card__body">
         <button type="button" class="map-stage-card__close" id="map-stage-card-close" aria-label="Close">✕</button>
         <strong class="map-stage-card__title">${escapeHtml(stage.title)}</strong>
-        <div class="map-stage-card__meta">${stageCardMeta(stage)}</div>
+        <div class="map-stage-card__meta">${metaBits}</div>
         <a class="map-stage-card__cta" href="/stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>
     </div>
     <div class="map-stage-card__elev" id="map-stage-card-elev"></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
+  syncStageUrl(String(stage.id));
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
     activeId = null;
     closeStageCard({ updateUrl: true });
     restoreStageHighlight();
     renderList();
   });
-}
-
-async function fillStageCardThumb(stage: Stage): Promise<void> {
-  if (!mapStageCardEl || String(stage.id) !== activeId) return;
-  try {
-    const bundle = await getStageImages();
-    if (String(stage.id) !== activeId) return;
-    const img = imageForStage(bundle, stage.id);
-    const src = img ? imageUrl(img.local_url || img.thumb_url || img.full_url, 160) : "";
-    if (!src) return;
-    const row = mapStageCardEl.querySelector(".map-stage-card__row");
-    if (!row || row.querySelector(".map-stage-card__thumb")) return;
-    const thumb = document.createElement("img");
-    thumb.className = "map-stage-card__thumb";
-    thumb.src = src;
-    thumb.alt = "";
-    thumb.width = 68;
-    thumb.height = 68;
-    thumb.loading = "lazy";
-    thumb.decoding = "async";
-    row.insertBefore(thumb, row.firstChild);
-  } catch {
-    /* photos optional */
-  }
-}
-
-async function openStageCard(stage: Stage): Promise<void> {
-  if (!mapStageCardEl) return;
-  // Paint title + CTA immediately — thumb / elev strip fill in after.
-  paintStageCardShell(stage);
-  syncStageUrl(String(stage.id));
   syncElevStripDom();
-  scheduleMapLayoutInvalidate();
-  void fillStageCardThumb(stage);
   void renderStageCardElev(stage);
+  scheduleMapLayoutInvalidate();
 }
 
 function appendStageCard(host: HTMLElement, stage: Stage): void {
@@ -1033,23 +1013,6 @@ async function redirectLegacyStayDeepLink(
   }
 }
 
-function scheduleTownLabels(): void {
-  // Defer label work so stage-card / marker focus paints first.
-  window.setTimeout(() => {
-    void (async () => {
-      if (!map || viewAbort?.signal.aborted) return;
-      try {
-        const towns = await townLabelsMod();
-        if (!map || viewAbort?.signal.aborted) return;
-        towns.lightenBasemapPlaceLabels(map);
-        towns.ensureTownLabelsLayer(map, stages);
-      } catch {
-        /* optional polish */
-      }
-    })();
-  }, 0);
-}
-
 async function reapplyLayers(): Promise<void> {
   if (!map || !mapApp) return;
   const [fc] = await Promise.all([
@@ -1061,7 +1024,9 @@ async function reapplyLayers(): Promise<void> {
     const id = String(f.properties?.id ?? "");
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
-  scheduleTownLabels();
+  const towns = await townLabelsMod();
+  towns.lightenBasemapPlaceLabels(map);
+  towns.ensureTownLabelsLayer(map, stages);
 
   if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
@@ -1480,32 +1445,19 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
   stages = await getStages();
   if (viewAbort.signal.aborted) return;
-  let focusedStage: Stage | null = null;
   if (focusId) {
-    focusedStage = stages.find((s) => String(s.id) === focusId) ?? null;
-    if (focusedStage) {
-      activeId = String(focusedStage.id);
-      const rid = regionForStage(focusedStage).id;
+    const focused = stages.find((s) => String(s.id) === focusId);
+    if (focused) {
+      activeId = String(focused.id);
+      const rid = regionForStage(focused).id;
       collapsedRegions.delete(rid);
       if (!activeRegion) activeRegion = rid;
     }
   }
   renderRouteSplashChrome();
   renderList();
+  void updateElevStrip();
   syncMobileMapChrome();
-
-  // Deep link / Back restore: paint the stage card before map + elev boot so
-  // one hop stays under the click budget (card no longer waits on MapLibre).
-  if (focusedStage) {
-    suppressUrlSync = true;
-    try {
-      paintStageCardShell(focusedStage);
-      syncElevStripDom();
-    } finally {
-      suppressUrlSync = false;
-    }
-    void fillStageCardThumb(focusedStage);
-  }
 
   mapCloseBtn?.addEventListener("click", () => closeMapNavigation());
   mapChooseRegionBtn?.addEventListener("click", () => openRegionChooser());
@@ -1573,23 +1525,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   );
 
   lastMapBootInteractionMs = 0;
-  // Deep links need the map immediately; elev strip waits until after first paint.
-  if (focusedStage || activeRegion) {
-    showMapLoading();
-    void initMap().finally(() => {
-      window.setTimeout(() => {
-        if (!viewAbort?.signal.aborted) void updateElevStrip();
-        if (focusedStage && String(focusedStage.id) === activeId) {
-          void renderStageCardElev(focusedStage);
-        }
-      }, 0);
-    });
-  } else {
-    scheduleDeferredMapBoot();
-    window.setTimeout(() => {
-      if (!viewAbort?.signal.aborted) void updateElevStrip();
-    }, 0);
-  }
+  scheduleDeferredMapBoot();
 }
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
@@ -1605,16 +1541,6 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
   showMapLoading("Loading map…");
   suppressUrlSync = true;
   try {
-    // Soft Back/forward with ?stage= — show the card before map work finishes.
-    if (focusId) {
-      const stage = stages.find((s) => String(s.id) === focusId);
-      if (stage) {
-        activeId = String(stage.id);
-        paintStageCardShell(stage);
-        syncElevStripDom();
-        void fillStageCardThumb(stage);
-      }
-    }
     if (!mapReady) await initMap();
     if (focusId) {
       const stage = stages.find((s) => String(s.id) === focusId);

@@ -39,42 +39,40 @@ export function computeStats(stages: Stage[]): RouteStats {
   };
 }
 
-const longDateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const weekdayFmt = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  timeZone: "UTC",
-});
-const shortDateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function utcNoon(iso: string): Date {
-  return new Date(`${iso}T12:00:00Z`);
-}
-
 export function formatLongDate(iso: string): string {
   if (!iso) return "";
-  return longDateFmt.format(utcNoon(iso));
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** Weekday + long date without a comma, e.g. "Monday 31 May 2027". */
 export function formatWeekdayLongDate(iso: string): string {
   if (!iso) return "";
-  const d = utcNoon(iso);
-  return `${weekdayFmt.format(d)} ${longDateFmt.format(d)}`;
+  const d = new Date(`${iso}T12:00:00Z`);
+  const weekday = d.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  const rest = d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return `${weekday} ${rest}`;
 }
 
 export function formatShortDate(iso: string): string {
   if (!iso) return "";
-  return shortDateFmt.format(utcNoon(iso));
+  const d = new Date(`${iso}T12:00:00Z`);
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 export function stageById(stages: Stage[], id: string): Stage | undefined {
