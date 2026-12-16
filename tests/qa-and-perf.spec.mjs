@@ -3591,23 +3591,59 @@ async function runSuite() {
             (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
         );
 
-        // Open a region so the list is long, then sticky-check under the header.
+        // Open a region so the list is long, then sticky-check (no blank gap above map).
         await page.locator('.stage-region-group[data-region="tuscany"] .stage-region-header').click();
-        await page.waitForTimeout(200);
-        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
-        await page.waitForTimeout(120);
+        await page.waitForTimeout(250);
+        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+        await page.waitForTimeout(180);
         const afterScroll = await page.evaluate(() => {
           const wrap = document.querySelector("#map-canvas-wrap");
           const header = document.querySelector("header.site-header, .site-header, header");
+          const label = document.querySelector("#map-region-label");
+          const legend = document.querySelector("#slope-legend");
+          const wr = wrap?.getBoundingClientRect();
+          const hr = header?.getBoundingClientRect();
+          const headerBottom = hr ? hr.bottom : 0;
+          const expectedTop = Math.max(0, Math.round(headerBottom));
+          const mapTop = wr ? Math.round(wr.top) : -1;
+          // Overlap check: region label vs slope-legend cream pill.
+          let labelLegendOverlap = false;
+          if (label && !label.hidden && legend && !legend.hidden) {
+            const a = label.getBoundingClientRect();
+            const b = legend.getBoundingClientRect();
+            labelLegendOverlap = !(
+              a.right <= b.left ||
+              a.left >= b.right ||
+              a.bottom <= b.top ||
+              a.top >= b.bottom
+            );
+          }
           return {
-            top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-            headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+            mapTop,
+            expectedTop,
+            headerBottom: Math.round(headerBottom),
             scrollY: Math.round(window.scrollY),
+            mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
+            labelText: (label?.textContent || "").trim(),
+            labelHidden: label?.hidden === true,
+            labelLegendOverlap,
+            regionOpenClass:
+              wrap?.classList.contains("is-map-region-open") === true,
           };
         });
         check(
-          "mobile sticky map still under header after list scroll",
-          afterScroll.scrollY > 40 && Math.abs(afterScroll.top - afterScroll.headerH) <= 4,
+          "mobile sticky map flush (no gap above map after region scroll)",
+          afterScroll.scrollY > 40 &&
+            Math.abs(afterScroll.mapTop - afterScroll.expectedTop) <= 3 &&
+            afterScroll.mapVisible,
+          JSON.stringify(afterScroll),
+        );
+        check(
+          "mobile region label has no overlapping slope-legend pill",
+          afterScroll.labelHidden === false &&
+            /Tuscany/i.test(afterScroll.labelText) &&
+            afterScroll.regionOpenClass === true &&
+            afterScroll.labelLegendOverlap === false,
           JSON.stringify(afterScroll),
         );
       } finally {
@@ -4601,12 +4637,17 @@ async function runSuite() {
             const tr = document.querySelector(".route-map-tr-controls");
             const legend = document.querySelector("#slope-legend");
             const expand = document.querySelector(".map-expand-btn");
+            const label = document.querySelector("#map-region-label");
             const mapRect = mapWrap?.getBoundingClientRect();
             const trRect = (legend || tr)?.getBoundingClientRect();
             const expandRect = expand?.getBoundingClientRect();
             if (!mapRect || !trRect) return { ok: false };
             const insetRight = mapRect.right - trRect.right;
             const insetTop = trRect.top - mapRect.top;
+            const insetLeft = trRect.left - mapRect.left;
+            const insetBottom = mapRect.bottom - trRect.bottom;
+            const mobile = window.matchMedia("(max-width: 959px)").matches;
+            const regionOpen = mapWrap?.classList.contains("is-map-region-open") === true;
             let overlapExpand = false;
             if (expandRect && trRect.width > 0) {
               overlapExpand = !(
@@ -4616,20 +4657,50 @@ async function runSuite() {
                 trRect.top > expandRect.bottom
               );
             }
+            let overlapLabel = false;
+            if (label && !label.hidden && trRect.width > 0) {
+              const a = label.getBoundingClientRect();
+              overlapLabel = !(
+                a.right <= trRect.left ||
+                a.left >= trRect.right ||
+                a.bottom <= trRect.top ||
+                a.top >= trRect.bottom
+              );
+            }
             return {
               ok: true,
               insetRight,
               insetTop,
-              // Far top-right of the canvas (not ~400px inset for the Regions column).
+              insetLeft,
+              insetBottom,
+              mobile,
+              regionOpen,
+              // Desktop / whole-route: far top-right of the canvas.
               nearRight: insetRight >= 4 && insetRight <= 28,
               nearTop: insetTop >= 4 && insetTop <= 28,
+              // Mobile + region open: legend parks above Expand (bottom-left).
+              nearLeft: insetLeft >= 4 && insetLeft <= 28,
+              nearBottomAboveExpand: insetBottom >= 40 && insetBottom <= 120,
               overlapExpand,
+              overlapLabel,
               canvasW: mapRect.width,
             };
           });
+          const legendOk = legendPos.mobile && legendPos.regionOpen
+            ? legendPos.ok &&
+              legendPos.nearLeft &&
+              legendPos.nearBottomAboveExpand &&
+              !legendPos.overlapExpand &&
+              !legendPos.overlapLabel
+            : legendPos.ok &&
+              legendPos.nearRight &&
+              legendPos.nearTop &&
+              !legendPos.overlapExpand;
           check(
-            `route slope legend top-right (${vp.name})`,
-            legendPos.ok && legendPos.nearRight && legendPos.nearTop && !legendPos.overlapExpand,
+            legendPos.mobile && legendPos.regionOpen
+              ? `route slope legend clear of region label (${vp.name})`
+              : `route slope legend top-right (${vp.name})`,
+            legendOk,
             JSON.stringify(legendPos),
           );
         } finally {
@@ -6672,20 +6743,47 @@ async function runSuite() {
                 await page.waitForTimeout(200);
               }
               await page.evaluate(() => window.scrollTo(0, 0));
-              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
-              await page.waitForTimeout(120);
+              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+              await page.waitForTimeout(180);
               const sticky = await page.evaluate(() => {
                 const wrap = document.querySelector("#map-canvas-wrap");
                 const header = document.querySelector("header.site-header, .site-header, header");
+                const label = document.querySelector("#map-region-label");
+                const legend = document.querySelector("#slope-legend");
+                const wr = wrap?.getBoundingClientRect();
+                const hr = header?.getBoundingClientRect();
+                const expectedTop = Math.max(0, Math.round(hr ? hr.bottom : 0));
+                const mapTop = wr ? Math.round(wr.top) : -1;
+                let labelLegendOverlap = false;
+                if (label && !label.hidden && legend && !legend.hidden) {
+                  const a = label.getBoundingClientRect();
+                  const b = legend.getBoundingClientRect();
+                  labelLegendOverlap = !(
+                    a.right <= b.left ||
+                    a.left >= b.right ||
+                    a.bottom <= b.top ||
+                    a.top >= b.bottom
+                  );
+                }
                 return {
-                  top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-                  headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+                  mapTop,
+                  expectedTop,
                   scrollY: Math.round(window.scrollY),
+                  mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
+                  labelLegendOverlap,
+                  labelHidden: label?.hidden === true,
                 };
               });
               check(
-                `${label} sticky map under header after scroll`,
-                sticky.scrollY > 40 && Math.abs(sticky.top - sticky.headerH) <= 4,
+                `${label} sticky map flush (no gap) after scroll`,
+                sticky.scrollY > 40 &&
+                  Math.abs(sticky.mapTop - sticky.expectedTop) <= 3 &&
+                  sticky.mapVisible,
+                JSON.stringify(sticky),
+              );
+              check(
+                `${label} region label not overlapped by slope-legend`,
+                sticky.labelHidden === false && sticky.labelLegendOverlap === false,
                 JSON.stringify(sticky),
               );
               await page.evaluate(() => window.scrollTo(0, 0));

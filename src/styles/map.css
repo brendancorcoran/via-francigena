@@ -1960,9 +1960,13 @@ body.map-expanded-lock {
   }
 
   .map-canvas-wrap {
-    /* Sticky under the site header; ~55% viewport (svh + dvh + vh fallback). */
+    /*
+     * Sticky under the live header bottom (JS sets --map-sticky-top).
+     * Falls back to 0 so we never leave a blank band when the header
+     * has scrolled away (site-header sticky is clipped by #app-chrome-header).
+     */
     position: sticky;
-    top: var(--header-h, 4.25rem);
+    top: var(--map-sticky-top, 0px);
     z-index: 24;
     height: 55vh;
     height: 55svh;
@@ -2073,11 +2077,12 @@ body.map-expanded-lock {
     position: absolute;
     top: 0.65rem;
     right: 0.65rem;
-    z-index: 7;
+    z-index: 9;
     max-width: min(12rem, calc(100% - 6.5rem));
     padding: 0.35rem 0.55rem;
     border-radius: 8px;
-    background: color-mix(in srgb, #062038 88%, transparent);
+    /* Fully opaque so light map tiles never read as a cream square behind the pill. */
+    background: #062038;
     color: #f4efe4;
     font: 600 0.72rem/1.25 var(--font-body);
     letter-spacing: 0.01em;
@@ -2087,6 +2092,21 @@ body.map-expanded-lock {
 
   .map-region-label[hidden] {
     display: none !important;
+  }
+
+  /*
+   * Region label owns top-right. Move the slope-legend pill (cream square)
+   * to above Expand so it never peeks under the label.
+   */
+  #map-canvas-wrap.is-map-region-open .route-map-tr-controls {
+    top: auto;
+    right: auto;
+    left: 0.65rem;
+    bottom: calc(0.65rem + 48px + 0.4rem);
+  }
+
+  #map-canvas-wrap.is-map-elev-on.is-map-region-open .route-map-tr-controls {
+    bottom: calc(4.25rem + 48px + 0.55rem);
   }
 
   .map-elev-strip {
