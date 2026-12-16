@@ -684,6 +684,15 @@ button.map-corner-pill.route-stays-toggle {
   background: color-mix(in srgb, var(--region-accent) 14%, var(--color-surface-alt));
 }
 
+/* Whole route — same row chrome as regions; no accordion chevron. */
+.stage-region-group--whole {
+  --region-accent: #062038;
+}
+
+.stage-region-header--whole .stage-region-header__chevron--spacer::before {
+  display: none;
+}
+
 .stage-region-header__accent {
   width: 4px;
   align-self: stretch;
@@ -1825,10 +1834,50 @@ body.map-expanded-lock {
   padding: 0.15rem 0.35rem 0.25rem;
 }
 
+/* Chart SVG may stretch non-uniformly; labels live in an HTML overlay on top. */
+.map-elev-strip__chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  /* Horizontal drag scrubs; vertical swipe scrolls the page (phones). */
+  touch-action: pan-y;
+}
+
+.map-elev-strip__live {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.4rem;
+  z-index: 2;
+  max-width: min(70%, 16rem);
+  padding: 0.12rem 0.4rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, #f4efe4 92%, #062038);
+  color: #062038;
+  font: 600 0.68rem/1.25 var(--font-body, Nunito, system-ui, sans-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  box-shadow: 0 1px 2px rgba(6, 32, 56, 0.12);
+}
+
+.map-elev-strip__live:empty {
+  display: none;
+}
+
 .map-elev-strip__svg {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.map-elev-strip__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden; /* keep end tick (e.g. 103.6) inside the strip */
+  z-index: 1;
 }
 
 .map-elev-strip__area {
@@ -1849,16 +1898,42 @@ body.map-expanded-lock {
 
 .map-elev-strip__xlabel,
 .map-elev-strip__ylabel {
-  fill: #062038;
-  font-size: 9px;
-  font-family: var(--font-body, Nunito, system-ui, sans-serif);
+  position: absolute;
+  color: #062038;
+  font: 500 0.68rem/1 var(--font-body, Nunito, system-ui, sans-serif);
+  white-space: nowrap;
+  user-select: none;
+  /* HTML — never stretched by preserveAspectRatio=none on the SVG. */
+  transform: translate(-50%, -50%);
+}
+
+.map-elev-strip__xlabel--start {
+  transform: translate(0, -50%);
+}
+
+.map-elev-strip__xlabel--end {
+  transform: translate(-100%, -50%);
+}
+
+.map-elev-strip__ylabel--max,
+.map-elev-strip__ylabel--min {
+  transform: translate(-100%, -50%);
 }
 
 .map-elev-strip__axis-title {
-  fill: rgba(6, 32, 56, 0.72);
-  font-size: 8px;
-  font-weight: 700;
-  font-family: var(--font-body, Nunito, system-ui, sans-serif);
+  position: absolute;
+  color: rgba(6, 32, 56, 0.72);
+  font: 700 0.72rem/1 var(--font-body, Nunito, system-ui, sans-serif);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.map-elev-strip__axis-title--y {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.map-elev-strip__axis-title--x {
+  transform: translate(-50%, -100%);
 }
 
 .map-elev-strip__head {
@@ -1925,7 +2000,19 @@ body.map-expanded-lock {
 }
 
 .map-stage-card__view,
-.map-stage-card__cta {
+.map-stage-card__cta,
+a.map-stage-card__view,
+a.map-stage-card__cta,
+a.map-stage-card__view:link,
+a.map-stage-card__cta:link,
+a.map-stage-card__view:visited,
+a.map-stage-card__cta:visited,
+a.map-stage-card__view:hover,
+a.map-stage-card__cta:hover,
+a.map-stage-card__view:active,
+a.map-stage-card__cta:active,
+a.map-stage-card__view:focus-visible,
+a.map-stage-card__cta:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1933,7 +2020,8 @@ body.map-expanded-lock {
   padding: 0 0.85rem;
   border-radius: 10px;
   background: #062038;
-  color: #f4efe4;
+  /* Keep cream in every link state — a:hover / :visited must not go navy-on-navy. */
+  color: #f4efe4 !important;
   font: 700 0.8rem/1 var(--font-body);
   text-decoration: none;
   width: fit-content;
@@ -1965,6 +2053,18 @@ body.map-expanded-lock {
   height: 96px;
   border-top: 1px solid rgba(6, 32, 56, 0.12);
   padding: 0.15rem 0.35rem 0.3rem;
+  box-sizing: border-box;
+}
+
+/* Strip visible → no card elev (compact card). Fixed collapse avoids CLS on toggle. */
+.map-stage-card__elev[hidden] {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  margin: 0 !important;
+  overflow: hidden;
 }
 
 .region-chooser {
@@ -2061,6 +2161,11 @@ body.map-expanded-lock {
   margin-top: 0.15rem;
   font: 500 0.75rem/1.25 var(--font-body);
   color: rgba(6, 32, 56, 0.75);
+}
+
+.region-chooser__row.is-selected {
+  border-color: color-mix(in srgb, #062038 35%, rgba(6, 32, 56, 0.12));
+  background: color-mix(in srgb, #062038 8%, #f4efe4);
 }
 
 /* Mobile / narrow: fullscreen map (replaces sticky 55vh) */
@@ -2228,17 +2333,19 @@ body.map-expanded-lock {
     display: inline-flex;
   }
 
+  /* Card sits above the bottom strip when elev is on; drops to the floor when Hide. */
   .map-stage-card {
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: calc(96px + 1.65rem);
     border-radius: 14px 14px 0 0;
-    max-height: calc(110px + 96px + env(safe-area-inset-bottom, 0px));
+    max-height: min(42dvh, 14rem);
   }
 
-  #map-canvas-wrap.is-stage-card-open .map-elev-strip,
-  #map-canvas-wrap.is-map-stage-card .map-elev-strip {
-    display: none !important;
+  #map-canvas-wrap:not(.is-map-elev-on) .map-stage-card {
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    max-height: calc(110px + 96px + env(safe-area-inset-bottom, 0px));
   }
 
   .region-chooser:not([hidden]) {

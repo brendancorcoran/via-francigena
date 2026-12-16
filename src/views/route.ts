@@ -68,7 +68,6 @@ let regionChooserWholeMeta: HTMLElement | null = null;
 let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
-let goFn: ViewContext["go"] | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 /** Whether the map elev strip is shown (user preference / default ON). */
 let elevStripOn = true;
@@ -299,10 +298,10 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
-  // Mobile: restore region/whole strip when card closes.
-  if (isMobileRouteLayout() && elevStripOn) void updateElevStrip();
-  else syncElevStripDom();
-  scheduleMapLayoutInvalidate();
+  syncElevStripDom();
+  // Revert strip to region / whole-route (cached profile — no extra network).
+  if (elevStripOn) void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
+  else scheduleMapLayoutInvalidate();
   if (opts.updateUrl !== false) syncStageUrl(null);
 }
 
@@ -563,16 +562,46 @@ function stageCardOpen(): boolean {
   return Boolean(mapStageCardEl && !mapStageCardEl.hidden);
 }
 
-/** Mobile stage card replaces the bottom strip; desktop keeps strip for region/whole. */
+/** Card elev only when the bottom strip is hidden — never both (no duplicate profile). */
+function stageCardElevShouldShow(): boolean {
+  return stageCardOpen() && !elevStripOn;
+}
+
+/**
+ * Bottom strip visibility follows elevStripOn on mobile and desktop alike.
+ * Stage card no longer replaces the strip; Hide swaps strip ↔ card elev.
+ */
 function syncElevStripDom(): void {
-  const mobileCard = isMobileRouteLayout() && stageCardOpen();
-  const show = elevStripOn && !mobileCard;
+  const show = elevStripOn;
   mapCanvasWrapEl?.classList.toggle("is-map-elev-on", show);
   if (!mapElevStripEl) return;
   mapElevStripEl.classList.toggle("is-expanded", show);
   mapElevStripEl.classList.toggle("is-collapsed", !show);
   mapElevStripEl.hidden = !show;
   mapElevStripEl.setAttribute("aria-hidden", show ? "false" : "true");
+  syncStageCardElevVisibility();
+}
+
+/** Show/hide #map-stage-card-elev without layout thrash (fixed [hidden] collapse in CSS). */
+function syncStageCardElevVisibility(): void {
+  const host = mapStageCardEl?.querySelector<HTMLElement>("#map-stage-card-elev");
+  if (!host) return;
+  const show = stageCardElevShouldShow();
+  host.hidden = !show;
+  host.setAttribute("aria-hidden", show ? "false" : "true");
+  mapStageCardEl?.classList.toggle("has-elev", show);
+  if (!show) {
+    stageCardElevDestroy?.();
+    stageCardElevDestroy = null;
+    host.innerHTML = "";
+  }
+}
+
+async function syncStageCardElevContent(): Promise<void> {
+  syncStageCardElevVisibility();
+  if (!stageCardElevShouldShow() || !activeId) return;
+  const stage = stages.find((s) => String(s.id) === activeId);
+  if (stage) await renderStageCardElev(stage);
 }
 
 function syncElevToggleUi(): void {
@@ -592,9 +621,12 @@ function setElevStripOn(on: boolean, persist = true): void {
     clearElevTapMarker();
     if (mapElevPlotEl) mapElevPlotEl.innerHTML = "";
     syncElevStripDom();
-    scheduleMapLayoutInvalidate();
+    // Strip hidden → paint stage elev inside the open card (live toggle).
+    void syncStageCardElevContent().finally(() => scheduleMapLayoutInvalidate());
     return;
   }
+  // Strip on → clear card elev and refresh the bottom strip.
+  syncStageCardElevVisibility();
   void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
 }
 
@@ -618,58 +650,98 @@ function approxLngLatAlongStage(stage: Stage, stageKm: number): [number, number]
   return [stage.lon + (endLon - stage.lon) * t, stage.lat + (endLat - stage.lat) * t];
 }
 
-async function onElevStripTap(detail: ElevStripTapDetail): Promise<void> {
+/** Pan only when the scrub marker would leave the padded viewport (no zoom). */
+function panMapIfMarkerOffscreen(ll: [number, number]): void {
+  if (!map) return;
+  try {
+    const p = map.project(ll);
+    const canvas = map.getCanvas();
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const pad = 56;
+    if (p.x >= pad && p.x <= w - pad && p.y >= pad && p.y <= h - pad) return;
+    map.panTo(ll, { duration: 0, essential: true });
+  } catch {
+    /* map mid-teardown */
+  }
+}
+
+/**
+ * Continuous elev-strip scrub (hover / drag / tap). Reuses the marker; prefers
+ * cached stage GeoJSON so scrub stays sync + hop-budget friendly.
+ */
+function onElevStripScrub(detail: ElevStripTapDetail): void {
   if (!detail || !map || !mapApp || !MarkerCtor || !PopupCtor) return;
-  const stageId = detail.stageId;
+  const stageId = detail.stageId || activeId;
   if (!stageId) return;
   const stage = stages.find((s) => String(s.id) === stageId);
   if (!stage) return;
 
-  const profile = await ensureElevProfile();
-  const { getStageElevView } = await elevProfileMod();
-  const stageView = profile ? getStageElevView(profile, stageId) : null;
-  const stageKm = stageView
-    ? Math.max(0, detail.wholeKm - stageView.offsetKm)
-    : detail.distanceKm;
+  // Stage-strip samples are stage-local; region/whole convert via stage offsetKm.
+  const stageEntry = elevProfileCache?.stages[String(stageId)];
+  const stageKm =
+    stageCardOpen() && activeId === String(stageId)
+      ? detail.distanceKm
+      : stageEntry
+        ? Math.max(0, detail.wholeKm - stageEntry.offsetKm)
+        : detail.distanceKm;
 
   let ll: [number, number] | null = null;
-  const feature = await loadStageFeature(stage);
-  if (feature) ll = mapApp.pointAlongTrack(feature, stageKm);
+  const cached = stageFeatures.get(String(stageId));
+  if (cached) ll = mapApp.pointAlongTrack(cached, stageKm);
   if (!ll) ll = approxLngLatAlongStage(stage, stageKm);
 
-  const place = stage.end || stage.start || stage.title;
-  const tip = `${place} · ${Math.round(detail.elevation)} m · km ${Math.round(detail.wholeKm)}`;
+  // Warm the cache without blocking this scrub frame.
+  if (!cached && !stage.rest) void loadStageFeature(stage);
 
-  clearElevTapMarker();
-  elevTapMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
-  elevTapPopup = new PopupCtor({
-    offset: 12,
-    closeButton: false,
-    maxWidth: "220px",
-    className: "vf-elev-tap-popup",
-  })
-    .setLngLat(ll)
-    .setText(tip)
-    .addTo(map);
+  const place =
+    elevProfileCache?.stages[String(stageId)]?.place ||
+    stage.end ||
+    stage.start ||
+    stage.title;
+  const tip = `${place} · ${Math.round(detail.elevation)} m · ${stageKm.toFixed(1)} km`;
+
+  if (!elevTapMarker) {
+    elevTapMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
+  } else {
+    elevTapMarker.setLngLat(ll);
+  }
+
+  if (!elevTapPopup) {
+    elevTapPopup = new PopupCtor({
+      offset: 12,
+      closeButton: false,
+      maxWidth: "220px",
+      className: "vf-elev-tap-popup",
+    })
+      .setLngLat(ll)
+      .setText(tip)
+      .addTo(map);
+  } else {
+    elevTapPopup.setLngLat(ll).setText(tip);
+    try {
+      if (typeof elevTapPopup.isOpen === "function" && !elevTapPopup.isOpen()) {
+        elevTapPopup.addTo(map);
+      }
+    } catch {
+      elevTapPopup.addTo(map);
+    }
+  }
+
+  panMapIfMarkerOffscreen(ll);
 }
 
 /**
  * Bottom elevation strip:
  * - whole route by default (region colour bands)
  * - active region → region view
- * - mobile + stage card open → stage elev lives under the card (strip hidden)
+ * - open stage card → that stage's profile (0…stage km, local y-scale)
+ * - card close / region change → back to region or whole
+ * Fix 6: while strip is on, card elev stays hidden (no duplicate).
  */
 async function updateElevStrip(): Promise<void> {
   syncElevStripDom();
   if (!elevStripOn) return;
-
-  // Mobile stage card owns the elev plot.
-  if (isMobileRouteLayout() && stageCardOpen()) {
-    mapElevDestroy?.();
-    mapElevDestroy = null;
-    if (mapElevPlotEl) mapElevPlotEl.innerHTML = "";
-    return;
-  }
 
   const plot = mapElevPlotEl;
   if (!plot || !mapElevStripEl) return;
@@ -682,22 +754,38 @@ async function updateElevStrip(): Promise<void> {
     return;
   }
 
-  const { getRegionElevView, getWholeElevView } = await elevProfileMod();
+  const { getRegionElevView, getWholeElevView, getStageElevView } = await elevProfileMod();
   const { renderMapElevStrip } = await mapElevStripMod();
   if (gen !== mapElevGen || !elevStripOn) return;
 
-  const view = activeRegion
-    ? getRegionElevView(profile, activeRegion) ?? getWholeElevView(profile)
-    : getWholeElevView(profile);
+  const stageId = stageCardOpen() && activeId ? activeId : null;
+  const stageView = stageId ? getStageElevView(profile, stageId) : null;
+  const stage = stageId ? stages.find((s) => String(s.id) === stageId) : null;
+
+  const view =
+    stageView ??
+    (activeRegion
+      ? getRegionElevView(profile, activeRegion) ?? getWholeElevView(profile)
+      : getWholeElevView(profile));
+
+  const title = stageView
+    ? `Elevation · ${stageView.place || stage?.title || `Stage ${stageId}`}`
+    : activeRegion
+      ? "Elevation"
+      : "Elevation · Aigle to Rome";
+  const ariaLabel = stageView
+    ? `Elevation profile for ${stageView.place || stage?.title || `stage ${stageId}`}`
+    : activeRegion
+      ? "Region elevation profile"
+      : "Full route elevation profile from Aigle to Rome";
 
   mapElevDestroy?.();
   mapElevDestroy = null;
-  const control = renderMapElevStrip(plot, view, (d) => void onElevStripTap(d), {
-    title: activeRegion ? "Elevation" : "Elevation · Aigle to Rome",
-    ariaLabel: activeRegion
-      ? "Region elevation profile"
-      : "Full route elevation profile from Aigle to Rome",
-    showAxisTitles: false,
+  const control = renderMapElevStrip(plot, view, (d) => onElevStripScrub(d), {
+    title,
+    ariaLabel,
+    showAxisTitles: true,
+    placeForStage: (id) => profile.stages[String(id)]?.place,
   });
   mapElevDestroy = control.destroy;
   syncElevStripDom();
@@ -722,23 +810,25 @@ function restoreStageHighlight(): void {
 
 async function renderStageCardElev(stage: Stage): Promise<void> {
   const host = mapStageCardEl?.querySelector<HTMLElement>("#map-stage-card-elev");
-  if (!host) return;
+  if (!host || !stageCardElevShouldShow()) return;
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
   const profile = await ensureElevProfile();
-  if (!profile || String(stage.id) !== activeId) return;
+  if (!profile || String(stage.id) !== activeId || !stageCardElevShouldShow()) return;
   const { getStageElevView } = await elevProfileMod();
   const { renderMapElevStrip } = await mapElevStripMod();
-  if (String(stage.id) !== activeId) return;
+  if (String(stage.id) !== activeId || !stageCardElevShouldShow()) return;
   const view = getStageElevView(profile, String(stage.id));
   if (!view) {
     host.innerHTML = "";
     return;
   }
-  const control = renderMapElevStrip(host, view, (d) => void onElevStripTap(d), {
+  host.hidden = false;
+  host.setAttribute("aria-hidden", "false");
+  const control = renderMapElevStrip(host, view, (d) => onElevStripScrub(d), {
     title: "Stage elevation",
     ariaLabel: `Elevation profile for ${stage.title}`,
-    showAxisTitles: false,
+    showAxisTitles: true,
   });
   stageCardElevDestroy = control.destroy;
 }
@@ -774,7 +864,7 @@ async function openStageCard(stage: Stage): Promise<void> {
         <a class="map-stage-card__cta" href="/stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>
     </div>
-    <div class="map-stage-card__elev" id="map-stage-card-elev"></div>`;
+    <div class="map-stage-card__elev" id="map-stage-card-elev" hidden></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
@@ -784,7 +874,9 @@ async function openStageCard(stage: Stage): Promise<void> {
     renderList();
   });
   syncElevStripDom();
-  void renderStageCardElev(stage);
+  // Strip switches to this stage's profile (cached); card elev only if strip is Hide'd.
+  if (elevStripOn) void updateElevStrip();
+  void syncStageCardElevContent();
   scheduleMapLayoutInvalidate();
 }
 
@@ -874,6 +966,27 @@ function renderList(): void {
     listEl.innerHTML = `<li class="muted" style="padding:1rem">No stages match.</li>`;
     return;
   }
+
+  // Desktop sidebar: Whole route first (same action as mobile chooser / map-whole-route).
+  const wholeGroup = document.createElement("li");
+  wholeGroup.className = "stage-region-group stage-region-group--whole";
+  wholeGroup.style.setProperty("--region-accent", "#062038");
+  if (!activeRegion) wholeGroup.classList.add("is-selected");
+  const wholeBtn = document.createElement("button");
+  wholeBtn.type = "button";
+  wholeBtn.id = "stage-list-whole-route";
+  wholeBtn.className = "stage-region-header stage-region-header--whole";
+  wholeBtn.setAttribute("aria-pressed", String(!activeRegion));
+  wholeBtn.innerHTML = `
+      <span class="stage-region-header__accent" aria-hidden="true"></span>
+      <span class="stage-region-header__chevron stage-region-header__chevron--spacer" aria-hidden="true"></span>
+      <span class="stage-region-header__name">Whole route</span>
+      <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(visible))}</span>`;
+  wholeBtn.addEventListener("click", () => {
+    applyRegion(null, { updateUrl: true, animate: true });
+  });
+  wholeGroup.appendChild(wholeBtn);
+  listEl.appendChild(wholeGroup);
 
   const byRegion = new Map<string, Stage[]>();
   for (const stage of visible) {
@@ -1224,11 +1337,16 @@ function fillRegionChooser(): void {
   if (regionChooserWholeMeta) {
     regionChooserWholeMeta.textContent = regionGroupSummary(stages);
   }
+  if (regionChooserWhole) {
+    regionChooserWhole.classList.toggle("is-selected", !activeRegion);
+    regionChooserWhole.setAttribute("aria-pressed", String(!activeRegion));
+  }
   if (!regionChooserList) return;
   regionChooserList.innerHTML = REGIONS.map((r) => {
     const regionStages = stagesInActiveRegion(r.id);
+    const selected = activeRegion === r.id;
     return `<li>
-      <button type="button" class="region-chooser__row" data-region="${escapeHtml(r.id)}">
+      <button type="button" class="region-chooser__row${selected ? " is-selected" : ""}" data-region="${escapeHtml(r.id)}" aria-pressed="${selected}">
         <span class="region-chooser__accent" style="background:${escapeHtml(r.accent)}" aria-hidden="true"></span>
         <span class="region-chooser__body">
           <span class="region-chooser__name">${escapeHtml(r.groupLabel)}</span>
@@ -1261,22 +1379,19 @@ function leaveMapToJourney(): void {
   leavingMapFs = true;
   pushedMapFs = false;
   setRouteMapFullscreen(false);
-  goFn?.("./journey.html");
+  // journey.html is a standalone page (not in the SPA view map). Using go()
+  // would pushState /journey.html then parseLocation → home.
+  const href = new URL("./journey.html", location.href).href;
+  location.assign(href);
 }
 
 function closeMapNavigation(): void {
-  // Prefer history.back() when we pushed {mapFs:true}; cold landings go to journey.
+  // Prefer the same path as browser Back: pop {mapFs}; onMapFsPopState may
+  // history.back() again when the under-entry is still /route.html.
+  // Do not set leavingMapFs here — that blocked the second Back and the old
+  // 80ms fallback then SPA-navigated to /journey.html while rendering home.
   if (pushedMapFs || historyHasMapFs()) {
-    leavingMapFs = true;
-    pushedMapFs = false;
-    setRouteMapFullscreen(false);
     history.back();
-    // Fallback if Back did not leave /route.html (stacked same-URL entries).
-    window.setTimeout(() => {
-      if (leavingMapFs && /route\.html/i.test(location.pathname)) {
-        leaveMapToJourney();
-      }
-    }, 80);
     return;
   }
   leaveMapToJourney();
@@ -1407,7 +1522,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   leavingMapFs = false;
   viewAbort = new AbortController();
   ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
-  goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
   const tabsHost = document.querySelector("#route-section-tabs");
   if (tabsHost) tabsHost.innerHTML = routeSectionTabsHTML("map");
@@ -1508,18 +1622,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   mapElevToggleBtn?.addEventListener("click", bootMapNow, { once: true });
   mapOptionsBtn?.addEventListener("click", bootMapNow, { once: true });
   mapChooseRegionBtn?.addEventListener("click", bootMapNow, { once: true });
-  document.querySelector("#reset-map")?.addEventListener("click", () => {
-    void (async () => {
-      cancelDeferredMapBoot();
-      showMapLoading();
-      try {
-        await initMap();
-        applyRegion(null, { updateUrl: true, animate: true });
-      } finally {
-        hideMapLoading();
-      }
-    })();
-  });
   document.querySelector("#map-canvas-wrap")?.addEventListener(
     "pointerdown",
     bootMapNow,
@@ -1531,7 +1633,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 }
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
-  goFn = ctx.go;
   replaceUrlFn = ctx.replaceUrl;
   const stayId = ctx.params.get("stay");
   if (stayId) {

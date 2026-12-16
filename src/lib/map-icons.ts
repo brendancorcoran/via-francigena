@@ -60,11 +60,3 @@ export function iconElevation(size = 14): string {
   <path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/>
 </svg>`;
 }
-
-/** Fit / reset map view to the full route. */
-export function iconResetView(size = 16): string {
-  return `<svg ${SVG_ATTRS} width="${size}" height="${size}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/>
-  <path d="M5 10.2l2.1-3.2 1.7 2.2 1.9-3.2"/>
-</svg>`;
-}
