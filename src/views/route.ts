@@ -7,7 +7,13 @@ import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
 import { formatShortDate, getStages } from "../lib/stages";
-import { REGIONS, regionForStage, regionGroupSummary, regionView } from "../lib/regions";
+import {
+  REGIONS,
+  formatRegionDateRange,
+  regionForStage,
+  regionGroupSummary,
+  regionView,
+} from "../lib/regions";
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import type { Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
@@ -24,6 +30,8 @@ import {
 import { wireSlopeLegend } from "../lib/slope-legend";
 
 const ELEV_EXPANDED_KEY = "vf.route.elevExpanded";
+/** Mobile map-overlay elev preference (separate so desktop “on” does not force mobile on). */
+const MAP_ELEV_EXPANDED_KEY = "vf.route.mapElevOn";
 /** Cached pilgrimage-wide elev domain for the All-route elev strip. */
 let sharedElevScale: SharedElevScale | null = null;
 
@@ -32,7 +40,13 @@ let layoutEl!: HTMLElement;
 let slopeLegend: HTMLElement | null = null;
 let unwireSlopeLegend: (() => void) | null = null;
 let regionElevEl: HTMLElement | null = null;
+let mapElevStripEl: HTMLElement | null = null;
 let elevToggleBtn: HTMLButtonElement | null = null;
+let mapElevToggleBtn: HTMLButtonElement | null = null;
+let mapControlsFab: HTMLButtonElement | null = null;
+let mapWholeRouteBtn: HTMLButtonElement | null = null;
+let mapRegionLabelEl: HTMLElement | null = null;
+let mapCanvasWrapEl: HTMLElement | null = null;
 let qInput!: HTMLInputElement;
 let typeSelect!: HTMLSelectElement;
 let diffSelect!: HTMLSelectElement;
@@ -48,6 +62,13 @@ let goFn: ViewContext["go"] | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 /** Whether the top elevation strip is expanded (user preference / default). */
 let elevStripExpanded = true;
+/** Last viewport bucket for elev-host switching (mobile ≤959 vs desktop). */
+let lastElevHostMobile: boolean | null = null;
+
+/** Mobile Interactive map layout (sticky map + accordion). Desktop unchanged at ≥960px. */
+function isMobileRouteLayout(): boolean {
+  return window.matchMedia("(max-width: 959px)").matches;
+}
 
 function bindDom(): void {
   listEl = document.querySelector<HTMLUListElement>("#stage-list")!;
@@ -56,7 +77,13 @@ function bindDom(): void {
   unwireSlopeLegend?.();
   unwireSlopeLegend = wireSlopeLegend(slopeLegend);
   regionElevEl = document.querySelector<HTMLElement>("#region-elev");
+  mapElevStripEl = document.querySelector<HTMLElement>("#map-elev-strip");
   elevToggleBtn = document.querySelector<HTMLButtonElement>("#elev-toggle");
+  mapElevToggleBtn = document.querySelector<HTMLButtonElement>("#map-elev-toggle");
+  mapControlsFab = document.querySelector<HTMLButtonElement>("#map-controls-fab");
+  mapWholeRouteBtn = document.querySelector<HTMLButtonElement>("#map-whole-route");
+  mapRegionLabelEl = document.querySelector<HTMLElement>("#map-region-label");
+  mapCanvasWrapEl = document.querySelector<HTMLElement>("#map-canvas-wrap");
   qInput = document.querySelector<HTMLInputElement>("#filter-q")!;
   typeSelect = document.querySelector<HTMLSelectElement>("#filter-type")!;
   diffSelect = document.querySelector<HTMLSelectElement>("#filter-difficulty")!;
@@ -67,8 +94,94 @@ function bindDom(): void {
   mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
 }
 
+/** Active elev strip host: map overlay on mobile, panel strip on desktop. */
+function activeElevHost(): HTMLElement | null {
+  return isMobileRouteLayout() ? mapElevStripEl : regionElevEl;
+}
+
+function inactiveElevHost(): HTMLElement | null {
+  return isMobileRouteLayout() ? regionElevEl : mapElevStripEl;
+}
+
+function clearElevHostShell(el: HTMLElement | null): void {
+  if (!el) return;
+  el.hidden = true;
+  el.classList.remove("is-expanded");
+  el.classList.add("is-collapsed");
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = "";
+}
+
+/** Fit padding when framing a region — ≥6% of the shorter map side on mobile. */
+function regionFitPadding(): number {
+  if (!isMobileRouteLayout()) return 56;
+  const wrap = mapCanvasWrapEl ?? document.querySelector<HTMLElement>("#map-canvas-wrap");
+  if (!wrap) return 56;
+  return Math.max(40, Math.round(0.06 * Math.min(wrap.clientWidth, wrap.clientHeight)));
+}
+
+function scheduleMapLayoutInvalidate(): void {
+  requestAnimationFrame(() => {
+    fitMapLayoutToViewport();
+    // Sticky 55vh map + elev strip / tools can settle a frame later.
+    setTimeout(() => fitMapLayoutToViewport(), 120);
+  });
+}
+
+function syncMobileMapChrome(): void {
+  const mobile = isMobileRouteLayout();
+  if (mapControlsFab) {
+    mapControlsFab.hidden = !mobile;
+    if (!mobile) {
+      mapControlsFab.setAttribute("aria-expanded", "false");
+      mapCanvasWrapEl?.classList.remove("is-map-tools-open");
+    }
+  }
+  if (mapWholeRouteBtn) mapWholeRouteBtn.hidden = !mobile;
+  if (mapElevToggleBtn) mapElevToggleBtn.hidden = !mobile;
+}
+
+function updateMapRegionLabel(): void {
+  if (!mapRegionLabelEl) return;
+  if (!isMobileRouteLayout() || !activeRegion) {
+    mapRegionLabelEl.hidden = true;
+    mapRegionLabelEl.textContent = "";
+    return;
+  }
+  const region = REGIONS.find((r) => r.id === activeRegion);
+  if (!region) {
+    mapRegionLabelEl.hidden = true;
+    mapRegionLabelEl.textContent = "";
+    return;
+  }
+  const range = formatRegionDateRange(stagesInActiveRegion(region.id));
+  const name = region.short || region.groupLabel;
+  mapRegionLabelEl.textContent = range ? `${name} · ${range}` : name;
+  mapRegionLabelEl.hidden = false;
+}
+
+/** When crossing the 959px breakpoint, move elev content to the active host. */
+function syncElevHostForViewport(): void {
+  const mobile = isMobileRouteLayout();
+  syncMobileMapChrome();
+  updateMapRegionLabel();
+  if (lastElevHostMobile === mobile) return;
+  lastElevHostMobile = mobile;
+  // No stored pref → viewport-aware default (mobile off, desktop on).
+  if (readElevExpandedPref() === null) {
+    elevStripExpanded = !mobile;
+  }
+  regionElevDestroy?.();
+  regionElevDestroy = null;
+  clearElevHostShell(regionElevEl);
+  clearElevHostShell(mapElevStripEl);
+  syncElevToggleUi();
+  if (elevStripExpanded) void updateElevStrip();
+}
+
 /** Keep map + RHS elevation dock inside the desktop viewport below chrome/splash.
- *  Never apply fixed heights on narrow/mobile — the stage list must flow above <footer>. */
+ *  Never apply fixed heights on narrow/mobile — the stage list must flow above <footer>.
+ *  Still invalidate MapLibre size so sticky 55vh / elev-strip layout stays correct. */
 function fitMapLayoutToViewport(): void {
   if (!window.matchMedia("(min-width: 960px)").matches) {
     layoutEl.style.removeProperty("height");
@@ -230,11 +343,16 @@ function syncCollapseSnapshot(): void {
   if (collapseBeforeFilter) collapseBeforeFilter = new Set(collapsedRegions);
 }
 
-/** Region-pill selection: expand the chosen region, collapse the other seven.
- *  All expands every chapter (owner default: regions open on load / All). */
+/** Region-pill / accordion selection: expand the chosen region, collapse the others.
+ *  null = All: desktop expands every chapter; mobile collapses all (accordion closed). */
 function applyRegionCollapseState(regionId: string | null): void {
   if (!regionId) {
-    collapsedRegions.clear();
+    if (isMobileRouteLayout()) {
+      collapsedRegions.clear();
+      for (const region of REGIONS) collapsedRegions.add(region.id);
+    } else {
+      collapsedRegions.clear();
+    }
   } else {
     collapsedRegions.clear();
     for (const region of REGIONS) {
@@ -291,10 +409,22 @@ function updateExpandCollapseToolbar(visibleIds: Set<string>): void {
 }
 
 function scrollRegionHeaderIntoView(regionId: string): void {
+  // Sticky map already keeps the list under the viewport on mobile — do not jump.
+  if (isMobileRouteLayout()) return;
   const header = listEl.querySelector<HTMLElement>(
     `.stage-region-group[data-region="${CSS.escape(regionId)}"] .stage-region-header`,
   );
   header?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+/** Keep the tapped region header at the same screen Y after accordion re-render (mobile). */
+function anchorRegionHeaderAfterRender(regionId: string, beforeTop: number): void {
+  const header = listEl.querySelector<HTMLElement>(
+    `.stage-region-group[data-region="${CSS.escape(regionId)}"] .stage-region-header`,
+  );
+  if (!header) return;
+  const delta = header.getBoundingClientRect().top - beforeTop;
+  if (delta) window.scrollBy(0, delta);
 }
 
 function syncRegionUrl(regionId: string | null): void {
@@ -346,12 +476,26 @@ function applyRegion(
   opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
 ): void {
   const { updateUrl = true, animate = true, collapseOthers = true } = opts;
+  const mobile = isMobileRouteLayout();
+  let anchorTop: number | null = null;
+  if (mobile && regionId) {
+    const header = listEl.querySelector<HTMLElement>(
+      `.stage-region-group[data-region="${CSS.escape(regionId)}"] .stage-region-header`,
+    );
+    if (header) anchorTop = header.getBoundingClientRect().top;
+  }
+
   activeRegion = regionId;
   activeId = null;
 
   // Pill / All selection drives group expand/collapse; heading-to-All can leave other groups open.
   if (collapseOthers) applyRegionCollapseState(regionId);
-  else if (!regionId) syncCollapseSnapshot();
+  else if (!regionId) {
+    // Mobile whole-route / accordion close: collapse every chapter even when
+    // collapseOthers is false (e.g. desktop heading path reused on mobile).
+    if (mobile) applyRegionCollapseState(null);
+    else syncCollapseSnapshot();
+  }
   if (filtersNarrowStages()) expandRegionsMatchingFilters();
 
   if (updateUrl) syncRegionUrl(regionId);
@@ -359,10 +503,16 @@ function applyRegion(
   renderRegionPills();
   renderList();
   void updateElevStrip();
+  updateMapRegionLabel();
 
   if (regionId) {
-    // Scroll after paint so the sticky header target exists in the list.
-    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
+    if (mobile && anchorTop != null) {
+      // Keep the tapped header under the finger — no scrollIntoView on mobile.
+      anchorRegionHeaderAfterRender(regionId, anchorTop);
+    } else if (!mobile) {
+      // Scroll after paint so the sticky header target exists in the list.
+      requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
+    }
   }
 
   if (!map || !mapApp) return;
@@ -377,7 +527,7 @@ function applyRegion(
     mapApp.highlightRegionStages(map, region.stageIds);
     const fc = regionFeatureCollection(regionId);
     if (fc.features.length) {
-      mapApp.fitToCollection(map, fc, 56, animate);
+      mapApp.fitToCollection(map, fc, regionFitPadding(), animate);
     } else {
       const view = regionView(stages, regionId);
       map.flyTo({
@@ -533,6 +683,8 @@ function ensureRegionExpanded(regionId: string): void {
 }
 
 function scrollStageCardIntoView(stageId: string): void {
+  // Sticky map is already on-screen on mobile — skip page scroll for stage focus.
+  if (isMobileRouteLayout()) return;
   const card = listEl.querySelector<HTMLElement>(`.stage-list__card[data-id="${CSS.escape(stageId)}"]`);
   card?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
@@ -560,18 +712,17 @@ function clearRegionElevStrip(): void {
   regionElevDestroy = null;
   regionElevMarker?.remove();
   regionElevMarker = null;
-  if (regionElevEl) {
-    regionElevEl.hidden = true;
-    regionElevEl.classList.remove("is-expanded");
-    regionElevEl.classList.add("is-collapsed");
-    regionElevEl.setAttribute("aria-hidden", "true");
-    regionElevEl.innerHTML = "";
-  }
+  clearElevHostShell(regionElevEl);
+  clearElevHostShell(mapElevStripEl);
+}
+
+function elevPrefStorageKey(): string {
+  return isMobileRouteLayout() ? MAP_ELEV_EXPANDED_KEY : ELEV_EXPANDED_KEY;
 }
 
 function readElevExpandedPref(): boolean | null {
   try {
-    const raw = sessionStorage.getItem(ELEV_EXPANDED_KEY);
+    const raw = sessionStorage.getItem(elevPrefStorageKey());
     if (raw === "1") return true;
     if (raw === "0") return false;
   } catch {
@@ -582,25 +733,41 @@ function readElevExpandedPref(): boolean | null {
 
 function writeElevExpandedPref(expanded: boolean): void {
   try {
-    sessionStorage.setItem(ELEV_EXPANDED_KEY, expanded ? "1" : "0");
+    sessionStorage.setItem(elevPrefStorageKey(), expanded ? "1" : "0");
   } catch {
     /* private mode */
   }
 }
 
 function syncElevStripDom(): void {
-  if (!regionElevEl) return;
-  regionElevEl.classList.toggle("is-expanded", elevStripExpanded);
-  regionElevEl.classList.toggle("is-collapsed", !elevStripExpanded);
-  regionElevEl.hidden = !elevStripExpanded;
-  regionElevEl.setAttribute("aria-hidden", elevStripExpanded ? "false" : "true");
+  const host = activeElevHost();
+  const unused = inactiveElevHost();
+  if (unused && unused !== host) {
+    unused.hidden = true;
+    unused.classList.remove("is-expanded");
+    unused.classList.add("is-collapsed");
+    unused.setAttribute("aria-hidden", "true");
+  }
+  mapCanvasWrapEl?.classList.toggle(
+    "is-map-elev-on",
+    Boolean(isMobileRouteLayout() && elevStripExpanded),
+  );
+  if (!host) return;
+  host.classList.toggle("is-expanded", elevStripExpanded);
+  host.classList.toggle("is-collapsed", !elevStripExpanded);
+  host.hidden = !elevStripExpanded;
+  host.setAttribute("aria-hidden", elevStripExpanded ? "false" : "true");
 }
 
 function syncElevToggleUi(): void {
-  if (!elevToggleBtn) return;
-  elevToggleBtn.setAttribute("aria-expanded", String(elevStripExpanded));
-  const chev = elevToggleBtn.querySelector(".stage-list-toolbar__elev-chevron");
-  if (chev) chev.textContent = elevStripExpanded ? "▾" : "▸";
+  if (elevToggleBtn) {
+    elevToggleBtn.setAttribute("aria-expanded", String(elevStripExpanded));
+    const chev = elevToggleBtn.querySelector(".stage-list-toolbar__elev-chevron");
+    if (chev) chev.textContent = elevStripExpanded ? "▾" : "▸";
+  }
+  if (mapElevToggleBtn) {
+    mapElevToggleBtn.setAttribute("aria-pressed", String(elevStripExpanded));
+  }
   syncElevStripDom();
 }
 
@@ -609,12 +776,19 @@ function setElevStripExpanded(expanded: boolean, persist = true): void {
   if (persist) writeElevExpandedPref(expanded);
   syncElevToggleUi();
   if (!expanded) {
-    if (regionElevEl) {
-      regionElevEl.innerHTML = "";
-    }
+    regionElevDestroy?.();
+    regionElevDestroy = null;
+    regionElevMarker?.remove();
+    regionElevMarker = null;
+    const host = activeElevHost();
+    if (host) host.innerHTML = "";
+    clearElevHostShell(inactiveElevHost());
+    // Re-sync host visibility after clearing unused (clearElevHostShell is fine for unused).
+    syncElevStripDom();
+    scheduleMapLayoutInvalidate();
     return;
   }
-  void updateElevStrip();
+  void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
 }
 
 function stageElevLabel(stage: Stage): string {
@@ -658,9 +832,19 @@ function bindElevScrub(): (detail: {
  * - Stage selected → that stage with a small stage label
  */
 async function updateElevStrip(): Promise<void> {
-  if (!regionElevEl) return;
+  const host = activeElevHost();
+  const unused = inactiveElevHost();
+  // Keep only one elev host populated when switching mobile ↔ desktop.
+  if (unused && unused !== host && unused.innerHTML) {
+    unused.innerHTML = "";
+    unused.hidden = true;
+    unused.classList.remove("is-expanded");
+    unused.classList.add("is-collapsed");
+    unused.setAttribute("aria-hidden", "true");
+  }
+  if (!host) return;
   if (!elevStripExpanded) {
-    regionElevEl.hidden = true;
+    host.hidden = true;
     return;
   }
 
@@ -679,27 +863,31 @@ async function updateElevStrip(): Promise<void> {
   }
 
   // Reserve strip height immediately so async feature loads do not shove the list.
-  regionElevEl.hidden = false;
+  host.hidden = false;
+  host.classList.add("is-expanded");
+  host.classList.remove("is-collapsed");
+  host.setAttribute("aria-hidden", "false");
   const pendingTitle = focused
     ? stageElevLabel(focused)
     : regionId
       ? "Elevation"
       : "Elevation · Aigle to Rome";
-  if (!regionElevEl.querySelector(".region-elev__title")) {
-    regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(pendingTitle)}</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
+  if (!host.querySelector(".region-elev__title")) {
+    host.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">${escapeHtml(pendingTitle)}</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
   } else {
-    const titleEl = regionElevEl.querySelector(".region-elev__title");
+    const titleEl = host.querySelector(".region-elev__title");
     if (titleEl) titleEl.textContent = pendingTitle;
-    if (!regionElevEl.querySelector(".elev-touch-hint")) {
+    if (!host.querySelector(".elev-touch-hint")) {
       const hint = document.createElement("p");
       hint.className = "elev-touch-hint";
       hint.textContent = "Slide sideways along the profile to follow it on the map.";
-      regionElevEl.appendChild(hint);
+      host.appendChild(hint);
     }
   }
 
   await Promise.all(walking.map((s) => loadStageFeature(s)));
-  if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
+  if (gen !== regionElevGen || !elevStripExpanded) return;
+  if (activeElevHost() !== host) return;
 
   const profile = buildRegionElevationProfile(sourceStages, stageFeatures, {
     boundaryMode: focused || regionId ? "stage" : "region",
@@ -730,7 +918,8 @@ async function updateElevStrip(): Promise<void> {
     };
   } else {
     const scale = await ensureSharedElevScale();
-    if (gen !== regionElevGen || !regionElevEl || !elevStripExpanded) return;
+    if (gen !== regionElevGen || !elevStripExpanded) return;
+    if (activeElevHost() !== host) return;
     if (scale) {
       scaleOpts = {
         scaleMin: scale.min,
@@ -744,7 +933,7 @@ async function updateElevStrip(): Promise<void> {
   regionElevDestroy?.();
   regionElevDestroy = null;
   const control = renderRegionElevationStrip(
-    regionElevEl,
+    host,
     profile,
     bindElevScrub(),
     {
@@ -833,7 +1022,8 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
           await initMap();
         }
         await selectStage(stage, true);
-        if (isNarrowTouchViewport()) scrollMapIntoView();
+        // Sticky map is already visible on ≤959px — do not scroll the page.
+        if (!isMobileRouteLayout() && isNarrowTouchViewport()) scrollMapIntoView();
       } finally {
         btn?.classList.remove("is-busy");
         btn?.removeAttribute("aria-busy");
@@ -915,6 +1105,15 @@ function renderList(): void {
       <span class="stage-region-header__meta">${escapeHtml(regionGroupSummary(regionStages))}</span>`;
     if (activeRegion === region.id) group.classList.add("is-selected");
     header.addEventListener("click", () => {
+      // Mobile accordion: one open chapter; tap open again → whole-route.
+      if (isMobileRouteLayout()) {
+        if (activeRegion === region.id && !collapsedRegions.has(region.id)) {
+          applyRegion(null, { updateUrl: true, animate: true });
+          return;
+        }
+        applyRegion(region.id, { updateUrl: true, animate: true });
+        return;
+      }
       if (collapsedRegions.has(region.id)) {
         applyRegion(region.id, { updateUrl: true, animate: true });
         return;
@@ -1315,6 +1514,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
     applyRegionCollapseState(region);
+  } else if (isMobileRouteLayout()) {
+    // Mobile default: accordion closed, whole-route map.
+    applyRegionCollapseState(null);
   } else {
     // Owner default: all region chapters expanded on load (All view).
     collapsedRegions.clear();
@@ -1328,18 +1530,23 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     mapLoadingEl.setAttribute("aria-busy", "false");
   }
 
-  // Elevation strip: expanded by default on desktop and mobile; session pref wins.
-  // Pre-paint (route.html + template) keeps the strip in-flow with reserved height
-  // so expanding after load does not spike CLS.
+  // Elevation strip: desktop default on, mobile default off; session pref wins.
+  // Pre-paint (route.html + template) keeps the desktop strip in-flow with reserved
+  // height so expanding after load does not spike CLS.
   const elevPref = readElevExpandedPref();
-  elevStripExpanded = elevPref ?? true;
+  elevStripExpanded = elevPref ?? !isMobileRouteLayout();
+  lastElevHostMobile = isMobileRouteLayout();
+  syncMobileMapChrome();
   syncElevToggleUi();
 
-  // Reserve strip shell before stages fetch (CLS) — desktop and mobile.
-  if (elevStripExpanded && regionElevEl) {
-    if (!regionElevEl.querySelector(".region-elev__title")) {
-      regionElevEl.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
+  // Reserve strip shell before stages fetch (CLS) — active host only.
+  const elevHost = activeElevHost();
+  if (elevStripExpanded && elevHost) {
+    if (!elevHost.querySelector(".region-elev__title")) {
+      elevHost.innerHTML = `<div class="region-elev__head"><span class="region-elev__title">Elevation</span><span class="region-elev__live" aria-live="polite"></span></div><p class="elev-touch-hint">Slide sideways along the profile to follow it on the map.</p>`;
     }
+  } else {
+    clearElevHostShell(inactiveElevHost());
   }
 
   stages = await getStages();
@@ -1358,6 +1565,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   unwireRegionPillsScroll = wireRegionPillsScroll();
   renderList();
   void updateElevStrip();
+  updateMapRegionLabel();
 
   const onFilterChange = (): void => {
     const narrowing = filtersNarrowStages();
@@ -1386,6 +1594,19 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   });
   elevToggleBtn?.addEventListener("click", () => {
     setElevStripExpanded(!elevStripExpanded);
+  });
+  mapElevToggleBtn?.addEventListener("click", () => {
+    setElevStripExpanded(!elevStripExpanded);
+  });
+  mapControlsFab?.addEventListener("click", () => {
+    if (!mapCanvasWrapEl || !mapControlsFab) return;
+    const open = !mapCanvasWrapEl.classList.contains("is-map-tools-open");
+    mapCanvasWrapEl.classList.toggle("is-map-tools-open", open);
+    mapControlsFab.setAttribute("aria-expanded", String(open));
+    scheduleMapLayoutInvalidate();
+  });
+  mapWholeRouteBtn?.addEventListener("click", () => {
+    applyRegion(null, { updateUrl: true, animate: true });
   });
 
   const filtersToggle = document.querySelector<HTMLButtonElement>("#filters-toggle");
@@ -1419,8 +1640,12 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (qInput.value.trim()) openSearch(true);
 
   fitMapLayoutToViewport();
-  resizeHandler = () => fitMapLayoutToViewport();
+  resizeHandler = () => {
+    syncElevHostForViewport();
+    fitMapLayoutToViewport();
+  };
   window.addEventListener("resize", resizeHandler);
+  window.addEventListener("orientationchange", resizeHandler);
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
@@ -1432,6 +1657,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
+  mapControlsFab?.addEventListener("click", bootMapNow, { once: true });
+  mapWholeRouteBtn?.addEventListener("click", bootMapNow, { once: true });
+  mapElevToggleBtn?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#reset-map")?.addEventListener("click", () => {
     void (async () => {
       cancelDeferredMapBoot();
@@ -1478,7 +1706,10 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
     } else if (!region) {
       applyRegion(null, { updateUrl: false, animate: true });
     }
-    layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Sticky map is already in view on mobile — skip page scroll.
+    if (!isMobileRouteLayout()) {
+      layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     return true;
   } finally {
     hideMapLoading();
@@ -1493,8 +1724,13 @@ function unmountRoute(): void {
   unwireRegionPillsScroll?.();
   unwireRegionPillsScroll = null;
   cancelDeferredMapBoot();
-  if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+  if (resizeHandler) {
+    window.removeEventListener("resize", resizeHandler);
+    window.removeEventListener("orientationchange", resizeHandler);
+  }
   resizeHandler = null;
+  lastElevHostMobile = null;
+  mapCanvasWrapEl?.classList.remove("is-map-tools-open");
   mapResizeObserver?.disconnect();
   mapResizeObserver = null;
 
