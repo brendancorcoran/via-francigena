@@ -115,7 +115,7 @@ export function ensureTownLabelsLayer(map: MapLibreMap, stages: Stage[]): void {
         minzoom: TOWN_LABELS_MIN_ZOOM,
         layout: {
           "text-field": ["get", "name"],
-          "text-font": ["Noto Sans Bold", "Open Sans Bold", "Arial Unicode MS Bold"],
+          "text-font": ["Noto Sans Bold"],
           "text-size": 12.5,
           "text-offset": [0, 1.15],
           "text-anchor": "top",

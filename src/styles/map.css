@@ -1941,7 +1941,6 @@ body.map-expanded-lock {
 .route-map-topbar,
 .region-chooser,
 .map-options,
-.map-stage-card,
 .map-elev-strip__hide {
   display: none;
 }
@@ -2098,6 +2097,7 @@ body.map-expanded-lock {
 }
 
 .map-stage-card {
+  display: none;
   position: absolute;
   z-index: 9;
   box-sizing: border-box;
@@ -2106,6 +2106,10 @@ body.map-expanded-lock {
   border-radius: 12px;
   box-shadow: 0 6px 20px rgba(6, 32, 56, 0.18);
   color: #062038;
+}
+
+.map-stage-card:not([hidden]) {
+  display: block;
 }
 
 .map-stage-card[hidden] {
@@ -2128,8 +2132,10 @@ body.map-expanded-lock {
 }
 
 .map-stage-card__body {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
+  padding-right: 2.5rem;
 }
 
 .map-stage-card__title {
@@ -2172,7 +2178,10 @@ body.map-expanded-lock {
 }
 
 .map-stage-card__close {
-  margin-left: auto;
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
+  z-index: 2;
   min-width: 44px;
   min-height: 44px;
   border: 0;
@@ -2458,6 +2467,7 @@ body.map-expanded-lock {
     max-height: calc(110px + 96px + env(safe-area-inset-bottom, 0px));
   }
 
+  #map-canvas-wrap.is-stage-card-open .map-elev-strip,
   #map-canvas-wrap.is-map-stage-card .map-elev-strip {
     display: none !important;
   }
