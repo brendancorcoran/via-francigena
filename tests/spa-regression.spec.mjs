@@ -22,7 +22,8 @@ const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 15000);
 const ROUTE_READY = "#stage-list[data-ready='1']";
 
 async function waitRouteReady(page) {
-  await page.waitForSelector(ROUTE_READY, { timeout: SELECTOR_MS });
+  // Mobile fullscreen hides #stage-panel (and thus #stage-list); data-ready still marks init.
+  await page.waitForSelector(ROUTE_READY, { state: "attached", timeout: SELECTOR_MS });
 }
 
 /** Mobile Interactive map layout breakpoint (fullscreen map + region chooser). */
@@ -1471,7 +1472,7 @@ async function runExhaustiveInteractions(browser) {
     );
 
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
+    await waitRouteReady(page);
     const splashTitle = ((await page.locator("#route-splash-title").innerText()) || "").trim();
     const splash = ((await page.locator("#route-splash-sub").innerText()) || "").trim();
     check(
