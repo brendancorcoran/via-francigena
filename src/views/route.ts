@@ -1289,13 +1289,14 @@ function onMapFsPopState(e: PopStateEvent): void {
     return;
   }
   if (!pushedMapFs) return;
-  // Left the mapFs sentinel — leave fullscreen map (journey, or clear FS off-route).
-  if (location.pathname.includes("route")) {
-    leaveMapToJourney();
-    return;
-  }
+  // Left the mapFs sentinel while the under-entry is still /route.html (SPA or
+  // full load). One more Back returns to whoever opened Map (stage, journey, …).
+  // Do not hard-navigate to journey here — that trapped stage→Map→Back on journey.
   pushedMapFs = false;
   setRouteMapFullscreen(false);
+  if (location.pathname.includes("route")) {
+    history.back();
+  }
 }
 
 /** True when /route.html was opened from another same-origin page (link/tab/SPA). */

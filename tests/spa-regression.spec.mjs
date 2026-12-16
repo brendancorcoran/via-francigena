@@ -2751,16 +2751,9 @@ async function runBackButtonScrollAudit(browser) {
     await page2.waitForURL(/route\.html/, { timeout: SELECTOR_MS });
     await waitRouteReady(page2).catch(() => null);
     await waitSmoothScrollSettle(page2);
+    // Phone Map pushes {mapFs:true}; Back pops the sentinel then the route entry → stage.
     await page2.goBack();
-    // Phone Map pushes {mapFs:true}; first Back closes fullscreen, second returns to stage.
-    const backToStage = await page2
-      .waitForSelector("#stage-title", { timeout: 3500 })
-      .then(() => true)
-      .catch(() => false);
-    if (!backToStage) {
-      await page2.goBack();
-      await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
-    }
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     await waitSmoothScrollSettle(page2);
     const stageBackY = await page2.evaluate(() => Math.round(window.scrollY));
     check(
