@@ -3,6 +3,7 @@ import "../styles/map.css";
 import "../styles/route-section-tabs.css";
 import { routeSectionTabsHTML } from "../lib/route-section-tabs";
 import { destroyAllMaps } from "../runtime/map-registry";
+import { pushSpaState, replaceSpaState } from "../spa/router";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
@@ -147,19 +148,14 @@ function syncMobileMapChrome(): void {
 
 function updateMapRegionLabel(): void {
   if (!mapRegionLabelEl) return;
-  // Prefer the open stage's region so the pill never lags a cross-region pick.
-  let regionId = activeRegion;
-  if (activeId) {
-    const stage = stages.find((s) => String(s.id) === activeId);
-    if (stage) regionId = regionForStage(stage).id;
-  }
-  if (!isMobileRouteLayout() || !regionId) {
+  // Pill tracks the selected region only — Whole route + open stage keeps it hidden.
+  if (!isMobileRouteLayout() || !activeRegion) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
     mapCanvasWrapEl?.classList.remove("is-map-region-open");
     return;
   }
-  const region = REGIONS.find((r) => r.id === regionId);
+  const region = REGIONS.find((r) => r.id === activeRegion);
   if (!region) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
@@ -377,9 +373,8 @@ function mapHistoryState(extra: MapHistoryState = {}): MapHistoryState {
   return { ...prev, spa: true, ...extra, ...(keepFs ? { mapFs: true } : {}) };
 }
 
-/** replaceState for region/stage query — never push (one Back still closes the map). */
-function replaceMapUrl(mutate: (url: URL) => void): void {
-  if (suppressUrlSync) return;
+/** Build the next route.html href after mutating search params. */
+function nextMapHref(mutate: (url: URL) => void): string | null {
   const url = new URL(location.href);
   mutate(url);
   url.searchParams.delete("id");
@@ -387,14 +382,41 @@ function replaceMapUrl(mutate: (url: URL) => void): void {
   url.searchParams.delete("accommodations");
   const next = `${url.pathname}${url.search}${url.hash}`;
   const cur = `${location.pathname}${location.search}${location.hash}`;
-  if (next === cur) return;
-  const state = mapHistoryState();
-  history.replaceState(state, "", next);
-  if (state.mapFs) pushedMapFs = true;
+  return next === cur ? null : next;
 }
 
-function syncRegionUrl(regionId: string | null): void {
-  replaceMapUrl((url) => {
+/** Keep mapFs on SPA history writes when the phone map sentinel is active. */
+function mapFsPatch(): { mapFs?: true } {
+  return pushedMapFs || historyHasMapFs() ? { mapFs: true } : {};
+}
+
+/**
+ * replaceState for in-place region/stage query updates (same-region stage open,
+ * close card, chooser region). Preserves SPA idx + mapFs via replaceSpaState.
+ */
+function replaceMapUrl(mutate: (url: URL) => void): void {
+  if (suppressUrlSync) return;
+  const next = nextMapHref(mutate);
+  if (!next) return;
+  replaceSpaState(next, mapFsPatch(), { saveScroll: false });
+  if (mapFsPatch().mapFs) pushedMapFs = true;
+}
+
+/**
+ * pushState for a distinct map step (cross-region stage: region entry, then stage).
+ * Back walks these entries; mapFs is preserved so Close/Back still leave the map.
+ */
+function pushMapUrl(mutate: (url: URL) => void): void {
+  if (suppressUrlSync) return;
+  const next = nextMapHref(mutate);
+  if (!next) return;
+  pushSpaState(next, mapFsPatch());
+  if (mapFsPatch().mapFs) pushedMapFs = true;
+}
+
+function syncRegionUrl(regionId: string | null, opts: { push?: boolean } = {}): void {
+  const write = opts.push ? pushMapUrl : replaceMapUrl;
+  write((url) => {
     if (regionId) url.searchParams.set("region", regionId);
     else url.searchParams.delete("region");
     // Changing region clears the open stage card deep link.
@@ -402,11 +424,13 @@ function syncRegionUrl(regionId: string | null): void {
   });
 }
 
-function syncStageUrl(stageId: string | null): void {
-  replaceMapUrl((url) => {
+function syncStageUrl(stageId: string | null, opts: { push?: boolean } = {}): void {
+  const write = opts.push ? pushMapUrl : replaceMapUrl;
+  write((url) => {
     if (stageId) {
       url.searchParams.set("stage", stageId);
       if (activeRegion) url.searchParams.set("region", activeRegion);
+      else url.searchParams.delete("region");
     } else {
       url.searchParams.delete("stage");
     }
@@ -854,10 +878,10 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
   stageCardElevDestroy = control.destroy;
 }
 
-async function openStageCard(stage: Stage): Promise<void> {
+async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Promise<void> {
   if (!mapStageCardEl) return;
   // Publish ?stage= immediately — do not wait on optional stage photos.
-  syncStageUrl(String(stage.id));
+  syncStageUrl(String(stage.id), { push: opts.pushUrl });
   const metaBits = stage.rest
     ? `${formatShortDate(stage.date)} · Rest day`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
@@ -1081,21 +1105,37 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   regionSlopeGen += 1;
   activeId = String(stage.id);
   const stageRegionId = regionForStage(stage).id;
-  ensureRegionExpanded(stageRegionId);
-  // Always adopt the stage's region (pill + URL + fill) — never keep a prior
-  // region when the open stage is in another chapter.
-  if (activeRegion !== stageRegionId) {
+  // Region follows stage only when a region is already selected. Whole route
+  // stays Whole route — pill/polygon/accordion do not flip to a chapter.
+  const switchingRegion = Boolean(activeRegion) && activeRegion !== stageRegionId;
+  let pushStageUrl = false;
+  if (switchingRegion) {
+    // Own history entry for the region change (no stage yet), then stage pushes
+    // on top — Close replaces stage away; Back, Back returns to the prior region.
+    syncRegionUrl(stageRegionId, { push: true });
     activeRegion = stageRegionId;
     applyRegionCollapseState(stageRegionId);
     paintRegionEmphasis();
+    if (map && mapApp) {
+      const region = REGIONS.find((r) => r.id === stageRegionId);
+      if (region) mapApp.highlightRegionStages(map, region.stageIds);
+    }
+    pushStageUrl = true;
+  } else if (activeRegion) {
+    ensureRegionExpanded(activeRegion);
+  } else {
+    // Whole route: expand the stage's group in the list for desktop context only.
+    ensureRegionExpanded(stageRegionId);
   }
-  if (isMobileRouteLayout() && mapWholeRouteBtn) mapWholeRouteBtn.hidden = false;
+  if (isMobileRouteLayout() && mapWholeRouteBtn) {
+    mapWholeRouteBtn.hidden = !activeRegion;
+  }
   renderList();
   scrollStageCardIntoView(activeId);
   clearElevTapMarker();
 
   if (!map || !mapApp) {
-    if (openCard) void openStageCard(stage);
+    if (openCard) void openStageCard(stage, { pushUrl: pushStageUrl });
     syncMobileMapChrome();
     return;
   }
@@ -1103,7 +1143,7 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   progressive?.setActiveStageId(activeId);
   mapApp.highlightStageLine(map, activeId);
 
-  if (openCard) void openStageCard(stage);
+  if (openCard) void openStageCard(stage, { pushUrl: pushStageUrl });
 
   const feature = await loadStageFeature(stage);
 
@@ -1591,9 +1631,14 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     if (focused) {
       activeId = String(focused.id);
       const rid = regionForStage(focused).id;
-      // Stage deep-link wins over a stale ?region= from another chapter.
-      activeRegion = rid;
-      applyRegionCollapseState(rid);
+      if (activeRegion) {
+        // ?region= was present — stage's chapter wins over a mismatched region.
+        activeRegion = rid;
+        applyRegionCollapseState(rid);
+      } else {
+        // Whole-route deep link with ?stage= — keep Whole route selected.
+        ensureRegionExpanded(rid);
+      }
     }
   }
   renderRouteSplashChrome();

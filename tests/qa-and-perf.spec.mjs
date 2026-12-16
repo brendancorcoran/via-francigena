@@ -3894,41 +3894,6 @@ async function runSuite() {
           JSON.stringify(afterRegion),
         );
 
-        // Region pill must follow the open stage's region (not a stale prior region).
-        await expandRouteRegion(page, "piedmont");
-        await page.waitForFunction(
-          () => /Piedmont/i.test(document.querySelector("#map-region-label")?.textContent || ""),
-          null,
-          { timeout: SELECTOR_MS },
-        );
-        await page.goto(`${BASE}/route.html?region=piedmont&stage=5`, {
-          waitUntil: "domcontentloaded",
-          timeout: GOTO_MS,
-        });
-        await waitRouteReady(page);
-        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
-        const crossRegionPill = await page.evaluate(() => {
-          const label = (document.querySelector("#map-region-label")?.textContent || "").trim();
-          const title = (
-            document.querySelector("#map-stage-card .map-stage-card__title")?.textContent || ""
-          ).trim();
-          return {
-            label,
-            title,
-            region: new URLSearchParams(location.search).get("region"),
-            stage: new URLSearchParams(location.search).get("stage"),
-          };
-        });
-        check(
-          "mobile region pill matches stage 5 Switzerland (not Piedmont)",
-          /CH|Switzerland/i.test(crossRegionPill.label) &&
-            !/Piedmont/i.test(crossRegionPill.label) &&
-            /Grand-Saint-Bernard|Bourg-Saint-Pierre/i.test(crossRegionPill.title) &&
-            crossRegionPill.region === "switzerland" &&
-            crossRegionPill.stage === "5",
-          JSON.stringify(crossRegionPill),
-        );
-
         // Close map leaves route fullscreen
         await page.locator("#map-close").click();
         await page.waitForFunction(
@@ -4006,7 +3971,7 @@ async function runSuite() {
           });
         });
 
-        await page.goto(`${BASE}/route.html?stage=5`, {
+        await page.goto(`${BASE}/route.html?region=switzerland&stage=5`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
@@ -4044,6 +4009,7 @@ async function runSuite() {
               document.querySelector("#map-stage-card .map-stage-card__title")?.textContent || ""
             ).trim(),
             region: new URLSearchParams(location.search).get("region"),
+            labelHidden: document.querySelector("#map-region-label")?.hasAttribute("hidden") === true,
           };
         });
         check(
@@ -4064,41 +4030,234 @@ async function runSuite() {
           JSON.stringify(vvLayout),
         );
         check(
-          "Android Chrome stage 5 region pill is Switzerland not Piedmont",
+          "Android Chrome stage 5 region pill is Switzerland",
           /CH|Switzerland/i.test(vvLayout.label) &&
             !/Piedmont/i.test(vvLayout.label) &&
             vvLayout.region === "switzerland",
           JSON.stringify(vvLayout),
         );
 
-        // Cross-region pick: Piedmont → open stage 5 → pill must flip to CH.
-        await expandRouteRegion(page, "piedmont");
-        await page.waitForFunction(
-          () => /Piedmont/i.test(document.querySelector("#map-region-label")?.textContent || ""),
-          null,
-          { timeout: SELECTOR_MS },
-        );
-        await page.goto(`${BASE}/route.html?region=piedmont&stage=5`, {
+        // Whole route + stage: pill stays hidden (selection does not flip to a region).
+        await page.goto(`${BASE}/route.html?stage=5`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
         await waitRouteReady(page);
         await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
-        const flipped = await page.evaluate(() => ({
-          label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+        const wholeStage = await page.evaluate(() => ({
+          labelHidden: document.querySelector("#map-region-label")?.hasAttribute("hidden") !== false,
           region: new URLSearchParams(location.search).get("region"),
           stage: new URLSearchParams(location.search).get("stage"),
+          wholeSelected:
+            document.querySelector("#stage-list-whole-route")?.getAttribute("aria-pressed") === "true",
         }));
         check(
-          "Android Chrome pill updates when stage 5 selected from Piedmont",
-          /CH|Switzerland/i.test(flipped.label) &&
-            !/Piedmont/i.test(flipped.label) &&
-            flipped.region === "switzerland" &&
-            flipped.stage === "5",
-          JSON.stringify(flipped),
+          "Android Chrome Whole route + stage 5 keeps Whole route (no region pill)",
+          wholeStage.labelHidden &&
+            !wholeStage.region &&
+            wholeStage.stage === "5" &&
+            wholeStage.wholeSelected,
+          JSON.stringify(wholeStage),
         );
       } finally {
         await context.close();
+      }
+    });
+
+    // Region follows stage + history: Piedmont → stage 5 → Close → Back → Back.
+    await section("Region follows stage + history (mobile + desktop)", async () => {
+      logStep("Region follows stage + history (mobile + desktop)");
+
+      const runCrossRegionHistory = async (page, label) => {
+        await installRouteGuards(page);
+        await page.addInitScript(() => {
+          try {
+            localStorage.removeItem("vf.route.mapElevOn");
+          } catch {
+            /* ignore */
+          }
+        });
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await waitRouteReady(page);
+        await ensureMapElevOn(page);
+
+        // Boot map so stage markers exist, then select Piedmont.
+        await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 40, y: 40 } }).catch(() => null);
+        await page.waitForFunction(
+          () => Boolean(document.querySelector("#map")?.__vfMap),
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        await expandRouteRegion(page, "piedmont");
+        await page.waitForFunction(
+          () => new URLSearchParams(location.search).get("region") === "piedmont",
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        if (await isMobileRouteLayout(page)) {
+          await page.waitForFunction(
+            () => /Piedmont/i.test(document.querySelector("#map-region-label")?.textContent || ""),
+            null,
+            { timeout: SELECTOR_MS },
+          );
+        }
+
+        // Open stage 5 (Switzerland) via map marker — force click if off-screen.
+        await page.waitForSelector('#map .vf-marker[data-stage-id="5"] .vf-marker__btn', {
+          timeout: SELECTOR_MS,
+          state: "attached",
+        });
+        await page.locator('#map .vf-marker[data-stage-id="5"] .vf-marker__btn').click({ force: true });
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForFunction(
+          () =>
+            new URLSearchParams(location.search).get("region") === "switzerland" &&
+            new URLSearchParams(location.search).get("stage") === "5",
+          null,
+          { timeout: SELECTOR_MS },
+        );
+
+        const opened = await page.evaluate(() => {
+          const mobile = window.matchMedia("(max-width: 959px)").matches;
+          return {
+            label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+            labelHidden: document.querySelector("#map-region-label")?.hasAttribute("hidden") !== false,
+            region: new URLSearchParams(location.search).get("region"),
+            stage: new URLSearchParams(location.search).get("stage"),
+            title: (
+              document.querySelector("#map-stage-card .map-stage-card__title")?.textContent || ""
+            ).trim(),
+            chExpanded:
+              document
+                .querySelector(
+                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
+                )
+                ?.getAttribute("aria-expanded") === "true",
+            chSelected: document
+              .querySelector('#stage-list .stage-region-group[data-region="switzerland"]')
+              ?.classList.contains("is-selected"),
+            stripTitle: (
+              document.querySelector("#map-elev-strip .map-elev-strip__title")?.textContent || ""
+            ).trim(),
+            mobile,
+          };
+        });
+        check(
+          `${label} Piedmont→stage 5 switches to Switzerland (pill/URL/accordion)`,
+          opened.region === "switzerland" &&
+            opened.stage === "5" &&
+            /Grand-Saint-Bernard|Bourg-Saint-Pierre/i.test(opened.title) &&
+            opened.chSelected &&
+            opened.chExpanded &&
+            (opened.mobile
+              ? /CH|Switzerland/i.test(opened.label) && !/Piedmont/i.test(opened.label)
+              : true),
+          JSON.stringify(opened),
+        );
+
+        // Close card → stay on Switzerland (region strip, no stage).
+        await page.locator("#map-stage-card-close").click();
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#map-stage-card")?.hasAttribute("hidden") === true &&
+            !new URLSearchParams(location.search).get("stage") &&
+            new URLSearchParams(location.search).get("region") === "switzerland",
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        const closed = await page.evaluate(() => {
+          const mobile = window.matchMedia("(max-width: 959px)").matches;
+          return {
+            region: new URLSearchParams(location.search).get("region"),
+            stage: new URLSearchParams(location.search).get("stage"),
+            cardHidden: document.querySelector("#map-stage-card")?.hasAttribute("hidden") !== false,
+            label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+            chSelected: document
+              .querySelector('#stage-list .stage-region-group[data-region="switzerland"]')
+              ?.classList.contains("is-selected"),
+            mobile,
+          };
+        });
+        check(
+          `${label} close stage stays on Switzerland`,
+          closed.region === "switzerland" &&
+            !closed.stage &&
+            closed.cardHidden &&
+            closed.chSelected &&
+            (closed.mobile ? /CH|Switzerland/i.test(closed.label) : true),
+          JSON.stringify(closed),
+        );
+
+        // Back → still Switzerland (region-only history entry under the stage entry).
+        await page.goBack();
+        await page.waitForTimeout(SETTLE_MS);
+        const back1 = await page.evaluate(() => ({
+          region: new URLSearchParams(location.search).get("region"),
+          stage: new URLSearchParams(location.search).get("stage"),
+          cardHidden: document.querySelector("#map-stage-card")?.hasAttribute("hidden") !== false,
+        }));
+        check(
+          `${label} first Back still Switzerland (no stage)`,
+          back1.region === "switzerland" && !back1.stage && back1.cardHidden,
+          JSON.stringify(back1),
+        );
+
+        // Back again → Piedmont.
+        await page.goBack();
+        await page.waitForFunction(
+          () => new URLSearchParams(location.search).get("region") === "piedmont",
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        const back2 = await page.evaluate(() => {
+          const mobile = window.matchMedia("(max-width: 959px)").matches;
+          return {
+            region: new URLSearchParams(location.search).get("region"),
+            stage: new URLSearchParams(location.search).get("stage"),
+            label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+            piedmontSelected: document
+              .querySelector('#stage-list .stage-region-group[data-region="piedmont"]')
+              ?.classList.contains("is-selected"),
+            mobile,
+          };
+        });
+        check(
+          `${label} second Back returns to Piedmont`,
+          back2.region === "piedmont" &&
+            !back2.stage &&
+            back2.piedmontSelected &&
+            (back2.mobile ? /Piedmont/i.test(back2.label) : true),
+          JSON.stringify(back2),
+        );
+      };
+
+      {
+        const context = await browser.newContext({
+          viewport: { width: 412, height: 915 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        try {
+          await runCrossRegionHistory(await context.newPage(), "mobile");
+        } finally {
+          await context.close();
+        }
+      }
+
+      {
+        const context = await browser.newContext({
+          viewport: { width: 1280, height: 800 },
+          deviceScaleFactor: 1,
+        });
+        try {
+          await runCrossRegionHistory(await context.newPage(), "desktop");
+        } finally {
+          await context.close();
+        }
       }
     });
 
