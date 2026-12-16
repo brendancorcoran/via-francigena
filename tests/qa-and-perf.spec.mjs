@@ -31,6 +31,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_QA_PORT || 4173);
 const BASE = process.env.VF_BASE_URL || `http://127.0.0.1:${PORT}`;
 const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
+/** When set, catch thrown Playwright errors, record as FAIL, and keep going. */
+const CONTINUE_ON_FAIL = process.env.VF_CONTINUE_ON_FAIL === "1";
 const SETTLE_MS = Number(process.env.VF_QA_SETTLE_MS || (CI ? 350 : 900));
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 15000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 12000);
@@ -1618,11 +1620,23 @@ function assertV38AccommodationsData() {
 function check(name, ok, detail = "") {
   const line = `${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`;
   console.log(line);
-  (ok ? pass : fail).push(name);
+  (ok ? pass : fail).push(detail && !ok ? `${name} — ${detail}` : name);
 }
 
 function logStep(msg) {
   console.log(`[qa ${((Date.now() - suiteStarted) / 1000).toFixed(1)}s] ${msg}`);
+}
+
+/** Run a named section; on throw, record FAIL and optionally continue. */
+async function section(name, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
+    check(`SECTION ${name}`, false, msg);
+    console.error(`\n[qa] section "${name}" aborted: ${msg}\n`);
+    if (!CONTINUE_ON_FAIL) throw err;
+  }
 }
 
 const PAGES = [
@@ -7686,7 +7700,7 @@ async function runSuite() {
     // v3.19: many clicks through the site — every hop must stay snappy (no intermittent 10s+).
     // Covers hamburger page hops, region pills, On-map focuses, View stage, stay filters,
     // stage pager, planner chapters, and accommodation deep-links — with live maps + stalled tiles.
-    {
+    await section("v3.19 multi-click site journey", async () => {
       logStep("v3.19 multi-click site journey (no 10s+ stalls)");
       const CLICK_BUDGET_MS = 3000;
       const context = await browser.newContext({
@@ -7730,8 +7744,17 @@ async function runSuite() {
         const hops = [];
         async function hop(label, action, ready) {
           const t0 = Date.now();
-          await action();
-          await ready();
+          try {
+            await action();
+            await ready();
+          } catch (err) {
+            const ms = Date.now() - t0;
+            hops.push({ label, ms });
+            const msg = String(err?.message || err).split("\n")[0].slice(0, 200);
+            check(`v3.19 hop "${label}" threw`, false, `${ms}ms — ${msg}`);
+            if (!CONTINUE_ON_FAIL) throw err;
+            return;
+          }
           const ms = Date.now() - t0;
           hops.push({ label, ms });
           check(`v3.19 hop "${label}" < ${CLICK_BUDGET_MS}ms`, ms < CLICK_BUDGET_MS, `${ms}ms`);
@@ -8136,7 +8159,7 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.19: stalled stages.json must not hang forever (timed fetch).
     {

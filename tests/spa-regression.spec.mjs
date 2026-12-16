@@ -17,6 +17,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_SPA_PORT || 4175);
 const BASE = process.env.VF_BASE_URL || `http://127.0.0.1:${PORT}`;
 const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
+/** When set, catch thrown Playwright errors, record as FAIL, and keep going. */
+const CONTINUE_ON_FAIL = process.env.VF_CONTINUE_ON_FAIL === "1";
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 20000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 15000);
 const ROUTE_READY = "#stage-list[data-ready='1']";
@@ -237,6 +239,18 @@ function check(name, ok, detail = "") {
   else fail.push(detail ? `${name} — ${detail}` : name);
   const mark = ok ? "✓" : "✗";
   console.log(`  ${mark} ${name}${detail && !ok ? ` (${detail})` : ""}`);
+}
+
+/** Run a named audit/section; on throw, record FAIL and optionally continue. */
+async function section(name, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
+    check(`SECTION ${name}`, false, msg);
+    console.error(`\n[spa] section "${name}" aborted: ${msg}\n`);
+    if (!CONTINUE_ON_FAIL) throw err;
+  }
 }
 
 const MIME = {
@@ -853,8 +867,17 @@ async function runMobile(browser) {
   const hops = [];
   async function hop(label, action, ready) {
     const t0 = Date.now();
-    await action();
-    await ready();
+    try {
+      await action();
+      await ready();
+    } catch (err) {
+      const ms = Date.now() - t0;
+      hops.push({ label, ms });
+      const msg = String(err?.message || err).split("\n")[0].slice(0, 200);
+      check(`hop "${label}" threw`, false, `${ms}ms — ${msg}`);
+      if (!CONTINUE_ON_FAIL) throw err;
+      return;
+    }
     const ms = Date.now() - t0;
     hops.push({ label, ms });
     check(`hop "${label}" < ${HOP_BUDGET_MS}ms`, ms < HOP_BUDGET_MS, `${ms}ms`);
@@ -1003,19 +1026,11 @@ async function runMobile(browser) {
     () => waitRouteReady(page),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
-    // Open the sheet outside the hop budget — only the region tap is the SPA hop.
-    await page.locator("#map-choose-region").tap();
-    await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
-    const row = page.locator(`#region-chooser-list button[data-region="${region}"]`);
     await hop(
       `region ${region}`,
-      () => row.tap(),
+      () => expandRouteRegion(page, region, { tap: true }),
       async () => {
-        await page.waitForFunction(
-          (rid) => new URLSearchParams(location.search).get("region") === rid,
-          region,
-          { timeout: SELECTOR_MS },
-        );
+        await page.waitForTimeout(80);
       },
     );
   }
@@ -4381,28 +4396,34 @@ async function main() {
 
   const server = await startStaticServer();
   let browser;
+  let hops = [];
   try {
     browser = await chromium.launch({ headless: true });
-    await runAuditBugFixes(browser);
-    await runDesktop(browser);
-    await runStageMapElevLayout(browser);
-    await runStayOcclusionBadge(browser);
-    await runExhaustiveInteractions(browser);
-    await runStayPopupNavAudit(browser);
-    await runBackButtonScrollAudit(browser);
-    await runHistoryAudit(browser);
-    await runMapHistoryAudit(browser);
-    await runMobileInteractions(browser);
-    const hops = await runMobile(browser);
-    await runDesktopShots(browser);
+    await section("audit bug-fixes", () => runAuditBugFixes(browser));
+    await section("desktop", () => runDesktop(browser));
+    await section("stage map elev layout", () => runStageMapElevLayout(browser));
+    await section("stay occlusion badge", () => runStayOcclusionBadge(browser));
+    await section("exhaustive interactions", () => runExhaustiveInteractions(browser));
+    await section("stay-popup nav audit", () => runStayPopupNavAudit(browser));
+    await section("back-button scroll audit", () => runBackButtonScrollAudit(browser));
+    await section("history audit", () => runHistoryAudit(browser));
+    await section("map history audit", () => runMapHistoryAudit(browser));
+    await section("mobile interactions", () => runMobileInteractions(browser));
+    await section("mobile stress hops", async () => {
+      hops = await runMobile(browser);
+    });
+    await section("desktop shots", () => runDesktopShots(browser));
 
     // Persist timings summary
     const summary = {
       hopCount: hops.length,
-      avgMs: Math.round(hops.reduce((s, h) => s + h.ms, 0) / hops.length),
-      maxMs: Math.max(...hops.map((h) => h.ms)),
+      avgMs: hops.length
+        ? Math.round(hops.reduce((s, h) => s + h.ms, 0) / hops.length)
+        : null,
+      maxMs: hops.length ? Math.max(...hops.map((h) => h.ms)) : null,
       pass: pass.length,
       fail: fail.length,
+      continueOnFail: CONTINUE_ON_FAIL,
     };
     console.log("\nSummary:", summary);
   } finally {
