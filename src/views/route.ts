@@ -476,44 +476,10 @@ function paintRegionEmphasis(): void {
   mapApp.setRegionEmphasis(map, activeRegion);
 }
 
-/** Instant in-memory region focus — no network, no map teardown. */
-function applyRegion(
-  regionId: string | null,
-  opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
-): void {
-  const { updateUrl = true, animate = true, collapseOthers = true } = opts;
-
-  activeRegion = regionId;
-  activeId = null;
-  closeStageCard({ updateUrl: false });
-  clearElevTapMarker();
-
-  if (collapseOthers) applyRegionCollapseState(regionId);
-
-  // Publish URL before any list/map work so SPA hop ready checks settle early.
-  if (updateUrl) syncRegionUrl(regionId);
-  renderRouteSplashChrome();
-  renderList();
-  syncMobileMapChrome();
-
-  if (regionId && !isMobileRouteLayout()) {
-    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
-  }
-
-  // Elev strip + slope colour are non-critical — fit/markers first.
-  scheduleAfterPaint(() => {
-    if (viewAbort?.signal.aborted) return;
-    void updateElevStrip();
-  });
-
-  if (!map || !mapApp) {
-    // Region chooser must not pay MapLibre boot; start it after URL/list settle.
-    if (!mapReady && !mapInitPromise) {
-      showMapLoading();
-      void initMap();
-    }
-    return;
-  }
+/** MapLibre focus for the current activeRegion — deferred off the chooser tap path. */
+function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
+  if (!map || !mapApp || viewAbort?.signal.aborted) return;
+  if (activeRegion !== regionId) return;
 
   restoreOverviewGeometries();
 
@@ -553,6 +519,53 @@ function applyRegion(
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
     paintRegionEmphasis();
   }
+}
+
+/** Instant in-memory region focus — no network, no map teardown. */
+function applyRegion(
+  regionId: string | null,
+  opts: { updateUrl?: boolean; animate?: boolean; collapseOthers?: boolean } = {},
+): void {
+  const { updateUrl = true, animate = true, collapseOthers = true } = opts;
+
+  activeRegion = regionId;
+  activeId = null;
+  if (collapseOthers) applyRegionCollapseState(regionId);
+
+  // Publish URL before card/list/map work so SPA hop ready checks settle early.
+  // Chooser taps are timed until ?region= updates — keep that path sync + tiny.
+  if (updateUrl) syncRegionUrl(regionId);
+
+  closeStageCard({ updateUrl: false });
+  clearElevTapMarker();
+  renderRouteSplashChrome();
+  renderList();
+  syncMobileMapChrome();
+
+  if (regionId && !isMobileRouteLayout()) {
+    requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
+  }
+
+  if (!map || !mapApp) {
+    // Region chooser must not pay MapLibre boot; start it after URL/list settle.
+    if (!mapReady && !mapInitPromise) {
+      showMapLoading();
+      void initMap();
+    }
+    scheduleAfterPaint(() => {
+      if (viewAbort?.signal.aborted) return;
+      void updateElevStrip();
+    });
+    return;
+  }
+
+  // Marker remount + fit are the expensive part under 4× CPU — defer so the
+  // chooser click handler returns as soon as URL + list chrome are updated.
+  scheduleAfterPaint(() => {
+    if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
+    applyRegionMapFocus(regionId, animate);
+    void updateElevStrip();
+  });
 }
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
