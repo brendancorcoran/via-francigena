@@ -1,15 +1,22 @@
 name: QA & Performance Budgets
 
 on:
-  # PRs only — main push QA runs inside deploy-pages.yml (needs: qa) so Pages
-  # never deploys before the suite passes.
+  # PRs: required status check context is exactly `qa` (ruleset 29595271).
+  # Main push: deploy-pages.yml calls this workflow only when the commit is NOT
+  # already covered by a merged PR that passed `qa` (e.g. nightly sync).
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+# Do not cancel sibling shards when one fails — collect every failure.
+concurrency:
+  group: qa-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
-  qa:
+  qa-setup:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,8 +28,83 @@ jobs:
         run: npm run test:stay-quality && npm run validate:accommodations
       - name: Planner date mapping unit tests
         run: npm run test:planner-dates
-      - run: npx playwright install --with-deps chromium
+      - name: Suite shard helper unit tests
+        run: node scripts/test-shard.mjs
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build dist/ (shared by shards)
+        run: VF_BASE=/ npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qa-dist
+          path: dist/
+          retention-days: 1
+
+  qa-shard:
+    needs: qa-setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # QA/perf suite: last shard reserved for CLS / Slow4G / hop / VT budgets.
+          - suite: qa
+            shard: 1
+            shards: 4
+            chrome: "0"
+          - suite: qa
+            shard: 2
+            shards: 4
+            chrome: "0"
+          - suite: qa
+            shard: 3
+            shards: 4
+            chrome: "0"
+          - suite: qa
+            shard: 4
+            shards: 4
+            chrome: "1"
+          # SPA regression: plain round-robin (do NOT isolate hop budgets onto an
+          # empty shard — a cold Chromium process inflated avg hop past 600ms).
+          - suite: spa
+            shard: 1
+            shards: 3
+            chrome: "0"
+          - suite: spa
+            shard: 2
+            shards: 3
+            chrome: "0"
+          - suite: spa
+            shard: 3
+            shards: 3
+            chrome: "0"
+    name: qa-shard (${{ matrix.suite }} ${{ matrix.shard }}/${{ matrix.shards }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
       - name: Install Google Chrome (exact VT screenshot QA)
+        if: matrix.chrome == '1'
         run: |
           set -euo pipefail
           if command -v google-chrome >/dev/null 2>&1 || command -v google-chrome-stable >/dev/null 2>&1; then
@@ -33,11 +115,44 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y /tmp/chrome.deb
           google-chrome --version || google-chrome-stable --version
-      - name: Build + QA / performance suite
-        run: CI=true npm run test:qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: qa-dist
+          path: dist
+      - name: Run ${{ matrix.suite }} shard ${{ matrix.shard }}/${{ matrix.shards }}
         env:
           CI: "true"
-      - name: SPA regression suite
-        run: CI=true VF_SKIP_BUILD=1 npm run test:spa
-        env:
-          CI: "true"
+          VF_SKIP_BUILD: "1"
+          VF_SHARD: ${{ matrix.shard }}
+          VF_SHARDS: ${{ matrix.shards }}
+          # QA: isolate CLS / Slow4G / hop / VT on the last shard.
+          # SPA: leave 0 so hop budgets share the runner with sibling sections
+          # (warm Chromium); empty-shard isolation made avg hop flaky above 600ms.
+          VF_PERF_ISOLATE: ${{ matrix.suite == 'qa' && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.suite }}" = "qa" ]; then
+            CI=true npm run test:qa
+          else
+            CI=true npm run test:spa
+          fi
+
+  # Aggregate job — name MUST remain exactly `qa` for ruleset 29595271.
+  qa:
+    name: qa
+    needs: [qa-setup, qa-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every shard (and setup) to succeed
+        run: |
+          set -euo pipefail
+          setup="${{ needs.qa-setup.result }}"
+          shards="${{ needs.qa-shard.result }}"
+          echo "qa-setup=$setup qa-shard=$shards"
+          if [ "$setup" != "success" ] || [ "$shards" != "success" ]; then
+            echo "::error::QA aggregate failed (setup=$setup shards=$shards). All shards run to completion (fail-fast: false); fix every failing shard."
+            exit 1
+          fi
+          echo "All QA shards passed."

@@ -8,6 +8,8 @@
  * - Aborts slow third-party tile/font/image hosts so GHA IPs cannot stall waits.
  * - Each section/audit runs in try/catch: thrown errors (e.g. Playwright timeouts)
  *   are recorded as FAIL checks and the suite continues; exit non-zero if any fail.
+ * - CI sharding: VF_SHARD=1/4 (or VF_SHARD + VF_SHARDS) with optional VF_PERF_ISOLATE=1
+ *   so performance-budget sections run alone on the last shard (no budget changes).
  */
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -29,6 +31,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { WALK_END_ISO, WALK_START_ISO } from "../scripts/lib/planner-dates.mjs";
+import { createShardedSection } from "./lib/shard.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_QA_PORT || 4173);
@@ -1624,19 +1627,35 @@ function logStep(msg) {
   console.log(`[qa ${((Date.now() - suiteStarted) / 1000).toFixed(1)}s] ${msg}`);
 }
 
+/** Top-level sections that own CLS / Slow4G / hop / VT budgets — isolate on last shard. */
+const PERF_SECTIONS = [
+  "Viewport × page perf/a11y matrix",
+  "v3.14 sitewide 5s third-party stall resilience",
+  "v3.19 multi-click site journey",
+  "v3.18.2 Slow4G+4×CPU instant stage/route stays (tiles stalled 10s)",
+  "Mobile Slow 4G + 4× CPU perf pass",
+  "Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)",
+];
+
+const ALWAYS_SECTIONS = [
+  "ensureBuild",
+  "assertCustomDomainBuild",
+  "assertServiceWorkerBuildStamp",
+  "assertV38AccommodationsData",
+];
+
 /**
  * Run a named section. Thrown errors (Playwright timeouts, etc.) are recorded
  * as FAIL checks and the suite continues — always, locally and in CI.
+ * Top-level sections honor VF_SHARD / VF_PERF_ISOLATE (nested sections always run).
  */
-async function section(name, fn) {
-  try {
-    await fn();
-  } catch (err) {
-    const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
-    check(`SECTION ${name}`, false, msg);
-    console.error(`\n[qa] section "${name}" aborted: ${msg}\n`);
-  }
-}
+const { section, shardSummary } = createShardedSection({
+  check,
+  logPrefix: "qa",
+  always: ALWAYS_SECTIONS,
+  perf: PERF_SECTIONS,
+  log: (msg) => console.log(msg),
+});
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
@@ -10894,6 +10913,7 @@ async function runSuite() {
   }
 
   const elapsed = ((Date.now() - suiteStarted) / 1000).toFixed(1);
+  shardSummary();
   console.log(`\n${pass.length} passed, ${fail.length} failed (${elapsed}s)`);
   if (fail.length) {
     console.error("Failed checks:\n" + fail.map((f) => `  - ${f}`).join("\n"));
