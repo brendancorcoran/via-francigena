@@ -862,10 +862,25 @@ async function runMobile(browser) {
   }
 
   async function openHamburger(targetPage) {
+    // Mobile fullscreen map hides site chrome — fall back to a direct hop.
+    const fsMap = await page.evaluate(() => document.body.classList.contains("route-map-fs"));
     const toggle = page.locator("#nav-toggle");
-    await toggle.tap();
-    await page.waitForTimeout(100);
-    await page.locator(`#site-nav a[data-page="${targetPage}"]`).tap();
+    if (!fsMap && (await toggle.isVisible().catch(() => false))) {
+      await toggle.tap();
+      await page.waitForTimeout(100);
+      await page.locator(`#site-nav a[data-page="${targetPage}"]`).tap();
+      return;
+    }
+    const href =
+      (await page
+        .locator(`#site-nav a[data-page="${targetPage}"]`)
+        .getAttribute("href")
+        .catch(() => null)) || `./${targetPage}.html`;
+    const path = href.replace(/^\.\//, "/");
+    await page.goto(`${BASE}${path.startsWith("/") ? path : `/${path}`}`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
   }
 
   await hop(
@@ -981,21 +996,16 @@ async function runMobile(browser) {
     );
   }
 
-  // Region accordion switches on interactive map (pills hidden on mobile)
+  // Region switches via chooser on mobile FS (stage-list accordion is hidden).
   await hop(
     "open route for regions",
     () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
     () => waitRouteReady(page),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
-    const header = page.locator(
-      `#stage-list .stage-region-group[data-region="${region}"] .stage-region-header`,
-    );
-    // Scroll into view outside the hop timer (Lazio sits far down the list).
-    await header.scrollIntoViewIfNeeded();
     await hop(
       `region ${region}`,
-      () => header.tap(),
+      () => expandRouteRegion(page, region, { tap: true }),
       async () => {
         await page.waitForTimeout(80);
       },
