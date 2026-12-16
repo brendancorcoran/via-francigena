@@ -334,6 +334,13 @@ function syncRegionUrl(regionId: string | null): void {
   const next = `${url.pathname}${url.search}${url.hash}`;
   const cur = `${location.pathname}${location.search}${location.hash}`;
   if (next === cur) return;
+  // Mobile FS uses one history sentinel so Back/Close leave the map. Region
+  // changes must replace that entry — push would stack and break Close.
+  if (pushedMapFs || isMobileRouteLayout()) {
+    history.replaceState({ vfMapFs: true, spa: true }, "", next);
+    pushedMapFs = true;
+    return;
+  }
   history.pushState({ spa: true }, "", next);
 }
 
@@ -1185,23 +1192,37 @@ function closeRegionChooser(): void {
   regionChooserEl.hidden = true;
 }
 
+function leaveMapToJourney(): void {
+  pushedMapFs = false;
+  setRouteMapFullscreen(false);
+  goFn?.("./journey.html");
+}
+
 function closeMapNavigation(): void {
   if (pushedMapFs) {
     history.back();
+    // If Back landed on another FS entry (legacy stacked region pushes), force leave.
+    queueMicrotask(() => {
+      if (pushedMapFs && /route/i.test(location.pathname)) {
+        leaveMapToJourney();
+      }
+    });
     return;
   }
-  goFn?.("./journey.html");
+  leaveMapToJourney();
 }
 
 function onMapFsPopState(e: PopStateEvent): void {
   if (!pushedMapFs) return;
   const stillFs = Boolean(e.state && (e.state as { vfMapFs?: boolean }).vfMapFs);
   if (stillFs) return;
-  pushedMapFs = false;
   // Same-URL push: Back left us on the map without vfMapFs — leave via SPA.
   if (location.pathname.includes("route")) {
-    goFn?.("./journey.html");
+    leaveMapToJourney();
+    return;
   }
+  pushedMapFs = false;
+  setRouteMapFullscreen(false);
 }
 
 function pushMapFsHistory(): void {
