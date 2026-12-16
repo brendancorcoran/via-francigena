@@ -6933,12 +6933,15 @@ async function runSuite() {
               const crestSrc = crest?.getAttribute("src") || "";
               const footSrc = foot?.getAttribute("src") || "";
               const crestBox = crest?.getBoundingClientRect();
+              // Mobile Interactive map hides the site header under route-map-fs —
+              // still require a decoded root-relative crest; skip visible box then.
+              const fsMap = document.body.classList.contains("route-map-fs");
               return {
                 crestOk:
                   Boolean(crest) &&
                   crest.complete &&
                   crest.naturalWidth > 0 &&
-                  (crestBox?.width || 0) > 8,
+                  (fsMap || (crestBox?.width || 0) > 8),
                 crestSrc,
                 crestNW: crest?.naturalWidth || 0,
                 crestRoot: /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestSrc),
@@ -6946,6 +6949,7 @@ async function runSuite() {
                 footSrc,
                 footNW: foot?.naturalWidth || 0,
                 footRoot: /^\/assets\/branding\/ofooterbranding\.svg(\?|$)/.test(footSrc),
+                fsMap,
               };
             });
             check(
@@ -7043,22 +7047,82 @@ async function runSuite() {
           if (pageDef.id === "route") {
             const isMobileVp = vp.name === "mobile" || vp.width < 960;
             if (isMobileVp) {
-              // Accordion: open one region collapses others; tap again / Whole route → whole-route.
-              await page
-                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
-                .scrollIntoViewIfNeeded();
-              await page
-                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
-                .click();
+              // Fullscreen map: region chooser drives selection (stage list is hidden).
+              await expandRouteRegion(page, "piedmont");
               await waitExpandedHeaderCount(page, 1);
               check(
-                `${label} accordion opens Piedmont only`,
+                `${label} chooser opens Piedmont only`,
                 (await page.locator("#stage-list .stage-region-group").count()) === 8 &&
                   (await page
                     .locator(
                       '#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header',
                     )
                     .getAttribute("aria-expanded")) === "true" &&
+                  (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
+                    1,
+              );
+              await expandRouteRegion(page, "switzerland");
+              await waitExpandedHeaderCount(page, 1);
+              check(
+                `${label} chooser switches to Switzerland`,
+                (await page
+                  .locator(
+                    '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
+                  )
+                  .getAttribute("aria-expanded")) === "true" &&
+                  (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
+                    1,
+              );
+              await page.locator("#map-whole-route").click();
+              await waitExpandedHeaderCount(page, 0);
+              check(
+                `${label} Whole route collapses region`,
+                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+              );
+              await expandRouteRegion(page, "tuscany");
+              await waitExpandedHeaderCount(page, 1);
+              await page.locator("#map-whole-route").click();
+              await waitExpandedHeaderCount(page, 0);
+              check(
+                `${label} Whole route clears Tuscany`,
+                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
+              );
+              await openMobileMapTools(page);
+              await page.locator("#zoom-in").click().catch(() => null);
+            } else {
+              // Desktop sidebar is accordion-only (no pills / expand-all toolbar).
+              const trimmed = await page.evaluate(() => ({
+                pills: document.querySelectorAll(".region-pills-wrap, #region-pills").length,
+                expandAll: document.querySelectorAll("#expand-all-regions, #collapse-all-regions").length,
+                filters: document.querySelectorAll("#filters-toggle, .filters").length,
+                groups: document.querySelectorAll("#stage-list .stage-region-group").length,
+              }));
+              check(
+                `${label} desktop sidebar trimmed (no pills/filters/expand-all)`,
+                trimmed.pills === 0 && trimmed.expandAll === 0 && trimmed.filters === 0 && trimmed.groups === 8,
+                JSON.stringify(trimmed),
+              );
+              // Accordion: collapse others by opening Piedmont, then Switzerland.
+              await page
+                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+                .scrollIntoViewIfNeeded();
+              // Close any open region first by clicking the expanded header if present.
+              const openHdr = page.locator("#stage-list .stage-region-header[aria-expanded='true']");
+              if ((await openHdr.count()) > 0) {
+                await openHdr.first().click();
+                await waitExpandedHeaderCount(page, 0);
+              }
+              await page
+                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+                .click();
+              await waitExpandedHeaderCount(page, 1);
+              check(
+                `${label} accordion opens Piedmont only`,
+                (await page
+                  .locator(
+                    '#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header',
+                  )
+                  .getAttribute("aria-expanded")) === "true" &&
                   (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
                     1,
               );
@@ -7082,88 +7146,9 @@ async function runSuite() {
               await waitExpandedHeaderCount(page, 0);
               check(
                 `${label} accordion re-tap returns whole-route`,
-                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
-              );
-              await page
-                .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
-                .click();
-              await waitExpandedHeaderCount(page, 1);
-              await page.locator("#map-whole-route").click();
-              await waitExpandedHeaderCount(page, 0);
-              check(
-                `${label} Whole route collapses accordion`,
-                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) === 0,
-              );
-              await openMobileMapTools(page);
-              await page.locator("#zoom-in").click().catch(() => null);
-            } else {
-              const toolbarClip = await page.evaluate(() => {
-                const vw = window.innerWidth;
-                return ["filters-toggle", "expand-all-regions", "collapse-all-regions"].map((id) => {
-                  const r = document.getElementById(id)?.getBoundingClientRect();
-                  return {
-                    id,
-                    clipped: !r || r.width < 8 || r.right > vw + 1 || r.left < -1,
-                    right: r ? Math.round(r.right) : null,
-                    vw,
-                  };
-                });
-              });
-              check(
-                `${label} Filters/Expand/Collapse stay in viewport`,
-                toolbarClip.every((c) => !c.clipped),
-                JSON.stringify(toolbarClip),
-              );
-              // Heading selects a region only when that chapter is collapsed
-              // (expanded headers toggle shut). Collapse all first so Piedmont is collapsed.
-              await page.locator("#collapse-all-regions").click();
-              await waitExpandedHeaderCount(page, 0);
-              await page
-                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
-                .scrollIntoViewIfNeeded();
-              await page
-                .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
-                .click();
-              await page.waitForFunction(
-                () =>
-                  document
-                    .querySelector('#region-pills button[data-region="piedmont"]')
-                    ?.getAttribute("aria-pressed") === "true",
-                null,
-                { timeout: SELECTOR_MS },
-              );
-              check(
-                `${label} heading click selects Piedmont pill`,
-                (await page
-                  .locator('#region-pills button[data-region="piedmont"]')
-                  .getAttribute("aria-pressed")) === "true",
-              );
-              await page.locator('#region-pills button[data-region="switzerland"]').click();
-              await waitExpandedHeaderCount(page, 1);
-              check(
-                `${label} region pill keeps 8 headers`,
-                (await page.locator("#stage-list .stage-region-group").count()) === 8,
-              );
-              check(
-                `${label} region pill expands only selected`,
-                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
-                  1,
-              );
-              await page.locator("#collapse-all-regions").click();
-              await waitExpandedHeaderCount(page, 0);
-              check(
-                `${label} Collapse all`,
                 (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
                   0,
               );
-              await page.locator("#expand-all-regions").click();
-              await waitExpandedHeaderCount(page, 8);
-              check(
-                `${label} Expand all`,
-                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
-                  8,
-              );
-              check(`${label} All expands all regions`, await clickAllAndWaitExpanded(page));
               await page.locator("#zoom-in").click().catch(() => null);
             }
             const hasRegionLayers = await page
