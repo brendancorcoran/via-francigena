@@ -175,12 +175,22 @@ for (const stage of walking) {
     regionStartKm.set(region.id, offsetKm);
   }
 
-  const idxs = sampleIndices(raw.length, STAGE_MAX_SAMPLES);
-  const stageSamples = idxs.map((i) => [roundKm(raw[i].localKm), roundElev(raw[i].elev)]);
+  // Prefer stages.json distance (pilgrim brochure km) over raw GPS track length.
+  const geoLast = raw[raw.length - 1].localKm || 0;
+  const brochureKm = Number(stage.distance);
+  const totalKm = roundKm(
+    Number.isFinite(brochureKm) && brochureKm > 0 ? brochureKm : geoLast,
+  );
+  const scale = geoLast > 0 ? totalKm / geoLast : 1;
+  const scaled = raw.map((pt) => ({
+    localKm: pt.localKm * scale,
+    elev: pt.elev,
+  }));
+
+  const idxs = sampleIndices(scaled.length, STAGE_MAX_SAMPLES);
+  const stageSamples = idxs.map((i) => [roundKm(scaled[i].localKm), roundElev(scaled[i].elev)]);
   const elevs = stageSamples.map((s) => s[1]);
   const { min, max } = minMax(elevs);
-  const lastLocal = raw[raw.length - 1].localKm;
-  const totalKm = roundKm(lastLocal);
 
   stageProfiles[stageId] = {
     totalKm,
@@ -191,7 +201,7 @@ for (const stage of walking) {
     offsetKm: roundKm(offsetKm),
   };
 
-  for (const pt of raw) {
+  for (const pt of scaled) {
     wholeRaw.push({
       stageId,
       localKm: pt.localKm,
@@ -200,7 +210,7 @@ for (const stage of walking) {
     });
   }
 
-  globalKm = offsetKm + lastLocal;
+  globalKm = offsetKm + totalKm;
   if (region) {
     regionEndKm.set(region.id, globalKm);
   }
