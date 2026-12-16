@@ -2355,7 +2355,8 @@ async function runStayPopupNavAudit(browser) {
 
     // Legacy route.html?stay= bookmark → stage explorer; Back skips the redirect URL.
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
+    // Mobile Map fullscreen hides #stage-list — wait attached, not visible.
+    await waitRouteReady(page);
     await page.goto(`${BASE}/route.html?stay=vf-094`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     const legacyLanded = await page
       .waitForURL(
