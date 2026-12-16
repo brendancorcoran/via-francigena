@@ -3783,6 +3783,63 @@ async function runSuite() {
       }
     }
 
+    // Town labels: hidden at whole-route zoom; visible from ~region zoom (MapLibre layer).
+    {
+      logStep("Route map town labels by zoom");
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/route.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
+        await page.waitForFunction(
+          () => {
+            const el = document.querySelector("#map");
+            const map = el && el.__vfMap;
+            return Boolean(map && map.getLayer && map.getLayer("vf-town-labels"));
+          },
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        const atWhole = await page.evaluate(() => {
+          const map = document.querySelector("#map")?.__vfMap;
+          if (!map) return { ok: false };
+          const z = map.getZoom();
+          const layer = map.getLayer("vf-town-labels");
+          const minzoom = layer?.minzoom ?? 7.2;
+          return { ok: true, z, minzoom, below: z < minzoom };
+        });
+        check(
+          "town labels layer present; whole-route zoom below minzoom",
+          atWhole.ok && atWhole.below === true,
+          JSON.stringify(atWhole),
+        );
+        await expandRouteRegion(page, "tuscany");
+        await page.waitForTimeout(600);
+        const atRegion = await page.evaluate(() => {
+          const map = document.querySelector("#map")?.__vfMap;
+          if (!map) return { ok: false };
+          const z = map.getZoom();
+          const layer = map.getLayer("vf-town-labels");
+          const minzoom = layer?.minzoom ?? 7.2;
+          return { ok: true, z, minzoom, visible: z >= minzoom };
+        });
+        check(
+          "town labels visible at region zoom",
+          atRegion.ok && atRegion.visible === true,
+          JSON.stringify(atRegion),
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     // Pray: intention at top (above prayers + Pray along); visible mailto + Copy (88×48); no overflow at 360.
     {
       logStep("Pray intention placement, mailto, Copy (360 + desktop)");
