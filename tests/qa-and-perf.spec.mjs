@@ -36,18 +36,20 @@ const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 15000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 12000);
 const ROUTE_READY = "#stage-list[data-ready='1']";
 
+/**
+ * Route list is rendered but hidden on mobile fullscreen (`route-map-fs`).
+ * Prefer attached (not visible) for `#stage-list[data-ready]`.
+ */
 async function waitRouteReady(page) {
-  // Mobile fullscreen hides #stage-panel (and thus #stage-list); data-ready still marks init.
-  await page.waitForSelector(ROUTE_READY, { state: "attached", timeout: SELECTOR_MS });
+  await page.waitForSelector(ROUTE_READY, { timeout: SELECTOR_MS, state: "attached" });
 }
 
-/** Like waitForSelector, but treat route #stage-list ready as attached (hidden on mobile FS). */
-async function waitReadySel(page, sel, timeout = SELECTOR_MS) {
+async function waitPageReady(page, selector, timeout = SELECTOR_MS) {
   const opts = { timeout };
-  if (typeof sel === "string" && sel.includes("#stage-list[data-ready")) {
+  if (typeof selector === "string" && selector.includes("#stage-list[data-ready")) {
     opts.state = "attached";
   }
-  await page.waitForSelector(sel, opts);
+  await page.waitForSelector(selector, opts);
 }
 
 /** Mobile Interactive map layout breakpoint (fullscreen map + region chooser). */
@@ -4390,7 +4392,7 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
         await ensureMapElevOn(page);
         await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
           timeout: SELECTOR_MS,
@@ -4438,7 +4440,7 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
         await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForSelector("#map-stage-card-elev svg.map-elev-strip__svg", {
           timeout: SELECTOR_MS,
@@ -4553,7 +4555,7 @@ async function runSuite() {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             });
-            await waitRouteReady(page);
+            await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
             await ensureMapElevOn(page);
             await page.waitForSelector(
               "#map-elev-strip:not([hidden]) svg.map-elev-strip__svg path.map-elev-strip__line",
@@ -4619,7 +4621,7 @@ async function runSuite() {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             });
-            await waitRouteReady(page);
+            await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
             await page.waitForSelector("#map-stage-card:not([hidden]) #map-stage-card-elev svg.map-elev-strip__svg path.map-elev-strip__line", {
               timeout: SELECTOR_MS,
             });
@@ -4713,7 +4715,10 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", {
+          state: "attached",
+          timeout: SELECTOR_MS,
+        });
         await page.waitForTimeout(SETTLE_MS);
         const geometry = await page.evaluate(() => {
           const visible = (el) => {
@@ -4779,7 +4784,10 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", {
+          state: "attached",
+          timeout: SELECTOR_MS,
+        });
         await page.waitForTimeout(SETTLE_MS);
 
         const headersVisible = await page.locator("#stage-list .stage-region-header").count();
@@ -5434,7 +5442,10 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", {
+          state: "attached",
+          timeout: SELECTOR_MS,
+        });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
         await expandRouteRegion(page, "switzerland");
@@ -5506,7 +5517,10 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await waitRouteReady(page);
+        await page.waitForSelector("#stage-list[data-ready='1']", {
+          state: "attached",
+          timeout: SELECTOR_MS,
+        });
         await page.waitForTimeout(SETTLE_MS);
         await expandRouteRegion(page, "switzerland");
 
@@ -7242,7 +7256,7 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await waitReadySel(page, pageDef.ready);
+          await waitPageReady(page, pageDef.ready);
           const visibleMs = Date.now() - t0;
           let fcp = null;
           const deadline = Date.now() + 1500;
@@ -8145,7 +8159,7 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await waitReadySel(page, pageDef.ready);
+          await waitPageReady(page, pageDef.ready);
           const readyMs = Date.now() - t0;
 
           if (pageDef.id.startsWith("stage")) {
@@ -8294,7 +8308,7 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await waitReadySel(page, pageDef.ready);
+          await waitPageReady(page, pageDef.ready);
           if (pageDef.id === "route") cardsAt = Date.now() - t0;
           if (pageDef.id.startsWith("stage")) {
             await page.waitForSelector("#stage-photo img", { timeout: SELECTOR_MS }).catch(() => null);
@@ -8598,7 +8612,9 @@ async function runSuite() {
               if (pageDef.id.startsWith("route")) {
                 await waitRouteReady(page).catch(() => {});
               }
-              await waitReadySel(page, pageDef.ready, 45000).catch(() => {});
+              await page
+                .waitForSelector(pageDef.ready, { timeout: 45000 })
+                .catch(() => {});
               // Wait past deferred hillshade (2.8s schedule + idle reveals).
               await page.waitForTimeout(Math.max(SETTLE_MS, 3500));
               await page
