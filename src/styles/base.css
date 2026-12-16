@@ -10,6 +10,9 @@
 
 html {
   scroll-behavior: smooth;
+  /* SPA Back/Forward restores an absolute Y; anchoring would drift it as
+     images/maps above the fold paint. */
+  overflow-anchor: none;
   -webkit-text-size-adjust: 100%;
 }
 
