@@ -497,14 +497,14 @@ function applyRegion(
         void colourRegionSlope(regionId);
       });
     } else {
-      mapApp.removeSlopeRoute(map);
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
     progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
     paintRegionEmphasis();
@@ -513,28 +513,46 @@ function applyRegion(
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
 let regionSlopeGen = 0;
+
+function safeRemoveSlopeRoute(): void {
+  const app = mapApp;
+  const m = map;
+  if (!app || !m) return;
+  try {
+    app.removeSlopeRoute(m);
+  } catch {
+    /* mid-teardown */
+  }
+}
+
 async function colourRegionSlope(regionId: string): Promise<void> {
-  if (!map || !mapApp || !slopeColoursOn) return;
+  const app = mapApp;
+  const m = map;
+  if (!m || !app || !slopeColoursOn) return;
   const gen = ++regionSlopeGen;
   const region = REGIONS.find((r) => r.id === regionId);
   if (!region) return;
   const walking = stages.filter((s) => region.stageIds.includes(String(s.id)) && !s.rest);
   const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
-  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
   const tracks = features.filter(
-    (f): f is GeoJSON.Feature => Boolean(f && mapApp!.featureHasElevations(f)),
+    (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
   );
   if (!tracks.length) {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     return;
   }
-  const ok = await mapApp.addSlopeRoutes(map, tracks);
-  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  const ok = await app.addSlopeRoutes(m, tracks);
+  if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
   if (slopeLegend) slopeLegend.hidden = !ok;
-  mapApp.reassertSlopeOverlay(map);
+  try {
+    app.reassertSlopeOverlay(m);
+  } catch {
+    /* mid-teardown */
+  }
 }
 
 function ensureRegionExpanded(regionId: string): void {
@@ -1067,12 +1085,12 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
       if (slopeLegend) slopeLegend.hidden = !ok;
       mapApp.reassertSlopeOverlay(map);
     } else {
-      mapApp.removeSlopeRoute(map);
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
     restoreOverviewGeometries();
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 10, speed: 0.85 });
   }
@@ -1143,18 +1161,18 @@ async function reapplyLayers(): Promise<void> {
         if (!map || !mapApp || viewAbort?.signal.aborted) return;
         if (slopeLegend) slopeLegend.hidden = false;
       } else {
-        mapApp.removeSlopeRoute(map);
+        safeRemoveSlopeRoute();
         if (slopeLegend) slopeLegend.hidden = true;
       }
     } else {
-      mapApp.removeSlopeRoute(map);
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else if (activeRegion && slopeColoursOn) {
     await colourRegionSlope(activeRegion);
     if (!map || !mapApp || viewAbort?.signal.aborted) return;
   } else {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
   }
   if (!map || !mapApp || viewAbort?.signal.aborted) return;
@@ -1469,7 +1487,7 @@ function setSlopeColoursOn(on: boolean): void {
     return;
   }
   if (!on) {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     return;
   }
@@ -1498,6 +1516,9 @@ function resetRouteState(): void {
   clearMapElevStrip();
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
+  // Invalidate in-flight slope / layer work before nulling map handles.
+  regionSlopeGen += 1;
+  mapElevGen += 1;
   stages = [];
   map = null;
   progressive = null;
