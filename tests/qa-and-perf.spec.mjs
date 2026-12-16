@@ -4923,13 +4923,12 @@ async function runSuite() {
               return { value: Number(paint[paint.length - 1]), expr: paint };
             }, regionId);
 
-          await page.goto(`${BASE}/route.html`, {
+          // Deep-link a region so MapLibre boots (avoid top-left click hitting #map-close).
+          await page.goto(`${BASE}/route.html?region=switzerland`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
           await waitRouteReady(page);
-          // Boot map first — region fill layers only exist after MapLibre init.
-          await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 24, y: 24 } }).catch(() => null);
           await page.waitForFunction(
             () => {
               const el = document.querySelector("#map");
@@ -4939,7 +4938,6 @@ async function runSuite() {
             null,
             { timeout: GOTO_MS },
           );
-          await page.waitForTimeout(SETTLE_MS);
           await page.waitForFunction(
             () => {
               const el = document.querySelector("#map");
@@ -4951,6 +4949,14 @@ async function runSuite() {
             { timeout: GOTO_MS },
           );
 
+          // Whole-route wash first (same ramp as selected — Fix 4/5).
+          await clickAllAndWaitExpanded(page);
+          await page.waitForFunction(
+            () => !new URLSearchParams(location.search).get("region"),
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(SETTLE_MS);
           const wholeLazio = await readFillOpacity("lazio");
           const wholeSwiss = await readFillOpacity("switzerland");
 
