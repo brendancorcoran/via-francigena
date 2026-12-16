@@ -126,9 +126,11 @@ export function renderMapElevStrip(
     })
     .join("");
 
+  // Titles sit inside the pad gutters so overflow:hidden on the labels layer
+  // does not clip the rotated Y title or the X title baseline.
   const axisTitleEls = showTitles
-    ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(10, w)};top:${pct(padTop + plotH / 2, h)}">Height (m)</span>
-       <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 4, h)}">Distance (km)</span>`
+    ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(padL * 0.42, w)};top:${pct(padTop + plotH / 2, h)}">Height (m)</span>
+       <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 11, h)}">Distance (km)</span>`
     : "";
 
   host.innerHTML = `

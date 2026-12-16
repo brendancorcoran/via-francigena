@@ -734,9 +734,14 @@ button.map-corner-pill.route-stays-toggle {
 
 .stage-region-header__meta {
   font: 600 0.58rem/1.15 var(--font-body);
-  color: var(--color-text-muted);
+  /* Darker than --color-text-muted so WCAG AA holds on selected navy-tint rows. */
+  color: #3a4249;
   white-space: nowrap;
   letter-spacing: 0.01em;
+}
+
+.stage-region-group.is-selected .stage-region-header__meta {
+  color: var(--color-primary);
 }
 
 .stage-region-stages {

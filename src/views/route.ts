@@ -791,6 +791,7 @@ function onElevStripScrub(detail: ElevStripTapDetail): void {
 
   if (!elevTapMarker) {
     elevTapMarker = new MarkerCtor({ color: "#c7ad73" }).setLngLat(ll).addTo(map);
+    elevTapMarker.getElement().classList.add("vf-elev-tap-marker");
   } else {
     elevTapMarker.setLngLat(ll);
   }
@@ -1072,6 +1073,14 @@ function trySyncListState(): boolean {
   if (listEl.dataset.ready !== "1") return false;
   const groups = [...listEl.querySelectorAll<HTMLElement>(".stage-region-group[data-region]")];
   if (!groups.length) return false;
+
+  // Whole route row is outside [data-region] groups — keep pressed/selected in sync.
+  const wholeGroup = listEl.querySelector<HTMLElement>(".stage-region-group--whole");
+  const wholeBtn = listEl.querySelector<HTMLButtonElement>("#stage-list-whole-route");
+  if (wholeGroup && wholeBtn) {
+    wholeGroup.classList.toggle("is-selected", !activeRegion);
+    wholeBtn.setAttribute("aria-pressed", String(!activeRegion));
+  }
 
   for (const group of groups) {
     const rid = group.dataset.region;
@@ -1897,8 +1906,13 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
       if (stage) {
         activeId = String(stage.id);
         const rid = regionForStage(stage).id;
-        ensureRegionExpanded(rid);
-        if (!activeRegion) activeRegion = rid;
+        if (activeRegion) {
+          activeRegion = rid;
+          applyRegionCollapseState(rid);
+        } else {
+          // Whole-route + ?stage= — keep Whole route (Fix 12).
+          ensureRegionExpanded(rid);
+        }
         paintStageCardShell(stage);
         syncElevStripDom();
         void fillStageCardThumb(stage);

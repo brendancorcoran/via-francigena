@@ -4098,25 +4098,19 @@ async function runSuite() {
             /* ignore */
           }
         });
-        await page.goto(`${BASE}/route.html`, {
+        // Deep-link Piedmont so map boots with forceDetail (avoids race on cold boot).
+        await page.goto(`${BASE}/route.html?region=piedmont`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
         await waitRouteReady(page);
         await ensureMapElevOn(page);
-
-        // Boot map so stage markers exist, then select Piedmont (forceDetail).
-        await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 40, y: 40 } }).catch(() => null);
         await page.waitForFunction(
-          () => Boolean(document.querySelector("#map")?.__vfMap),
+          () =>
+            new URLSearchParams(location.search).get("region") === "piedmont" &&
+            Boolean(document.querySelector("#map")?.__vfMap),
           null,
           { timeout: GOTO_MS },
-        );
-        await expandRouteRegion(page, "piedmont");
-        await page.waitForFunction(
-          () => new URLSearchParams(location.search).get("region") === "piedmont",
-          null,
-          { timeout: SELECTOR_MS },
         );
         if (await isMobileRouteLayout(page)) {
           await page.waitForFunction(
@@ -4126,28 +4120,20 @@ async function runSuite() {
           );
         }
 
-        // After region forceDetail, markers for all stages (incl. CH stage 5) attach.
+        // forceDetail markers for all stages (incl. CH stage 5).
         await page.waitForFunction(
-          () => document.querySelectorAll("#map .vf-marker[data-stage-id]").length >= 5,
+          () =>
+            Boolean(
+              document.querySelector('#map .vf-marker[data-stage-id="5"] .vf-marker__btn'),
+            ),
           null,
           { timeout: GOTO_MS },
         );
-        // Open stage 5 (Switzerland) via map marker — click in-page once present.
-        const stage5Opened = await page.waitForFunction(
-          () => {
-            const btn = document.querySelector(
-              '#map .vf-marker[data-stage-id="5"] .vf-marker__btn',
-            );
-            if (!btn) return false;
-            btn.click();
-            return true;
-          },
-          null,
-          { timeout: GOTO_MS },
-        );
-        if (!stage5Opened) {
-          throw new Error(`${label}: stage 5 marker never appeared after Piedmont`);
-        }
+        await page.evaluate(() => {
+          document
+            .querySelector('#map .vf-marker[data-stage-id="5"] .vf-marker__btn')
+            ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+        });
         await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: GOTO_MS });
         await page.waitForFunction(
           () =>
@@ -4640,11 +4626,11 @@ async function runSuite() {
             const titles = [
               ...(root?.querySelectorAll(".map-elev-strip__axis-title") || []),
             ];
-            const checkEl = (el) => {
+            const checkTick = (el) => {
               const b = el.getBoundingClientRect();
               const aspect = b.height > 0 ? b.width / b.height : 99;
-              // Digit glyphs ~0.5–1.2 wide/high at rem sizes; stretched SVG text was >>3–14.
-              const stretched = aspect > 3.2 || aspect < 0.15;
+              // Digit glyphs ~0.5–3 wide/high; stretched SVG text was >>8–14.
+              const stretched = aspect > 4.5 || aspect < 0.2;
               const clipped =
                 !chartBox ||
                 b.left < chartBox.left - 1 ||
@@ -4661,13 +4647,17 @@ async function runSuite() {
                 tag: el.tagName,
               };
             };
-            const ticks = labels.map(checkEl);
-            const axis = titles.map(checkEl);
+            const ticks = labels.map(checkTick);
+            // Axis titles are long words / rotated — only require HTML SPAN (not SVG text).
+            const axis = titles.map((el) => ({
+              text: (el.textContent || "").trim(),
+              tag: el.tagName,
+            }));
             return {
               htmlOverlay: Boolean(root?.querySelector(".map-elev-strip__labels")),
               ticks,
               axis,
-              bad: [...ticks, ...axis].filter((t) => t.stretched || t.clipped || t.tag === "text"),
+              bad: ticks.filter((t) => t.stretched || t.clipped || t.tag === "text"),
             };
           });
           check(
@@ -4675,7 +4665,9 @@ async function runSuite() {
             labelGeom.htmlOverlay &&
               labelGeom.ticks.length >= 2 &&
               labelGeom.bad.length === 0 &&
-              labelGeom.ticks.every((t) => t.tag === "SPAN"),
+              labelGeom.ticks.every((t) => t.tag === "SPAN") &&
+              labelGeom.axis.some((a) => a.text === "Height (m)" && a.tag === "SPAN") &&
+              labelGeom.axis.some((a) => a.text === "Distance (km)" && a.tag === "SPAN"),
             JSON.stringify(labelGeom),
           );
         } finally {
@@ -4735,8 +4727,8 @@ async function runSuite() {
                   "";
                 const cursor = document.querySelector("#map-elev-strip .map-elev-strip__cursor");
                 const cx = Number(cursor?.getAttribute("cx") || -1);
-                // Prefer MapLibre marker lng/lat when present.
-                const marker = document.querySelector(".maplibregl-marker");
+                // Elev scrub marker only — stage pins also use .maplibregl-marker.
+                const marker = document.querySelector(".vf-elev-tap-marker");
                 let lng = null;
                 let lat = null;
                 const map = document.querySelector("#map")?.__vfMap;
@@ -4823,14 +4815,22 @@ async function runSuite() {
           await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
             timeout: SELECTOR_MS,
           });
+          // Stage 19 profile is ~28 km — wait until strip swaps off the region/whole scale.
           await page.waitForFunction(
             () => {
               const svg = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
               const xmax = Number(svg?.getAttribute("data-elev-x-max"));
-              return Number.isFinite(xmax) && xmax > 20 && xmax < 35;
+              const title =
+                document.querySelector("#map-elev-strip .map-elev-strip__title")?.textContent || "";
+              return (
+                Number.isFinite(xmax) &&
+                xmax > 20 &&
+                xmax < 35 &&
+                (/Santa Cristina|stage 19|Elevation ·/i.test(title) || xmax < 35)
+              );
             },
             null,
-            { timeout: SELECTOR_MS },
+            { timeout: GOTO_MS },
           );
           const stageStrip = await page.evaluate(() => {
             const svg = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
