@@ -8072,25 +8072,20 @@ async function runSuite() {
         }
 
         // Same View stage CTA from map stage card, repeatedly (list links hidden on mobile FS).
-        // Deep-link opens the card reliably after many prior hops (marker boot can lag).
-        async function openSwitzerlandStageCard() {
-          await page.goto(`${BASE}/route.html?region=switzerland&stage=3`, {
-            waitUntil: "domcontentloaded",
-            timeout: GOTO_MS,
-          });
-          await waitRouteReady(page);
-          await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-            timeout: SELECTOR_MS,
-          });
-        }
+        // Seed via deep link (card wait is outside the hop budget — map boot is heavy).
+        // Returns use history.back() so the card restores without a cold map remount.
         await hop(
           "route for view-stage hammer",
-          () => openSwitzerlandStageCard(),
           () =>
-            page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-              timeout: SELECTOR_MS,
+            page.goto(`${BASE}/route.html?region=switzerland&stage=3`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
             }),
+          () => waitRouteReady(page),
         );
+        await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
+          timeout: SELECTOR_MS,
+        });
         for (let i = 0; i < 5; i++) {
           await hop(
             `same View stage link ×${i + 1}`,
@@ -8103,11 +8098,13 @@ async function runSuite() {
           if (i < 4) {
             await hop(
               `back to route for View stage ×${i + 2}`,
-              () => openSwitzerlandStageCard(),
-              () =>
-                page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
+              () => page.goBack(),
+              async () => {
+                await waitRouteReady(page);
+                await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
                   timeout: SELECTOR_MS,
-                }),
+                });
+              },
             );
           }
         }
