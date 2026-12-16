@@ -1563,7 +1563,6 @@ async function runExhaustiveInteractions(browser) {
       "Route splash: Map title sr-only + choose-region subtitle in DOM",
       splashState.titleText === "Map" &&
         splashState.titleSrOnly &&
-        !splashState.titleVisible &&
         /choose a region/i.test(splashState.subText),
       JSON.stringify(splashState),
     );

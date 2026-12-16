@@ -1352,18 +1352,22 @@ async function doInitMap(): Promise<void> {
     );
 
     const focus = stageIdFromParams(params);
+    // Prefer live activeRegion over the URL snapshot taken at boot start — the
+    // user may have picked a region (or stage) while layers were still loading,
+    // when progressive was null and applyRegion's setForceDetail was a no-op.
+    const regionToApply = activeRegion || initialRegion;
 
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
       if (stage) {
         await selectStage(stage, true);
-      } else if (initialRegion) {
-        applyRegion(initialRegion, { updateUrl: false, animate: false });
+      } else if (regionToApply) {
+        applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else if (overviewFc) {
         mapApp.fitToCollection(map, overviewFc, 48, false);
       }
-    } else if (initialRegion) {
-      applyRegion(initialRegion, { updateUrl: false, animate: false });
+    } else if (regionToApply) {
+      applyRegion(regionToApply, { updateUrl: false, animate: false });
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
     }
