@@ -139,6 +139,15 @@ function isInternalNavAnchor(anchor: HTMLAnchorElement, event: Event): boolean {
   return isApp;
 }
 
+function historyStateForWrite(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  const prev = (history.state && typeof history.state === "object" ? history.state : {}) as Record<
+    string,
+    unknown
+  >;
+  const mapFs = Boolean(prev.mapFs || prev.vfMapFs || extra.mapFs);
+  return { spa: true, ...extra, ...(mapFs ? { mapFs: true } : {}) };
+}
+
 function makeCtx(route: RouteState): ViewContext {
   return {
     signal: currentAbort!.signal,
@@ -146,7 +155,7 @@ function makeCtx(route: RouteState): ViewContext {
     hash: route.hash,
     go: (href, opts) => navigate(href, opts),
     replaceUrl: (href) => {
-      history.replaceState({ spa: true }, "", href);
+      history.replaceState(historyStateForWrite(), "", href);
     },
   };
 }
@@ -254,13 +263,20 @@ export async function navigate(
 ): Promise<void> {
   navigating = true;
   try {
+    // Mark in-app hops so the Map view can push a {mapFs:true} sentinel
+    // (cold landings on /route.html must not).
+    try {
+      sessionStorage.setItem("vf-spa-hop", "1");
+    } catch {
+      /* private mode */
+    }
     const url = new URL(href, location.href);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const cur = `${location.pathname}${location.search}${location.hash}`;
     if (opts.replace || next === cur) {
-      history.replaceState({ spa: true }, "", next);
+      history.replaceState(historyStateForWrite(), "", next);
     } else {
-      history.pushState({ spa: true }, "", next);
+      history.pushState(historyStateForWrite(), "", next);
     }
     const route = parseLocation(url);
     const soft = opts.soft ?? currentView?.id === route.viewId;
@@ -293,7 +309,12 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
   });
 
   // Initial route from the HTML shell that was loaded (index/route/stage/…).
-  history.replaceState({ spa: true }, "", `${location.pathname}${location.search}${location.hash}`);
+  try {
+    sessionStorage.removeItem("vf-spa-hop");
+  } catch {
+    /* private mode */
+  }
+  history.replaceState(historyStateForWrite(), "", `${location.pathname}${location.search}${location.hash}`);
   await activate(parseLocation(), { restoreScroll: false, soft: false });
 }
 

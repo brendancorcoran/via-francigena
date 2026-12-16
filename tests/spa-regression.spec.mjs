@@ -2571,38 +2571,51 @@ async function runHistoryAudit(browser) {
   await page.waitForFunction(() => /id=2\b/.test(location.href), { timeout: SELECTOR_MS });
   check("Forward to stage?id=2", /id=2\b/.test(page.url()));
 
-  // Region query Back/Forward
+  // Region + stage use replaceState — reload restores; Back from stage keeps the card.
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   await page
     .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
     .click();
+  await page.waitForTimeout(2000);
   await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
-  await page.goBack();
-  await page.waitForFunction(() => !/region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
-  check("Back clears region=tuscany", !/region=tuscany/i.test(page.url()));
-  await page.goForward();
-  await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
+  check("Region accordion replaceState → ?region=tuscany", /region=tuscany/i.test(page.url()));
+  await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await waitRouteReady(page);
+  await page.waitForTimeout(500);
   check(
-    "Forward restores tuscany region",
+    "Reload restores tuscany region",
     /region=tuscany/i.test(page.url()) &&
       (await page
         .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
         .getAttribute("aria-expanded")) === "true",
   );
 
-  // On map → View stage › → Back to Route (map still works)
+  // On map → View stage › → Back keeps stage card + query query
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   await expandRouteRegion(page, "switzerland");
+  await page.waitForTimeout(2000);
   await page.locator("#stage-list .stage-list__card [data-map-focus]").first().click();
   await page.waitForSelector("#map-stage-card:not([hidden]) .map-stage-card__cta", {
     timeout: SELECTOR_MS,
   });
+  check(
+    "Stage card replaceState → ?stage=",
+    /[?&]stage=\d+/i.test(page.url()),
+  );
   await page.locator("#map-stage-card .map-stage-card__cta").first().click();
   await expectView("stage", "from stage card");
   await page.goBack();
   await expectView("route", "after Open Stage Back");
+  await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+  check(
+    "Back from stage keeps map stage card open",
+    await page.evaluate(() => {
+      const card = document.querySelector("#map-stage-card");
+      return Boolean(card && !card.hasAttribute("hidden") && /[?&]stage=/i.test(location.search));
+    }),
+  );
   await page.click("#zoom-in");
   check(
     "Route controls work after Back from Stage",
@@ -2681,6 +2694,224 @@ async function runHistoryAudit(browser) {
 }
 
 /** Mobile touch: fullscreen route map + region chooser + hamburger Escape. */
+/** Phone + desktop map history: mapFs sentinel, region/stage replaceState, deep links. */
+async function runMapHistoryAudit(browser) {
+  console.log("\n=== Map history audit (phone + desktop) ===");
+
+  // —— Phone: in-site Map tab pushes {mapFs}; one Back closes ——
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+
+    await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector(".route-section-tabs", { timeout: SELECTOR_MS });
+    await page.locator('.route-section-tabs a[href*="route.html"]').click();
+    await page.waitForTimeout(2000);
+    await waitRouteReady(page);
+    await page.waitForFunction(
+      () => document.body.classList.contains("route-map-fs") && Boolean(history.state?.mapFs),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Phone: in-site Map tab pushes mapFs",
+      await page.evaluate(
+        () => document.body.classList.contains("route-map-fs") && Boolean(history.state?.mapFs),
+      ),
+    );
+    await page.goBack();
+    await page.waitForFunction(
+      () =>
+        /journey\.html/i.test(location.pathname) ||
+        !document.body.classList.contains("route-map-fs"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Phone: one Back closes fullscreen map",
+      await page.evaluate(
+        () =>
+          /journey\.html/i.test(location.pathname) ||
+          !document.body.classList.contains("route-map-fs"),
+      ),
+    );
+
+    // Region replaceState — still one Back to leave
+    await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.locator('.route-section-tabs a[href*="route.html"]').click();
+    await page.waitForTimeout(2000);
+    await waitRouteReady(page);
+    await page.locator("#map-choose-region").click();
+    await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+    await page.locator('#region-chooser-list button[data-region="tuscany"]').click();
+    await page.waitForTimeout(2000);
+    await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
+    check(
+      "Phone: region chooser replaceState keeps mapFs",
+      await page.evaluate(
+        () => /region=tuscany/i.test(location.href) && Boolean(history.state?.mapFs),
+      ),
+    );
+    await page.goBack();
+    await page.waitForFunction(
+      () =>
+        /journey\.html/i.test(location.pathname) ||
+        !document.body.classList.contains("route-map-fs"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Phone: one Back after region still closes map",
+      await page.evaluate(
+        () =>
+          /journey\.html/i.test(location.pathname) ||
+          !document.body.classList.contains("route-map-fs"),
+      ),
+    );
+
+    // Stage card + Back closes map
+    await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.locator('.route-section-tabs a[href*="route.html"]').click();
+    await page.waitForTimeout(2000);
+    await waitRouteReady(page);
+    await page.locator("#map-choose-region").click();
+    await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
+    await page.waitForTimeout(2000);
+    await page.waitForFunction(
+      () => document.querySelectorAll("#map .vf-marker").length > 2,
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    await page.locator("#map .vf-marker").first().click({ force: true });
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    check(
+      "Phone: stage card replaceState → ?stage=",
+      /[?&]stage=/i.test(page.url()),
+    );
+    await page.goBack();
+    await page.waitForFunction(
+      () =>
+        /journey\.html/i.test(location.pathname) ||
+        !document.body.classList.contains("route-map-fs"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Phone: one Back after stage card closes map",
+      await page.evaluate(
+        () =>
+          /journey\.html/i.test(location.pathname) ||
+          !document.body.classList.contains("route-map-fs"),
+      ),
+    );
+
+    // Cold deep link ?region=&stage=
+    await page.goto(`${BASE}/route.html?region=switzerland&stage=3`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await waitRouteReady(page);
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    const deep = await page.evaluate(() => ({
+      region: new URLSearchParams(location.search).get("region"),
+      stage: new URLSearchParams(location.search).get("stage"),
+      card:
+        document.querySelector("#map-stage-card .map-stage-card__title")?.textContent?.trim() || "",
+      mapFs: Boolean(history.state?.mapFs),
+    }));
+    check(
+      "Phone: ?region=&stage= deep link opens card",
+      deep.region === "switzerland" &&
+        deep.stage === "3" &&
+        /3\.|Martigny/i.test(deep.card),
+      JSON.stringify(deep),
+    );
+    check("Phone: cold route land does not push mapFs", deep.mapFs === false, JSON.stringify(deep));
+
+    // View stage → Back keeps card
+    await page.locator("#map-stage-card .map-stage-card__cta").click();
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.goBack();
+    await waitRouteReady(page);
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    check(
+      "Phone: View stage → Back keeps stage card",
+      await page.evaluate(() => {
+        const card = document.querySelector("#map-stage-card");
+        return (
+          Boolean(card && !card.hasAttribute("hidden")) &&
+          /[?&]stage=3\b/i.test(location.search)
+        );
+      }),
+    );
+
+    await context.close();
+  }
+
+  // —— Desktop: region + card replaceState restored on reload / Back from stage ——
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      deviceScaleFactor: 1,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+
+    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await waitRouteReady(page);
+    await page
+      .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+      .click();
+    await page.waitForTimeout(2000);
+    await page.waitForFunction(() => /region=piedmont/i.test(location.href), { timeout: SELECTOR_MS });
+    await page.locator('#stage-list .stage-list__card[data-id]').first().click({
+      position: { x: 40, y: 14 },
+    });
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    await page.waitForTimeout(500);
+    const deskUrl = page.url();
+    check(
+      "Desktop: region+stage replaceState in URL",
+      /region=piedmont/i.test(deskUrl) && /[?&]stage=/i.test(deskUrl),
+      deskUrl,
+    );
+    await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await waitRouteReady(page);
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    check(
+      "Desktop: reload restores region + stage card",
+      await page.evaluate(() => {
+        const card = document.querySelector("#map-stage-card");
+        return (
+          /region=piedmont/i.test(location.search) &&
+          /[?&]stage=/i.test(location.search) &&
+          Boolean(card && !card.hasAttribute("hidden"))
+        );
+      }),
+    );
+    await page.locator("#map-stage-card .map-stage-card__cta").click();
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.goBack();
+    await waitRouteReady(page);
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    check(
+      "Desktop: Back from stage restores card",
+      await page.evaluate(() => {
+        const card = document.querySelector("#map-stage-card");
+        return Boolean(card && !card.hasAttribute("hidden") && /[?&]stage=/i.test(location.search));
+      }),
+    );
+
+    await context.close();
+  }
+}
+
 async function runMobileInteractions(browser) {
   console.log("\n=== Mobile interaction audit ===");
   const context = await browser.newContext({
@@ -3601,6 +3832,7 @@ async function main() {
     await runExhaustiveInteractions(browser);
     await runStayPopupNavAudit(browser);
     await runHistoryAudit(browser);
+    await runMapHistoryAudit(browser);
     await runMobileInteractions(browser);
     const hops = await runMobile(browser);
     await runDesktopShots(browser);

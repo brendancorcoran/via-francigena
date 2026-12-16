@@ -71,11 +71,13 @@ let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
 let elevStripOn = true;
 /** Slope colour overlay enabled (map options). */
 let slopeColoursOn = true;
-/** Mobile fullscreen history entry pushed this session. */
+/** Mobile fullscreen history sentinel pushed this session (`history.state.mapFs`). */
 let pushedMapFs = false;
 /** True while Close/Back is navigating away — block soft updates from re-applying FS. */
 let leavingMapFs = false;
 let popstateHandler: ((e: PopStateEvent) => void) | null = null;
+/** Suppress URL writes while restoring from query / soft update. */
+let suppressUrlSync = false;
 
 /** Mobile Interactive map layout (fullscreen map). Desktop unchanged at ≥960px. */
 function isMobileRouteLayout(): boolean {
@@ -287,7 +289,7 @@ function clearElevTapMarker(): void {
   elevTapMarker = null;
 }
 
-function closeStageCard(): void {
+function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   if (!mapStageCardEl) return;
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
@@ -298,6 +300,7 @@ function closeStageCard(): void {
   if (isMobileRouteLayout() && elevStripOn) void updateElevStrip();
   else syncElevStripDom();
   scheduleMapLayoutInvalidate();
+  if (opts.updateUrl !== false) syncStageUrl(null);
 }
 
 type MapApp = typeof import("../lib/map-app");
@@ -328,24 +331,56 @@ function scrollRegionHeaderIntoView(regionId: string): void {
   header?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-function syncRegionUrl(regionId: string | null): void {
+type MapHistoryState = { spa?: boolean; mapFs?: boolean; vfMapFs?: boolean };
+
+function historyHasMapFs(state: unknown = history.state): boolean {
+  const st = state as MapHistoryState | null;
+  return Boolean(st?.mapFs || st?.vfMapFs);
+}
+
+function mapHistoryState(extra: MapHistoryState = {}): MapHistoryState {
+  const keepFs = pushedMapFs || historyHasMapFs() || Boolean(extra.mapFs);
+  return { spa: true, ...extra, ...(keepFs ? { mapFs: true } : {}) };
+}
+
+/** replaceState for region/stage query — never push (one Back still closes the map). */
+function replaceMapUrl(mutate: (url: URL) => void): void {
+  if (suppressUrlSync) return;
   const url = new URL(location.href);
-  if (regionId) url.searchParams.set("region", regionId);
-  else url.searchParams.delete("region");
+  mutate(url);
   url.searchParams.delete("id");
   url.searchParams.delete("stay");
   url.searchParams.delete("accommodations");
   const next = `${url.pathname}${url.search}${url.hash}`;
   const cur = `${location.pathname}${location.search}${location.hash}`;
   if (next === cur) return;
-  // Mobile FS uses one history sentinel so Back/Close leave the map. Region
-  // changes must replace that entry — push would stack and break Close.
-  if (pushedMapFs || isMobileRouteLayout()) {
-    history.replaceState({ vfMapFs: true, spa: true }, "", next);
-    pushedMapFs = true;
-    return;
-  }
-  history.pushState({ spa: true }, "", next);
+  const state = mapHistoryState();
+  history.replaceState(state, "", next);
+  if (state.mapFs) pushedMapFs = true;
+}
+
+function syncRegionUrl(regionId: string | null): void {
+  replaceMapUrl((url) => {
+    if (regionId) url.searchParams.set("region", regionId);
+    else url.searchParams.delete("region");
+    // Changing region clears the open stage card deep link.
+    url.searchParams.delete("stage");
+  });
+}
+
+function syncStageUrl(stageId: string | null): void {
+  replaceMapUrl((url) => {
+    if (stageId) {
+      url.searchParams.set("stage", stageId);
+      if (activeRegion) url.searchParams.set("region", activeRegion);
+    } else {
+      url.searchParams.delete("stage");
+    }
+  });
+}
+
+function stageIdFromParams(params: URLSearchParams): string | null {
+  return params.get("stage") || params.get("id");
 }
 
 function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
@@ -385,7 +420,7 @@ function applyRegion(
 
   activeRegion = regionId;
   activeId = null;
-  closeStageCard();
+  closeStageCard({ updateUrl: false });
   clearElevTapMarker();
 
   if (collapseOthers) applyRegionCollapseState(regionId);
@@ -717,9 +752,10 @@ async function openStageCard(stage: Stage): Promise<void> {
     <div class="map-stage-card__elev" id="map-stage-card-elev"></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
+  syncStageUrl(String(stage.id));
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
     activeId = null;
-    closeStageCard();
+    closeStageCard({ updateUrl: true });
     restoreStageHighlight();
     renderList();
   });
@@ -1112,7 +1148,7 @@ async function doInitMap(): Promise<void> {
       (s) => void selectStage(s, true),
     );
 
-    const focus = params.get("id");
+    const focus = stageIdFromParams(params);
 
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
@@ -1204,16 +1240,32 @@ function leaveMapToJourney(): void {
 }
 
 function closeMapNavigation(): void {
-  // SPA leave only — history.back() races the router's soft route activate, which
-  // would call syncMobileMapChrome and re-apply route-map-fs while still on route.
+  // Prefer history.back() when we pushed {mapFs:true}; cold landings go to journey.
+  if (pushedMapFs || historyHasMapFs()) {
+    leavingMapFs = true;
+    pushedMapFs = false;
+    setRouteMapFullscreen(false);
+    history.back();
+    // Fallback if Back did not leave /route.html (stacked same-URL entries).
+    window.setTimeout(() => {
+      if (leavingMapFs && /route\.html/i.test(location.pathname)) {
+        leaveMapToJourney();
+      }
+    }, 80);
+    return;
+  }
   leaveMapToJourney();
 }
 
 function onMapFsPopState(e: PopStateEvent): void {
-  if (!pushedMapFs || leavingMapFs) return;
-  const stillFs = Boolean(e.state && (e.state as { vfMapFs?: boolean }).vfMapFs);
-  if (stillFs) return;
-  // Same-URL push: Back left us on the map without vfMapFs — leave via SPA.
+  if (leavingMapFs) return;
+  const stillFs = historyHasMapFs(e.state);
+  if (stillFs) {
+    pushedMapFs = true;
+    return;
+  }
+  if (!pushedMapFs) return;
+  // Left the mapFs sentinel — leave fullscreen map (journey, or clear FS off-route).
   if (location.pathname.includes("route")) {
     leaveMapToJourney();
     return;
@@ -1222,10 +1274,51 @@ function onMapFsPopState(e: PopStateEvent): void {
   setRouteMapFullscreen(false);
 }
 
+/** True when /route.html was opened from another same-origin page (link/tab/SPA). */
+function arrivedFromInSiteLink(): boolean {
+  try {
+    if (sessionStorage.getItem("vf-spa-hop") === "1") return true;
+  } catch {
+    /* private mode */
+  }
+  try {
+    if (!document.referrer) return false;
+    const ref = new URL(document.referrer);
+    // Journey is a standalone page; Map tabs elsewhere use the SPA. Both count.
+    return ref.origin === location.origin && !/route\.html/i.test(ref.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Push one {mapFs:true} entry when the phone map opens from an in-site link/tab.
+ * Cold landings / reloads on /route.html do not push — Close then goes to journey.
+ */
 function pushMapFsHistory(): void {
-  if (leavingMapFs || !isMobileRouteLayout() || pushedMapFs) return;
+  if (leavingMapFs || !isMobileRouteLayout()) return;
+  if (historyHasMapFs()) {
+    pushedMapFs = true;
+    return;
+  }
+  if (pushedMapFs) return;
+
+  const nav = performance.getEntriesByType("navigation")[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  const navType = nav?.type || "navigate";
+  if (navType === "reload" || navType === "back_forward") {
+    pushedMapFs = historyHasMapFs();
+    return;
+  }
+
+  if (!arrivedFromInSiteLink()) {
+    pushedMapFs = false;
+    return;
+  }
+
   const url = `${location.pathname}${location.search}${location.hash}`;
-  history.pushState({ vfMapFs: true, spa: true }, "", url);
+  history.pushState(mapHistoryState({ mapFs: true }), "", url);
   pushedMapFs = true;
 }
 
@@ -1301,8 +1394,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     if (redirected || viewAbort.signal.aborted) return;
   }
 
-  // Default: all collapsed (whole route). ?region= preselects.
+  // Default: all collapsed (whole route). ?region= / ?stage= deep links restore.
   const region = params.get("region");
+  const focusId = stageIdFromParams(params);
   if (region && REGIONS.some((r) => r.id === region)) {
     activeRegion = region;
     applyRegionCollapseState(region);
@@ -1327,12 +1421,13 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
   stages = await getStages();
   if (viewAbort.signal.aborted) return;
-  const focusId = params.get("id");
   if (focusId) {
     const focused = stages.find((s) => String(s.id) === focusId);
     if (focused) {
       activeId = String(focused.id);
-      collapsedRegions.delete(regionForStage(focused).id);
+      const rid = regionForStage(focused).id;
+      collapsedRegions.delete(rid);
+      if (!activeRegion) activeRegion = rid;
     }
   }
   renderRouteSplashChrome();
@@ -1417,15 +1512,22 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
     return redirectLegacyStayDeepLink(stayId, ctx.go);
   }
   const region = ctx.params.get("region");
-  const focusId = ctx.params.get("id");
+  const focusId = stageIdFromParams(ctx.params);
 
   showMapLoading("Loading map…");
+  suppressUrlSync = true;
   try {
     if (!mapReady) await initMap();
     if (focusId) {
       const stage = stages.find((s) => String(s.id) === focusId);
-      if (stage) await selectStage(stage, true);
-      return true;
+      if (stage) {
+        await selectStage(stage, true);
+        return true;
+      }
+    } else if (activeId) {
+      activeId = null;
+      closeStageCard({ updateUrl: false });
+      restoreStageHighlight();
     }
     if (region && REGIONS.some((r) => r.id === region)) {
       applyRegion(region, { updateUrl: false, animate: true });
@@ -1437,6 +1539,7 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
     }
     return true;
   } finally {
+    suppressUrlSync = false;
     hideMapLoading();
   }
 }
@@ -1454,7 +1557,7 @@ function unmountRoute(): void {
   leavingMapFs = false;
   setRouteMapFullscreen(false);
   closeRegionChooser();
-  closeStageCard();
+  closeStageCard({ updateUrl: false });
   clearElevTapMarker();
   removeTownLabelsLayer(map);
   cancelDeferredMapBoot();
@@ -1492,7 +1595,7 @@ function unmountRoute(): void {
 
 export const routeView: ViewModule = {
   id: "route",
-  title: "Route map | Via Francigena 2027",
+  title: "Map | Via Francigena 2027",
   bodyClass: "map-page",
   template: routeTemplate,
   mount: mountRoute,

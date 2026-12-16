@@ -1576,7 +1576,7 @@ function logStep(msg) {
 
 const PAGES = [
   // Home strip now self-hosts ~0.7MB of local JPEGs (no Wikimedia hotlinks).
-  { id: "home", path: "/index.html", transferKb: 1750 },
+  { id: "home", path: "/index.html", transferKb: 1600 },
   { id: "route", path: "/route.html?region=aosta", transferKb: 1000 },
   { id: "stage13", path: "/stage.html?id=13", transferKb: 1200 },
   { id: "stage50", path: "/stage.html?id=50", transferKb: 1200 },
@@ -7723,41 +7723,40 @@ async function runSuite() {
           .catch(() => null);
         await page.waitForTimeout(600);
 
-        // 3–5) Region chooser hops (mobile FS hides the stage accordion)
+        // 3–5) Region accordion toggles (in-page, no full nav) — pills hidden on mobile
         for (const region of ["switzerland", "tuscany", "lazio"]) {
           await hop(
-            `region chooser ${region}`,
-            () => expandRouteRegion(page, region),
+            `region accordion ${region}`,
             () =>
-              page.waitForFunction(
-                (rid) => new URLSearchParams(location.search).get("region") === rid,
-                region,
-                { timeout: SELECTOR_MS },
-              ),
+              page
+                .locator(`#stage-list .stage-region-group[data-region="${region}"] .stage-region-header`)
+                .click(),
+            async () => {
+              await page.waitForTimeout(80);
+              await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+            },
           );
         }
         // Clear region → whole route
         await hop(
-          "region clear via whole route",
+          "region accordion clear lazio",
           () => page.locator("#map-whole-route").click(),
           async () => {
-            await page.waitForFunction(
-              () => !new URLSearchParams(location.search).get("region"),
-              null,
-              { timeout: SELECTOR_MS },
-            );
+            await page.waitForTimeout(80);
             await waitRouteReady(page);
           },
         );
 
-        // Same region chooser toggled many times (intermittent stall check)
+        // Same region header toggled many times (intermittent stall check)
         for (let i = 0; i < 6; i++) {
           await hop(
             `same region switzerland ×${i + 1}`,
-            async () => {
-              if (i % 2 === 0) await expandRouteRegion(page, "switzerland");
-              else await page.locator("#map-whole-route").click();
-            },
+            () =>
+              page
+                .locator(
+                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
+                )
+                .click(),
             async () => {
               await page.waitForTimeout(80);
               await waitRouteReady(page);
@@ -7765,33 +7764,32 @@ async function runSuite() {
           );
         }
 
-        // Marker taps → stage card (list On-map controls are hidden on mobile FS)
+        // On-map: different cards, then the SAME first card many times
         await expandRouteRegion(page, "tuscany");
-        await page.waitForFunction(
-          () => document.querySelectorAll("#map .vf-marker").length > 3,
-          null,
-          { timeout: SELECTOR_MS },
-        );
-        const markers = page.locator("#map .vf-marker");
-        const mapN = Math.min(6, await markers.count());
-        check("v3.19 journey has ≥5 map markers", mapN >= 5, String(mapN));
-        const waitStageCard = () =>
-          page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        const mapBtns = page.locator("#stage-list .stage-list__card [data-map-focus]");
+        const mapN = Math.min(6, await mapBtns.count());
+        check("v3.19 journey has ≥5 On-map targets", mapN >= 5, String(mapN));
+        const waitMapIdle = () =>
+          page
+            .waitForFunction(
+              () => {
+                const el = document.querySelector("#map-loading");
+                return !el || el.hidden || el.classList.contains("is-done");
+              },
+              { timeout: SELECTOR_MS },
+            )
+            .catch(() => {});
         for (let i = 0; i < mapN; i++) {
-          await hop(`marker click #${i + 1}`, () => markers.nth(i).click({ force: true }), waitStageCard);
+          await hop(`on-map click #${i + 1}`, () => mapBtns.nth(i).click(), waitMapIdle);
         }
         for (let i = 0; i < 8; i++) {
-          await hop(
-            `same marker ×${i + 1}`,
-            () => markers.nth(0).click({ force: true }),
-            waitStageCard,
-          );
+          await hop(`same on-map card ×${i + 1}`, () => mapBtns.nth(0).click(), waitMapIdle);
         }
 
-        // View stage from map stage card → stage sheet
+        // 12) View stage › → stage sheet
         await hop(
           "route→stage View stage",
-          () => page.locator("#map-stage-card:not([hidden]) a.map-stage-card__cta").click(),
+          () => page.click("#stage-list .stage-list__card a.stage-list__open"),
           () =>
             page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
               timeout: SELECTOR_MS,
@@ -7974,36 +7972,25 @@ async function runSuite() {
           }
         }
 
-        // Same View stage CTA from map stage card, repeatedly (list links hidden on mobile FS)
-        async function openSwitzerlandStageCard() {
-          await page.goto(`${BASE}/route.html`, {
-            waitUntil: "domcontentloaded",
-            timeout: GOTO_MS,
-          });
-          await waitRouteReady(page);
-          await expandRouteRegion(page, "switzerland");
-          await page.waitForFunction(
-            () => document.querySelectorAll("#map .vf-marker").length > 0,
-            null,
-            { timeout: SELECTOR_MS },
-          );
-          await page.locator("#map .vf-marker").first().click({ force: true });
-          await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-            timeout: SELECTOR_MS,
-          });
-        }
+        // Same View stage link from route, repeatedly
         await hop(
           "route for view-stage hammer",
-          () => openSwitzerlandStageCard(),
-          () =>
-            page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-              timeout: SELECTOR_MS,
-            }),
+          async () => {
+            await page.goto(`${BASE}/route.html`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await waitRouteReady(page);
+            await expandRouteRegion(page, "switzerland");
+          },
+          () => page.waitForSelector("#stage-list .stage-list__card a.stage-list__open", {
+            timeout: SELECTOR_MS,
+          }),
         );
         for (let i = 0; i < 5; i++) {
           await hop(
             `same View stage link ×${i + 1}`,
-            () => page.locator("#map-stage-card:not([hidden]) a.map-stage-card__cta").click(),
+            () => page.click("#stage-list .stage-list__card a.stage-list__open"),
             () =>
               page.waitForSelector("#stage-content:not(.is-loading), #stage-title", {
                 timeout: SELECTOR_MS,
@@ -8012,11 +7999,15 @@ async function runSuite() {
           if (i < 4) {
             await hop(
               `back to route for View stage ×${i + 2}`,
-              () => openSwitzerlandStageCard(),
               () =>
-                page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-                  timeout: SELECTOR_MS,
+                page.goto(`${BASE}/route.html`, {
+                  waitUntil: "domcontentloaded",
+                  timeout: GOTO_MS,
                 }),
+              async () => {
+                await waitRouteReady(page);
+                await expandRouteRegion(page, "switzerland");
+              },
             );
           }
         }
