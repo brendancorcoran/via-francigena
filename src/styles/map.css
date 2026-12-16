@@ -2527,14 +2527,13 @@ body.map-expanded-lock {
     right: 0.75rem;
   }
 
-  /* Trimmed Regions sidebar — accordion only.
-     Do not hide .map-expand-btn here: Stage/Planner Expand lives outside
-     the route map and must stay clickable at desktop widths. */
+  /* Trimmed Regions sidebar — accordion only. */
   .stage-panel__header-actions,
   .region-pills-wrap,
   .filters,
   .stage-list-toolbar,
   #region-elev,
+  .map-expand-btn,
   .route-map-topbar,
   .region-chooser,
   .map-whole-route {
@@ -2585,7 +2584,8 @@ body.map-expanded-lock {
 
   .map-stage-card {
     left: 0.75rem;
-    bottom: calc(72px + 0.65rem);
+    /* Clear the elev strip + its Hide tab (~28px). */
+    bottom: calc(72px + 1.65rem);
     width: min(420px, calc(100% - 1.5rem));
     border-radius: 12px;
   }
