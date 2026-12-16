@@ -3715,6 +3715,11 @@ async function runSuite() {
             mapTop: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
             mapH: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0,
             vh: window.innerHeight,
+            vvH: window.visualViewport?.height
+              ? Math.round(window.visualViewport.height)
+              : Math.round(window.innerHeight),
+            vvTop: window.visualViewport ? Math.round(window.visualViewport.offsetTop) : 0,
+            elevBottom: elevR ? Math.round(elevR.bottom) : -1,
             zoomInMin: zoomIn
               ? Math.min(zoomIn.getBoundingClientRect().width, zoomIn.getBoundingClientRect().height)
               : 0,
@@ -3788,10 +3793,15 @@ async function runSuite() {
           JSON.stringify(chrome),
         );
         check(
-          "mobile fullscreen map top≈0 height≈100dvh",
-          Math.abs(chrome.mapTop) <= 2 &&
-            chrome.mapH >= chrome.vh * 0.92 &&
-            chrome.mapH <= chrome.vh * 1.05,
+          "mobile fullscreen map top≈0 height≈visualViewport",
+          Math.abs(chrome.mapTop - chrome.vvTop) <= 2 &&
+            chrome.mapH >= chrome.vvH * 0.92 &&
+            chrome.mapH <= chrome.vvH * 1.05,
+          JSON.stringify(chrome),
+        );
+        check(
+          "mobile elev strip within visualViewport",
+          chrome.elevBottom > 0 && chrome.elevBottom <= chrome.vvTop + chrome.vvH + 1,
           JSON.stringify(chrome),
         );
         check(
@@ -3884,6 +3894,41 @@ async function runSuite() {
           JSON.stringify(afterRegion),
         );
 
+        // Region pill must follow the open stage's region (not a stale prior region).
+        await expandRouteRegion(page, "piedmont");
+        await page.waitForFunction(
+          () => /Piedmont/i.test(document.querySelector("#map-region-label")?.textContent || ""),
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        await page.goto(`${BASE}/route.html?region=piedmont&stage=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await waitRouteReady(page);
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        const crossRegionPill = await page.evaluate(() => {
+          const label = (document.querySelector("#map-region-label")?.textContent || "").trim();
+          const title = (
+            document.querySelector("#map-stage-card .map-stage-card__title")?.textContent || ""
+          ).trim();
+          return {
+            label,
+            title,
+            region: new URLSearchParams(location.search).get("region"),
+            stage: new URLSearchParams(location.search).get("stage"),
+          };
+        });
+        check(
+          "mobile region pill matches stage 5 Switzerland (not Piedmont)",
+          /CH|Switzerland/i.test(crossRegionPill.label) &&
+            !/Piedmont/i.test(crossRegionPill.label) &&
+            /Grand-Saint-Bernard|Bourg-Saint-Pierre/i.test(crossRegionPill.title) &&
+            crossRegionPill.region === "switzerland" &&
+            crossRegionPill.stage === "5",
+          JSON.stringify(crossRegionPill),
+        );
+
         // Close map leaves route fullscreen
         await page.locator("#map-close").click();
         await page.waitForFunction(
@@ -3898,6 +3943,159 @@ async function runSuite() {
               !/route\.html/i.test(location.pathname) ||
               !document.body.classList.contains("route-map-fs"),
           ),
+        );
+      } finally {
+        await context.close();
+      }
+    });
+
+    // Android Chrome: layout height / Chrome toolbar (reduced visualViewport) + region pill.
+    await section("Android Chrome visualViewport + region pill", async () => {
+      logStep("Android Chrome visualViewport + region pill");
+      const context = await browser.newContext({
+        viewport: { width: 412, height: 915 },
+        deviceScaleFactor: 2.625,
+        isMobile: true,
+        hasTouch: true,
+        userAgent:
+          "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.addInitScript(() => {
+          try {
+            localStorage.removeItem("vf.route.mapElevOn");
+          } catch {
+            /* ignore */
+          }
+        });
+
+        // Emulate Chrome bottom toolbar: layout 412×915, visual viewport 412×780.
+        await page.addInitScript(() => {
+          const real = window.visualViewport;
+          const fake = {
+            get width() {
+              return 412;
+            },
+            get height() {
+              return 780;
+            },
+            get offsetTop() {
+              return 0;
+            },
+            get offsetLeft() {
+              return 0;
+            },
+            get pageTop() {
+              return 0;
+            },
+            get pageLeft() {
+              return 0;
+            },
+            get scale() {
+              return 1;
+            },
+            addEventListener: (...a) => real?.addEventListener?.(...a),
+            removeEventListener: (...a) => real?.removeEventListener?.(...a),
+            dispatchEvent: (...a) => real?.dispatchEvent?.(...a),
+          };
+          Object.defineProperty(window, "visualViewport", {
+            configurable: true,
+            get: () => fake,
+          });
+        });
+
+        await page.goto(`${BASE}/route.html?stage=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await waitRouteReady(page);
+        await ensureMapElevOn(page);
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
+        await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+        await page.waitForTimeout(SETTLE_MS);
+
+        const vvLayout = await page.evaluate(() => {
+          const wrap = document.querySelector("#map-canvas-wrap");
+          const strip = document.querySelector("#map-elev-strip");
+          const hide = document.querySelector("#map-elev-hide");
+          const card = document.querySelector("#map-stage-card");
+          const wrapR = wrap?.getBoundingClientRect();
+          const stripR = strip?.getBoundingClientRect();
+          const hideR = hide?.getBoundingClientRect();
+          const cardR = card?.getBoundingClientRect();
+          const vvH = window.visualViewport?.height ?? window.innerHeight;
+          const vvTop = window.visualViewport?.offsetTop ?? 0;
+          const vvBottom = vvTop + vvH;
+          return {
+            cssH: getComputedStyle(document.documentElement).getPropertyValue("--vf-vv-height").trim(),
+            wrapH: wrapR ? Math.round(wrapR.height) : -1,
+            wrapBottom: wrapR ? Math.round(wrapR.bottom) : -1,
+            stripBottom: stripR ? Math.round(stripR.bottom) : -1,
+            hideBottom: hideR ? Math.round(hideR.bottom) : -1,
+            cardBottom: cardR ? Math.round(cardR.bottom) : -1,
+            vvH: Math.round(vvH),
+            vvBottom: Math.round(vvBottom),
+            innerH: window.innerHeight,
+            label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+            title: (
+              document.querySelector("#map-stage-card .map-stage-card__title")?.textContent || ""
+            ).trim(),
+            region: new URLSearchParams(location.search).get("region"),
+          };
+        });
+        check(
+          "Android Chrome --vf-vv-height tracks reduced visualViewport (780)",
+          vvLayout.cssH === "780px" && vvLayout.wrapH <= 782 && vvLayout.wrapH >= 760,
+          JSON.stringify(vvLayout),
+        );
+        check(
+          "Android Chrome elev strip bottom <= visualViewport.height",
+          vvLayout.stripBottom > 0 && vvLayout.stripBottom <= vvLayout.vvBottom + 1,
+          JSON.stringify(vvLayout),
+        );
+        check(
+          "Android Chrome Hide tab + stage card above visualViewport bottom",
+          vvLayout.hideBottom <= vvLayout.vvBottom + 1 &&
+            vvLayout.cardBottom <= vvLayout.vvBottom + 1 &&
+            vvLayout.cardBottom <= vvLayout.stripBottom + 1,
+          JSON.stringify(vvLayout),
+        );
+        check(
+          "Android Chrome stage 5 region pill is Switzerland not Piedmont",
+          /CH|Switzerland/i.test(vvLayout.label) &&
+            !/Piedmont/i.test(vvLayout.label) &&
+            vvLayout.region === "switzerland",
+          JSON.stringify(vvLayout),
+        );
+
+        // Cross-region pick: Piedmont → open stage 5 → pill must flip to CH.
+        await expandRouteRegion(page, "piedmont");
+        await page.waitForFunction(
+          () => /Piedmont/i.test(document.querySelector("#map-region-label")?.textContent || ""),
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        await page.goto(`${BASE}/route.html?region=piedmont&stage=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await waitRouteReady(page);
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        const flipped = await page.evaluate(() => ({
+          label: (document.querySelector("#map-region-label")?.textContent || "").trim(),
+          region: new URLSearchParams(location.search).get("region"),
+          stage: new URLSearchParams(location.search).get("stage"),
+        }));
+        check(
+          "Android Chrome pill updates when stage 5 selected from Piedmont",
+          /CH|Switzerland/i.test(flipped.label) &&
+            !/Piedmont/i.test(flipped.label) &&
+            flipped.region === "switzerland" &&
+            flipped.stage === "5",
+          JSON.stringify(flipped),
         );
       } finally {
         await context.close();
@@ -7083,6 +7281,9 @@ async function runSuite() {
                   mapTop: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
                   mapH: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0,
                   vh: window.innerHeight,
+                  vvH: window.visualViewport?.height
+                    ? Math.round(window.visualViewport.height)
+                    : Math.round(window.innerHeight),
                   expanded: document.querySelectorAll(
                     "#stage-list .stage-region-header[aria-expanded='true']",
                   ).length,
@@ -7138,9 +7339,9 @@ async function runSuite() {
                 );
               }
               check(
-                `${label} fullscreen map top≈0 height≈100dvh`,
+                `${label} fullscreen map top≈0 height≈visualViewport`,
                 Math.abs(mobileChrome.mapTop) <= 2 &&
-                  mobileChrome.mapH >= mobileChrome.vh * 0.92,
+                  mobileChrome.mapH >= (mobileChrome.vvH || mobileChrome.vh) * 0.92,
                 JSON.stringify(mobileChrome),
               );
               const expectExpanded = pageDef.id === "route-all" ? 0 : 1;

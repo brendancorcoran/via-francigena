@@ -147,13 +147,19 @@ function syncMobileMapChrome(): void {
 
 function updateMapRegionLabel(): void {
   if (!mapRegionLabelEl) return;
-  if (!isMobileRouteLayout() || !activeRegion) {
+  // Prefer the open stage's region so the pill never lags a cross-region pick.
+  let regionId = activeRegion;
+  if (activeId) {
+    const stage = stages.find((s) => String(s.id) === activeId);
+    if (stage) regionId = regionForStage(stage).id;
+  }
+  if (!isMobileRouteLayout() || !regionId) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
     mapCanvasWrapEl?.classList.remove("is-map-region-open");
     return;
   }
-  const region = REGIONS.find((r) => r.id === activeRegion);
+  const region = REGIONS.find((r) => r.id === regionId);
   if (!region) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
@@ -167,9 +173,24 @@ function updateMapRegionLabel(): void {
   mapCanvasWrapEl?.classList.add("is-map-region-open");
 }
 
+/**
+ * Mirror visualViewport into CSS vars so fullscreen map chrome (strip, card,
+ * Hide) stays above Android Chrome's bottom toolbar — 100dvh alone is not enough
+ * when the address bar is visible.
+ */
+function syncVisualViewportCss(): void {
+  const root = document.documentElement;
+  const vv = window.visualViewport;
+  const height = vv && vv.height > 0 ? vv.height : window.innerHeight;
+  const top = vv ? vv.offsetTop : 0;
+  root.style.setProperty("--vf-vv-height", `${Math.round(height)}px`);
+  root.style.setProperty("--vf-vv-top", `${Math.round(top)}px`);
+}
+
 /** Keep map + RHS stage panel inside the desktop viewport below chrome/splash.
- *  Never apply fixed heights on narrow/mobile. */
+ *  On mobile, sync visualViewport CSS vars for fullscreen map height. */
 function fitMapLayoutToViewport(): void {
+  syncVisualViewportCss();
   if (!window.matchMedia("(min-width: 960px)").matches) {
     layoutEl.style.removeProperty("height");
     layoutEl.style.removeProperty("max-height");
@@ -1059,19 +1080,23 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   regionSlopeGen += 1;
   activeId = String(stage.id);
-  ensureRegionExpanded(regionForStage(stage).id);
-  // Keep region context if already in one; otherwise adopt stage's region.
-  if (!activeRegion) {
-    activeRegion = regionForStage(stage).id;
-    applyRegionCollapseState(activeRegion);
-    if (isMobileRouteLayout() && mapWholeRouteBtn) mapWholeRouteBtn.hidden = false;
+  const stageRegionId = regionForStage(stage).id;
+  ensureRegionExpanded(stageRegionId);
+  // Always adopt the stage's region (pill + URL + fill) — never keep a prior
+  // region when the open stage is in another chapter.
+  if (activeRegion !== stageRegionId) {
+    activeRegion = stageRegionId;
+    applyRegionCollapseState(stageRegionId);
+    paintRegionEmphasis();
   }
+  if (isMobileRouteLayout() && mapWholeRouteBtn) mapWholeRouteBtn.hidden = false;
   renderList();
   scrollStageCardIntoView(activeId);
   clearElevTapMarker();
 
   if (!map || !mapApp) {
     if (openCard) void openStageCard(stage);
+    syncMobileMapChrome();
     return;
   }
   progressive?.setForceDetail(true);
@@ -1566,8 +1591,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     if (focused) {
       activeId = String(focused.id);
       const rid = regionForStage(focused).id;
-      collapsedRegions.delete(rid);
-      if (!activeRegion) activeRegion = rid;
+      // Stage deep-link wins over a stale ?region= from another chapter.
+      activeRegion = rid;
+      applyRegionCollapseState(rid);
     }
   }
   renderRouteSplashChrome();
@@ -1608,6 +1634,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   };
   window.addEventListener("resize", resizeHandler);
   window.addEventListener("orientationchange", resizeHandler);
+  // Android Chrome toolbar: visualViewport shrinks while innerHeight may not.
+  window.visualViewport?.addEventListener("resize", resizeHandler);
+  window.visualViewport?.addEventListener("scroll", resizeHandler);
   requestAnimationFrame(() => fitMapLayoutToViewport());
   setTimeout(fitMapLayoutToViewport, 120);
 
@@ -1691,8 +1720,12 @@ function unmountRoute(): void {
   if (resizeHandler) {
     window.removeEventListener("resize", resizeHandler);
     window.removeEventListener("orientationchange", resizeHandler);
+    window.visualViewport?.removeEventListener("resize", resizeHandler);
+    window.visualViewport?.removeEventListener("scroll", resizeHandler);
   }
   resizeHandler = null;
+  document.documentElement.style.removeProperty("--vf-vv-height");
+  document.documentElement.style.removeProperty("--vf-vv-top");
   mapCanvasWrapEl?.classList.remove(
     "is-map-tools-open",
     "is-map-region-open",
