@@ -426,14 +426,14 @@ function assertCustomDomainBuild() {
         !/>\s*Guidebook\s*</i.test(journeyHtml),
     );
     check(
-      "journey.html has no gold Open the interactive map button",
+      "journey.html has no gold Open the map button",
       !/journey-open-map__btn/i.test(journeyHtml) &&
-        !/Open the interactive map/i.test(journeyHtml.replace(/Open on the interactive map/gi, "")),
+        !/Open the map/i.test(journeyHtml.replace(/Open on the map/gi, "")),
     );
     check(
-      "journey.html overview map links to interactive map",
+      "journey.html overview map links to map",
       /journey-overview-map[\s\S]*journey-map-link[^>]*href=["']\/route\.html["']/i.test(journeyHtml) &&
-        /journey-overview-map[\s\S]*journey-map-open[\s\S]*Open on the interactive map\s*›/i.test(journeyHtml),
+        /journey-overview-map[\s\S]*journey-map-open[\s\S]*Open on the map\s*›/i.test(journeyHtml),
     );
     check(
       "journey.html region maps link to route.html?region=",
@@ -443,7 +443,7 @@ function assertCustomDomainBuild() {
       "journey.html has Route section tabs inside navy band (Overview current)",
       /page-splash--journey[\s\S]*route-section-tabs[\s\S]*journey-title/i.test(journeyHtml) &&
         /href=["']\/journey\.html["'][^>]*aria-current=["']page["']/i.test(journeyHtml) &&
-        /aria-label=["']Interactive map["']/i.test(journeyHtml) &&
+        /href=["']\/route\.html["'][^>]*>\s*Map/i.test(journeyHtml) &&
         /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml) &&
         !/<\/section>\s*<nav class=["']route-section-tabs/i.test(journeyHtml),
     );
@@ -2292,8 +2292,8 @@ async function runSuite() {
                 JSON.stringify(fs),
               );
               check(
-                `route splash (${vp.name}): Interactive map title/subtitle hidden`,
-                fs.title === "Interactive map" && /choose a region/i.test(fs.sub),
+                `route splash (${vp.name}): Map title/subtitle hidden`,
+                fs.title === "Map" && /choose a region/i.test(fs.sub),
                 JSON.stringify(fs),
               );
               continue;
@@ -2400,9 +2400,8 @@ async function runSuite() {
                 tabs.hrefs.includes("/route.html") &&
                 tabs.hrefs.includes("/stages.html") &&
                 /Overview/i.test(tabs.labels.join(" ")) &&
-                (/Interactive map/i.test(tabs.labels.join(" ")) || /Map/i.test(tabs.labels.join(" "))) &&
-                /Stages/i.test(tabs.labels.join(" ")) &&
-                tabs.mapAria === "Interactive map",
+                /\bMap\b/i.test(tabs.labels.join(" ")) &&
+                /Stages/i.test(tabs.labels.join(" ")),
               JSON.stringify(tabs),
             );
             check(
@@ -2466,17 +2465,17 @@ async function runSuite() {
                   };
                 });
                 check(
-                  `route splash (${vp.name}): Interactive map title/subtitle hidden`,
+                  `route splash (${vp.name}): Map title/subtitle hidden`,
                   !splashVis.titleVisible &&
                     !splashVis.subVisible &&
-                    splashVis.title === "Interactive map" &&
+                    splashVis.title === "Map" &&
                     /choose a region/i.test(splashVis.sub),
                   JSON.stringify(splashVis),
                 );
               } else {
                 check(
-                  `route splash (${vp.name}): Interactive map title`,
-                  tabs.title === "Interactive map" && /choose a region/i.test(tabs.sub),
+                  `route splash (${vp.name}): Map title`,
+                  tabs.title === "Map" && /choose a region/i.test(tabs.sub),
                   JSON.stringify({ title: tabs.title, sub: tabs.sub }),
                 );
               }
@@ -5857,14 +5856,14 @@ async function runSuite() {
               (await page.locator('#site-nav a[data-page="route"][aria-current="page"]').count()) === 1,
             );
             check(
-              `${label} no gold Open the interactive map button`,
+              `${label} no gold Open the map button`,
               (await page.locator("a.journey-open-map__btn").count()) === 0,
             );
             check(
-              `${label} overview map text link to interactive map`,
+              `${label} overview map text link to map`,
               (await page
                 .locator('.journey-overview-map .journey-map-open a[href="/route.html"]')
-                .filter({ hasText: /Open on the interactive map/i })
+                .filter({ hasText: /Open on the map/i })
                 .count()) === 1,
             );
             // Stage elev y-labels are HTML in a side column (never over the SVG fill).
@@ -6269,7 +6268,7 @@ async function runSuite() {
                 `${label} mobile title/subtitle hidden (DOM copy kept)`,
                 !mobileChrome.titleVisible &&
                   !mobileChrome.subVisible &&
-                  mobileChrome.titleText === "Interactive map" &&
+                  mobileChrome.titleText === "Map" &&
                   /choose a region/i.test(mobileChrome.subText),
                 JSON.stringify(mobileChrome),
               );

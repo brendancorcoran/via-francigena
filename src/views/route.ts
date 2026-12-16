@@ -358,7 +358,7 @@ function regionFeatureCollection(regionId: string): GeoJSON.FeatureCollection {
 function renderRouteSplashChrome(): void {
   const title = document.querySelector("#route-splash-title");
   const sub = document.querySelector<HTMLElement>("#route-splash-sub");
-  if (title) title.textContent = "Interactive map";
+  if (title) title.textContent = "Map";
   if (sub) {
     sub.textContent = "Aigle to Rome · choose a region to see its stages and places to stay";
     sub.hidden = false;

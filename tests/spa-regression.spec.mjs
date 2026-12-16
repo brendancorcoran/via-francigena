@@ -1476,8 +1476,8 @@ async function runExhaustiveInteractions(browser) {
     const splashTitle = ((await page.locator("#route-splash-title").innerText()) || "").trim();
     const splash = ((await page.locator("#route-splash-sub").innerText()) || "").trim();
     check(
-      "Route splash: Interactive map title + choose-region subtitle",
-      splashTitle === "Interactive map" && /choose a region/i.test(splash),
+      "Route splash: Map title + choose-region subtitle",
+      splashTitle === "Map" && /choose a region/i.test(splash),
       `title=${splashTitle} sub=${splash}`,
     );
     {

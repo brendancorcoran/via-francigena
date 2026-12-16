@@ -44,7 +44,7 @@ const VIEW_FILE: Record<ViewId, string> = {
 
 const TITLES: Record<ViewId, string> = {
   home: "Via Francigena 2027 — Aigle to Rome pilgrimage",
-  route: "Route map | Via Francigena 2027",
+  route: "Map | Via Francigena 2027",
   planner: "Pilgrimage Planner | Via Francigena 2027",
   stage: "Stage details | Via Francigena 2027",
   stages: "Stages | Via Francigena 2027",
