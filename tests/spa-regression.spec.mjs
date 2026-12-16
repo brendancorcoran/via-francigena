@@ -1003,11 +1003,19 @@ async function runMobile(browser) {
     () => waitRouteReady(page),
   );
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
+    // Open the sheet outside the hop budget — only the region tap is the SPA hop.
+    await page.locator("#map-choose-region").tap();
+    await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+    const row = page.locator(`#region-chooser-list button[data-region="${region}"]`);
     await hop(
       `region ${region}`,
-      () => expandRouteRegion(page, region, { tap: true }),
+      () => row.tap(),
       async () => {
-        await page.waitForTimeout(80);
+        await page.waitForFunction(
+          (rid) => new URLSearchParams(location.search).get("region") === rid,
+          region,
+          { timeout: SELECTOR_MS },
+        );
       },
     );
   }
