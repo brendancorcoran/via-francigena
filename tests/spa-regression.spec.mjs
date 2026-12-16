@@ -66,7 +66,8 @@ async function clickInViewMapMarker(page, nth = 0) {
 /** Wait until route URL carries a stage deep link (`stage=` or legacy `id=`). */
 async function waitRouteStageQuery(page, timeout = SELECTOR_MS) {
   await page.waitForFunction(
-    () => /[?&](stage|id)=\d+/i.test(location.search),
+    // Stage ids are numeric or letter rest/arrival markers (e.g. A, G).
+    () => /[?&](stage|id)=[A-Za-z0-9]+/i.test(location.search),
     null,
     { timeout },
   );
@@ -3072,14 +3073,20 @@ async function runHistoryAudit(browser) {
   await waitRouteReady(page);
   await expandRouteRegion(page, "switzerland");
   await page.waitForTimeout(2000);
-  await page.locator("#stage-list .stage-list__card [data-map-focus]").first().click();
+  // Prefer a walking stage — Switzerland's first card is arrival day "A" (letter id).
+  const walkingMapBtn = page
+    .locator("#stage-list .stage-list__card")
+    .filter({ hasNotText: /Rest|Arrival/i })
+    .first()
+    .locator("[data-map-focus]");
+  await walkingMapBtn.click();
   await page.waitForSelector("#map-stage-card:not([hidden]) .map-stage-card__cta", {
     timeout: SELECTOR_MS,
   });
   await waitRouteStageQuery(page);
   check(
     "Stage card replaceState → ?stage=",
-    /[?&](stage|id)=\d+/i.test(page.url()),
+    /[?&](stage|id)=[A-Za-z0-9]+/i.test(page.url()),
   );
   await page.locator("#map-stage-card .map-stage-card__cta").first().click();
   await expectView("stage", "from stage card");
