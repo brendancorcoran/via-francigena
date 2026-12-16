@@ -334,16 +334,27 @@ function scrollRegionHeaderIntoView(regionId: string): void {
   header?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
-type MapHistoryState = { spa?: boolean; mapFs?: boolean; vfMapFs?: boolean };
+type MapHistoryState = {
+  spa?: boolean;
+  mapFs?: boolean;
+  vfMapFs?: boolean;
+  idx?: number;
+  [key: string]: unknown;
+};
 
 function historyHasMapFs(state: unknown = history.state): boolean {
   const st = state as MapHistoryState | null;
   return Boolean(st?.mapFs || st?.vfMapFs);
 }
 
+/** Preserve spa idx / stay* while keeping or setting the mapFs sentinel. */
 function mapHistoryState(extra: MapHistoryState = {}): MapHistoryState {
+  const prev =
+    history.state && typeof history.state === "object"
+      ? ({ ...(history.state as object) } as MapHistoryState)
+      : {};
   const keepFs = pushedMapFs || historyHasMapFs() || Boolean(extra.mapFs);
-  return { spa: true, ...extra, ...(keepFs ? { mapFs: true } : {}) };
+  return { ...prev, spa: true, ...extra, ...(keepFs ? { mapFs: true } : {}) };
 }
 
 /** replaceState for region/stage query — never push (one Back still closes the map). */
