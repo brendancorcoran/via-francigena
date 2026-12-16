@@ -2324,7 +2324,7 @@ async function runStayPopupNavAudit(browser) {
     async function assertBackToRoute(label) {
       const errorsBefore = track.consoleErrors.length + track.pageErrors.length;
       await page.goBack();
-      await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
+      await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS, state: "attached" });
       const backUrl = new URL(page.url());
       check(
         `${label}: Back URL is route.html (not the ?stay= redirect)`,
@@ -2333,7 +2333,13 @@ async function runStayPopupNavAudit(browser) {
       );
       await waitMapReady(page, "#map");
       await assertMapCanvasAlive(page, "#map", `${label}: Route after Back`);
-      await assertPageScrollable(page, `${label}: after Back`);
+      // Phone Map fullscreen intentionally locks document scroll — skip page-scroll probe.
+      const fsMap = await page.evaluate(() => document.body.classList.contains("route-map-fs"));
+      if (fsMap) {
+        check(`${label}: after Back: route-map-fs (document scroll lock expected)`, true);
+      } else {
+        await assertPageScrollable(page, `${label}: after Back`);
+      }
       const newErrors = track.consoleErrors.length + track.pageErrors.length - errorsBefore;
       check(
         `${label}: 0 new errors after Back`,
@@ -2735,6 +2741,7 @@ async function runBackButtonScrollAudit(browser) {
     const mapTabClicked = await page2.evaluate(() => {
       const a =
         document.querySelector('.route-section-tabs a[href="/route.html"]') ||
+        document.querySelector('a[aria-label="Map"]') ||
         document.querySelector('a[aria-label="Interactive map"]');
       if (!a) return false;
       a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
@@ -2745,7 +2752,15 @@ async function runBackButtonScrollAudit(browser) {
     await waitRouteReady(page2).catch(() => null);
     await waitSmoothScrollSettle(page2);
     await page2.goBack();
-    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    // Phone Map pushes {mapFs:true}; first Back closes fullscreen, second returns to stage.
+    const backToStage = await page2
+      .waitForSelector("#stage-title", { timeout: 3500 })
+      .then(() => true)
+      .catch(() => false);
+    if (!backToStage) {
+      await page2.goBack();
+      await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    }
     await waitSmoothScrollSettle(page2);
     const stageBackY = await page2.evaluate(() => Math.round(window.scrollY));
     check(
