@@ -2081,7 +2081,8 @@ body.map-expanded-lock {
     max-width: min(12rem, calc(100% - 6.5rem));
     padding: 0.35rem 0.55rem;
     border-radius: 8px;
-    background: color-mix(in srgb, #062038 88%, transparent);
+    /* Fully opaque so light map tiles never read as a cream square behind the pill. */
+    background: #062038;
     color: #f4efe4;
     font: 600 0.72rem/1.25 var(--font-body);
     letter-spacing: 0.01em;
