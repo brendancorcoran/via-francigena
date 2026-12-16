@@ -3620,8 +3620,16 @@ async function runAuditBugFixes(browser) {
       return s.display !== "none" && s.visibility !== "hidden" && s.opacity !== "0";
     });
 
-    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
+    // Mobile Map fullscreen hides site chrome — use Overview for hamburger checks.
+    // Desktop still asserts top nav on the Map page.
+    await page.goto(`${BASE}/${useHamburger ? "journey.html" : "route.html"}`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector(
+      useHamburger ? "#journey-title, .route-section-tabs, #main" : "#stage-list, #map",
+      { timeout: SELECTOR_MS },
+    );
     if (useHamburger) {
       await tapOrClick("#nav-toggle");
       await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
