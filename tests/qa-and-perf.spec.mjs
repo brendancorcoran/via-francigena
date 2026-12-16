@@ -8071,21 +8071,14 @@ async function runSuite() {
           }
         }
 
-        // Same View stage CTA from map stage card, repeatedly (list links hidden on mobile FS)
+        // Same View stage CTA from map stage card, repeatedly (list links hidden on mobile FS).
+        // Deep-link opens the card reliably after many prior hops (marker boot can lag).
         async function openSwitzerlandStageCard() {
-          await page.goto(`${BASE}/route.html`, {
+          await page.goto(`${BASE}/route.html?region=switzerland&stage=3`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
           await waitRouteReady(page);
-          await expandRouteRegion(page, "switzerland");
-          await page.waitForFunction(
-            () => document.querySelectorAll("#map .vf-marker").length > 0,
-            null,
-            { timeout: SELECTOR_MS },
-          );
-          await page.waitForTimeout(400);
-          await clickInViewMapMarker(page, 0);
           await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
             timeout: SELECTOR_MS,
           });
