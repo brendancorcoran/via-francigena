@@ -2861,6 +2861,78 @@ async function runBackButtonScrollAudit(browser) {
       `stageY=${stageY2} backY=${stageBackY2}`,
     );
 
+    // --- journey → Stages → stage 37 (scrolled) → Back×2 → Forward×2 ---
+    // bfcache is off (Playwright default). Leaving stage via popstate must still
+    // save its scroll under idx so Forward restores the stage Y, not Stages'.
+    await page2.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page2.waitForTimeout(400);
+    const stagesTabClicked = await page2.evaluate(() => {
+      const a = document.querySelector(
+        '.route-section-tabs a[href="/stages.html"], .route-section-tabs a[href="./stages.html"], a[href="/stages.html"]',
+      );
+      if (!a) return false;
+      a.click(); // full load from journey (not SPA)
+      return true;
+    });
+    check(`${name}: journey → Stages tab clicked`, stagesTabClicked);
+    await page2.waitForURL(/stages\.html/, { timeout: SELECTOR_MS });
+    await page2.waitForSelector("#stages-list-root a[href*='stage.html']", { timeout: SELECTOR_MS });
+    await page2.evaluate(() => {
+      const a = [...document.querySelectorAll("#stages-list-root a")].find((el) =>
+        /id=37\b/.test(el.getAttribute("href") || ""),
+      );
+      a?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    const stagesListY = await page2.evaluate(() => Math.round(window.scrollY));
+    const stage37Clicked = await page2.evaluate(() => {
+      const a = [...document.querySelectorAll("#stages-list-root a")].find((el) =>
+        /id=37\b/.test(el.getAttribute("href") || ""),
+      );
+      if (!a) return false;
+      a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+      return true;
+    });
+    check(`${name}: Stages → stage 37 clicked`, stage37Clicked, `stagesY=${stagesListY}`);
+    await page2.waitForURL(/stage\.html.*id=37/, { timeout: SELECTOR_MS });
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    // Wait for stay cards — scrolling #stage-content alone can leave scrollY at 0.
+    await page2.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+    await page2.evaluate(() => {
+      document
+        .querySelector("#stage-stay .stay-card")
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    await waitSmoothScrollSettle(page2);
+    // Ensure the throttled scroll tracker records this Y under the stage idx.
+    await page2.evaluate(() => window.dispatchEvent(new Event("scroll")));
+    await page2.waitForTimeout(80);
+    const stageDeepY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: stage 37 scrolled away from Stages list Y`,
+      stageDeepY > 200 && Math.abs(stageDeepY - stagesListY) > 150,
+      `stageY=${stageDeepY} stagesY=${stagesListY}`,
+    );
+    await page2.goBack();
+    await page2.waitForURL(/stages\.html/, { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    await page2.goBack();
+    await page2.waitForURL(/journey\.html/, { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    await page2.goForward();
+    await page2.waitForURL(/stages\.html/, { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    await page2.goForward();
+    await page2.waitForURL(/stage\.html.*id=37/, { timeout: SELECTOR_MS });
+    await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await waitSmoothScrollSettle(page2);
+    const stageForwardY = await page2.evaluate(() => Math.round(window.scrollY));
+    check(
+      `${name}: Forward restores stage 37 scroll (±100px), not Stages list`,
+      Math.abs(stageForwardY - stageDeepY) <= 100 && Math.abs(stageForwardY - stagesListY) > 100,
+      `stageY=${stageDeepY} stagesY=${stagesListY} forwardY=${stageForwardY}`,
+    );
+
     track.assertClean(`${name} back-button scroll`);
     await context2.close();
   }
@@ -4043,6 +4115,15 @@ async function main() {
       /vf\.spa\.scrollByIdx/.test(routerSrc) &&
       /pagehide/.test(routerSrc) &&
       !/addEventListener\(\s*["']unload["']/.test(routerSrc),
+  );
+  check(
+    "SPA router saves leaving scroll on popstate via lastKnownScrollY",
+    /lastKnownScrollY/.test(routerSrc) &&
+      /saveLeavingScroll/.test(routerSrc) &&
+      /armScrollTracking/.test(routerSrc) &&
+      /activeIdx/.test(routerSrc) &&
+      /scrollTrackingPaused/.test(routerSrc) &&
+      /frozenScrollY/.test(routerSrc),
   );
   const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
   check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
