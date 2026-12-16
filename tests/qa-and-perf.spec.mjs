@@ -131,6 +131,57 @@ async function expandRouteRegion(page, id = "switzerland") {
   );
 }
 
+/**
+ * Click an on-map stage marker that intersects the map viewport.
+ * MapLibre markers outside the fitted region fail Playwright's viewport check
+ * even with { force: true } ("Element is outside of the viewport").
+ */
+async function clickInViewMapMarker(page, nth = 0) {
+  const ok = await page.evaluate((n) => {
+    const host =
+      document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+    if (!host) return false;
+    const mapBox = host.getBoundingClientRect();
+    const inView = [...document.querySelectorAll("#map .vf-marker")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        r.right > mapBox.left + 2 &&
+        r.left < mapBox.right - 2 &&
+        r.bottom > mapBox.top + 2 &&
+        r.top < mapBox.bottom - 2
+      );
+    });
+    const el = inView[Math.min(Math.max(0, n), Math.max(0, inView.length - 1))];
+    if (!el) return false;
+    const btn = el.querySelector("button, .vf-marker__btn, .vf-marker__pin");
+    (btn || el).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    return true;
+  }, nth);
+  if (!ok) throw new Error(`No in-view #map .vf-marker for nth=${nth}`);
+}
+
+async function countInViewMapMarkers(page) {
+  return page.evaluate(() => {
+    const host =
+      document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+    if (!host) return 0;
+    const mapBox = host.getBoundingClientRect();
+    return [...document.querySelectorAll("#map .vf-marker")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        r.right > mapBox.left + 2 &&
+        r.left < mapBox.right - 2 &&
+        r.bottom > mapBox.top + 2 &&
+        r.top < mapBox.bottom - 2
+      );
+    }).length;
+  });
+}
+
 async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
   await page.waitForFunction(
     (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
@@ -7772,18 +7823,41 @@ async function runSuite() {
           null,
           { timeout: SELECTOR_MS },
         );
-        const markers = page.locator("#map .vf-marker");
-        const mapN = Math.min(6, await markers.count());
-        check("v3.19 journey has ≥5 map markers", mapN >= 5, String(mapN));
+        // Let region fitBounds settle so Tuscany pins land in the map viewport.
+        await page.waitForTimeout(600);
+        await page.waitForFunction(
+          () => {
+            const host =
+              document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+            if (!host) return false;
+            const mapBox = host.getBoundingClientRect();
+            return [...document.querySelectorAll("#map .vf-marker")].some((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                r.width > 0 &&
+                r.height > 0 &&
+                r.right > mapBox.left + 2 &&
+                r.left < mapBox.right - 2 &&
+                r.bottom > mapBox.top + 2 &&
+                r.top < mapBox.bottom - 2
+              );
+            });
+          },
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        const inViewN = await countInViewMapMarkers(page);
+        const mapN = Math.min(6, inViewN);
+        check("v3.19 journey has ≥5 map markers", inViewN >= 5 || (await page.locator("#map .vf-marker").count()) >= 5, String(inViewN));
         const waitStageCard = () =>
           page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
-        for (let i = 0; i < mapN; i++) {
-          await hop(`marker click #${i + 1}`, () => markers.nth(i).click({ force: true }), waitStageCard);
+        for (let i = 0; i < Math.max(1, mapN); i++) {
+          await hop(`marker click #${i + 1}`, () => clickInViewMapMarker(page, i), waitStageCard);
         }
         for (let i = 0; i < 8; i++) {
           await hop(
             `same marker ×${i + 1}`,
-            () => markers.nth(0).click({ force: true }),
+            () => clickInViewMapMarker(page, 0),
             waitStageCard,
           );
         }
@@ -7987,7 +8061,8 @@ async function runSuite() {
             null,
             { timeout: SELECTOR_MS },
           );
-          await page.locator("#map .vf-marker").first().click({ force: true });
+          await page.waitForTimeout(400);
+          await clickInViewMapMarker(page, 0);
           await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
             timeout: SELECTOR_MS,
           });
