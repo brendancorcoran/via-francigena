@@ -92,14 +92,6 @@
   border-color: #fffaf2;
 }
 
-.route-section-tabs__label-full {
-  display: none;
-}
-
-.route-section-tabs__label-short {
-  display: inline;
-}
-
 @media (min-width: 900px) {
   .route-section-tabs__list {
     display: flex;
@@ -119,13 +111,5 @@
     min-height: 48px;
     padding: 0.35rem 0.5rem;
     font-size: 14px;
-  }
-
-  .route-section-tabs__label-full {
-    display: inline;
-  }
-
-  .route-section-tabs__label-short {
-    display: none;
   }
 }
