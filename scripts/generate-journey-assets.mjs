@@ -562,7 +562,7 @@ function mapFigureHtml(opts) {
   </picture>`;
   return `<figure class="${className}">
   <a class="journey-map-link" href="${escapeHtml(mapHref)}">${picture}</a>
-  <p class="journey-map-open"><a href="${escapeHtml(mapHref)}">Open on the interactive map ›</a></p>
+  <p class="journey-map-open"><a href="${escapeHtml(mapHref)}">Open on the map ›</a></p>
   <figcaption class="journey-credit">Basemap OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors</figcaption>
 </figure>`;
 }
@@ -1090,7 +1090,7 @@ async function main() {
       <div class="route-section-tabs__row">
         <ul class="route-section-tabs__list">
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
-          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html" aria-label="Interactive map"><span class="route-section-tabs__label-full">Interactive map</span><span class="route-section-tabs__label-short" aria-hidden="true">Map</span></a></li>
+          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html">Map</a></li>
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/stages.html">Stages</a></li>
         </ul>
       </div>

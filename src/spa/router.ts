@@ -21,6 +21,10 @@ export type SpaHistoryState = {
   stayReturn?: { id: string; y: number };
   /** Stage accommodation: stay id shown on the map for this entry. */
   stayMap?: string;
+  /** Mobile Map fullscreen sentinel — one Back closes the map. */
+  mapFs?: boolean;
+  /** Legacy alias for mapFs. */
+  vfMapFs?: boolean;
 };
 
 type RouterHooks = {
@@ -81,7 +85,7 @@ const VIEW_FILE: Record<ViewId, string> = {
 
 const TITLES: Record<ViewId, string> = {
   home: "Via Francigena 2027 — Aigle to Rome pilgrimage",
-  route: "Route map | Via Francigena 2027",
+  route: "Map | Via Francigena 2027",
   planner: "Pilgrimage Planner | Via Francigena 2027",
   stage: "Stage details | Via Francigena 2027",
   stages: "Stages | Via Francigena 2027",
@@ -197,20 +201,30 @@ export function replaceSpaState(
   const prev = readState();
   const idx = typeof prev.idx === "number" ? prev.idx : allocIdx();
   noteIdx(idx);
-  history.replaceState({ ...prev, ...patch, spa: true as const, idx }, "", url);
+  const mapFs = Boolean(prev.mapFs || prev.vfMapFs || patch.mapFs);
+  history.replaceState(
+    { ...prev, ...patch, spa: true as const, idx, ...(mapFs ? { mapFs: true } : {}) },
+    "",
+    url,
+  );
   setActiveIdx(idx);
 }
 
 /**
  * pushState a new entry with a fresh idx. Saves the leaving entry's scroll first.
- * Clears stayReturn / stayMap from the previous entry unless overridden in patch.
+ * Clears stayReturn / stayMap / mapFs from the previous entry unless overridden in patch.
  */
 export function pushSpaState(url: string, patch: Record<string, unknown> = {}): void {
   saveCurrentScroll();
   const prev = readState();
-  const { stayReturn: _sr, stayMap: _sm, ...rest } = prev;
+  const { stayReturn: _sr, stayMap: _sm, mapFs: _mf, vfMapFs: _vf, ...rest } = prev;
   const idx = allocIdx();
-  history.pushState({ ...rest, ...patch, spa: true as const, idx }, "", url);
+  const mapFs = Boolean(patch.mapFs);
+  history.pushState(
+    { ...rest, ...patch, spa: true as const, idx, ...(mapFs ? { mapFs: true } : {}) },
+    "",
+    url,
+  );
   setActiveIdx(idx, 0);
 }
 
@@ -392,7 +406,7 @@ function makeCtx(route: RouteState): ViewContext {
     hash: route.hash,
     go: (href, opts) => navigate(href, opts),
     replaceUrl: (href) => {
-      // Soft URL sync — keep the same idx; do not treat as leaving the page.
+      // Soft URL sync — keep the same idx + mapFs; do not treat as leaving the page.
       replaceSpaState(href, {}, { saveScroll: false });
     },
   };
@@ -537,6 +551,13 @@ export async function navigate(
   navigating = true;
   scrollTrackingPaused = true;
   try {
+    // Mark in-app hops so the Map view can push a {mapFs:true} sentinel
+    // (cold landings on /route.html must not).
+    try {
+      sessionStorage.setItem("vf-spa-hop", "1");
+    } catch {
+      /* private mode */
+    }
     const url = new URL(href, location.href);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const cur = `${location.pathname}${location.search}${location.hash}`;
@@ -623,11 +644,18 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
   });
 
   // Initial route from the HTML shell that was loaded (index/route/stage/…).
-  // Preserve any prior idx / stay* fields when returning via Back (full reload or bfcache).
+  // Cold document loads are not in-app hops — Map must not push {mapFs:true}.
+  try {
+    sessionStorage.removeItem("vf-spa-hop");
+  } catch {
+    /* private mode */
+  }
+  // Preserve any prior idx / stay* / mapFs fields when returning via Back (full reload or bfcache).
   const prev = readState();
   const idx = typeof prev.idx === "number" ? prev.idx : allocIdx();
   noteIdx(idx);
-  const bootState = { ...prev, spa: true as const, idx };
+  const mapFs = Boolean(prev.mapFs || prev.vfMapFs);
+  const bootState = { ...prev, spa: true as const, idx, ...(mapFs ? { mapFs: true as const } : {}) };
   history.replaceState(
     bootState,
     "",

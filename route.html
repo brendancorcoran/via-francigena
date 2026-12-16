@@ -19,26 +19,20 @@
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Route map | Via Francigena 2027</title>
-    <meta name="description" content="Interactive Via Francigena route map with stage filters, elevation profiles, and GPX downloads." />
+    <title>Map | Via Francigena 2027</title>
+    <meta name="description" content="Via Francigena route map with stage filters, elevation profiles, and GPX downloads." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#08131d" />
     <link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />
     <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <script>
-      /* Pre-paint route layout hints — before app modules / elev toggle JS. */
+      /* Pre-paint route layout hints — before app modules. */
       (function () {
         try {
-          var mobile = window.matchMedia("(max-width: 639px)").matches;
+          var mobile = window.matchMedia("(max-width: 959px)").matches;
           if (mobile) {
-            document.documentElement.classList.add("vf-route-mobile");
-            var q = new URLSearchParams(location.search);
-            /* Region/stage deep links expand cards into an empty list; reserve
-               height until #stage-list[data-ready] so footer/map-layout do not jump. */
-            if (q.get("region") || q.get("id")) {
-              document.documentElement.classList.add("vf-route-list-reserve");
-            }
+            document.documentElement.classList.add("vf-route-mobile", "route-map-fs");
           } else {
             document.documentElement.classList.add("vf-route-desktop");
           }
@@ -47,7 +41,6 @@
     </script>
     <style>
       .page-splash--compact { min-height: 0; }
-      /* Reserve breadcrumb + Route tabs before JS inject (CLS). */
       .route-band-crumb { min-height: 48px; }
       .route-section-tabs-host,
       .route-section-tabs {
@@ -56,40 +49,28 @@
       }
       .map-canvas-wrap { height: clamp(280px, 42vh, 400px); position: relative; }
       #stage-list { min-height: 14rem; }
-      /* Elev strip first-paint reserve — desktop only (mobile elev overlays the map, off by default). */
-      html.vf-route-desktop #region-elev,
-      html.vf-route-desktop #region-elev.is-expanded {
-        display: flex;
-        flex-direction: column;
-        min-height: 6.35rem;
-      }
-      @media (min-width: 900px) {
-        .elev-touch-hint { display: none; min-height: 0; }
-      }
-      html.vf-route-desktop #region-elev[hidden] {
-        display: flex !important;
-      }
-      html.vf-route-desktop #region-elev.is-collapsed,
-      html.vf-route-desktop #region-elev[hidden].is-collapsed {
+      /* Desktop: map elev strip overlays the canvas (sidebar elev card removed). */
+      html.vf-route-desktop #region-elev {
         display: none !important;
-        min-height: 0;
-        margin: 0;
-        padding: 0;
-        border: 0;
       }
-      /* Mobile: no panel elev card; sticky map height reserved for CLS. */
+      /* Mobile fullscreen map — 100dvh, no sticky 55vh, no list under map. */
       @media (max-width: 959px) {
-        .map-canvas-wrap {
-          height: 55vh;
-          height: 55svh;
-          height: 55dvh;
-          min-height: 14rem;
+        html.route-map-fs,
+        html.vf-route-mobile.route-map-fs {
+          overflow: hidden;
+          height: 100%;
+        }
+        html.vf-route-mobile .map-canvas-wrap {
+          height: 100dvh;
+          min-height: 100dvh;
         }
         html.vf-route-mobile #region-elev,
         html.vf-route-mobile .region-pills-wrap,
         html.vf-route-mobile .stage-list-toolbar,
         html.vf-route-mobile .filters,
-        html.vf-route-mobile .stage-panel__header-actions {
+        html.vf-route-mobile .stage-panel__header-actions,
+        html.vf-route-mobile .page-splash--route,
+        html.vf-route-mobile #stage-panel {
           display: none !important;
           min-height: 0 !important;
           height: 0 !important;
@@ -97,18 +78,6 @@
           padding: 0 !important;
           border: 0 !important;
           overflow: hidden !important;
-        }
-        html.vf-route-mobile .page-splash--route h1,
-        html.vf-route-mobile .page-splash--route .splash-sub {
-          display: none !important;
-          min-height: 0 !important;
-          height: 0 !important;
-          margin: 0 !important;
-          overflow: hidden !important;
-        }
-        html.vf-route-mobile .page-splash--route.page-splash--compact {
-          padding-bottom: 16px;
-          min-height: 0;
         }
       }
       .map-loading {
@@ -124,16 +93,8 @@
         border: 3px solid rgba(6, 32, 56, 0.18); border-top-color: #0b3d5c; border-radius: 50%;
         animation: vf-map-spin 0.7s linear infinite;
       }
-      .map-loading__label { font: 700 0.85rem/1.3 Nunito, system-ui, sans-serif; letter-spacing: 0.02em; }
+      .map-loading__label { font: 700 0.85rem/Nunito, system-ui, sans-serif; letter-spacing: 0.02em; }
       @keyframes vf-map-spin { to { transform: rotate(360deg); } }
-      @media (max-width: 639px) {
-        /* Crumb + tabs only on mobile route (title removed). */
-        html.vf-route-mobile .page-splash--compact { min-height: 0; }
-        .page-splash--compact .splash-sub { display: none; }
-        html.vf-route-list-reserve #stage-list:not([data-ready="1"]) {
-          min-height: 41rem;
-        }
-      }
       @media (max-width: 959px) {
         .map-layout, .stage-panel, #stage-list {
           height: auto !important; max-height: none !important; overflow: visible;

@@ -307,7 +307,7 @@ export function footerHTML(): string {
           </summary>
           <ul>
             <li><a href="./journey.html">The Route</a></li>
-            <li><a href="./route.html">Interactive map</a></li>
+            <li><a href="./route.html">Map</a></li>
             <li><a href="./planner.html">Pilgrimage Planner</a></li>
             <li><a href="./follow.html">Follow</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>

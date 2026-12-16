@@ -1,5 +1,5 @@
 /**
- * Shared Route section chrome — breadcrumb + Overview / Interactive map / Stages
+ * Shared Route section chrome — breadcrumb + Overview / Map / Stages
  * tabs inside the navy splash on journey, route, stage, and stages.
  * Primary nav still has a single “The Route” item → /journey.html (no dropdown).
  */
@@ -8,7 +8,7 @@ export type RouteSectionTab = "overview" | "map" | "stages";
 
 const TABS: { id: RouteSectionTab; label: string; href: string }[] = [
   { id: "overview", label: "Overview", href: "/journey.html" },
-  { id: "map", label: "Interactive map", href: "/route.html" },
+  { id: "map", label: "Map", href: "/route.html" },
   { id: "stages", label: "Stages", href: "/stages.html" },
 ];
 
@@ -27,15 +27,6 @@ export function routeFamilyBreadcrumbHTML(onJourney: boolean): string {
 export function routeSectionTabsHTML(current: RouteSectionTab): string {
   const items = TABS.map((t) => {
     const currentAttr = t.id === current ? ' aria-current="page"' : "";
-    if (t.id === "map") {
-      return (
-        `<li class="route-section-tabs__item">` +
-        `<a class="route-section-tabs__link" href="${t.href}" aria-label="Interactive map"${currentAttr}>` +
-        `<span class="route-section-tabs__label-full">Interactive map</span>` +
-        `<span class="route-section-tabs__label-short" aria-hidden="true">Map</span>` +
-        `</a></li>`
-      );
-    }
     return `<li class="route-section-tabs__item"><a class="route-section-tabs__link" href="${t.href}"${currentAttr}>${t.label}</a></li>`;
   }).join("\n      ");
   return `<nav class="route-section-tabs" aria-label="Route sections">

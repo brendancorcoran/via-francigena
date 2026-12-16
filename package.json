@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/generate-hero-route-svg.mjs && node scripts/generate-locator-svg.mjs && node scripts/generate-credits-html.mjs && node scripts/slim-public-accommodations.mjs && node scripts/generate-journey-assets.mjs",
+    "prebuild": "node scripts/generate-hero-route-svg.mjs && node scripts/generate-locator-svg.mjs && node scripts/generate-credits-html.mjs && node scripts/slim-public-accommodations.mjs && node scripts/generate-journey-assets.mjs && node scripts/generate-elev-profile.mjs",
     "generate:hero-route": "node scripts/generate-hero-route-svg.mjs",
     "generate:locator": "node scripts/generate-locator-svg.mjs",
     "generate:journey": "node scripts/generate-journey-assets.mjs",
