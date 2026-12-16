@@ -2911,21 +2911,55 @@ async function runMobileInteractions(browser) {
       (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
   );
 
-  // Sticky map under header after scrolling the list
-  await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.9)));
-  await page.waitForTimeout(120);
+  // Sticky map flush (no blank gap) + region label not overlapped by slope-legend
+  await page
+    .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
+    .tap();
+  await waitExpandedHeaderCount(page, 1);
+  await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+  await page.waitForTimeout(180);
   const sticky = await page.evaluate(() => {
     const wrap = document.querySelector("#map-canvas-wrap");
     const header = document.querySelector("header.site-header, .site-header, header");
+    const label = document.querySelector("#map-region-label");
+    const legend = document.querySelector("#slope-legend");
+    const wr = wrap?.getBoundingClientRect();
+    const hr = header?.getBoundingClientRect();
+    const expectedTop = Math.max(0, Math.round(hr ? hr.bottom : 0));
+    const mapTop = wr ? Math.round(wr.top) : -1;
+    let labelLegendOverlap = false;
+    if (label && !label.hidden && legend && !legend.hidden) {
+      const a = label.getBoundingClientRect();
+      const b = legend.getBoundingClientRect();
+      labelLegendOverlap = !(
+        a.right <= b.left ||
+        a.left >= b.right ||
+        a.bottom <= b.top ||
+        a.top >= b.bottom
+      );
+    }
     return {
-      top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-      headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+      mapTop,
+      expectedTop,
       scrollY: Math.round(window.scrollY),
+      mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
+      labelLegendOverlap,
+      labelText: (label?.textContent || "").trim(),
+      labelHidden: label?.hidden === true,
     };
   });
   check(
-    "Mobile sticky map under header after list scroll",
-    sticky.scrollY > 40 && Math.abs(sticky.top - sticky.headerH) <= 4,
+    "Mobile sticky map flush (no gap) after region scroll",
+    sticky.scrollY > 40 &&
+      Math.abs(sticky.mapTop - sticky.expectedTop) <= 3 &&
+      sticky.mapVisible,
+    JSON.stringify(sticky),
+  );
+  check(
+    "Mobile region label not overlapped by slope-legend",
+    sticky.labelHidden === false &&
+      /Tuscany/i.test(sticky.labelText) &&
+      sticky.labelLegendOverlap === false,
     JSON.stringify(sticky),
   );
 

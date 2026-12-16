@@ -3591,23 +3591,59 @@ async function runSuite() {
             (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
         );
 
-        // Open a region so the list is long, then sticky-check under the header.
+        // Open a region so the list is long, then sticky-check (no blank gap above map).
         await page.locator('.stage-region-group[data-region="tuscany"] .stage-region-header').click();
-        await page.waitForTimeout(200);
-        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
-        await page.waitForTimeout(120);
+        await page.waitForTimeout(250);
+        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+        await page.waitForTimeout(180);
         const afterScroll = await page.evaluate(() => {
           const wrap = document.querySelector("#map-canvas-wrap");
           const header = document.querySelector("header.site-header, .site-header, header");
+          const label = document.querySelector("#map-region-label");
+          const legend = document.querySelector("#slope-legend");
+          const wr = wrap?.getBoundingClientRect();
+          const hr = header?.getBoundingClientRect();
+          const headerBottom = hr ? hr.bottom : 0;
+          const expectedTop = Math.max(0, Math.round(headerBottom));
+          const mapTop = wr ? Math.round(wr.top) : -1;
+          // Overlap check: region label vs slope-legend cream pill.
+          let labelLegendOverlap = false;
+          if (label && !label.hidden && legend && !legend.hidden) {
+            const a = label.getBoundingClientRect();
+            const b = legend.getBoundingClientRect();
+            labelLegendOverlap = !(
+              a.right <= b.left ||
+              a.left >= b.right ||
+              a.bottom <= b.top ||
+              a.top >= b.bottom
+            );
+          }
           return {
-            top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-            headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+            mapTop,
+            expectedTop,
+            headerBottom: Math.round(headerBottom),
             scrollY: Math.round(window.scrollY),
+            mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
+            labelText: (label?.textContent || "").trim(),
+            labelHidden: label?.hidden === true,
+            labelLegendOverlap,
+            regionOpenClass:
+              wrap?.classList.contains("is-map-region-open") === true,
           };
         });
         check(
-          "mobile sticky map still under header after list scroll",
-          afterScroll.scrollY > 40 && Math.abs(afterScroll.top - afterScroll.headerH) <= 4,
+          "mobile sticky map flush (no gap above map after region scroll)",
+          afterScroll.scrollY > 40 &&
+            Math.abs(afterScroll.mapTop - afterScroll.expectedTop) <= 3 &&
+            afterScroll.mapVisible,
+          JSON.stringify(afterScroll),
+        );
+        check(
+          "mobile region label has no overlapping slope-legend pill",
+          afterScroll.labelHidden === false &&
+            /Tuscany/i.test(afterScroll.labelText) &&
+            afterScroll.regionOpenClass === true &&
+            afterScroll.labelLegendOverlap === false,
           JSON.stringify(afterScroll),
         );
       } finally {
@@ -6672,20 +6708,47 @@ async function runSuite() {
                 await page.waitForTimeout(200);
               }
               await page.evaluate(() => window.scrollTo(0, 0));
-              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.55)));
-              await page.waitForTimeout(120);
+              await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
+              await page.waitForTimeout(180);
               const sticky = await page.evaluate(() => {
                 const wrap = document.querySelector("#map-canvas-wrap");
                 const header = document.querySelector("header.site-header, .site-header, header");
+                const label = document.querySelector("#map-region-label");
+                const legend = document.querySelector("#slope-legend");
+                const wr = wrap?.getBoundingClientRect();
+                const hr = header?.getBoundingClientRect();
+                const expectedTop = Math.max(0, Math.round(hr ? hr.bottom : 0));
+                const mapTop = wr ? Math.round(wr.top) : -1;
+                let labelLegendOverlap = false;
+                if (label && !label.hidden && legend && !legend.hidden) {
+                  const a = label.getBoundingClientRect();
+                  const b = legend.getBoundingClientRect();
+                  labelLegendOverlap = !(
+                    a.right <= b.left ||
+                    a.left >= b.right ||
+                    a.bottom <= b.top ||
+                    a.top >= b.bottom
+                  );
+                }
                 return {
-                  top: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-                  headerH: header ? Math.round(header.getBoundingClientRect().height) : 0,
+                  mapTop,
+                  expectedTop,
                   scrollY: Math.round(window.scrollY),
+                  mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
+                  labelLegendOverlap,
+                  labelHidden: label?.hidden === true,
                 };
               });
               check(
-                `${label} sticky map under header after scroll`,
-                sticky.scrollY > 40 && Math.abs(sticky.top - sticky.headerH) <= 4,
+                `${label} sticky map flush (no gap) after scroll`,
+                sticky.scrollY > 40 &&
+                  Math.abs(sticky.mapTop - sticky.expectedTop) <= 3 &&
+                  sticky.mapVisible,
+                JSON.stringify(sticky),
+              );
+              check(
+                `${label} region label not overlapped by slope-legend`,
+                sticky.labelHidden === false && sticky.labelLegendOverlap === false,
                 JSON.stringify(sticky),
               );
               await page.evaluate(() => window.scrollTo(0, 0));

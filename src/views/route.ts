@@ -55,8 +55,11 @@ let regionPillsScroller: HTMLElement | null = null;
 let regionPillsPrev: HTMLButtonElement | null = null;
 let regionPillsNext: HTMLButtonElement | null = null;
 let unwireRegionPillsScroll: (() => void) | null = null;
+let unwireMapStickyTop: (() => void) | null = null;
 let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
+let stickyTopRaf: number | null = null;
+let stickyTopScrollHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
 let goFn: ViewContext["go"] | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
@@ -128,6 +131,50 @@ function scheduleMapLayoutInvalidate(): void {
   });
 }
 
+/**
+ * Keep the sticky map flush under the visible site header — or at the
+ * viewport top when the header has scrolled away (its sticky containing
+ * block is only #app-chrome-header, so it does not stay pinned).
+ */
+function syncMapStickyTop(): void {
+  if (!isMobileRouteLayout()) {
+    document.documentElement.style.removeProperty("--map-sticky-top");
+    return;
+  }
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const bottom = header ? header.getBoundingClientRect().bottom : 0;
+  const top = Math.max(0, Math.round(bottom));
+  document.documentElement.style.setProperty("--map-sticky-top", `${top}px`);
+}
+
+function scheduleSyncMapStickyTop(): void {
+  if (stickyTopRaf != null) return;
+  stickyTopRaf = requestAnimationFrame(() => {
+    stickyTopRaf = null;
+    syncMapStickyTop();
+  });
+}
+
+function wireMapStickyTop(): () => void {
+  syncMapStickyTop();
+  const onScroll = (): void => scheduleSyncMapStickyTop();
+  stickyTopScrollHandler = onScroll;
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll);
+  window.addEventListener("orientationchange", onScroll);
+  return () => {
+    window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onScroll);
+    window.removeEventListener("orientationchange", onScroll);
+    if (stickyTopScrollHandler === onScroll) stickyTopScrollHandler = null;
+    if (stickyTopRaf != null) {
+      cancelAnimationFrame(stickyTopRaf);
+      stickyTopRaf = null;
+    }
+    document.documentElement.style.removeProperty("--map-sticky-top");
+  };
+}
+
 function syncMobileMapChrome(): void {
   const mobile = isMobileRouteLayout();
   if (mapControlsFab) {
@@ -146,18 +193,21 @@ function updateMapRegionLabel(): void {
   if (!isMobileRouteLayout() || !activeRegion) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
+    mapCanvasWrapEl?.classList.remove("is-map-region-open");
     return;
   }
   const region = REGIONS.find((r) => r.id === activeRegion);
   if (!region) {
     mapRegionLabelEl.hidden = true;
     mapRegionLabelEl.textContent = "";
+    mapCanvasWrapEl?.classList.remove("is-map-region-open");
     return;
   }
   const range = formatRegionDateRange(stagesInActiveRegion(region.id));
   const name = region.short || region.groupLabel;
   mapRegionLabelEl.textContent = range ? `${name} · ${range}` : name;
   mapRegionLabelEl.hidden = false;
+  mapCanvasWrapEl?.classList.add("is-map-region-open");
 }
 
 /** When crossing the 959px breakpoint, move elev content to the active host. */
@@ -1563,6 +1613,8 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   renderRegionPills();
   unwireRegionPillsScroll?.();
   unwireRegionPillsScroll = wireRegionPillsScroll();
+  unwireMapStickyTop?.();
+  unwireMapStickyTop = wireMapStickyTop();
   renderList();
   void updateElevStrip();
   updateMapRegionLabel();
@@ -1642,6 +1694,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   fitMapLayoutToViewport();
   resizeHandler = () => {
     syncElevHostForViewport();
+    syncMapStickyTop();
     fitMapLayoutToViewport();
   };
   window.addEventListener("resize", resizeHandler);
@@ -1723,6 +1776,8 @@ function unmountRoute(): void {
   unwireSlopeLegend = null;
   unwireRegionPillsScroll?.();
   unwireRegionPillsScroll = null;
+  unwireMapStickyTop?.();
+  unwireMapStickyTop = null;
   cancelDeferredMapBoot();
   if (resizeHandler) {
     window.removeEventListener("resize", resizeHandler);
@@ -1730,7 +1785,7 @@ function unmountRoute(): void {
   }
   resizeHandler = null;
   lastElevHostMobile = null;
-  mapCanvasWrapEl?.classList.remove("is-map-tools-open");
+  mapCanvasWrapEl?.classList.remove("is-map-tools-open", "is-map-region-open", "is-map-elev-on");
   mapResizeObserver?.disconnect();
   mapResizeObserver = null;
 
