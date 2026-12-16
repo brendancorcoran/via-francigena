@@ -2912,9 +2912,11 @@ async function runMobileInteractions(browser) {
   );
 
   // Sticky map flush (no blank gap) + region label not overlapped by slope-legend
-  await page
-    .locator('#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header')
-    .tap();
+  const tuscanyHeader = page.locator(
+    '#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header',
+  );
+  await tuscanyHeader.scrollIntoViewIfNeeded();
+  await tuscanyHeader.tap();
   await waitExpandedHeaderCount(page, 1);
   await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
   await page.waitForTimeout(180);
