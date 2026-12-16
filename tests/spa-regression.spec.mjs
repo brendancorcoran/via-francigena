@@ -1402,7 +1402,8 @@ async function runExhaustiveInteractions(browser) {
   const z2 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
   check("Zoom out decreases zoom", z2 != null && z1 != null && z2 < z1, JSON.stringify({ z1, z2 }));
 
-  // Locate / GPS (mocked geolocation)
+  // Locate / GPS lives under Map options (panel starts hidden).
+  await openMapOptions(page);
   await page.click("#locate-me");
   const locateOk = await page
     .waitForFunction(
@@ -1423,6 +1424,7 @@ async function runExhaustiveInteractions(browser) {
       err?.({ code: 1, message: "denied" });
     };
   });
+  await openMapOptions(page);
   await page.click("#locate-me");
   await page.waitForTimeout(150);
   check(
