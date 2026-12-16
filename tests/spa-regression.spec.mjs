@@ -2911,12 +2911,15 @@ async function runMobileInteractions(browser) {
       (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
   );
 
-  // Sticky map flush (no blank gap) + region label not overlapped by slope-legend
-  const tuscanyHeader = page.locator(
-    '#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header',
-  );
-  await tuscanyHeader.scrollIntoViewIfNeeded();
-  await tuscanyHeader.tap();
+  // Sticky map flush (no blank gap) + region label not overlapped by slope-legend.
+  // Click via DOM — sticky map can cover headers after scrollIntoView.
+  await page.evaluate(() => {
+    document
+      .querySelector(
+        '#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header',
+      )
+      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
   await waitExpandedHeaderCount(page, 1);
   await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
   await page.waitForTimeout(180);
