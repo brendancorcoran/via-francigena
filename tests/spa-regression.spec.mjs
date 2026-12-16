@@ -2912,14 +2912,12 @@ async function runMobileInteractions(browser) {
   );
 
   // Sticky map flush (no blank gap) + region label not overlapped by slope-legend.
-  // Click via DOM — sticky map can cover headers after scrollIntoView.
-  await page.evaluate(() => {
-    document
-      .querySelector(
-        '#stage-list .stage-region-group[data-region="tuscany"] .stage-region-header',
-      )
-      ?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  // Deep-link opens the region (avoids sticky-map tap interception after elev-on).
+  await page.goto(`${BASE}/route.html?region=tuscany`, {
+    waitUntil: "domcontentloaded",
+    timeout: GOTO_MS,
   });
+  await waitRouteReady(page);
   await waitExpandedHeaderCount(page, 1);
   await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
   await page.waitForTimeout(180);
