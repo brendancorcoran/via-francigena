@@ -73,6 +73,8 @@ let elevStripOn = true;
 let slopeColoursOn = true;
 /** Mobile fullscreen history entry pushed this session. */
 let pushedMapFs = false;
+/** True while Close/Back is navigating away — block soft updates from re-applying FS. */
+let leavingMapFs = false;
 let popstateHandler: ((e: PopStateEvent) => void) | null = null;
 
 /** Mobile Interactive map layout (fullscreen map). Desktop unchanged at ≥960px. */
@@ -122,6 +124,7 @@ function scheduleMapLayoutInvalidate(): void {
 }
 
 function setRouteMapFullscreen(on: boolean): void {
+  if (leavingMapFs && on) return;
   document.documentElement.classList.toggle("route-map-fs", on);
   document.body.classList.toggle("route-map-fs", on);
   const topbar = document.querySelector<HTMLElement>("#route-map-topbar");
@@ -129,6 +132,7 @@ function setRouteMapFullscreen(on: boolean): void {
 }
 
 function syncMobileMapChrome(): void {
+  if (leavingMapFs) return;
   const mobile = isMobileRouteLayout();
   setRouteMapFullscreen(mobile);
   if (mapWholeRouteBtn) {
@@ -1193,27 +1197,20 @@ function closeRegionChooser(): void {
 }
 
 function leaveMapToJourney(): void {
+  leavingMapFs = true;
   pushedMapFs = false;
   setRouteMapFullscreen(false);
   goFn?.("./journey.html");
 }
 
 function closeMapNavigation(): void {
-  if (pushedMapFs) {
-    history.back();
-    // If Back landed on another FS entry (legacy stacked region pushes), force leave.
-    queueMicrotask(() => {
-      if (pushedMapFs && /route/i.test(location.pathname)) {
-        leaveMapToJourney();
-      }
-    });
-    return;
-  }
+  // SPA leave only — history.back() races the router's soft route activate, which
+  // would call syncMobileMapChrome and re-apply route-map-fs while still on route.
   leaveMapToJourney();
 }
 
 function onMapFsPopState(e: PopStateEvent): void {
-  if (!pushedMapFs) return;
+  if (!pushedMapFs || leavingMapFs) return;
   const stillFs = Boolean(e.state && (e.state as { vfMapFs?: boolean }).vfMapFs);
   if (stillFs) return;
   // Same-URL push: Back left us on the map without vfMapFs — leave via SPA.
@@ -1226,7 +1223,7 @@ function onMapFsPopState(e: PopStateEvent): void {
 }
 
 function pushMapFsHistory(): void {
-  if (!isMobileRouteLayout() || pushedMapFs) return;
+  if (leavingMapFs || !isMobileRouteLayout() || pushedMapFs) return;
   const url = `${location.pathname}${location.search}${location.hash}`;
   history.pushState({ vfMapFs: true, spa: true }, "", url);
   pushedMapFs = true;
@@ -1288,6 +1285,7 @@ function resetRouteState(): void {
 
 async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   resetRouteState();
+  leavingMapFs = false;
   viewAbort = new AbortController();
   ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
   goFn = ctx.go;
@@ -1453,6 +1451,7 @@ function unmountRoute(): void {
     popstateHandler = null;
   }
   pushedMapFs = false;
+  leavingMapFs = false;
   setRouteMapFullscreen(false);
   closeRegionChooser();
   closeStageCard();
