@@ -51,10 +51,11 @@ export type BuildElevProfileOpts = {
 /** Shared vertical elev domain across walking stages (metres, padded). */
 export type SharedElevScale = { min: number; max: number };
 
+const elevMetresFmt = new Intl.NumberFormat("en-GB");
+
 /** Format metres for axis labels (e.g. 2586 → "2,586"). */
 export function formatElevMetres(metres: number): string {
-  const n = Math.round(metres);
-  return n.toLocaleString("en-GB");
+  return elevMetresFmt.format(Math.round(metres));
 }
 
 /**

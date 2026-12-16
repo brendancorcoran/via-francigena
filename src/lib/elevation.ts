@@ -44,10 +44,12 @@ function nearestElevPoint(points: ElevationPoint[], km: number): ElevationPoint 
   return best;
 }
 
+const axisNumberFmt = new Intl.NumberFormat("en-GB");
+
 /** Plain tick numbers with thousands separators (en-GB). */
 function formatAxisNumber(n: number): string {
   const rounded = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
-  return rounded.toLocaleString("en-GB");
+  return axisNumberFmt.format(rounded);
 }
 
 /** Regular x-step so short (~80–110 km) and full (~1,100 km) profiles stay readable. */
