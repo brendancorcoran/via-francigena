@@ -5514,9 +5514,9 @@ async function runSuite() {
       }
     }
 
-    // v3.12.2/3: Route stage card actions separated on mobile
+    // v3.12.2/3: Mobile FS hides the stage list — stage details open as #map-stage-card.
     {
-      logStep("v3.12.2 Route card On map / View stage separation (mobile)");
+      logStep("v3.12.2 Route map stage card on mobile fullscreen");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -5528,89 +5528,57 @@ async function runSuite() {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
-        await page.waitForSelector("#stage-list[data-ready='1']", {
-          state: "attached",
-          timeout: SELECTOR_MS,
-        });
+        await waitRouteReady(page);
+        await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
         await expandRouteRegion(page, "switzerland");
+        await page.waitForFunction(
+          () => document.querySelectorAll("#map .vf-marker").length > 3,
+          null,
+          { timeout: SELECTOR_MS },
+        );
 
-        const layout = await page.evaluate(() => {
-          const card = document.querySelector("#stage-list .stage-list__card");
-          const mapBtn = card?.querySelector(".stage-list__map-btn");
-          const open = card?.querySelector("a.stage-list__open");
-          if (!card || !mapBtn || !open) {
-            return { ok: false, reason: "missing controls" };
-          }
-          const a = mapBtn.getBoundingClientRect();
-          const b = open.getBoundingClientRect();
-          const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          const overlaps = overlapX > 0 && overlapY > 0;
-          const gapX = b.left - a.right;
-          const gapY = b.top - a.bottom;
-          const separation = Math.max(gapX, gapY);
-          const pinSvg = mapBtn.querySelector("svg");
-          const pinPath = pinSvg?.querySelector("path");
-          const pinFill = pinSvg ? getComputedStyle(pinSvg).fill : "";
+        const chrome = await page.evaluate(() => {
+          const visible = (el) => {
+            if (!el) return false;
+            const cs = getComputedStyle(el);
+            if (cs.display === "none" || cs.visibility === "hidden") return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          };
           return {
-            ok: true,
-            mapText: (mapBtn.textContent || "").replace(/\s+/g, " ").trim(),
-            mapAria: mapBtn.getAttribute("aria-label") || "",
-            openText: (open.textContent || "").replace(/\s+/g, " ").trim(),
-            openAria: open.getAttribute("aria-label") || "",
-            mapH: a.height,
-            openH: b.height,
-            gapX,
-            gapY,
-            separation,
-            overlaps,
-            pinHasSvg: Boolean(pinSvg),
-            pinHasPath: Boolean(pinPath),
-            pinFill,
-            pinW: pinSvg?.getBoundingClientRect().width || 0,
-            pinH: pinSvg?.getBoundingClientRect().height || 0,
-            map: { left: a.left, right: a.right, top: a.top, bottom: a.bottom },
-            open: { left: b.left, right: b.right, top: b.top, bottom: b.bottom },
+            fs: document.body.classList.contains("route-map-fs"),
+            panelVisible: visible(document.querySelector("#stage-panel")),
+            listVisible: visible(document.querySelector("#stage-list")),
           };
         });
-
         check(
-          "v3.12.2 mobile card has On map + View stage controls",
-          Boolean(layout.ok) &&
-            (/On map/i.test(String(layout.mapText || "")) ||
-              /on map/i.test(String(layout.mapAria || ""))) &&
-            (/View stage/i.test(String(layout.openText || "")) ||
-              /View stage/i.test(String(layout.openAria || ""))),
-          JSON.stringify(layout),
-        );
-        check(
-          "v3.12.2 mobile On map / View stage do not overlap",
-          Boolean(layout.ok) && layout.overlaps === false,
-          JSON.stringify(layout),
-        );
-        check(
-          "v3.12.2 mobile On map / View stage ≥10px separation",
-          Boolean(layout.ok) && Number(layout.separation) >= 10,
-          JSON.stringify(layout),
-        );
-        check(
-          "v3.12.2 mobile action buttons ≥36px tall",
-          Boolean(layout.ok) && Number(layout.mapH) >= 36 && Number(layout.openH) >= 36,
-          JSON.stringify(layout),
-        );
-        check(
-          "v3.12.2 mobile On map pin SVG is visible (not empty circle)",
-          Boolean(layout.ok) &&
-            layout.pinHasSvg &&
-            layout.pinHasPath &&
-            Number(layout.pinW) >= 10 &&
-            Number(layout.pinH) >= 10 &&
-            !/none/i.test(String(layout.pinFill || "")),
-          JSON.stringify(layout),
+          "v3.12.2 mobile FS hides stage list panel",
+          chrome.fs && !chrome.panelVisible && !chrome.listVisible,
+          JSON.stringify(chrome),
         );
 
-        await page.locator("#stage-list .stage-list__card").first().scrollIntoViewIfNeeded();
+        await page.locator("#map .vf-marker").first().click({ force: true });
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+        const card = await page.evaluate(() => {
+          const el = document.querySelector("#map-stage-card");
+          const cta = el?.querySelector("a.map-stage-card__cta");
+          const title = el?.querySelector(".map-stage-card__title");
+          const cr = cta?.getBoundingClientRect();
+          return {
+            open: el?.hidden === false,
+            title: (title?.textContent || "").replace(/\s+/g, " ").trim(),
+            ctaText: (cta?.textContent || "").replace(/\s+/g, " ").trim(),
+            ctaH: cr?.height || 0,
+            ctaVisible: Boolean(cr && cr.width > 0 && cr.height > 0),
+          };
+        });
+        check(
+          "v3.12.2 mobile marker opens map stage card",
+          card.open && /View stage/i.test(card.ctaText) && card.ctaVisible && card.ctaH >= 36,
+          JSON.stringify(card),
+        );
+
         await page.screenshot({
           path: "/opt/cursor/artifacts/v3123-route-cards-mobile.png",
           fullPage: false,

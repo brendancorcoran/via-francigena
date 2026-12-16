@@ -2489,6 +2489,12 @@ body.map-expanded-lock {
     bottom: auto;
   }
 
+  /* Region label also docks TR under the bar — drop legend below it when open. */
+  #map-canvas-wrap.is-map-region-open .route-map-tr-controls,
+  #map-canvas-wrap.is-map-region-open:not(.is-map-elev-on) .route-map-tr-controls {
+    top: calc(52px + env(safe-area-inset-top, 0px) + 0.45rem + 2.85rem);
+  }
+
   .sheet-toggle {
     display: none !important;
   }
