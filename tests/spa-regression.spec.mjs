@@ -1542,12 +1542,30 @@ async function runExhaustiveInteractions(browser) {
 
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-list[data-ready='1']", { state: "attached", timeout: SELECTOR_MS });
-    const splashTitle = ((await page.locator("#route-splash-title").innerText()) || "").trim();
-    const splash = ((await page.locator("#route-splash-sub").innerText()) || "").trim();
+    const splashState = await page.evaluate(() => {
+      const title = document.querySelector("#route-splash-title");
+      const sub = document.querySelector("#route-splash-sub");
+      const vis = (el) => {
+        if (!el) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      return {
+        titleText: (title?.textContent || "").trim(),
+        titleVisible: vis(title),
+        titleSrOnly: title?.classList.contains("sr-only") === true,
+        subText: (sub?.textContent || "").trim(),
+      };
+    });
     check(
-      "Route splash: Map title + choose-region subtitle",
-      splashTitle === "Map" && /choose a region/i.test(splash),
-      `title=${splashTitle} sub=${splash}`,
+      "Route splash: Map title sr-only + choose-region subtitle in DOM",
+      splashState.titleText === "Map" &&
+        splashState.titleSrOnly &&
+        !splashState.titleVisible &&
+        /choose a region/i.test(splashState.subText),
+      JSON.stringify(splashState),
     );
     {
       const crumbText = ((await page.locator(".page-splash--route .breadcrumbs").innerText()) || "")

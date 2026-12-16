@@ -2544,10 +2544,32 @@ async function runSuite() {
                   JSON.stringify(splashVis),
                 );
               } else {
+                const deskSplash = await page.evaluate(() => {
+                  const title = document.querySelector("#route-splash-title");
+                  const sub = document.querySelector("#route-splash-sub");
+                  const vis = (el) => {
+                    if (!el) return false;
+                    const cs = getComputedStyle(el);
+                    if (cs.display === "none" || cs.visibility === "hidden") return false;
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0;
+                  };
+                  return {
+                    titleText: (title?.textContent || "").trim(),
+                    titleVisible: vis(title),
+                    titleSrOnly: title?.classList.contains("sr-only") === true,
+                    titleH: title ? Math.round(title.getBoundingClientRect().height) : -1,
+                    subText: (sub?.textContent || "").trim(),
+                  };
+                });
                 check(
-                  `route splash (${vp.name}): Map title`,
-                  tabs.title === "Map" && /choose a region/i.test(tabs.sub),
-                  JSON.stringify({ title: tabs.title, sub: tabs.sub }),
+                  `route splash (${vp.name}): Map title sr-only (no layout space)`,
+                  deskSplash.titleText === "Map" &&
+                    deskSplash.titleSrOnly &&
+                    !deskSplash.titleVisible &&
+                    deskSplash.titleH <= 1 &&
+                    /choose a region/i.test(deskSplash.subText),
+                  JSON.stringify(deskSplash),
                 );
               }
             }
