@@ -4928,6 +4928,8 @@ async function runSuite() {
             timeout: GOTO_MS,
           });
           await waitRouteReady(page);
+          // Boot map first — region fill layers only exist after MapLibre init.
+          await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 24, y: 24 } }).catch(() => null);
           await page.waitForFunction(
             () => {
               const el = document.querySelector("#map");
@@ -4935,10 +4937,8 @@ async function runSuite() {
               return Boolean(map?.getLayer?.("vf-regions-fill"));
             },
             null,
-            { timeout: SELECTOR_MS },
+            { timeout: GOTO_MS },
           );
-          // Boot / settle the map so region paint is applied.
-          await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 24, y: 24 } }).catch(() => null);
           await page.waitForTimeout(SETTLE_MS);
           await page.waitForFunction(
             () => {
@@ -4948,7 +4948,7 @@ async function runSuite() {
               return Array.isArray(paint) && paint[0] === "match";
             },
             null,
-            { timeout: SELECTOR_MS },
+            { timeout: GOTO_MS },
           );
 
           const wholeLazio = await readFillOpacity("lazio");
