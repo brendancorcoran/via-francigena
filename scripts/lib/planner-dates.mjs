@@ -6,15 +6,17 @@
 export const WALK_START_ISO = "2027-05-29";
 export const WALK_END_ISO = "2027-07-27";
 
+const plannerDayFmt = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const integerFmt = new Intl.NumberFormat("en-GB");
+
 export function formatPlannerDay(iso) {
   if (!iso) return "";
-  const d = new Date(`${iso}T12:00:00Z`);
-  return d.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
+  return plannerDayFmt.format(new Date(`${iso}T12:00:00Z`));
 }
 
 export function stageForDate(stages, iso) {
@@ -99,7 +101,7 @@ export function summarizeSelection(input) {
   const km = Number.isInteger(totalKm) ? String(totalKm) : String(totalKm);
   const miles = Number.isInteger(totalMiles) ? String(totalMiles) : String(totalMiles);
   const lead = `${dateSpan}: ${walkPart}, ${restPart}, ${km} km (${miles} miles).`;
-  const climbing = `Climbing: ${totalAscent.toLocaleString("en-GB")} m up, ${totalDescent.toLocaleString("en-GB")} m down`;
+  const climbing = `Climbing: ${integerFmt.format(totalAscent)} m up, ${integerFmt.format(totalDescent)} m down`;
   return { lead, climbing };
 }
 

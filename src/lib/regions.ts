@@ -121,6 +121,11 @@ export function regionForStage(stage: Stage): RegionChapter {
   return REGIONS.find((r) => r.stageIds.includes(id)) || REGIONS[0];
 }
 
+const monthShortFmt = new Intl.DateTimeFormat("en-GB", {
+  month: "short",
+  timeZone: "UTC",
+});
+
 /** Compact date span for a region (“4–9 Jun” / “29 May–3 Jun”). */
 export function formatRegionDateRange(regionStages: Stage[]): string {
   const dates = regionStages
@@ -132,8 +137,7 @@ export function formatRegionDateRange(regionStages: Stage[]): string {
   const end = new Date(`${dates[dates.length - 1]}T12:00:00Z`);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "";
   const day = (d: Date) => d.getUTCDate();
-  const mon = (d: Date) =>
-    d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" });
+  const mon = (d: Date) => monthShortFmt.format(d);
   if (start.getUTCFullYear() === end.getUTCFullYear() && start.getUTCMonth() === end.getUTCMonth()) {
     if (day(start) === day(end)) return `${day(start)} ${mon(start)}`;
     return `${day(start)}–${day(end)} ${mon(start)}`;

@@ -128,6 +128,11 @@ function scheduleMapLayoutInvalidate(): void {
   });
 }
 
+/** Run after the current frame so URL/card/region fit paint first. */
+function scheduleAfterPaint(fn: () => void): void {
+  window.setTimeout(fn, 0);
+}
+
 function setRouteMapFullscreen(on: boolean): void {
   if (leavingMapFs && on) return;
   document.documentElement.classList.toggle("route-map-fs", on);
@@ -241,6 +246,8 @@ let stageCardElevDestroy: (() => void) | null = null;
 let elevTapMarker: Marker | null = null;
 let mapElevGen = 0;
 let elevProfileCache: ElevProfileFile | null = null;
+/** Region chooser rows are static for a stages load — fill once. */
+let regionChooserFilled = false;
 /**
  * Do not kick off MapLibre (~1MB parse + WebGL) the instant the stage list
  * paints. Delay auto-boot so list→Planner navigation stays snappy.
@@ -483,17 +490,30 @@ function applyRegion(
 
   if (collapseOthers) applyRegionCollapseState(regionId);
 
+  // Publish URL before any list/map work so SPA hop ready checks settle early.
   if (updateUrl) syncRegionUrl(regionId);
   renderRouteSplashChrome();
   renderList();
-  void updateElevStrip();
   syncMobileMapChrome();
 
   if (regionId && !isMobileRouteLayout()) {
     requestAnimationFrame(() => scrollRegionHeaderIntoView(regionId));
   }
 
-  if (!map || !mapApp) return;
+  // Elev strip + slope colour are non-critical — fit/markers first.
+  scheduleAfterPaint(() => {
+    if (viewAbort?.signal.aborted) return;
+    void updateElevStrip();
+  });
+
+  if (!map || !mapApp) {
+    // Region chooser must not pay MapLibre boot; start it after URL/list settle.
+    if (!mapReady && !mapInitPromise) {
+      showMapLoading();
+      void initMap();
+    }
+    return;
+  }
 
   restoreOverviewGeometries();
 
@@ -514,46 +534,69 @@ function applyRegion(
         duration: animate ? undefined : 0,
       });
     }
-    if (slopeColoursOn) void colourRegionSlope(regionId);
-    else {
-      mapApp.removeSlopeRoute(map);
+    paintRegionEmphasis();
+    if (slopeColoursOn) {
+      scheduleAfterPaint(() => {
+        if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
+        void colourRegionSlope(regionId);
+      });
+    } else {
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
     progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     if (overviewFc) mapApp.fitToCollection(map, overviewFc, 48, animate);
+    paintRegionEmphasis();
   }
-  paintRegionEmphasis();
 }
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
 let regionSlopeGen = 0;
+
+function safeRemoveSlopeRoute(): void {
+  const app = mapApp;
+  const m = map;
+  if (!app || !m) return;
+  try {
+    app.removeSlopeRoute(m);
+  } catch {
+    /* mid-teardown */
+  }
+}
+
 async function colourRegionSlope(regionId: string): Promise<void> {
-  if (!map || !mapApp || !slopeColoursOn) return;
+  const app = mapApp;
+  const m = map;
+  if (!m || !app || !slopeColoursOn) return;
   const gen = ++regionSlopeGen;
   const region = REGIONS.find((r) => r.id === regionId);
   if (!region) return;
   const walking = stages.filter((s) => region.stageIds.includes(String(s.id)) && !s.rest);
   const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
-  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
   const tracks = features.filter(
-    (f): f is GeoJSON.Feature => Boolean(f && mapApp!.featureHasElevations(f)),
+    (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
   );
   if (!tracks.length) {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     return;
   }
-  const ok = await mapApp.addSlopeRoutes(map, tracks);
-  if (gen !== regionSlopeGen || !map || !mapApp) return;
+  const ok = await app.addSlopeRoutes(m, tracks);
+  if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
   if (slopeLegend) slopeLegend.hidden = !ok;
-  mapApp.reassertSlopeOverlay(map);
+  try {
+    app.reassertSlopeOverlay(m);
+  } catch {
+    /* mid-teardown */
+  }
 }
 
 function ensureRegionExpanded(regionId: string): void {
@@ -878,34 +921,22 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
   stageCardElevDestroy = control.destroy;
 }
 
-async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Promise<void> {
-  if (!mapStageCardEl) return;
-  // Publish ?stage= immediately — do not wait on optional stage photos.
-  syncStageUrl(String(stage.id), { push: opts.pushUrl });
-  const metaBits = stage.rest
+function stageCardMeta(stage: Stage): string {
+  return stage.rest
     ? `${formatShortDate(stage.date)} · Rest day`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
+}
 
-  let thumbHtml = "";
-  try {
-    const bundle = await getStageImages();
-    const img = imageForStage(bundle, stage.id);
-    const src = img ? imageUrl(img.local_url || img.thumb_url || img.full_url, 160) : "";
-    if (src) {
-      thumbHtml = `<img class="map-stage-card__thumb" src="${escapeHtml(src)}" alt="" width="68" height="68" loading="lazy" decoding="async" />`;
-    }
-  } catch {
-    /* photos optional */
-  }
-  if (String(stage.id) !== activeId) return;
-
+/** Paint title + CTA immediately — thumb / elev fill in after first useful paint. */
+function paintStageCardShell(stage: Stage, thumbHtml = ""): void {
+  if (!mapStageCardEl) return;
   mapStageCardEl.innerHTML = `
     <div class="map-stage-card__row">
       ${thumbHtml}
       <div class="map-stage-card__body">
         <button type="button" class="map-stage-card__close" id="map-stage-card-close" aria-label="Close">✕</button>
         <strong class="map-stage-card__title">${escapeHtml(stage.title)}</strong>
-        <div class="map-stage-card__meta">${metaBits}</div>
+        <div class="map-stage-card__meta">${stageCardMeta(stage)}</div>
         <a class="map-stage-card__cta" href="/stage.html?id=${encodeURIComponent(stage.id)}">View stage ›</a>
       </div>
     </div>
@@ -918,11 +949,44 @@ async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Pr
     restoreStageHighlight();
     renderList();
   });
+}
+
+async function fillStageCardThumb(stage: Stage): Promise<void> {
+  if (!mapStageCardEl || String(stage.id) !== activeId) return;
+  try {
+    const bundle = await getStageImages();
+    if (String(stage.id) !== activeId) return;
+    const img = imageForStage(bundle, stage.id);
+    const src = img ? imageUrl(img.local_url || img.thumb_url || img.full_url, 160) : "";
+    if (!src) return;
+    const row = mapStageCardEl.querySelector(".map-stage-card__row");
+    if (!row || row.querySelector(".map-stage-card__thumb")) return;
+    const thumb = document.createElement("img");
+    thumb.className = "map-stage-card__thumb";
+    thumb.src = src;
+    thumb.alt = "";
+    thumb.width = 68;
+    thumb.height = 68;
+    thumb.loading = "lazy";
+    thumb.decoding = "async";
+    row.insertBefore(thumb, row.firstChild);
+  } catch {
+    /* photos optional */
+  }
+}
+
+async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Promise<void> {
+  if (!mapStageCardEl) return;
+  // Publish ?stage= immediately — do not wait on optional stage photos / elev.
+  // pushUrl: region-switch history pushes region first, then stage on top.
+  syncStageUrl(String(stage.id), { push: opts.pushUrl });
+  paintStageCardShell(stage);
   syncElevStripDom();
   // Strip switches to this stage's profile (cached); card elev only if strip is Hide'd.
   if (elevStripOn) void updateElevStrip();
   void syncStageCardElevContent();
   scheduleMapLayoutInvalidate();
+  void fillStageCardThumb(stage);
 }
 
 function appendStageCard(host: HTMLElement, stage: Stage): void {
@@ -1003,7 +1067,48 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
   host.appendChild(li);
 }
 
+/** Sync expand/selection without rebuilding the whole accordion (avoids hop jank). */
+function trySyncListState(): boolean {
+  if (listEl.dataset.ready !== "1") return false;
+  const groups = [...listEl.querySelectorAll<HTMLElement>(".stage-region-group[data-region]")];
+  if (!groups.length) return false;
+
+  for (const group of groups) {
+    const rid = group.dataset.region;
+    if (!rid) return false;
+    const expanded = !collapsedRegions.has(rid);
+    const header = group.querySelector<HTMLButtonElement>(".stage-region-header");
+    const stagesUl = group.querySelector<HTMLUListElement>(".stage-region-stages");
+    if (!header || !stagesUl) return false;
+    header.setAttribute("aria-expanded", String(expanded));
+    group.classList.toggle("is-selected", activeRegion === rid);
+    if (expanded) {
+      stagesUl.hidden = false;
+      if (stagesUl.childElementCount === 0) {
+        const regionStages = stages.filter(
+          (s) => matchesFilters(s) && regionForStage(s).id === rid,
+        );
+        for (const stage of regionStages) appendStageCard(stagesUl, stage);
+      } else {
+        for (const card of stagesUl.querySelectorAll<HTMLElement>(".stage-list__card")) {
+          const on = card.dataset.id === activeId;
+          card.classList.toggle("is-selected", on);
+          card.classList.toggle("is-active", on);
+        }
+      }
+    } else {
+      stagesUl.hidden = true;
+      // Drop cards when collapsed so global `.stage-list__card` queries only see
+      // the open region (matches prior full-rebuild DOM shape).
+      if (stagesUl.childElementCount) stagesUl.replaceChildren();
+    }
+  }
+  return true;
+}
+
 function renderList(): void {
+  if (trySyncListState()) return;
+
   const visible = stages.filter(matchesFilters);
   listEl.innerHTML = "";
   listEl.dataset.ready = "1";
@@ -1146,6 +1251,7 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   if (openCard) void openStageCard(stage, { pushUrl: pushStageUrl });
 
   const feature = await loadStageFeature(stage);
+  if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
 
   if (feature) {
     if (overviewFc) {
@@ -1154,15 +1260,16 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
     mapApp.fitToFeature(map, feature, 110, true, 11);
     if (slopeColoursOn && mapApp.featureHasElevations(feature)) {
       const ok = await mapApp.addSlopeRoute(map, feature);
+      if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
       if (slopeLegend) slopeLegend.hidden = !ok;
       mapApp.reassertSlopeOverlay(map);
     } else {
-      mapApp.removeSlopeRoute(map);
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
     restoreOverviewGeometries();
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     map.flyTo({ center: [stage.lon, stage.lat], zoom: 10, speed: 0.85 });
   }
@@ -1192,6 +1299,23 @@ async function redirectLegacyStayDeepLink(
   }
 }
 
+function scheduleTownLabels(): void {
+  // Defer label work so stage-card / region fit paints first.
+  scheduleAfterPaint(() => {
+    void (async () => {
+      if (!map || viewAbort?.signal.aborted) return;
+      try {
+        const towns = await townLabelsMod();
+        if (!map || viewAbort?.signal.aborted) return;
+        towns.lightenBasemapPlaceLabels(map);
+        towns.ensureTownLabelsLayer(map, stages);
+      } catch {
+        /* optional polish */
+      }
+    })();
+  });
+}
+
 async function reapplyLayers(): Promise<void> {
   if (!map || !mapApp) return;
   const [fc] = await Promise.all([
@@ -1203,32 +1327,34 @@ async function reapplyLayers(): Promise<void> {
     const id = String(f.properties?.id ?? "");
     if (id && !featureHasElevation(stageFeatures.get(id))) stageFeatures.set(id, f);
   }
-  const towns = await townLabelsMod();
-  towns.lightenBasemapPlaceLabels(map);
-  towns.ensureTownLabelsLayer(map, stages);
+  scheduleTownLabels();
 
   if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
     const feat = focused ? await loadStageFeature(focused) : null;
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     if (feat) {
       mapApp.setRouteOverviewData(map, fc, activeId, feat);
       if (slopeColoursOn && mapApp.featureHasElevations(feat)) {
         await mapApp.addSlopeRoute(map, feat);
+        if (!map || !mapApp || viewAbort?.signal.aborted) return;
         if (slopeLegend) slopeLegend.hidden = false;
       } else {
-        mapApp.removeSlopeRoute(map);
+        safeRemoveSlopeRoute();
         if (slopeLegend) slopeLegend.hidden = true;
       }
     } else {
-      mapApp.removeSlopeRoute(map);
+      safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else if (activeRegion && slopeColoursOn) {
     await colourRegionSlope(activeRegion);
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
   } else {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
   }
+  if (!map || !mapApp || viewAbort?.signal.aborted) return;
   if (activeId) mapApp.highlightStageLine(map, activeId);
   else if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
@@ -1328,12 +1454,15 @@ async function doInitMap(): Promise<void> {
       }
     }
     await reapplyLayers();
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
 
     hideMapLoading();
 
     await mapApp.waitForRoutePaint(map, 12000);
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
 
     const { resolveMilestones } = await import("../lib/milestones");
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     const milestones = resolveMilestones(stages).map((m) => ({
       label: m.label,
       lat: m.lat,
@@ -1371,6 +1500,7 @@ async function doInitMap(): Promise<void> {
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
     }
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     mapApp.scheduleTerrariumHillshade(map);
 
     mapReady = true;
@@ -1403,6 +1533,7 @@ function scheduleDeferredMapBoot(delayMs = MAP_BOOT_DELAY_MS): void {
 }
 
 function fillRegionChooser(): void {
+  if (regionChooserFilled && regionChooserList?.childElementCount) return;
   if (regionChooserWholeMeta) {
     regionChooserWholeMeta.textContent = regionGroupSummary(stages);
   }
@@ -1431,6 +1562,7 @@ function fillRegionChooser(): void {
       if (id) applyRegion(id, { updateUrl: true, animate: true });
     });
   });
+  regionChooserFilled = true;
 }
 
 function openRegionChooser(): void {
@@ -1540,7 +1672,7 @@ function setSlopeColoursOn(on: boolean): void {
     return;
   }
   if (!on) {
-    mapApp.removeSlopeRoute(map);
+    safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
     return;
   }
@@ -1569,6 +1701,9 @@ function resetRouteState(): void {
   clearMapElevStrip();
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
+  // Invalidate in-flight slope / layer work before nulling map handles.
+  regionSlopeGen += 1;
+  mapElevGen += 1;
   stages = [];
   map = null;
   progressive = null;
@@ -1584,6 +1719,7 @@ function resetRouteState(): void {
   MarkerCtor = null;
   PopupCtor = null;
   mapApp = null;
+  regionChooserFilled = false;
 }
 
 async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
@@ -1630,11 +1766,12 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
   stages = await getStages();
   if (viewAbort.signal.aborted) return;
+  let focusedStage: Stage | null = null;
   if (focusId) {
-    const focused = stages.find((s) => String(s.id) === focusId);
-    if (focused) {
-      activeId = String(focused.id);
-      const rid = regionForStage(focused).id;
+    focusedStage = stages.find((s) => String(s.id) === focusId) ?? null;
+    if (focusedStage) {
+      activeId = String(focusedStage.id);
+      const rid = regionForStage(focusedStage).id;
       if (activeRegion) {
         // ?region= was present — stage's chapter wins over a mismatched region.
         activeRegion = rid;
@@ -1647,8 +1784,22 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   }
   renderRouteSplashChrome();
   renderList();
-  void updateElevStrip();
   syncMobileMapChrome();
+  // Prefill chooser off the hop path so the first Choose-region tap is cheap.
+  fillRegionChooser();
+
+  // Deep link / Back restore: paint the stage card before map + elev boot so
+  // one hop stays under the click budget (card no longer waits on MapLibre).
+  if (focusedStage) {
+    suppressUrlSync = true;
+    try {
+      paintStageCardShell(focusedStage);
+      syncElevStripDom();
+    } finally {
+      suppressUrlSync = false;
+    }
+    void fillStageCardThumb(focusedStage);
+  }
 
   mapCloseBtn?.addEventListener("click", () => closeMapNavigation());
   mapChooseRegionBtn?.addEventListener("click", () => openRegionChooser());
@@ -1699,7 +1850,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   mapWholeRouteBtn?.addEventListener("click", bootMapNow, { once: true });
   mapElevToggleBtn?.addEventListener("click", bootMapNow, { once: true });
   mapOptionsBtn?.addEventListener("click", bootMapNow, { once: true });
-  mapChooseRegionBtn?.addEventListener("click", bootMapNow, { once: true });
+  // Do NOT boot MapLibre on Choose region — opening the sheet must stay cheap.
+  // applyRegion() starts the map after the URL settles when a region is picked.
+  // Reset map was removed — Whole route covers that action (sidebar / chooser / pill).
   document.querySelector("#map-canvas-wrap")?.addEventListener(
     "pointerdown",
     bootMapNow,
@@ -1707,7 +1860,23 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   );
 
   lastMapBootInteractionMs = 0;
-  scheduleDeferredMapBoot();
+  // Deep links need the map immediately; elev strip waits until after first paint.
+  if (focusedStage || activeRegion) {
+    showMapLoading();
+    void initMap().finally(() => {
+      scheduleAfterPaint(() => {
+        if (!viewAbort?.signal.aborted) void updateElevStrip();
+        if (focusedStage && String(focusedStage.id) === activeId) {
+          void renderStageCardElev(focusedStage);
+        }
+      });
+    });
+  } else {
+    scheduleDeferredMapBoot();
+    scheduleAfterPaint(() => {
+      if (!viewAbort?.signal.aborted) void updateElevStrip();
+    });
+  }
 }
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
@@ -1722,6 +1891,19 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
   showMapLoading("Loading map…");
   suppressUrlSync = true;
   try {
+    // Soft Back/forward with ?stage= — show the card before map work finishes.
+    if (focusId) {
+      const stage = stages.find((s) => String(s.id) === focusId);
+      if (stage) {
+        activeId = String(stage.id);
+        const rid = regionForStage(stage).id;
+        ensureRegionExpanded(rid);
+        if (!activeRegion) activeRegion = rid;
+        paintStageCardShell(stage);
+        syncElevStripDom();
+        void fillStageCardThumb(stage);
+      }
+    }
     if (!mapReady) await initMap();
     if (focusId) {
       const stage = stages.find((s) => String(s.id) === focusId);

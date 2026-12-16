@@ -11,6 +11,7 @@ import type { Stage } from "../lib/types";
 
 let abort: AbortController | null = null;
 let galleryCleanup: (() => void) | null = null;
+const homeNumberFmt = new Intl.NumberFormat("en-GB");
 
 /** Representative photo per region (local images under /images/). */
 const REGION_PHOTOS: Record<string, { src: string; alt: string }> = {
@@ -132,13 +133,13 @@ export const homeView: ViewModule = {
     const span = root.querySelector("#stat-span");
     const dates = root.querySelector("#hero-dates");
     const letterDistance = root.querySelector("#letter-distance");
-    if (km) km.textContent = stats.totalKm.toLocaleString("en-GB");
+    if (km) km.textContent = homeNumberFmt.format(stats.totalKm);
     if (miles) miles.textContent = String(stats.totalMiles);
     if (rest) rest.textContent = String(stats.restDays);
     if (span) span.textContent = String(stats.totalEntries);
     if (dates) dates.textContent = `${stats.startLabel} – ${stats.endLabel}`;
     if (letterDistance) {
-      letterDistance.textContent = `${stats.totalKm.toLocaleString("en-GB")} kilometres (${stats.totalMiles} miles)`;
+      letterDistance.textContent = `${homeNumberFmt.format(stats.totalKm)} kilometres (${stats.totalMiles} miles)`;
     }
 
     await galleryP;
