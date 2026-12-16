@@ -942,6 +942,9 @@ function trySyncListState(): boolean {
       }
     } else {
       stagesUl.hidden = true;
+      // Drop cards when collapsed so global `.stage-list__card` queries only see
+      // the open region (matches prior full-rebuild DOM shape).
+      if (stagesUl.childElementCount) stagesUl.replaceChildren();
     }
   }
   return true;
@@ -1051,6 +1054,7 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   if (openCard) void openStageCard(stage);
 
   const feature = await loadStageFeature(stage);
+  if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
 
   if (feature) {
     if (overviewFc) {
@@ -1059,6 +1063,7 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
     mapApp.fitToFeature(map, feature, 110, true, 11);
     if (slopeColoursOn && mapApp.featureHasElevations(feature)) {
       const ok = await mapApp.addSlopeRoute(map, feature);
+      if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
       if (slopeLegend) slopeLegend.hidden = !ok;
       mapApp.reassertSlopeOverlay(map);
     } else {
@@ -1130,10 +1135,12 @@ async function reapplyLayers(): Promise<void> {
   if (activeId) {
     const focused = stages.find((s) => String(s.id) === activeId);
     const feat = focused ? await loadStageFeature(focused) : null;
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     if (feat) {
       mapApp.setRouteOverviewData(map, fc, activeId, feat);
       if (slopeColoursOn && mapApp.featureHasElevations(feat)) {
         await mapApp.addSlopeRoute(map, feat);
+        if (!map || !mapApp || viewAbort?.signal.aborted) return;
         if (slopeLegend) slopeLegend.hidden = false;
       } else {
         mapApp.removeSlopeRoute(map);
@@ -1145,10 +1152,12 @@ async function reapplyLayers(): Promise<void> {
     }
   } else if (activeRegion && slopeColoursOn) {
     await colourRegionSlope(activeRegion);
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
   } else {
     mapApp.removeSlopeRoute(map);
     if (slopeLegend) slopeLegend.hidden = true;
   }
+  if (!map || !mapApp || viewAbort?.signal.aborted) return;
   if (activeId) mapApp.highlightStageLine(map, activeId);
   else if (activeRegion) {
     const region = REGIONS.find((r) => r.id === activeRegion);
@@ -1248,12 +1257,15 @@ async function doInitMap(): Promise<void> {
       }
     }
     await reapplyLayers();
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
 
     hideMapLoading();
 
     await mapApp.waitForRoutePaint(map, 12000);
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
 
     const { resolveMilestones } = await import("../lib/milestones");
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     const milestones = resolveMilestones(stages).map((m) => ({
       label: m.label,
       lat: m.lat,
@@ -1287,6 +1299,7 @@ async function doInitMap(): Promise<void> {
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
     }
+    if (!map || !mapApp || viewAbort?.signal.aborted) return;
     mapApp.scheduleTerrariumHillshade(map);
 
     mapReady = true;
