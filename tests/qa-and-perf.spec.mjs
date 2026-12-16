@@ -7738,17 +7738,40 @@ async function runSuite() {
         }
 
         async function openHamburger(targetPage) {
+          // Mobile fullscreen map hides site chrome — fall back to a direct hop.
+          const fsMap = await page.evaluate(() =>
+            document.body.classList.contains("route-map-fs"),
+          );
           if (targetPage === "home") {
-            await page.locator("a.brand").click();
+            const brand = page.locator("a.brand");
+            if (!fsMap && (await brand.isVisible().catch(() => false))) {
+              await brand.click();
+              return;
+            }
+            await page.goto(`${BASE}/index.html`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
             return;
           }
           const toggle = page.locator("#nav-toggle");
-          if (await toggle.isVisible()) {
+          if (!fsMap && (await toggle.isVisible().catch(() => false))) {
             const expanded = await toggle.getAttribute("aria-expanded");
             if (expanded !== "true") await toggle.click();
             await page.waitForTimeout(80);
+            await page.click(`#site-nav a[data-page="${targetPage}"]`);
+            return;
           }
-          await page.click(`#site-nav a[data-page="${targetPage}"]`);
+          const href =
+            (await page
+              .locator(`#site-nav a[data-page="${targetPage}"]`)
+              .getAttribute("href")
+              .catch(() => null)) || `./${targetPage}.html`;
+          const path = href.replace(/^\.\//, "/");
+          await page.goto(`${BASE}${path.startsWith("/") ? path : `/${path}`}`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
         }
 
         // 1) Cold home
