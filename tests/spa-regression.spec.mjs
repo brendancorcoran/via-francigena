@@ -3,6 +3,9 @@
  * Covers bespoke UI, legacy URLs, rest-day On map (0 404s), regions submenu,
  * and fresh-context mobile stress under 4× CPU + stalled tiles.
  *
+ * Each section/audit runs in try/catch: thrown errors are recorded as FAIL
+ * and the suite continues; exit non-zero if any fail (budgets unchanged).
+ *
  * Run: npm run test:spa
  */
 import { spawn } from "node:child_process";
@@ -17,8 +20,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_SPA_PORT || 4175);
 const BASE = process.env.VF_BASE_URL || `http://127.0.0.1:${PORT}`;
 const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
-/** When set, catch thrown Playwright errors, record as FAIL, and keep going. */
-const CONTINUE_ON_FAIL = process.env.VF_CONTINUE_ON_FAIL === "1";
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 20000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 15000);
 const ROUTE_READY = "#stage-list[data-ready='1']";
@@ -241,7 +242,7 @@ function check(name, ok, detail = "") {
   console.log(`  ${mark} ${name}${detail && !ok ? ` (${detail})` : ""}`);
 }
 
-/** Run a named audit/section; on throw, record FAIL and optionally continue. */
+/** Run a named audit/section. Thrown errors are recorded as FAIL and the suite continues. */
 async function section(name, fn) {
   try {
     await fn();
@@ -249,7 +250,6 @@ async function section(name, fn) {
     const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
     check(`SECTION ${name}`, false, msg);
     console.error(`\n[spa] section "${name}" aborted: ${msg}\n`);
-    if (!CONTINUE_ON_FAIL) throw err;
   }
 }
 
@@ -875,7 +875,6 @@ async function runMobile(browser) {
       hops.push({ label, ms });
       const msg = String(err?.message || err).split("\n")[0].slice(0, 200);
       check(`hop "${label}" threw`, false, `${ms}ms — ${msg}`);
-      if (!CONTINUE_ON_FAIL) throw err;
       return;
     }
     const ms = Date.now() - t0;
@@ -4309,90 +4308,93 @@ async function runStayOcclusionBadge(browser) {
 
 async function main() {
   console.log("Via Francigena SPA regression\n");
-  await ensureBuild();
+  await section("ensureBuild", async () => {
+    await ensureBuild();
+  });
 
-  // Static SPA checks
-  check("dist/404.html exists", existsSync(join(root, "dist/404.html")));
-  check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
-  const spaPages = [
-    "index.html",
-    "route.html",
-    "stage.html",
-    "planner.html",
-    "join.html",
-    "credits.html",
-    "follow.html",
-    "history.html",
-    "pray.html",
-  ];
-  for (const page of spaPages) {
-    const html = readFileSync(join(root, "dist", page), "utf8");
-    check(`${page} SPA shell`, /id=["']app-view["']/.test(html));
-    check(`${page} no Google Fonts`, !/fonts\.googleapis|fonts\.gstatic/i.test(html));
-    check(`${page} SW purge`, /serviceWorker\.getRegistrations/i.test(html));
+  await section("static SPA checks", async () => {
+    check("dist/404.html exists", existsSync(join(root, "dist/404.html")));
+    check("dist/manifest.webmanifest is absent", !existsSync(join(root, "dist/manifest.webmanifest")));
+    const spaPages = [
+      "index.html",
+      "route.html",
+      "stage.html",
+      "planner.html",
+      "join.html",
+      "credits.html",
+      "follow.html",
+      "history.html",
+      "pray.html",
+    ];
+    for (const page of spaPages) {
+      const html = readFileSync(join(root, "dist", page), "utf8");
+      check(`${page} SPA shell`, /id=["']app-view["']/.test(html));
+      check(`${page} no Google Fonts`, !/fonts\.googleapis|fonts\.gstatic/i.test(html));
+      check(`${page} SW purge`, /serviceWorker\.getRegistrations/i.test(html));
+      check(
+        `${page} no web app manifest link`,
+        !/rel=["']manifest["']/i.test(html) && !/manifest\.webmanifest/i.test(html),
+      );
+      check(`${page} no mobile-web-app-capable meta`, !/mobile-web-app-capable/i.test(html));
+    }
+    const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
+    check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
+    const stageViewSrc = readFileSync(join(root, "src/views/stage.ts"), "utf8");
+    check("stage actions omit Print button", !/window\.print\(\)|Print\s*→/i.test(stageViewSrc));
     check(
-      `${page} no web app manifest link`,
-      !/rel=["']manifest["']/i.test(html) && !/manifest\.webmanifest/i.test(html),
+      "stage map does not inject previous-stage start-town pins",
+      !/startTownMapStays/.test(stageViewSrc),
     );
-    check(`${page} no mobile-web-app-capable meta`, !/mobile-web-app-capable/i.test(html));
-  }
-  const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
-  check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
-  const stageViewSrc = readFileSync(join(root, "src/views/stage.ts"), "utf8");
-  check("stage actions omit Print button", !/window\.print\(\)|Print\s*→/i.test(stageViewSrc));
-  check(
-    "stage map does not inject previous-stage start-town pins",
-    !/startTownMapStays/.test(stageViewSrc),
-  );
-  check(
-    "stay-card markup has no tabindex",
-    !/class="stay-card[^"]*"[^>]*tabindex/.test(stageViewSrc),
-  );
-  check(
-    "stage Show on map is a button focusing the stage map (no route.html?stay= link)",
-    /<button type="button" class="btn btn-ghost stay-show-map" data-stay-map=/.test(stageViewSrc) &&
-      !/route\.html\?stay=/.test(stageViewSrc),
-  );
-  check(
-    "stage Show on map writes stayReturn + stayMap history",
-    /stayReturn:\s*\{\s*id:\s*stayId,\s*y\s*\}/.test(stageViewSrc) &&
-      /#stay-map-\$\{stayId\}/.test(stageViewSrc) &&
-      /st\.stayMap/.test(stageViewSrc),
-  );
-  const routerSrc = readFileSync(join(root, "src/spa/router.ts"), "utf8");
-  check(
-    "SPA router keys scroll memory by history.state.idx",
-    /scrollByIdx/.test(routerSrc) &&
-      /vf\.spa\.scrollByIdx/.test(routerSrc) &&
-      /pagehide/.test(routerSrc) &&
-      !/addEventListener\(\s*["']unload["']/.test(routerSrc),
-  );
-  check(
-    "SPA router saves leaving scroll on popstate via lastKnownScrollY",
-    /lastKnownScrollY/.test(routerSrc) &&
-      /saveLeavingScroll/.test(routerSrc) &&
-      /armScrollTracking/.test(routerSrc) &&
-      /activeIdx/.test(routerSrc) &&
-      /scrollTrackingPaused/.test(routerSrc) &&
-      /frozenScrollY/.test(routerSrc),
-  );
-  const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
-  check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
-  check(
-    "stay-card is not wired as a whole-card button",
-    !/card\.addEventListener\("click", activate\)/.test(stageViewSrc) &&
-      !/card\.addEventListener\("keydown"/.test(stageViewSrc),
-  );
-  const stayCss = readFileSync(join(root, "src/styles/accommodations.css"), "utf8");
-  check("stay-card CSS has no cursor:pointer", !/\.stay-card\s*\{[^}]*cursor:\s*pointer/s.test(stayCss));
-  check("stay-card CSS has no hover click affordance", !/\.stay-card:hover/.test(stayCss));
-  check(
-    "map-occlusion helper present",
-    existsSync(join(root, "src/lib/map-occlusion.ts")),
-  );
-  const occlusionSrc = readFileSync(join(root, "src/lib/map-occlusion.ts"), "utf8");
-  check("occlusion uses map.project", /map\.project\(/.test(occlusionSrc));
-  check("occlusion throttles via rAF", /requestAnimationFrame/.test(occlusionSrc));
+    check(
+      "stay-card markup has no tabindex",
+      !/class="stay-card[^"]*"[^>]*tabindex/.test(stageViewSrc),
+    );
+    check(
+      "stage Show on map is a button focusing the stage map (no route.html?stay= link)",
+      /<button type="button" class="btn btn-ghost stay-show-map" data-stay-map=/.test(stageViewSrc) &&
+        !/route\.html\?stay=/.test(stageViewSrc),
+    );
+    check(
+      "stage Show on map writes stayReturn + stayMap history",
+      /stayReturn:\s*\{\s*id:\s*stayId,\s*y\s*\}/.test(stageViewSrc) &&
+        /#stay-map-\$\{stayId\}/.test(stageViewSrc) &&
+        /st\.stayMap/.test(stageViewSrc),
+    );
+    const routerSrc = readFileSync(join(root, "src/spa/router.ts"), "utf8");
+    check(
+      "SPA router keys scroll memory by history.state.idx",
+      /scrollByIdx/.test(routerSrc) &&
+        /vf\.spa\.scrollByIdx/.test(routerSrc) &&
+        /pagehide/.test(routerSrc) &&
+        !/addEventListener\(\s*["']unload["']/.test(routerSrc),
+    );
+    check(
+      "SPA router saves leaving scroll on popstate via lastKnownScrollY",
+      /lastKnownScrollY/.test(routerSrc) &&
+        /saveLeavingScroll/.test(routerSrc) &&
+        /armScrollTracking/.test(routerSrc) &&
+        /activeIdx/.test(routerSrc) &&
+        /scrollTrackingPaused/.test(routerSrc) &&
+        /frozenScrollY/.test(routerSrc),
+    );
+    const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
+    check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
+    check(
+      "stay-card is not wired as a whole-card button",
+      !/card\.addEventListener\("click", activate\)/.test(stageViewSrc) &&
+        !/card\.addEventListener\("keydown"/.test(stageViewSrc),
+    );
+    const stayCss = readFileSync(join(root, "src/styles/accommodations.css"), "utf8");
+    check("stay-card CSS has no cursor:pointer", !/\.stay-card\s*\{[^}]*cursor:\s*pointer/s.test(stayCss));
+    check("stay-card CSS has no hover click affordance", !/\.stay-card:hover/.test(stayCss));
+    check(
+      "map-occlusion helper present",
+      existsSync(join(root, "src/lib/map-occlusion.ts")),
+    );
+    const occlusionSrc = readFileSync(join(root, "src/lib/map-occlusion.ts"), "utf8");
+    check("occlusion uses map.project", /map\.project\(/.test(occlusionSrc));
+    check("occlusion throttles via rAF", /requestAnimationFrame/.test(occlusionSrc));
+  });
 
   const server = await startStaticServer();
   let browser;
@@ -4423,7 +4425,6 @@ async function main() {
       maxMs: hops.length ? Math.max(...hops.map((h) => h.ms)) : null,
       pass: pass.length,
       fail: fail.length,
-      continueOnFail: CONTINUE_ON_FAIL,
     };
     console.log("\nSummary:", summary);
   } finally {

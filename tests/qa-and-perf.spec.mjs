@@ -6,6 +6,8 @@
  * - Serves dist/ with Node http (not vite preview) so sockets close cleanly.
  * - Always process.exit() — never leave the event loop hanging on child handles.
  * - Aborts slow third-party tile/font/image hosts so GHA IPs cannot stall waits.
+ * - Each section/audit runs in try/catch: thrown errors (e.g. Playwright timeouts)
+ *   are recorded as FAIL checks and the suite continues; exit non-zero if any fail.
  */
 import { spawn, spawnSync } from "node:child_process";
 import http from "node:http";
@@ -31,8 +33,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_QA_PORT || 4173);
 const BASE = process.env.VF_BASE_URL || `http://127.0.0.1:${PORT}`;
 const CI = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
-/** When set, catch thrown Playwright errors, record as FAIL, and keep going. */
-const CONTINUE_ON_FAIL = process.env.VF_CONTINUE_ON_FAIL === "1";
 const SETTLE_MS = Number(process.env.VF_QA_SETTLE_MS || (CI ? 350 : 900));
 const GOTO_MS = Number(process.env.VF_QA_GOTO_MS || 15000);
 const SELECTOR_MS = Number(process.env.VF_QA_SELECTOR_MS || 12000);
@@ -1627,7 +1627,10 @@ function logStep(msg) {
   console.log(`[qa ${((Date.now() - suiteStarted) / 1000).toFixed(1)}s] ${msg}`);
 }
 
-/** Run a named section; on throw, record FAIL and optionally continue. */
+/**
+ * Run a named section. Thrown errors (Playwright timeouts, etc.) are recorded
+ * as FAIL checks and the suite continues — always, locally and in CI.
+ */
 async function section(name, fn) {
   try {
     await fn();
@@ -1635,7 +1638,6 @@ async function section(name, fn) {
     const msg = String(err?.message || err).split("\n")[0].slice(0, 280);
     check(`SECTION ${name}`, false, msg);
     console.error(`\n[qa] section "${name}" aborted: ${msg}\n`);
-    if (!CONTINUE_ON_FAIL) throw err;
   }
 }
 
@@ -2022,10 +2024,18 @@ async function collectPage(context, page, path) {
 
 async function runSuite() {
   logStep(`Start (CI=${CI})`);
-  await ensureBuild();
-  assertCustomDomainBuild();
-  assertServiceWorkerBuildStamp();
-  assertV38AccommodationsData();
+  await section("ensureBuild", async () => {
+    await ensureBuild();
+  });
+  await section("assertCustomDomainBuild", async () => {
+    assertCustomDomainBuild();
+  });
+  await section("assertServiceWorkerBuildStamp", async () => {
+    assertServiceWorkerBuildStamp();
+  });
+  await section("assertV38AccommodationsData", async () => {
+    assertV38AccommodationsData();
+  });
   const server = await startStaticServer();
 
   const browser = await chromium.launch({
@@ -2041,7 +2051,7 @@ async function runSuite() {
 
   try {
     // Journey sticky nav: Go to region (all 8) + Back to top — desktop + mobile
-    {
+    await section("Journey sticky region dropdown + Back to top", async () => {
       logStep("Journey sticky region dropdown + Back to top");
       for (const vp of [
         { name: "desktop-1440", width: 1440, height: 1000 },
@@ -2277,10 +2287,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Route section tabs + stages index
-    {
+    await section("Route section tabs in navy band + stages list page", async () => {
       logStep("Route section tabs in navy band + stages list page");
       const tabPages = [
         {
@@ -2738,11 +2748,11 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Region map stills: every stage marker stays in-frame (see marker-bounds.json),
     // and the page must not CSS-crop portrait/landscape rasters.
-    {
+    await section("Journey region maps — full bounds, no CSS crop", async () => {
       logStep("Journey region maps — full bounds, no CSS crop");
       const regionIds = [
         "switzerland",
@@ -2821,10 +2831,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Dedicated Stage 5 (Great St Bernard) accommodations UX checks.
-    {
+    await section("Stage 5 accommodations + Booking.com dates", async () => {
       logStep("Stage 5 accommodations + Booking.com dates");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
@@ -3018,10 +3028,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.8: Châtillon (Stage 8) verified booking links + OSM note cleanup
-    {
+    await section("Stage 8 verified Booking.com links + OSM notes", async () => {
       logStep("Stage 8 verified Booking.com links + OSM notes");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
@@ -3148,11 +3158,11 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Accommodation card quality: Hostellerie du Cheval Blanc is a 4-star hotel,
     // never a HOSTEL badge and never a raw "stars: 4" note.
-    {
+    await section("Stage 7 Hostellerie du Cheval Blanc card quality", async () => {
       logStep("Stage 7 Hostellerie du Cheval Blanc card quality");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
@@ -3198,10 +3208,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Rest-day + stage map pins must come from the same stay array as the list.
-    {
+    await section("Stage/rest-day map pin count == stay list", async () => {
       logStep("Stage/rest-day map pin count == stay list");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
@@ -3309,10 +3319,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Home history teaser + full History page
-    {
+    await section("Home #history teaser + history.html essay", async () => {
       logStep("Home #history teaser + history.html essay");
       for (const vp of [
         { name: "desktop", width: 1280, height: 900 },
@@ -3418,10 +3428,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Route map: no Stays layer, no 2D/3D tools; map elev strip + accordion sidebar
-    {
+    await section("Route map chrome (no Stays / no 2D3D)", async () => {
       logStep("Route map chrome (no Stays / no 2D3D)");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
@@ -3501,10 +3511,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Stage markers scale with zoom after region select (no full-size caterpillar at z≈5)
-    {
+    await section("Route stage markers scale with zoom", async () => {
       logStep("Route stage markers scale with zoom");
       for (const vp of [
         { name: "desktop", width: 1280, height: 800, dpr: 1 },
@@ -3637,10 +3647,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Mobile route: fullscreen map + Map options; elev on by default
-    {
+    await section("Route map mobile controls (fullscreen + options)", async () => {
       logStep("Route map mobile controls (fullscreen + options)");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -3892,10 +3902,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Town labels: hidden at whole-route zoom; visible from ~region zoom (MapLibre layer).
-    {
+    await section("Route map town labels by zoom", async () => {
       logStep("Route map town labels by zoom");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -3949,10 +3959,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Pray: intention at top (above prayers + Pray along); visible mailto + Copy (88×48); no overflow at 360.
-    {
+    await section("Pray intention placement, mailto, Copy (360 + desktop)", async () => {
       logStep("Pray intention placement, mailto, Copy (360 + desktop)");
       for (const vp of [
         { name: "mobile360", width: 360, height: 740 },
@@ -4058,10 +4068,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Regions UI: desktop accordion sidebar (no pills). Mobile uses chooser (panel hidden).
-    {
+    await section("Route regions UI (desktop accordion; mobile chooser)", async () => {
       logStep("Route regions UI (desktop accordion; mobile chooser)");
       for (const vp of [
         { name: "mobile", width: 390, height: 844, isMobile: true },
@@ -4168,10 +4178,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Route elev strip: tap places cursor/marker (no scrub). Stage chart keeps CDP gate tests.
-    {
+    await section("Route elev strip tap (mobile) + stage elev CDP gate", async () => {
       logStep("Route elev strip tap (mobile) + stage elev CDP gate");
       const context = await browser.newContext({
         viewport: { width: 412, height: 915 },
@@ -4430,14 +4440,16 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Route elev: whole-route colour bands + stage card local scale.
+    await section("Route elev bands + stage card scale", async () => {
     for (const vp of [
       { name: "desktop 1440", width: 1440, height: 1000, isMobile: false },
       { name: "360×800", width: 360, height: 800, isMobile: true },
       { name: "412×915", width: 412, height: 915, isMobile: true },
     ]) {
+      await section(`Route elev bands (${vp.name})`, async () => {
       logStep(`Route elev bands + stage card scale (${vp.name})`);
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
@@ -4572,10 +4584,12 @@ async function runSuite() {
       } finally {
         await context.close();
       }
+      });
     }
+    });
 
     // Route elev chart + legend corner: every region must paint a non-flat strip.
-    {
+    await section("Route elev chart + legend TR", async () => {
       const regions = [
         "switzerland",
         "aosta",
@@ -4600,6 +4614,7 @@ async function runSuite() {
         { name: "desktop 1440", width: 1440, height: 1000 },
         { name: "mobile 412", width: 412, height: 915 },
       ]) {
+        await section(`Route elev chart + legend TR (${vp.name})`, async () => {
         logStep(`Route elev chart + legend TR (${vp.name})`);
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
@@ -4762,14 +4777,17 @@ async function runSuite() {
         } finally {
           await context.close();
         }
+        });
       }
-    }
+    });
 
     // Mobile fullscreen route: stage panel + site footer hidden (no mid-list footer).
+    await section("mobile Route fullscreen hides panel/footer", async () => {
     for (const vp of [
       { name: "390×844", width: 390, height: 844 },
       { name: "375×667", width: 375, height: 667 },
     ]) {
+      await section(`mobile Route fullscreen (${vp.name})`, async () => {
       logStep(`mobile Route fullscreen hides panel/footer (${vp.name})`);
       const context = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
@@ -4828,10 +4846,12 @@ async function runSuite() {
       } finally {
         await context.close();
       }
+      });
     }
+    });
 
     // Desktop Route sidebar: accordion only + stage card elev (no filters / region-elev)
-    {
+    await section("Desktop Route sidebar accordion + stage card", async () => {
       logStep("Desktop Route sidebar accordion + stage card");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -4978,11 +4998,11 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.10: Stage 19 compact header — map near / above the fold
     // v3.11: Stage 19 Accommodation lists parish hostel + existing stay
-    {
+    await section("v3.10/v3.11 Stage 19 compact header + stays", async () => {
       logStep("v3.10/v3.11 Stage 19 compact header + stays");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -5069,10 +5089,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.12 / v3.12.1: Accommodation sort (default recommended = nearby pilgrim, then distance)
-    {
+    await section("v3.12 Stage 2 accommodation sorting", async () => {
       logStep("v3.12 Stage 2 accommodation sorting");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -5246,10 +5266,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Pilgrim first, then cheapest nearby (reuses 2 km RECOMMENDED_PILGRIM_RADIUS_M)
-    {
+    await section("pilgrim_price Stage 1 + Stage 2 accommodation sorting", async () => {
       logStep("pilgrim_price Stage 1 + Stage 2 accommodation sorting");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -5493,10 +5513,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.12.2: Route map keeps a single stage card when switching stages
-    {
+    await section("v3.12.2 Route single stage card", async () => {
       logStep("v3.12.2 Route single stage card");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
@@ -5576,10 +5596,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.12.2/3: Route stage card actions separated on mobile
-    {
+    await section("v3.12.2 Route card On map / View stage separation (mobile)", async () => {
       logStep("v3.12.2 Route card On map / View stage separation (mobile)");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -5705,10 +5725,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.12 mobile: filter tabs + sort selector layout
-    {
+    await section("v3.12 mobile Stage 2 filter+sort layout", async () => {
       logStep("v3.12 mobile Stage 2 filter+sort layout");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -5763,9 +5783,9 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
-    {
+    await section("pilgrim_price mobile Stage 1 dropdown + list", async () => {
       logStep("pilgrim_price mobile Stage 1 dropdown + list");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -5829,11 +5849,13 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
+    await section("Viewport × page perf/a11y matrix", async () => {
     for (const vp of VIEWPORTS) {
       for (const pageDef of PAGES) {
         const label = `${vp.name} ${pageDef.id}`;
+        await section(`Testing ${label}`, async () => {
         logStep(`Testing ${label} ${pageDef.path}`);
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
@@ -7277,11 +7299,13 @@ async function runSuite() {
         } finally {
           await context.close();
         }
+        });
       }
     }
+    });
 
     // v3.14: sitewide external-stall resilience + meaningful-content budgets
-    {
+    await section("v3.14 sitewide 5s third-party stall resilience", async () => {
       logStep("v3.14 sitewide 5s third-party stall resilience");
       const pages = [
         { id: "home", path: "/index.html", ready: "h1#hero-title, h1" },
@@ -7363,10 +7387,10 @@ async function runSuite() {
           await context.close();
         }
       }
-    }
+    });
 
     // Home order is gallery → Fr Nicholas → stats → history (no MapLibre overview).
-    {
+    await section("home section order + no map-app on home", async () => {
       logStep("home section order + no map-app on home");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -7441,11 +7465,11 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.18.1: legacy route?stay= redirects into the stage explorer (stays left the
     // Route overview) + stage?id=2 spinners / content-first / stay focus.
-    {
+    await section("v3.18.1 legacy route?stay= → stage stay focus", async () => {
       logStep("v3.18.1 legacy route?stay= → stage stay focus");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -7542,9 +7566,9 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
-    {
+    await section("v3.18.1 stage content + map spinner", async () => {
       logStep("v3.18.1 stage content + map spinner");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -7609,10 +7633,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.19: never register a SW; purge leftover Workbox caches; no fetch interception.
-    {
+    await section("v3.19 zero SW registration + leftover cache purge", async () => {
       logStep("v3.19 zero SW registration + leftover cache purge");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -7695,7 +7719,7 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.19: many clicks through the site — every hop must stay snappy (no intermittent 10s+).
     // Covers hamburger page hops, region pills, On-map focuses, View stage, stay filters,
@@ -7752,7 +7776,6 @@ async function runSuite() {
             hops.push({ label, ms });
             const msg = String(err?.message || err).split("\n")[0].slice(0, 200);
             check(`v3.19 hop "${label}" threw`, false, `${ms}ms — ${msg}`);
-            if (!CONTINUE_ON_FAIL) throw err;
             return;
           }
           const ms = Date.now() - t0;
@@ -8162,7 +8185,7 @@ async function runSuite() {
     });
 
     // v3.19: stalled stages.json must not hang forever (timed fetch).
-    {
+    await section("v3.19 timed fetch — hung stages.json fails closed < 10s", async () => {
       logStep("v3.19 timed fetch — hung stages.json fails closed < 10s");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -8196,10 +8219,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.18.2: Slow 4G + 4× CPU — stage 9/42 + route stay paint instantly even if tiles stall.
-    {
+    await section("v3.18.2 Slow4G+4×CPU instant stage/route stays (tiles stalled 10s)", async () => {
       logStep("v3.18.2 Slow4G+4×CPU instant stage/route stays (tiles stalled 10s)");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -8370,11 +8393,11 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Mobile perf: ALWAYS Slow 4G + 4× CPU (no Workbox — native HTTP cache).
-    logStep("Mobile Slow 4G + 4× CPU perf pass");
-    {
+    await section("Mobile Slow 4G + 4× CPU perf pass", async () => {
+      logStep("Mobile Slow 4G + 4× CPU perf pass");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -8541,10 +8564,10 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // v3.18.2: stage map-app must start after content paint (hero + stays), not before.
-    {
+    await section("v3.18.2 stage content before map-app", async () => {
       logStep("v3.18.2 stage content before map-app");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
@@ -8600,11 +8623,11 @@ async function runSuite() {
       } finally {
         await context.close();
       }
-    }
+    });
 
     // Slope colour race: colours must survive hillshade/elevation settle.
     // Mode A = colours then navy; Mode B = navy from the start. Repeat ×3.
-    {
+    await section("Slope colours survive hillshade (route/stage/planner ×3 @1440+390)", async () => {
       logStep("Slope colours survive hillshade (route/stage/planner ×3 @1440+390)");
       const pages = [
         {
@@ -8840,12 +8863,12 @@ async function runSuite() {
           }
         }
       }
-    }
+    });
 
     // Route map must leave #map-loading (not stay on grey "Loading map…").
     // Regression: doInitMap awaited waitForRoutePaint before hideMapLoading; under
     // Chrome VT the GeoJSON worker lag left the veil up with a canvas underneath.
-    {
+    await section("Route map canvas renders (not Loading map… veil) @1440+390", async () => {
       logStep("Route map canvas renders (not Loading map… veil) @1440+390");
       const routePaths = ["/route.html", "/route.html?region=aosta"];
       const routeVps = [
@@ -8937,7 +8960,7 @@ async function runSuite() {
           }
         }
       }
-    }
+    });
 
     // Exact owner repro:
     //   google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader
@@ -8945,7 +8968,7 @@ async function runSuite() {
     // CDP Emulation.advance is NOT equivalent (burns setTimeout before the GeoJSON
     // worker thread runs). Use system Chrome when present; Playwright Chromium path
     // only checks crest DOM + a non-VT settle fallback.
-    {
+    await section("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)", async () => {
       logStep("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)");
       const chromeBin =
         process.env.CHROME_PATH ||
@@ -9190,7 +9213,8 @@ async function runSuite() {
           check("Chrome VT follow@1440 PNG decode", false, lastScore.decodeError);
         }
       }
-    }  } finally {
+    });
+  } finally {
     logStep("Closing browser + server");
     try {
       await browser.close();
