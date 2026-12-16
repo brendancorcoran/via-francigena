@@ -2216,8 +2216,9 @@ async function runSuite() {
           name: "route",
           path: "/route.html",
           currentHref: "/route.html",
-          // Title is CSS-hidden on mobile; crumb + tabs stay visible.
-          ready: "#route-band-crumb",
+          // Desktop: crumb in splash. Mobile fullscreen hides splash — wait for map.
+          ready: "#map",
+          readyDesktop: "#route-band-crumb",
         },
         {
           name: "stage",
@@ -2250,7 +2251,41 @@ async function runSuite() {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             });
-            await page.waitForSelector(def.ready, { timeout: SELECTOR_MS });
+            const readySel =
+              def.name === "route" && vp.width < 960
+                ? def.ready
+                : def.readyDesktop || def.ready;
+            await page.waitForSelector(readySel, { timeout: SELECTOR_MS });
+            // Mobile Interactive map hides the splash (tabs live there) — skip splash tab layout.
+            if (def.name === "route" && vp.width < 960) {
+              const fs = await page.evaluate(() => {
+                const visible = (el) => {
+                  if (!el) return false;
+                  const cs = getComputedStyle(el);
+                  if (cs.display === "none" || cs.visibility === "hidden") return false;
+                  const r = el.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                };
+                return {
+                  fs: document.body.classList.contains("route-map-fs"),
+                  topbar: visible(document.querySelector("#route-map-topbar")),
+                  splashHidden: !visible(document.querySelector(".page-splash--route")),
+                  title: (document.querySelector("#route-splash-title")?.textContent || "").trim(),
+                  sub: (document.querySelector("#route-splash-sub")?.textContent || "").trim(),
+                };
+              });
+              check(
+                `route tabs (route/${vp.name}): fullscreen hides splash tabs`,
+                fs.fs && fs.topbar && fs.splashHidden,
+                JSON.stringify(fs),
+              );
+              check(
+                `route splash (${vp.name}): Interactive map title/subtitle hidden`,
+                fs.title === "Interactive map" && /choose a region/i.test(fs.sub),
+                JSON.stringify(fs),
+              );
+              continue;
+            }
             await page.waitForSelector(".route-section-tabs a.route-section-tabs__link", {
               timeout: SELECTOR_MS,
             });
