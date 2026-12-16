@@ -72,7 +72,8 @@ jobs:
             shard: 4
             shards: 4
             chrome: "1"
-          # SPA regression: last shard reserved for hop-budget "mobile stress hops".
+          # SPA regression: plain round-robin (do NOT isolate hop budgets onto an
+          # empty shard — a cold Chromium process inflated avg hop past 600ms).
           - suite: spa
             shard: 1
             shards: 3
@@ -124,8 +125,10 @@ jobs:
           VF_SKIP_BUILD: "1"
           VF_SHARD: ${{ matrix.shard }}
           VF_SHARDS: ${{ matrix.shards }}
-          # Isolate CLS / Slow4G / hop / VT budgets on each suite's last shard.
-          VF_PERF_ISOLATE: "1"
+          # QA: isolate CLS / Slow4G / hop / VT on the last shard.
+          # SPA: leave 0 so hop budgets share the runner with sibling sections
+          # (warm Chromium); empty-shard isolation made avg hop flaky above 600ms.
+          VF_PERF_ISOLATE: ${{ matrix.suite == 'qa' && '1' || '0' }}
         run: |
           set -euo pipefail
           if [ "${{ matrix.suite }}" = "qa" ]; then

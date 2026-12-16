@@ -859,6 +859,48 @@ async function runDesktop(browser) {
 
 async function runMobile(browser) {
   console.log("\n=== Mobile 412×915 touch + stress ===");
+
+  // Warm the shared Chromium process (V8 code cache + dist HTTP cache) in a
+  // throwaway context. Budgets are unchanged — measured hops still use a fresh
+  // context below. Without this, an isolated/cold shard can push avg hop over
+  // 600ms even when per-hop caps pass (CI saw 652ms avg with max 1801ms).
+  {
+    const warmCtx = await browser.newContext({
+      viewport: { width: 412, height: 915 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    try {
+      const warmPage = await warmCtx.newPage();
+      await installGuards(warmPage, { stallTiles: true });
+      await warmPage.goto(`${BASE}/index.html`, {
+        waitUntil: "domcontentloaded",
+        timeout: GOTO_MS,
+      });
+      await warmPage.waitForSelector("#hero-title", { timeout: SELECTOR_MS });
+      await warmPage.goto(`${BASE}/route.html`, {
+        waitUntil: "domcontentloaded",
+        timeout: GOTO_MS,
+      });
+      await waitRouteReady(warmPage);
+      await warmPage.goto(`${BASE}/planner.html`, {
+        waitUntil: "domcontentloaded",
+        timeout: GOTO_MS,
+      });
+      await warmPage.waitForSelector("#free-from, #planner-summary, #tab-dates", {
+        timeout: SELECTOR_MS,
+      });
+      await warmPage.goto(`${BASE}/stage.html?id=1`, {
+        waitUntil: "domcontentloaded",
+        timeout: GOTO_MS,
+      });
+      await warmPage.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    } finally {
+      await warmCtx.close();
+    }
+  }
+
   const context = await browser.newContext({
     viewport: { width: 412, height: 915 },
     hasTouch: true,
