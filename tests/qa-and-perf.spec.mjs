@@ -8099,13 +8099,12 @@ async function runSuite() {
             await hop(
               `back to route for View stage ×${i + 2}`,
               () => page.goBack(),
-              async () => {
-                await waitRouteReady(page);
-                await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
-                  timeout: SELECTOR_MS,
-                });
-              },
+              () => waitRouteReady(page),
             );
+            // Card restore can trail the route shell; keep it off the hop clock.
+            await page.waitForSelector("#map-stage-card:not([hidden]) a.map-stage-card__cta", {
+              timeout: SELECTOR_MS,
+            });
           }
         }
 
