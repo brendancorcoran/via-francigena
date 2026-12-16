@@ -4637,12 +4637,17 @@ async function runSuite() {
             const tr = document.querySelector(".route-map-tr-controls");
             const legend = document.querySelector("#slope-legend");
             const expand = document.querySelector(".map-expand-btn");
+            const label = document.querySelector("#map-region-label");
             const mapRect = mapWrap?.getBoundingClientRect();
             const trRect = (legend || tr)?.getBoundingClientRect();
             const expandRect = expand?.getBoundingClientRect();
             if (!mapRect || !trRect) return { ok: false };
             const insetRight = mapRect.right - trRect.right;
             const insetTop = trRect.top - mapRect.top;
+            const insetLeft = trRect.left - mapRect.left;
+            const insetBottom = mapRect.bottom - trRect.bottom;
+            const mobile = window.matchMedia("(max-width: 959px)").matches;
+            const regionOpen = mapWrap?.classList.contains("is-map-region-open") === true;
             let overlapExpand = false;
             if (expandRect && trRect.width > 0) {
               overlapExpand = !(
@@ -4652,20 +4657,50 @@ async function runSuite() {
                 trRect.top > expandRect.bottom
               );
             }
+            let overlapLabel = false;
+            if (label && !label.hidden && trRect.width > 0) {
+              const a = label.getBoundingClientRect();
+              overlapLabel = !(
+                a.right <= trRect.left ||
+                a.left >= trRect.right ||
+                a.bottom <= trRect.top ||
+                a.top >= trRect.bottom
+              );
+            }
             return {
               ok: true,
               insetRight,
               insetTop,
-              // Far top-right of the canvas (not ~400px inset for the Regions column).
+              insetLeft,
+              insetBottom,
+              mobile,
+              regionOpen,
+              // Desktop / whole-route: far top-right of the canvas.
               nearRight: insetRight >= 4 && insetRight <= 28,
               nearTop: insetTop >= 4 && insetTop <= 28,
+              // Mobile + region open: legend parks above Expand (bottom-left).
+              nearLeft: insetLeft >= 4 && insetLeft <= 28,
+              nearBottomAboveExpand: insetBottom >= 40 && insetBottom <= 120,
               overlapExpand,
+              overlapLabel,
               canvasW: mapRect.width,
             };
           });
+          const legendOk = legendPos.mobile && legendPos.regionOpen
+            ? legendPos.ok &&
+              legendPos.nearLeft &&
+              legendPos.nearBottomAboveExpand &&
+              !legendPos.overlapExpand &&
+              !legendPos.overlapLabel
+            : legendPos.ok &&
+              legendPos.nearRight &&
+              legendPos.nearTop &&
+              !legendPos.overlapExpand;
           check(
-            `route slope legend top-right (${vp.name})`,
-            legendPos.ok && legendPos.nearRight && legendPos.nearTop && !legendPos.overlapExpand,
+            legendPos.mobile && legendPos.regionOpen
+              ? `route slope legend clear of region label (${vp.name})`
+              : `route slope legend top-right (${vp.name})`,
+            legendOk,
             JSON.stringify(legendPos),
           );
         } finally {
