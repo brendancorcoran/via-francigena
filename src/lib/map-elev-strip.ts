@@ -31,10 +31,12 @@ function escapeXml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const kmTickFmt = new Intl.NumberFormat("en-GB");
+
 function formatKmTick(n: number): string {
   if (!Number.isFinite(n)) return "";
-  if (Math.abs(n - Math.round(n)) < 0.05) return Math.round(n).toLocaleString("en-GB");
-  return (Math.round(n * 10) / 10).toLocaleString("en-GB");
+  if (Math.abs(n - Math.round(n)) < 0.05) return kmTickFmt.format(Math.round(n));
+  return kmTickFmt.format(Math.round(n * 10) / 10);
 }
 
 /**

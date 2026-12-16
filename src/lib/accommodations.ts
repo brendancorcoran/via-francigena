@@ -687,17 +687,19 @@ export function seasonalOpensAfterStage(
   return false;
 }
 
+const bookingDateFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 /** Format a short en-GB date for Booking.com button labels. */
 export function formatBookingDateLabel(iso: string): string {
   if (!iso) return "";
   const d = new Date(`${iso}T12:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return bookingDateFmt.format(d);
 }
 
 /**
