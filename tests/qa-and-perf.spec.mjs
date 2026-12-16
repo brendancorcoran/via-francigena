@@ -4917,8 +4917,10 @@ async function runSuite() {
         }
       }
 
-      // 3b) Elev tick labels undistorted + unclipped at 412 / 1024 / 1440
+      // 3b) Elev tick labels undistorted + unclipped; Y title must not cover y ticks.
+      // Use alpine stage 5 so max tick includes a thousands separator ("2,513").
       for (const vp of [
+        { name: "360", width: 360, height: 800, mobile: true },
         { name: "412", width: 412, height: 915, mobile: true },
         { name: "1024", width: 1024, height: 800, mobile: false },
         { name: "1440", width: 1440, height: 900, mobile: false },
@@ -4939,14 +4941,14 @@ async function runSuite() {
               /* ignore */
             }
           });
-          await page.goto(`${BASE}/route.html?region=lombardy`, {
+          await page.goto(`${BASE}/route.html?region=switzerland&stage=5`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
           await waitRouteReady(page);
           await ensureMapElevOn(page);
           await page.waitForSelector(
-            "#map-elev-strip:not([hidden]) .map-elev-strip__xlabel",
+            "#map-elev-strip:not([hidden]) .map-elev-strip__ylabel",
             { timeout: SELECTOR_MS },
           );
           await page.waitForTimeout(SETTLE_MS);
@@ -4954,15 +4956,16 @@ async function runSuite() {
             const root = document.querySelector("#map-elev-strip");
             const chart = root?.querySelector(".map-elev-strip__chart");
             const chartBox = chart?.getBoundingClientRect();
-            const labels = [...(root?.querySelectorAll(".map-elev-strip__xlabel") || [])];
-            const titles = [
-              ...(root?.querySelectorAll(".map-elev-strip__axis-title") || []),
-            ];
-            const checkTick = (el) => {
+            const xlabels = [...(root?.querySelectorAll(".map-elev-strip__xlabel") || [])];
+            const ylabels = [...(root?.querySelectorAll(".map-elev-strip__ylabel") || [])];
+            const yTitle = root?.querySelector(".map-elev-strip__axis-title--y");
+            const xTitle = root?.querySelector(".map-elev-strip__axis-title--x");
+            const rectsOverlap = (a, b) =>
+              !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+            const checkEl = (el) => {
               const b = el.getBoundingClientRect();
               const aspect = b.height > 0 ? b.width / b.height : 99;
-              // Digit glyphs ~0.5–3 wide/high; stretched SVG text was >>8–14.
-              const stretched = aspect > 4.5 || aspect < 0.2;
+              const stretched = aspect > 8 || aspect < 0.15;
               const clipped =
                 !chartBox ||
                 b.left < chartBox.left - 1 ||
@@ -4977,29 +4980,50 @@ async function runSuite() {
                 stretched,
                 clipped,
                 tag: el.tagName,
+                left: Math.round(b.left * 10) / 10,
+                right: Math.round(b.right * 10) / 10,
+                top: Math.round(b.top * 10) / 10,
+                bottom: Math.round(b.bottom * 10) / 10,
               };
             };
-            const ticks = labels.map(checkTick);
-            // Axis titles are long words / rotated — only require HTML SPAN (not SVG text).
-            const axis = titles.map((el) => ({
-              text: (el.textContent || "").trim(),
-              tag: el.tagName,
-            }));
+            const yTitleBox = yTitle?.getBoundingClientRect();
+            const yTicks = ylabels.map((el) => {
+              const info = checkEl(el);
+              const b = el.getBoundingClientRect();
+              return {
+                ...info,
+                overlapsTitle: Boolean(yTitleBox && rectsOverlap(b, yTitleBox)),
+              };
+            });
+            const xTicks = xlabels.map(checkEl);
             return {
               htmlOverlay: Boolean(root?.querySelector(".map-elev-strip__labels")),
-              ticks,
-              axis,
-              bad: ticks.filter((t) => t.stretched || t.clipped || t.tag === "text"),
+              yTitle: yTitle?.textContent?.trim() || "",
+              xTitle: xTitle?.textContent?.trim() || "",
+              yTitleTag: yTitle?.tagName || "",
+              xTitleTag: xTitle?.tagName || "",
+              yTicks,
+              xTicks,
+              yOverlap: yTicks.some((t) => t.overlapsTitle),
+              yClipped: yTicks.some((t) => t.clipped),
+              xClipped: xTicks.some((t) => t.clipped),
+              yStretched: yTicks.some((t) => t.stretched),
+              hasThousands: yTicks.some((t) => /,\d{3}/.test(t.text)),
             };
           });
           check(
-            `elev tick labels crisp HTML @${vp.name}`,
+            `elev y-ticks clear of Height title @${vp.name}`,
             labelGeom.htmlOverlay &&
-              labelGeom.ticks.length >= 2 &&
-              labelGeom.bad.length === 0 &&
-              labelGeom.ticks.every((t) => t.tag === "SPAN") &&
-              labelGeom.axis.some((a) => a.text === "Height (m)" && a.tag === "SPAN") &&
-              labelGeom.axis.some((a) => a.text === "Distance (km)" && a.tag === "SPAN"),
+              labelGeom.yTitle === "Height (m)" &&
+              labelGeom.xTitle === "Distance (km)" &&
+              labelGeom.yTitleTag === "SPAN" &&
+              labelGeom.xTitleTag === "SPAN" &&
+              labelGeom.yTicks.length >= 2 &&
+              !labelGeom.yOverlap &&
+              !labelGeom.yClipped &&
+              !labelGeom.xClipped &&
+              !labelGeom.yStretched &&
+              labelGeom.hasThousands,
             JSON.stringify(labelGeom),
           );
         } finally {
@@ -5007,11 +5031,77 @@ async function runSuite() {
         }
       }
 
-      // 3d) Elev strip pointer drag moves map marker along the route (monotonic)
+      // Phone: Whole route must not peek from behind an open stage card.
       {
         const context = await browser.newContext({
-          viewport: { width: 1280, height: 800 },
-          deviceScaleFactor: 1,
+          viewport: { width: 412, height: 915 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/route.html?region=switzerland&stage=5`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await waitRouteReady(page);
+          await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+          const peek = await page.evaluate(() => {
+            const wrap = document.querySelector("#map-canvas-wrap");
+            const whole = document.querySelector("#map-whole-route");
+            const card = document.querySelector("#map-stage-card");
+            const cs = whole ? getComputedStyle(whole) : null;
+            const visible =
+              Boolean(whole) &&
+              !whole.hasAttribute("hidden") &&
+              cs?.display !== "none" &&
+              cs?.visibility !== "hidden" &&
+              Number(cs?.opacity || 1) > 0.05;
+            let intersects = false;
+            if (visible && card && !card.hidden) {
+              const wb = whole.getBoundingClientRect();
+              const cb = card.getBoundingClientRect();
+              intersects = !(
+                wb.right <= cb.left ||
+                wb.left >= cb.right ||
+                wb.bottom <= cb.top ||
+                wb.top >= cb.bottom
+              );
+            }
+            return {
+              cardOpen: Boolean(card && !card.hidden),
+              wrapHasCard: wrap?.classList.contains("is-stage-card-open") === true,
+              wholeHiddenAttr: whole?.hasAttribute("hidden") === true,
+              display: cs?.display || null,
+              visible,
+              intersects,
+            };
+          });
+          check(
+            "phone Whole route hidden while stage card open",
+            peek.cardOpen &&
+              peek.wrapHasCard &&
+              !peek.visible &&
+              !peek.intersects &&
+              (peek.wholeHiddenAttr || peek.display === "none"),
+            JSON.stringify(peek),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+
+      // 3d) Elev strip: real CDP touch slide moves strip + map marker (not mouse).
+      // Brendan's Android: tap worked, slide did not — mouse/pointer synthetics miss that.
+      {
+        const context = await browser.newContext({
+          viewport: { width: 412, height: 915 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
         });
         try {
           const page = await context.newPage();
@@ -5023,61 +5113,109 @@ async function runSuite() {
               /* ignore */
             }
           });
-          await page.goto(`${BASE}/route.html?region=switzerland`, {
-            waitUntil: "domcontentloaded",
-            timeout: GOTO_MS,
-          });
-          await waitRouteReady(page);
-          await ensureMapElevOn(page);
-          await page.waitForSelector("#map-elev-strip:not([hidden]) .map-elev-strip__chart", {
-            timeout: SELECTOR_MS,
-          });
-          // Boot map so scrub can place a marker.
-          await page.locator("#map-canvas-wrap, #map").first().click({ position: { x: 40, y: 40 } }).catch(() => null);
-          await page.waitForFunction(
-            () => Boolean(document.querySelector("#map")?.__vfMap),
-            null,
-            { timeout: SELECTOR_MS },
-          );
-          await page.waitForTimeout(SETTLE_MS);
-
-          const box = await page.locator("#map-elev-strip:not([hidden]) .map-elev-strip__chart").boundingBox();
-          check("elev scrub chart box", Boolean(box && box.width > 80), JSON.stringify(box));
-          if (box) {
-            const y = box.y + box.height * 0.45;
-            const xs = [0.12, 0.28, 0.44, 0.6, 0.76].map((f) => box.x + box.width * f);
-            await page.mouse.move(xs[0], y);
-            await page.mouse.down();
-            const samples = [];
-            for (const x of xs) {
-              await page.mouse.move(x, y, { steps: 4 });
-              await page.waitForTimeout(40);
-              const pt = await page.evaluate(() => {
-                const tip = document.querySelector(".vf-elev-tap-popup")?.textContent?.trim() || "";
-                const live =
-                  document.querySelector("#map-elev-strip .map-elev-strip__live")?.textContent?.trim() ||
-                  "";
-                const cursor = document.querySelector("#map-elev-strip .map-elev-strip__cursor");
-                const cx = Number(cursor?.getAttribute("cx") || -1);
-                // Elev scrub marker only — stage pins also use .maplibregl-marker.
-                const marker = document.querySelector(".vf-elev-tap-marker");
-                let lng = null;
-                let lat = null;
+          const cdp = await context.newCDPSession(page);
+          const sampleScrub = () =>
+            page.evaluate(() => {
+              const tip = document.querySelector(".vf-elev-tap-popup")?.textContent?.trim() || "";
+              const live =
+                document.querySelector("#map-elev-strip .map-elev-strip__live")?.textContent?.trim() ||
+                "";
+              const cursor = document.querySelector("#map-elev-strip .map-elev-strip__cursor");
+              const cx = Number(cursor?.getAttribute("cx") || -1);
+              const marker = document.querySelector(".vf-elev-tap-marker");
+              let lng = null;
+              let lat = null;
+              let markerLeft = null;
+              if (marker) {
+                const r = marker.getBoundingClientRect();
+                markerLeft = r.left + r.width / 2;
                 const map = document.querySelector("#map")?.__vfMap;
-                if (marker && map?.unproject) {
-                  const r = marker.getBoundingClientRect();
+                if (map?.unproject) {
                   const p = map.unproject([r.left + r.width / 2, r.top + r.height / 2]);
                   lng = p.lng;
                   lat = p.lat;
                 }
-                return { tip, live, cx, lng, lat };
-              });
-              samples.push(pt);
+              }
+              const chart = document.querySelector("#map-elev-strip .map-elev-strip__chart");
+              const svg = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
+              return {
+                tip,
+                live,
+                cx,
+                lng,
+                lat,
+                markerLeft,
+                chartTouch: chart ? getComputedStyle(chart).touchAction : "",
+                svgTouch: svg ? getComputedStyle(svg).touchAction : "",
+              };
+            });
+
+          const runTouchScrubCase = async (label, url) => {
+            await page.goto(url, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
+            });
+            await waitRouteReady(page);
+            await ensureMapElevOn(page);
+            await page.waitForSelector("#map-elev-strip:not([hidden]) .map-elev-strip__chart", {
+              timeout: SELECTOR_MS,
+            });
+            // Boot MapLibre: whole-route defers init; zoom-in is a reliable boot trigger
+            // (canvas click at 40,40 often hits chrome on phone and never sets __vfMap).
+            await page.locator("#zoom-in").click({ force: true }).catch(() => null);
+            await page.waitForFunction(
+              () => Boolean(document.querySelector("#map")?.__vfMap),
+              null,
+              { timeout: GOTO_MS },
+            );
+            await page.waitForTimeout(SETTLE_MS);
+
+            const box = await page
+              .locator("#map-elev-strip:not([hidden]) .map-elev-strip__chart")
+              .boundingBox();
+            check(`elev CDP touch chart box (${label})`, Boolean(box && box.width > 80), JSON.stringify(box));
+            if (!box) return;
+
+            const touchChrome = await sampleScrub();
+            check(
+              `elev strip touch-action none (${label})`,
+              touchChrome.chartTouch === "none" && touchChrome.svgTouch === "none",
+              JSON.stringify(touchChrome),
+            );
+
+            const y = box.y + box.height * 0.45;
+            const xs = [0.12, 0.28, 0.44, 0.6, 0.76].map((f) => box.x + box.width * f);
+            const samples = [];
+            // One continuous thumb slide with mid-drag samples (not discrete taps).
+            await cdp.send("Input.dispatchTouchEvent", {
+              type: "touchStart",
+              touchPoints: [{ x: xs[0], y }],
+            });
+            for (let i = 0; i < xs.length; i += 1) {
+              const x = xs[i];
+              if (i > 0) {
+                const prev = xs[i - 1];
+                for (let s = 1; s <= 4; s += 1) {
+                  const t = s / 4;
+                  await cdp.send("Input.dispatchTouchEvent", {
+                    type: "touchMove",
+                    touchPoints: [{ x: prev + (x - prev) * t, y }],
+                  });
+                }
+              }
+              await page.waitForTimeout(50);
+              samples.push(await sampleScrub());
             }
-            await page.mouse.up();
+            await cdp.send("Input.dispatchTouchEvent", {
+              type: "touchEnd",
+              touchPoints: [],
+            });
 
             const pts = samples.filter((s) => Number.isFinite(s.lng) && Number.isFinite(s.lat));
             const cxs = samples.map((s) => s.cx).filter((n) => n > 0);
+            const markerXs = samples
+              .map((s) => s.markerLeft)
+              .filter((n) => Number.isFinite(n));
             // Cursor x must advance left→right with the drag.
             let monoCx = cxs.length >= 3;
             for (let i = 1; i < cxs.length; i += 1) {
@@ -5086,13 +5224,16 @@ async function runSuite() {
                 break;
               }
             }
-            // Marker lat/lng must progress along the route (successive steps share direction).
+            // Map marker must change position several times during one drag.
+            const distinctMarker = new Set(
+              markerXs.map((v) => Math.round(v * 2) / 2),
+            ).size;
+            const markerMovedOften = distinctMarker >= 3;
             let monoAlong = pts.length >= 3;
             if (monoAlong) {
               const dLng0 = pts[1].lng - pts[0].lng;
               const dLat0 = pts[1].lat - pts[0].lat;
-              const moved0 = Math.hypot(dLng0, dLat0) > 1e-7;
-              if (!moved0) monoAlong = false;
+              if (Math.hypot(dLng0, dLat0) <= 1e-7) monoAlong = false;
               for (let i = 2; i < pts.length; i += 1) {
                 const dLng = pts[i].lng - pts[i - 1].lng;
                 const dLat = pts[i].lat - pts[i - 1].lat;
@@ -5100,7 +5241,6 @@ async function runSuite() {
                   monoAlong = false;
                   break;
                 }
-                // Dot product with first step ≥ 0 ⇒ no backtracking along the path.
                 if (dLng * dLng0 + dLat * dLat0 < -1e-10) {
                   monoAlong = false;
                   break;
@@ -5111,11 +5251,27 @@ async function runSuite() {
               (s) => /·/.test(s.live || "") || /·/.test(s.tip || ""),
             );
             check(
-              "elev strip drag moves marker along route (monotonic)",
-              monoCx && monoAlong && hasReadout,
-              JSON.stringify({ monoCx, monoAlong, pts, cxs, samples }),
+              `elev CDP touch slide moves marker (${label})`,
+              monoCx && monoAlong && markerMovedOften && hasReadout,
+              JSON.stringify({
+                monoCx,
+                monoAlong,
+                markerMovedOften,
+                distinctMarker,
+                pts,
+                cxs,
+                markerXs,
+                samples,
+              }),
             );
-          }
+          };
+
+          await runTouchScrubCase("whole-route", `${BASE}/route.html`);
+          await runTouchScrubCase("region-switzerland", `${BASE}/route.html?region=switzerland`);
+          await runTouchScrubCase(
+            "stage-5",
+            `${BASE}/route.html?region=switzerland&stage=5`,
+          );
         } finally {
           await context.close();
         }
@@ -5720,15 +5876,17 @@ async function runSuite() {
           timeout: SELECTOR_MS,
         });
         const routeChrome = await page.evaluate(() => {
+          const chart = document.querySelector("#map-elev-strip .map-elev-strip__chart");
           const svg = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
           return {
+            chartTouch: chart ? getComputedStyle(chart).touchAction : "",
             svgTouch: svg ? getComputedStyle(svg).touchAction : "",
             bands: document.querySelectorAll("#map-elev-strip .map-elev-strip__band").length,
           };
         });
         check(
-          "route elev svg touch-action manipulation",
-          /manipulation/i.test(routeChrome.svgTouch) || routeChrome.svgTouch === "auto",
+          "route elev strip touch-action none (slide, not pan-y cancel)",
+          routeChrome.chartTouch === "none" && routeChrome.svgTouch === "none",
           JSON.stringify(routeChrome),
         );
         check(

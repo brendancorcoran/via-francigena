@@ -141,13 +141,18 @@ function setRouteMapFullscreen(on: boolean): void {
   if (topbar) topbar.hidden = !on;
 }
 
+/** Whole route peeks from behind an open stage card — hide it while the card is up. */
+function syncWholeRouteBtnVisibility(): void {
+  if (!mapWholeRouteBtn) return;
+  const mobile = isMobileRouteLayout();
+  mapWholeRouteBtn.hidden = !(mobile && Boolean(activeRegion) && !stageCardOpen());
+}
+
 function syncMobileMapChrome(): void {
   if (leavingMapFs) return;
   const mobile = isMobileRouteLayout();
   setRouteMapFullscreen(mobile);
-  if (mapWholeRouteBtn) {
-    mapWholeRouteBtn.hidden = !(mobile && Boolean(activeRegion));
-  }
+  syncWholeRouteBtnVisibility();
   updateMapRegionLabel();
 }
 
@@ -322,6 +327,9 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
+  // Only the Whole-route button — full syncMobileMapChrome would re-enable
+  // route-map-fs during unmount (after setRouteMapFullscreen(false)).
+  syncWholeRouteBtnVisibility();
   syncElevStripDom();
   // Revert strip to region / whole-route (cached profile — no extra network).
   if (elevStripOn) void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
@@ -957,6 +965,7 @@ function paintStageCardShell(stage: Stage, thumbHtml = ""): void {
     <div class="map-stage-card__elev" id="map-stage-card-elev" hidden></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
+  syncWholeRouteBtnVisibility();
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
     activeId = null;
     closeStageCard({ updateUrl: true });

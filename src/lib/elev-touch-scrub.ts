@@ -1,9 +1,15 @@
 /**
  * Touch/pen gesture gate for interactive elevation profiles.
  *
- * Vertical pans must scroll the page (no scrub, no preventDefault).
+ * Vertical pans must scroll the page (no scrub, no preventDefault) when the
+ * caller uses `touch-action: pan-y` (stage / region charts).
  * Horizontal pans scrub the marker. A tap with no real movement jumps the marker.
  * Mouse hover/scrub is left to the caller — this only handles touch/pen.
+ *
+ * Map elev strip: Android Chrome cancels a sliding gesture when the browser
+ * claims pan-y scrolling — tap still works (pointerup → scrub), slide does not
+ * (pointercancel before scrub locks). Pass `{ captureOnDown: true }` and set
+ * `touch-action: none` on the strip so moves keep firing.
  *
  * Important: after a vertical pan the browser often fires pointercancel on a
  * parent (e.g. #region-elev), not on the profile element. Reset must not rely
@@ -20,6 +26,15 @@ export type ElevTouchScrubHandlers = {
   clear?: () => void;
 };
 
+export type ElevTouchScrubOptions = {
+  /**
+   * Capture the pointer on pointerdown (map elev strip).
+   * Prevents Android Chrome from pointercancel-ing a horizontal slide when it
+   * would otherwise claim the gesture for scrolling. Pair with touch-action: none.
+   */
+  captureOnDown?: boolean;
+};
+
 type Mode = "pending" | "scrub" | "scroll";
 
 function isTouchLike(pe: PointerEvent): boolean {
@@ -28,13 +43,16 @@ function isTouchLike(pe: PointerEvent): boolean {
 
 /**
  * Wire touch/pen direction gating on an elev profile element.
- * Caller should set `touch-action: pan-y` in CSS.
+ * Default: caller sets `touch-action: pan-y` in CSS (page scroll wins vertically).
+ * Map strip: pass `{ captureOnDown: true }` and `touch-action: none`.
  * Returns destroy().
  */
 export function wireElevTouchScrub(
   el: HTMLElement | SVGElement,
   handlers: ElevTouchScrubHandlers,
+  opts: ElevTouchScrubOptions = {},
 ): () => void {
+  const captureOnDown = Boolean(opts.captureOnDown);
   let mode: Mode = "pending";
   let pointerId: number | null = null;
   let startX = 0;
@@ -77,7 +95,17 @@ export function wireElevTouchScrub(
     startY = pe.clientY;
     mode = "pending";
     didScrub = false;
-    // Do not preventDefault — vertical must remain free to scroll.
+    // Capture immediately so slide moves keep targeting us (tap already worked
+    // without this; Android pan-y would cancel before scrub locked).
+    if (captureOnDown) {
+      try {
+        el.setPointerCapture(pe.pointerId);
+      } catch {
+        /* ignore */
+      }
+    }
+    // Do not preventDefault on down — vertical page scroll (pan-y callers) must
+    // stay free until direction is known; captureOnDown pairs with touch-action:none.
   };
 
   const onMove = (e: Event): void => {
@@ -89,7 +117,11 @@ export function wireElevTouchScrub(
     const dy = pe.clientY - startY;
 
     if (mode === "pending") {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < ELEV_TOUCH_SLOP_PX) return;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < ELEV_TOUCH_SLOP_PX) {
+        // With captureOnDown + touch-action:none, block native scroll during slop.
+        if (captureOnDown && pe.cancelable) pe.preventDefault();
+        return;
+      }
       if (Math.abs(dy) > Math.abs(dx)) {
         handlers.clear?.();
         releaseCapture(pe.pointerId);
@@ -99,10 +131,12 @@ export function wireElevTouchScrub(
         return;
       }
       mode = "scrub";
-      try {
-        el.setPointerCapture(pe.pointerId);
-      } catch {
-        /* ignore */
+      if (!captureOnDown) {
+        try {
+          el.setPointerCapture(pe.pointerId);
+        } catch {
+          /* ignore */
+        }
       }
       didScrub = true;
       handlers.scrubAtClientX(pe.clientX);
@@ -137,11 +171,30 @@ export function wireElevTouchScrub(
     endGesture(e as PointerEvent, false);
   };
 
+  // Native touchmove: Android Chrome may still need preventDefault on the Touch
+  // Event path even when Pointer Events are wired (captureOnDown / none only).
+  const onTouchMove = (e: Event): void => {
+    if (!captureOnDown) return;
+    if (pointerId === null) return;
+    const te = e as TouchEvent;
+    if (mode === "scrub" || mode === "pending") {
+      if (te.cancelable) te.preventDefault();
+    }
+    // Drive scrub from the touch point when we already locked horizontal —
+    // covers rare cases where pointermove is suppressed after capture.
+    if (mode === "scrub" && te.touches.length > 0) {
+      handlers.scrubAtClientX(te.touches[0].clientX);
+    }
+  };
+
   el.addEventListener("pointerdown", onDown, { passive: true });
   el.addEventListener("pointermove", onMove, { passive: false });
   el.addEventListener("pointerup", onUp, { passive: true });
   el.addEventListener("pointercancel", onCancel, { passive: true });
   el.addEventListener("lostpointercapture", onLostCapture);
+  if (captureOnDown) {
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+  }
   document.addEventListener("pointerup", onDocUp, true);
   document.addEventListener("pointercancel", onDocCancel, true);
 
@@ -151,6 +204,9 @@ export function wireElevTouchScrub(
     el.removeEventListener("pointerup", onUp);
     el.removeEventListener("pointercancel", onCancel);
     el.removeEventListener("lostpointercapture", onLostCapture);
+    if (captureOnDown) {
+      el.removeEventListener("touchmove", onTouchMove);
+    }
     document.removeEventListener("pointerup", onDocUp, true);
     document.removeEventListener("pointercancel", onDocCancel, true);
     if (pointerId !== null) releaseCapture(pointerId);

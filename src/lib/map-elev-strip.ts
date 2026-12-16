@@ -74,9 +74,12 @@ export function renderMapElevStrip(
   const ariaLabel = opts.ariaLabel ?? "Elevation profile";
   const showTitles = opts.showAxisTitles !== false;
 
-  const padL = showTitles ? 36 : 30;
+  // Left gutter must fit the widest y tick ("2,513") at 360px strip width.
+  // Y title sits horizontally in the top pad, starting at the plot edge so it
+  // never shares the tick column (rotated titles clipped "2,513" → "513").
+  const padL = showTitles ? 70 : 30;
   const padR = 14;
-  const padTop = 10;
+  const padTop = showTitles ? 18 : 10;
   const padBot = showTitles ? 28 : 20;
   const w = 640;
   const h = 88;
@@ -122,14 +125,14 @@ export function renderMapElevStrip(
     .map((elev, i) => {
       const y = yAt(elev);
       const edge = i === 0 ? "max" : "min";
-      return `<span class="map-elev-strip__ylabel map-elev-strip__ylabel--${edge}" style="left:${pct(padL - 6, w)};top:${pct(y, h)}">${escapeHtml(formatElevMetres(elev))}</span>`;
+      // Right-align just left of the plot so thousands separators stay visible.
+      return `<span class="map-elev-strip__ylabel map-elev-strip__ylabel--${edge}" style="left:${pct(padL - 3, w)};top:${pct(y, h)}">${escapeHtml(formatElevMetres(elev))}</span>`;
     })
     .join("");
 
-  // Titles sit inside the pad gutters so overflow:hidden on the labels layer
-  // does not clip the rotated Y title or the X title baseline.
+  // Y title: small horizontal label above the plot (right of the tick column).
   const axisTitleEls = showTitles
-    ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(padL * 0.42, w)};top:${pct(padTop + plotH / 2, h)}">Height (m)</span>
+    ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(padL + 2, w)};top:${pct(3, h)}">Height (m)</span>
        <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 11, h)}">Distance (km)</span>`
     : "";
 
@@ -281,12 +284,16 @@ export function renderMapElevStrip(
   chart.addEventListener("pointerup", onMouseUp);
   chart.addEventListener("pointerleave", onMouseLeave);
 
-  // —— Touch/pen: direct horizontal drag; vertical scroll via pan-y ——
-  const unwireTouch = wireElevTouchScrub(chart, {
-    scrubAtClientX,
-  });
+  // —— Touch/pen: capture on down + touch-action:none so Android Chrome does
+  // not pointercancel a slide (tap already worked; pan-y claimed the drag). ——
+  const unwireTouch = wireElevTouchScrub(
+    chart,
+    { scrubAtClientX },
+    { captureOnDown: true },
+  );
 
-  chart.style.touchAction = "pan-y";
+  chart.style.touchAction = "none";
+  svg.style.touchAction = "none";
   chart.style.cursor = "crosshair";
 
   return {
