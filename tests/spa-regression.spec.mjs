@@ -2967,21 +2967,19 @@ async function runHistoryAudit(browser) {
   await creditsLink.click();
   await expectView("credits", "end of chain");
 
-  // Back all the way
-  const backStops = ["join", "planner", "stage", "stage", "route", "route", "home"];
+  // Back all the way. Region chooser/accordion uses replaceState (not push), so
+  // the rebuilt chain is credits→join→planner→stage→stage→route→home — one route.
+  const backStops = ["join", "planner", "stage", "stage", "route", "home"];
   for (const stop of backStops) {
     await page.goBack();
     if (stop === "home") await expectView("home", "back");
     else if (stop === "route") {
-      await page.waitForSelector("#stage-list, #hero-title", { timeout: SELECTOR_MS });
-      if (/route\.html/i.test(page.url())) {
-        await expectView("route", "back");
-        // Map still responsive after Back
-        if (await page.locator("#zoom-in").count()) {
-          await page.click("#zoom-in");
-          await page.waitForTimeout(80);
-          check("Route map responsive after Back", true);
-        }
+      await expectView("route", "back");
+      // Map still responsive after Back
+      if (await page.locator("#zoom-in").count()) {
+        await page.click("#zoom-in");
+        await page.waitForTimeout(80);
+        check("Route map responsive after Back", true);
       }
     } else if (stop === "stage") await expectView("stage", "back");
     else if (stop === "planner") await expectView("planner", "back");
