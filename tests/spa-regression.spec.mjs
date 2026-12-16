@@ -3598,8 +3598,9 @@ async function runMobileInteractions(browser) {
     JSON.stringify(afterClose),
   );
 
-  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await waitRouteReady(page);
+  // Phone Map fullscreen hides the site header — exercise hamburger on journey.
+  await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#nav-toggle", { state: "visible", timeout: SELECTOR_MS });
   await page.locator("#nav-toggle").tap();
   check("Mobile hamburger open", await page.evaluate(() => document.body.classList.contains("nav-open")));
   await page.keyboard.press("Escape");
