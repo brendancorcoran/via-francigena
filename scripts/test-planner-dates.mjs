@@ -17,6 +17,7 @@ import {
   placeFinishLabel,
   oneWeekEndIndex,
   isIsoWithinWalk,
+  isValidIsoCalendarDate,
   clampIsoToWalk,
 } from "./lib/planner-dates.mjs";
 
@@ -138,6 +139,17 @@ check("one week near end", oneWeekEndIndex(60, 58) === 59);
 check("isIsoWithinWalk", isIsoWithinWalk("2027-05-29") && !isIsoWithinWalk("2027-05-28"));
 check("clamp below", clampIsoToWalk("2027-05-01") === WALK_START_ISO);
 check("clamp above", clampIsoToWalk("2027-08-01") === WALK_END_ISO);
+check("valid calendar date", isValidIsoCalendarDate("2027-06-10"));
+check("reject 31 Feb", !isValidIsoCalendarDate("2027-02-31"));
+check("reject incomplete shape", !isValidIsoCalendarDate("2027-06"));
+check("reject bad shape", !isValidIsoCalendarDate("06-01-2027"));
+check("year 2026 clamps into walk", clampIsoToWalk("2026-06-10") === WALK_START_ISO);
+check("year 2028 clamps into walk", clampIsoToWalk("2028-06-10") === WALK_END_ISO);
+check("same day range ok", selectionFromDateRange(stages, "2027-06-10", "2027-06-10").ok === true);
+check(
+  "screenshot reversed range rejected",
+  selectionFromDateRange(stages, "2027-06-26", "2027-06-18").reason === "reversed",
+);
 
 if (failed) {
   console.error(`\n${failed} check(s) failed`);

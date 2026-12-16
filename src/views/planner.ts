@@ -8,8 +8,11 @@ import { buildLegGpx, computeLeg, downloadBlob, type LegStats } from "../lib/gpx
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
 import {
+  clampIsoToWalk,
   describeJoinWindow,
   formatPlannerDay,
+  isIsoWithinWalk,
+  isValidIsoCalendarDate,
   oneWeekEndIndex,
   placeFinishLabel,
   placeStartLabel,
@@ -18,6 +21,10 @@ import {
   WALK_END_ISO,
   WALK_START_ISO,
 } from "../lib/planner-dates";
+
+const DATE_MSG_REVERSED = "The end date must be on or after the start date.";
+const DATE_MSG_RANGE = "Please choose dates between 29 May and 27 July 2027.";
+const DATE_MSG_CHOOSE = "Choose dates within the walk (29 May to 27 July 2027).";
 import {
   categoryLabel,
   formatSleepsLabel,
@@ -65,8 +72,12 @@ let unwireSlopeLegend: (() => void) | null = null;
 let plannerSlopeLegend: HTMLElement | null = null;
 /** Bumped on every mount/unmount so stale async callbacks become silent no-ops. */
 let sessionGen = 0;
+/** Bumped when the selection changes or is cleared so stale showSelection writes are dropped. */
+let selectionGen = 0;
 let syncingControls = false;
 let plannerMode: PlannerMode = "dates";
+let dateHintTimer: ReturnType<typeof setTimeout> | null = null;
+let dateHintStickyUntil = 0;
 /** Same settle idea as Route — don't parse MapLibre during rapid Planner hops. */
 const MAP_BOOT_DELAY_MS = 1600;
 /** Absolute backstop if IntersectionObserver never reports the in-view map shell. */
@@ -169,6 +180,56 @@ function fillSelects(preferredStart?: string, preferredEnd?: string): void {
   syncDateInputsFromSelection();
 }
 
+function setDateHint(msg: string, stickyMs = 0): void {
+  const hint = q<HTMLElement>("#planner-date-hint");
+  if (!hint) return;
+  if (dateHintTimer != null) {
+    window.clearTimeout(dateHintTimer);
+    dateHintTimer = null;
+  }
+  hint.textContent = msg;
+  dateHintStickyUntil = stickyMs > 0 && msg ? Date.now() + stickyMs : 0;
+  if (stickyMs > 0 && msg) {
+    dateHintTimer = window.setTimeout(() => {
+      dateHintTimer = null;
+      dateHintStickyUntil = 0;
+      if (hint.textContent === msg) hint.textContent = "";
+    }, stickyMs);
+  }
+}
+
+function clearDateHintIfIdle(): void {
+  if (Date.now() < dateHintStickyUntil) return;
+  setDateHint("");
+}
+
+function bumpSelectionGen(): number {
+  selectionGen += 1;
+  return selectionGen;
+}
+
+/** Keep native date pickers within the walk and a valid from≤until range. */
+function syncDateInputBounds(): void {
+  const fromInput = q<HTMLInputElement>("#free-from");
+  const untilInput = q<HTMLInputElement>("#free-until");
+  if (!fromInput || !untilInput) return;
+
+  const fromRaw = fromInput.value;
+  const untilRaw = untilInput.value;
+  const from = isValidIsoCalendarDate(fromRaw) ? fromRaw : "";
+  const until = isValidIsoCalendarDate(untilRaw) ? untilRaw : "";
+
+  fromInput.min = WALK_START_ISO;
+  untilInput.max = WALK_END_ISO;
+  // Greys out days before the chosen start in the until picker.
+  untilInput.min = from || WALK_START_ISO;
+  // free-from cannot go past an already-chosen until.
+  fromInput.max = until || WALK_END_ISO;
+
+  if (fromInput.max < fromInput.min) fromInput.max = fromInput.min;
+  if (untilInput.min > untilInput.max) untilInput.min = untilInput.max;
+}
+
 function syncDateInputsFromSelection(): void {
   const startSel = q<HTMLSelectElement>("#start-stage");
   const endSel = q<HTMLSelectElement>("#end-stage");
@@ -181,11 +242,38 @@ function syncDateInputsFromSelection(): void {
   syncingControls = true;
   fromInput.value = start.date;
   untilInput.value = end.date;
-  fromInput.min = WALK_START_ISO;
-  fromInput.max = WALK_END_ISO;
-  untilInput.min = start.date;
-  untilInput.max = WALK_END_ISO;
   syncingControls = false;
+  clearDateHintIfIdle();
+  syncDateInputBounds();
+}
+
+/** Clear result stats so an invalid range never shows NaN or a stale plan. */
+function clearPlanForInvalidDates(message: string): void {
+  bumpSelectionGen();
+  setDateHint(message);
+  const summary = q<HTMLElement>("#planner-summary");
+  const climbing = q<HTMLElement>("#planner-climbing");
+  if (summary) summary.textContent = message;
+  if (climbing) climbing.textContent = "";
+  const set = (id: string, v: string) => {
+    const el = q<HTMLElement>(id);
+    if (el) el.textContent = v;
+  };
+  set("#stat-days", "—");
+  set("#stat-rest", "—");
+  set("#stat-km", "—");
+  set("#stat-miles", "—");
+  set("#stat-ascent", "—");
+  set("#stat-descent", "—");
+  set("#stat-avg-km", "—");
+  set("#stat-hardest", "—");
+  updateJoinLine(null);
+  const dlBtn = q<HTMLButtonElement>("#download-gpx");
+  if (dlBtn) dlBtn.disabled = true;
+  paintMarkerSelection(null);
+  void renderItinerary(null);
+  void renderElevation(null);
+  void renderTravel(null);
 }
 
 function setMode(mode: PlannerMode): void {
@@ -205,6 +293,8 @@ function setMode(mode: PlannerMode): void {
   }
   if (panelDates) panelDates.hidden = !datesOn;
   if (panelPlaces) panelPlaces.hidden = datesOn;
+  // Keep date fields and place selects aligned when returning to dates.
+  if (datesOn) syncDateInputsFromSelection();
 }
 
 function currentSelection(): LegStats | null {
@@ -217,6 +307,7 @@ function currentSelection(): LegStats | null {
 function setSelection(startId: string, endId: string, opts: { fitMap?: boolean } = {}): void {
   if (stageIndex(startId) < 0 || stageIndex(endId) < 0) return;
   if (compareStageOrder(startId, endId) > 0) return;
+  bumpSelectionGen();
   rebuildStartOptions(startId);
   rebuildEndOptions(startId, endId);
   syncDateInputsFromSelection();
@@ -513,6 +604,7 @@ function buildIcs(leg: LegStats): string {
 
 async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   const fitMap = opts.fitMap !== false;
+  const selectionToken = selectionGen;
   const startSel = q<HTMLSelectElement>("#start-stage");
   const endSel = q<HTMLSelectElement>("#end-stage");
   const summary = q<HTMLElement>("#planner-summary");
@@ -521,6 +613,7 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
   if (!startSel || !endSel || !summary || !dlBtn) return;
 
   const leg = computeLeg(stages, startSel.value, endSel.value);
+  if (selectionToken !== selectionGen) return;
   updateJoinLine(leg);
   renderCalendarStrip(leg);
   if (!leg) {
@@ -569,6 +662,7 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
     totalAscent: leg.totalAscent,
     totalDescent: leg.totalDescent,
   });
+  if (selectionToken !== selectionGen) return;
   summary.textContent = plain.lead;
   if (climbing) climbing.textContent = plain.climbing;
 
@@ -849,30 +943,96 @@ function applyShortcut(kind: string): void {
   }
 }
 
+/**
+ * Validate free-from / until on input, change, and blur.
+ * Native min/max only grey the picker — keyboard entry is checked in JS.
+ * Never compute a plan from an invalid range; never leave from > until.
+ */
 function applyDatesFromInputs(): void {
   if (syncingControls) return;
   const fromInput = q<HTMLInputElement>("#free-from");
   const untilInput = q<HTMLInputElement>("#free-until");
-  const summary = q<HTMLElement>("#planner-summary");
   if (!fromInput || !untilInput) return;
-  const from = fromInput.value;
-  const until = untilInput.value;
-  const result = selectionFromDateRange(stages, from, until);
-  if (!result.ok) {
-    if (summary) {
-      if (result.reason === "reversed") {
-        summary.textContent = "The end date needs to be on or after the start date.";
-      } else if (result.reason === "out_of_range") {
-        summary.textContent = "Please choose dates between 29 May and 27 July 2027.";
-      } else {
-        summary.textContent = "Choose dates within the walk (29 May to 27 July 2027).";
-      }
-    }
-    updateJoinLine(null);
+
+  const fromRaw = fromInput.value;
+  const untilRaw = untilInput.value;
+
+  // Partial / impossible dates (e.g. 31 Feb, half-typed year): treat as empty.
+  const fromValidShape = !fromRaw || isValidIsoCalendarDate(fromRaw);
+  const untilValidShape = !untilRaw || isValidIsoCalendarDate(untilRaw);
+  if (!fromValidShape || !untilValidShape) {
+    syncDateInputBounds();
+    clearPlanForInvalidDates(DATE_MSG_CHOOSE);
     return;
   }
-  if (untilInput.min !== result.start.date) untilInput.min = result.start.date;
+
+  let from = fromRaw;
+  let until = untilRaw;
+  let hint = "";
+
+  // Outside the walk (typed, pasted, or odd browser value): clamp into range.
+  if (from && !isIsoWithinWalk(from)) {
+    const clamped = clampIsoToWalk(from);
+    if (clamped) {
+      from = clamped;
+      syncingControls = true;
+      fromInput.value = from;
+      syncingControls = false;
+      hint = DATE_MSG_RANGE;
+    } else {
+      syncDateInputBounds();
+      clearPlanForInvalidDates(DATE_MSG_CHOOSE);
+      return;
+    }
+  }
+  if (until && !isIsoWithinWalk(until)) {
+    const clamped = clampIsoToWalk(until);
+    if (clamped) {
+      until = clamped;
+      syncingControls = true;
+      untilInput.value = until;
+      syncingControls = false;
+      hint = DATE_MSG_RANGE;
+    } else {
+      syncDateInputBounds();
+      clearPlanForInvalidDates(DATE_MSG_CHOOSE);
+      return;
+    }
+  }
+
+  // Cleared field: reset the other field's min/max and don't invent a plan.
+  if (!from || !until) {
+    syncDateInputBounds();
+    clearPlanForInvalidDates(DATE_MSG_CHOOSE);
+    return;
+  }
+
+  // Reversed range (screenshot case from=26 Jun / until=18 Jun must not stand).
+  if (from > until) {
+    hint = DATE_MSG_REVERSED;
+    until = from;
+    syncingControls = true;
+    untilInput.value = until;
+    syncingControls = false;
+  }
+
+  syncDateInputBounds();
+
+  const result = selectionFromDateRange(stages, from, until);
+  if (!result.ok) {
+    const msg =
+      result.reason === "reversed"
+        ? DATE_MSG_REVERSED
+        : result.reason === "out_of_range"
+          ? DATE_MSG_RANGE
+          : DATE_MSG_CHOOSE;
+    clearPlanForInvalidDates(msg);
+    return;
+  }
   setSelection(result.startId, result.endId, { fitMap: true });
+  // Keep correction messages visible through follow-up input/change/blur.
+  if (hint) setDateHint(hint, 6000);
+  else clearDateHintIfIdle();
 }
 
 export const plannerView: ViewModule = {
@@ -942,8 +1102,11 @@ export const plannerView: ViewModule = {
       }
     });
 
-    fromInput?.addEventListener("change", () => applyDatesFromInputs());
-    untilInput?.addEventListener("change", () => applyDatesFromInputs());
+    for (const ev of ["input", "change", "blur"] as const) {
+      fromInput?.addEventListener(ev, () => applyDatesFromInputs());
+      untilInput?.addEventListener(ev, () => applyDatesFromInputs());
+    }
+    syncDateInputBounds();
 
     startSel?.addEventListener("change", () => {
       if (!endSel) return;
@@ -1034,9 +1197,15 @@ export const plannerView: ViewModule = {
   },
   unmount() {
     sessionGen += 1;
+    selectionGen += 1;
     abort?.abort();
     abort = null;
     ctxRef = null;
+    if (dateHintTimer != null) {
+      window.clearTimeout(dateHintTimer);
+      dateHintTimer = null;
+    }
+    dateHintStickyUntil = 0;
     unwireSlopeLegend?.();
     unwireSlopeLegend = null;
     plannerSlopeLegend = null;
