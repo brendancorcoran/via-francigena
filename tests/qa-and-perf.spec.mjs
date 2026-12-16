@@ -3859,7 +3859,7 @@ async function runSuite() {
           if (!map) return { ok: false };
           const z = map.getZoom();
           const layer = map.getLayer("vf-town-labels");
-          const minzoom = layer?.minzoom ?? 7.2;
+          const minzoom = layer?.minzoom ?? 6.9;
           return { ok: true, z, minzoom, below: z < minzoom };
         });
         check(
@@ -3874,7 +3874,7 @@ async function runSuite() {
           if (!map) return { ok: false };
           const z = map.getZoom();
           const layer = map.getLayer("vf-town-labels");
-          const minzoom = layer?.minzoom ?? 7.2;
+          const minzoom = layer?.minzoom ?? 6.9;
           return { ok: true, z, minzoom, visible: z >= minzoom };
         });
         check(
@@ -4183,14 +4183,17 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
         await waitRouteReady(page);
-        const elevOn = await page.evaluate(() => ({
-          stripHidden: document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
-          pressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
-          pillsHidden:
-            getComputedStyle(document.querySelector(".region-pills-wrap") || document.body).display ===
-            "none",
-          fab: document.querySelectorAll("#map-controls-fab").length,
-        }));
+        const elevOn = await page.evaluate(() => {
+          const pills = document.querySelector(".region-pills-wrap");
+          return {
+            stripHidden:
+              document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
+            pressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
+            // Pills removed from the route template; missing node counts as absent.
+            pillsHidden: !pills || getComputedStyle(pills).display === "none",
+            fab: document.querySelectorAll("#map-controls-fab").length,
+          };
+        });
         check(
           "route elev on by default (mobile map strip)",
           !elevOn.stripHidden && elevOn.pressed === "true",
@@ -5428,9 +5431,9 @@ async function runSuite() {
       }
     }
 
-    // v3.12.2: Route map keeps a single stage popup when switching stages
+    // v3.12.2: Route map keeps a single stage card when switching stages
     {
-      logStep("v3.12.2 Route single stage popup");
+      logStep("v3.12.2 Route single stage card");
       const context = await browser.newContext({
         viewport: { width: 1280, height: 800 },
         deviceScaleFactor: 1,
@@ -5453,20 +5456,23 @@ async function runSuite() {
         await page.locator('#stage-list .stage-list__card[data-id="3"]').click({
           position: { x: 40, y: 14 },
         });
-        await page.waitForSelector(".maplibregl-popup", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForTimeout(400);
         const after3 = await page.evaluate(() => {
-          const pops = [...document.querySelectorAll(".maplibregl-popup")];
+          const card = document.querySelector("#map-stage-card");
+          const title =
+            card?.querySelector(".map-stage-card__title")?.textContent?.replace(/\s+/g, " ").trim() ||
+            "";
           return {
-            count: pops.length,
-            text: pops.map((p) => p.textContent?.replace(/\s+/g, " ").trim() || "").join(" || "),
+            open: card && !card.hasAttribute("hidden"),
+            title,
           };
         });
-        check("v3.12.2 Stage 3 opens one popup", after3.count === 1, JSON.stringify(after3));
+        check("v3.12.2 Stage 3 opens one stage card", Boolean(after3.open), JSON.stringify(after3));
         check(
-          "v3.12.2 Stage 3 popup names Stage 3",
-          /3\.\s*Martigny|Stage 3|Martigny\s*[–-]/i.test(after3.text),
-          after3.text,
+          "v3.12.2 Stage 3 card names Stage 3",
+          /3\.\s*Martigny|Stage 3|Martigny\s*[–-]/i.test(after3.title),
+          after3.title,
         );
 
         await page.locator('#stage-list .stage-list__card[data-id="4"]').click({
@@ -5474,29 +5480,34 @@ async function runSuite() {
         });
         await page.waitForFunction(
           () => {
-            const pops = [...document.querySelectorAll(".maplibregl-popup")];
-            const text = pops.map((p) => p.textContent || "").join(" ");
-            return pops.length === 1 && /Orsi[eè]res|4\./i.test(text);
+            const card = document.querySelector("#map-stage-card");
+            if (!card || card.hasAttribute("hidden")) return false;
+            const title = card.querySelector(".map-stage-card__title")?.textContent || "";
+            return /Orsi[eè]res|4\./i.test(title);
           },
+          null,
           { timeout: SELECTOR_MS },
         );
         await page.waitForTimeout(200);
         const after4 = await page.evaluate(() => {
-          const pops = [...document.querySelectorAll(".maplibregl-popup")];
+          const card = document.querySelector("#map-stage-card");
+          const title =
+            card?.querySelector(".map-stage-card__title")?.textContent?.replace(/\s+/g, " ").trim() ||
+            "";
           return {
-            count: pops.length,
-            text: pops.map((p) => p.textContent?.replace(/\s+/g, " ").trim() || "").join(" || "),
+            open: card && !card.hasAttribute("hidden"),
+            title,
           };
         });
         check(
-          "v3.12.2 Stage 4 leaves exactly one popup",
-          after4.count === 1,
+          "v3.12.2 Stage 4 leaves exactly one stage card",
+          Boolean(after4.open),
           JSON.stringify(after4),
         );
         check(
-          "v3.12.2 remaining popup is Stage 4 (not Stage 3)",
-          /4\.\s*|Orsi[eè]res/i.test(after4.text) && !/3\.\s*Martigny/i.test(after4.text),
-          after4.text,
+          "v3.12.2 remaining card is Stage 4 (not Stage 3)",
+          /4\.\s*|Orsi[eè]res/i.test(after4.title) && !/3\.\s*Martigny/i.test(after4.title),
+          after4.title,
         );
       } finally {
         await context.close();

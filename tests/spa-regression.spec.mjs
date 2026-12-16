@@ -618,11 +618,11 @@ async function runDesktop(browser) {
   await expandRouteRegion(page, "switzerland");
   const firstCard = page.locator("#stage-list .stage-list__card").first();
   await firstCard.locator("[data-map-focus]").click();
-  await page.waitForSelector(".vf-stage-popup, .maplibregl-popup", { timeout: SELECTOR_MS }).catch(() => null);
+  await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS }).catch(() => null);
   check("still on Route after On map", await page.locator("#stage-list").isVisible());
-  const popupCta = page.locator(".vf-stage-popup a.vf-popup-cta, .maplibregl-popup a.vf-popup-cta");
-  if (await popupCta.count()) {
-    await popupCta.first().click();
+  const stageCardCta = page.locator("#map-stage-card:not([hidden]) .map-stage-card__cta");
+  if (await stageCardCta.count()) {
+    await stageCardCta.first().click();
     await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
     check("Open Stage CTA navigates to Stage", /stage\.html/i.test(page.url()));
     await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -1610,22 +1610,31 @@ async function runExhaustiveInteractions(browser) {
   await expandRouteRegion(page, "piedmont");
   await waitMapReady(page, "#map");
 
-  // Stage marker / On map → popup close × and Open Stage
+  // Stage marker / On map → stage card close × and View stage ›
   const walkingCard = page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest|Arrival/i }).first();
   const onMapBtn = walkingCard.locator("[data-map-focus]");
   await onMapBtn.waitFor({ state: "visible", timeout: SELECTOR_MS });
   await onMapBtn.click();
-  await page.waitForSelector(".maplibregl-popup, .vf-stage-popup", { timeout: SELECTOR_MS });
-  check("On map opens popup", (await page.locator(".maplibregl-popup, .vf-stage-popup").count()) > 0);
-  const closeBtn = page.locator(".maplibregl-popup-close-button");
+  await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+  check(
+    "On map opens stage card",
+    await page.evaluate(() => {
+      const card = document.querySelector("#map-stage-card");
+      return Boolean(card && !card.hasAttribute("hidden"));
+    }),
+  );
+  const closeBtn = page.locator("#map-stage-card-close");
   if (await closeBtn.count()) {
     await closeBtn.first().click();
     await page.waitForTimeout(100);
-    check("Popup × closes", (await page.locator(".maplibregl-popup").count()) === 0);
+    check(
+      "Stage card × closes",
+      await page.evaluate(() => document.querySelector("#map-stage-card")?.hasAttribute("hidden") === true),
+    );
   }
   await walkingCard.locator("[data-map-focus]").click();
-  await page.waitForSelector(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta", { timeout: SELECTOR_MS });
-  await page.locator(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta").first().click();
+  await page.waitForSelector("#map-stage-card:not([hidden]) .map-stage-card__cta", { timeout: SELECTOR_MS });
+  await page.locator("#map-stage-card .map-stage-card__cta").first().click();
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
   check("Open Stage N → Stage view", /stage\.html/i.test(page.url()));
 
@@ -2582,16 +2591,16 @@ async function runHistoryAudit(browser) {
         .getAttribute("aria-expanded")) === "true",
   );
 
-  // On map → Open Stage → Back to Route (map still works)
+  // On map → View stage › → Back to Route (map still works)
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   await expandRouteRegion(page, "switzerland");
   await page.locator("#stage-list .stage-list__card [data-map-focus]").first().click();
-  await page.waitForSelector(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta", {
+  await page.waitForSelector("#map-stage-card:not([hidden]) .map-stage-card__cta", {
     timeout: SELECTOR_MS,
   });
-  await page.locator(".maplibregl-popup a.vf-popup-cta, .vf-stage-popup a.vf-popup-cta").first().click();
-  await expectView("stage", "from popup");
+  await page.locator("#map-stage-card .map-stage-card__cta").first().click();
+  await expectView("stage", "from stage card");
   await page.goBack();
   await expectView("route", "after Open Stage Back");
   await page.click("#zoom-in");

@@ -8,8 +8,9 @@ import type { Stage } from "./types";
 export const TOWN_LABELS_SOURCE = "vf-town-labels";
 export const TOWN_LABELS_LAYER = "vf-town-labels";
 
-/** Shown from roughly region zoom up; hidden at whole-route overview. */
-export const TOWN_LABELS_MIN_ZOOM = 7.2;
+/** Shown from roughly region zoom up; hidden at whole-route overview.
+ *  Large regions (e.g. Tuscany) fit near ~7.05 — keep the floor just under that. */
+export const TOWN_LABELS_MIN_ZOOM = 6.9;
 
 const PLACE_LABEL_LAYERS = [
   "label_other",

@@ -2476,15 +2476,17 @@ body.map-expanded-lock {
     display: block;
   }
 
+  /* Keep gradient legend top-right under the cream top bar (not bottom-left). */
   .route-map-tr-controls {
-    top: auto;
-    right: auto;
-    left: 0.55rem;
-    bottom: calc(6.4rem + 48px + 0.5rem + env(safe-area-inset-bottom, 0px));
+    top: calc(52px + env(safe-area-inset-top, 0px) + 0.45rem);
+    right: 0.55rem;
+    left: auto;
+    bottom: auto;
   }
 
   #map-canvas-wrap:not(.is-map-elev-on) .route-map-tr-controls {
-    bottom: calc(0.85rem + 48px + 0.5rem + env(safe-area-inset-bottom, 0px));
+    top: calc(52px + env(safe-area-inset-top, 0px) + 0.45rem);
+    bottom: auto;
   }
 
   .sheet-toggle {
