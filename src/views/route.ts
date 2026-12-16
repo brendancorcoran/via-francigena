@@ -1022,13 +1022,17 @@ async function doInitMap(): Promise<void> {
     MarkerCtor = mapApp.Marker;
     PopupCtor = mapApp.Popup;
 
-    const mapOpts = { center: [10.2, 44.2] as [number, number], zoom: 5.5 };
+    const mapOpts = {
+      center: [10.2, 44.2] as [number, number],
+      zoom: 5.5,
+      cooperativeGestures: !isMobileRouteLayout(),
+    };
 
     const mapEl = document.querySelector<HTMLElement>("#map");
     if (!mapEl || viewAbort?.signal.aborted) return;
     fitMapLayoutToViewport();
     map = mapApp.createMap(mapEl, "editorial", mapOpts);
-    // Mobile fullscreen: one-finger pan (createMap always starts cooperative).
+    // Belt-and-suspenders: keep gestures aligned if createMap ignored the opt.
     setCooperativeGestures(!isMobileRouteLayout());
     try {
       mapApp.resizeMapSoon(map);

@@ -108,7 +108,14 @@ export function forceCollapsedAttribution(map: MapLibreMap): void {
 export function createMap(
   container: HTMLElement,
   basemap: BasemapId = "editorial",
-  opts: { pitch?: number; bearing?: number; zoom?: number; center?: [number, number] } = {},
+  opts: {
+    pitch?: number;
+    bearing?: number;
+    zoom?: number;
+    center?: [number, number];
+    /** Override default cooperative gestures (true). Fullscreen route map uses false. */
+    cooperativeGestures?: boolean;
+  } = {},
 ): MapLibreMap {
   if (!(container instanceof HTMLElement)) {
     throw new TypeError("createMap: container must be an HTMLElement still in the document");
@@ -127,7 +134,7 @@ export function createMap(
     // Inline maps: one finger / wheel scrolls the page; two fingers or
     // Ctrl/Cmd+scroll move the map (MapLibre hint overlay). Expanded maps
     // disable this in enableMapExpand for one-finger pan.
-    cooperativeGestures: true,
+    cooperativeGestures: opts.cooperativeGestures ?? true,
     maxPitch: 70,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
