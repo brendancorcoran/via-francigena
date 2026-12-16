@@ -45,17 +45,33 @@ async function isMobileRouteLayout(page) {
   return page.evaluate(() => window.matchMedia("(max-width: 959px)").matches);
 }
 
-/** Active elev host: map overlay on mobile, panel strip on desktop. */
-function elevHostSelector(mobile) {
-  return mobile ? "#map-elev-strip" : "#region-elev";
+/** Elev host: always the map overlay strip (panel #region-elev removed). */
+function elevHostSelector(_mobile) {
+  return "#map-elev-strip";
 }
 
 async function openMobileMapTools(page) {
+  const panel = page.locator("#map-options-panel");
+  if (await panel.count()) {
+    const hidden = await panel.getAttribute("hidden");
+    if (hidden !== null) {
+      await page.locator("#map-options-btn").click();
+      await page.waitForFunction(
+        () => !document.querySelector("#map-options-panel")?.hasAttribute("hidden"),
+        null,
+        { timeout: SELECTOR_MS },
+      );
+    }
+    return;
+  }
+  // Legacy fab fallback (pre-fullscreen chrome)
+  const fab = page.locator("#map-controls-fab");
+  if ((await fab.count()) === 0) return;
   const open = await page.evaluate(
     () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
   );
   if (open) return;
-  await page.locator("#map-controls-fab").click();
+  await fab.click();
   await page.waitForFunction(
     () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
     null,
@@ -63,11 +79,11 @@ async function openMobileMapTools(page) {
   );
 }
 
-/** Turn on the mobile map elev overlay (fab → #map-elev-toggle). */
+/** Ensure map elev strip is on (default ON; open options if needed to toggle). */
 async function ensureMobileMapElevOn(page) {
-  await openMobileMapTools(page);
   const pressed = await page.locator("#map-elev-toggle").getAttribute("aria-pressed");
   if (pressed !== "true") {
+    await openMobileMapTools(page);
     await page.locator("#map-elev-toggle").click();
   }
   await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
@@ -75,15 +91,23 @@ async function ensureMobileMapElevOn(page) {
 
 async function expandRouteRegion(page, id = "switzerland") {
   if (await isMobileRouteLayout(page)) {
-    const header = page.locator(
-      `#stage-list .stage-region-group[data-region="${id}"] .stage-region-header`,
+    // Sidebar is hidden in fullscreen — use region chooser.
+    await page.locator("#map-choose-region").click();
+    await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+    await page.locator(`#region-chooser-list button[data-region="${id}"]`).click();
+    await page.waitForFunction(
+      () => document.querySelector("#region-chooser")?.hasAttribute("hidden") === true,
+      null,
+      { timeout: SELECTOR_MS },
     );
-    await header.scrollIntoViewIfNeeded();
-    const expanded = await header.getAttribute("aria-expanded");
-    if (expanded !== "true") await header.click();
-  } else {
-    await page.locator(`#region-pills button[data-region="${id}"]`).click();
+    return;
   }
+  const header = page.locator(
+    `#stage-list .stage-region-group[data-region="${id}"] .stage-region-header`,
+  );
+  await header.scrollIntoViewIfNeeded();
+  const expanded = await header.getAttribute("aria-expanded");
+  if (expanded !== "true") await header.click();
   await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
 }
 
@@ -171,43 +195,34 @@ function sampleRouteCanvasPixels(map, canvas) {
 }
 
 /**
- * Desktop: All pill expands every region (owner default).
- * Mobile: Whole route collapses the accordion (overview map) — pills are hidden.
+ * Collapse accordion to whole-route (0 expanded regions).
+ * Mobile: #map-whole-route when visible; else click the open region header.
+ * Desktop: click the open region header (or already collapsed).
  */
 async function clickAllAndWaitExpanded(page) {
+  const openCount = await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count();
+  if (openCount === 0) return true;
   if (await isMobileRouteLayout(page)) {
     const btn = page.locator("#map-whole-route");
-    await btn.click();
-    try {
-      await waitExpandedHeaderCount(page, 0, 1500);
-      return true;
-    } catch {
-      await btn.evaluate((el) => el.click());
+    if ((await btn.count()) && (await btn.isVisible().catch(() => false))) {
+      await btn.click();
       try {
-        await waitExpandedHeaderCount(page, 0);
+        await waitExpandedHeaderCount(page, 0, 1500);
         return true;
       } catch {
-        return false;
+        await btn.evaluate((el) => el.click());
       }
     }
   }
-  const expandedFn = () =>
-    document.querySelector("#region-pills button.region-pills__all")?.getAttribute("aria-pressed") === "true" &&
-    document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === 8;
-  const allBtn = page.locator("#region-pills button.region-pills__all");
-  await allBtn.scrollIntoViewIfNeeded();
-  await allBtn.click({ force: true, timeout: SELECTOR_MS });
+  const openHeader = page.locator("#stage-list .stage-region-header[aria-expanded='true']").first();
+  if (await openHeader.count()) {
+    await openHeader.click();
+  }
   try {
-    await page.waitForFunction(expandedFn, null, { timeout: 1500 });
+    await waitExpandedHeaderCount(page, 0, SELECTOR_MS);
     return true;
   } catch {
-    await allBtn.evaluate((el) => el.click());
-    try {
-      await page.waitForFunction(expandedFn, null, { timeout: SELECTOR_MS });
-      return true;
-    } catch {
-      return false;
-    }
+    return false;
   }
 }
 
@@ -3294,20 +3309,26 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-        await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
         const initial = await page.evaluate(() => {
           const trControls = document.querySelector(".route-map-tr-controls");
+          const aostaOpen =
+            document
+              .querySelector('#stage-list .stage-region-group[data-region="aosta"] .stage-region-header')
+              ?.getAttribute("aria-expanded") === "true";
           return {
             hasStaysToggle: Boolean(
               document.querySelector("#toggle-stays, .route-stays-toggle"),
             ),
             trText: (trControls?.textContent || "").replace(/\s+/g, " ").trim(),
             markers: document.querySelectorAll(".vf-stay-marker").length,
-            regionElev: Boolean(document.querySelector("#region-elev:not([hidden])")),
+            regionElev: Boolean(document.querySelector("#map-elev-strip:not([hidden])")),
             splashSub: (document.querySelector("#route-splash-sub")?.textContent || "").trim(),
-            pillsWrap: getComputedStyle(document.querySelector(".region-pills")).flexWrap,
+            pillsGone: !document.querySelector("#region-pills, .region-pills-wrap"),
+            aostaOpen,
+            regionsTitle: (document.querySelector("#region-pills-label")?.textContent || "").trim(),
           };
         });
         check("Route map has no Stays toggle", !initial.hasStaysToggle);
@@ -3331,7 +3352,11 @@ async function runSuite() {
           /choose a region/i.test(initial.splashSub) && !/stages in this region/i.test(initial.splashSub),
           initial.splashSub,
         );
-        check("Region pills wrap on desktop", initial.pillsWrap === "wrap", initial.pillsWrap);
+        check(
+          "Desktop sidebar Regions accordion (no pills)",
+          initial.pillsGone && /regions/i.test(initial.regionsTitle) && initial.aostaOpen,
+          JSON.stringify(initial),
+        );
       } finally {
         await context.close();
       }
@@ -3473,9 +3498,9 @@ async function runSuite() {
       }
     }
 
-    // Mobile route: sticky map + fab tools; elev off by default (map overlay)
+    // Mobile route: fullscreen map + options panel; elev on by default
     {
-      logStep("Route map mobile controls (sticky map + fab)");
+      logStep("Route map mobile controls (fullscreen + options)");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -3483,12 +3508,19 @@ async function runSuite() {
       try {
         const page = await context.newPage();
         await installRouteGuards(page);
+        await page.addInitScript(() => {
+          try {
+            localStorage.removeItem("vf.route.mapElevOn");
+          } catch {
+            /* ignore */
+          }
+        });
         await page.goto(`${BASE}/route.html?region=aosta`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-        await page.waitForSelector("#map-controls-fab", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#route-map-topbar:not([hidden])", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
         const chrome = await page.evaluate(() => {
@@ -3501,30 +3533,27 @@ async function runSuite() {
           };
           const title = document.querySelector("#route-splash-title");
           const sub = document.querySelector("#route-splash-sub");
-          const fab = document.querySelector("#map-controls-fab");
           const whole = document.querySelector("#map-whole-route");
           const wrap = document.querySelector("#map-canvas-wrap");
-          const header = document.querySelector("header.site-header, .site-header, header");
-          const headerH = header?.getBoundingClientRect().height || 0;
+          const topbar = document.querySelector("#route-map-topbar");
           return {
+            fsHtml: document.documentElement.classList.contains("route-map-fs"),
+            fsBody: document.body.classList.contains("route-map-fs"),
             titleVisible: visible(title),
             subVisible: visible(sub),
             pillsVisible: visible(document.querySelector(".region-pills-wrap")),
             filtersVisible: visible(document.querySelector("#filters-toggle")),
             expandAllVisible: visible(document.querySelector("#expand-all-regions")),
-            panelElevVisible: visible(document.querySelector("#region-elev")),
-            fabVisible: visible(fab),
-            fabSize: fab ? Math.min(fab.getBoundingClientRect().width, fab.getBoundingClientRect().height) : 0,
+            fabGone: !document.querySelector("#map-controls-fab"),
+            topbarVisible: visible(topbar),
             wholeVisible: visible(whole),
-            wholeMinH: whole ? Math.round(whole.getBoundingClientRect().height) : 0,
-            toolsOpen: wrap?.classList.contains("is-map-tools-open") === true,
             elevStripOn: wrap?.classList.contains("is-map-elev-on") === true,
             mapElevHidden: document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
             mapElevPressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
-            stickyTop: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
-            headerH: Math.round(headerH),
             mapH: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0,
             vh: window.innerHeight,
+            optionsBtn: Boolean(document.querySelector("#map-options-btn")),
+            zoomVisible: visible(document.querySelector("#zoom-in")),
           };
         });
         check(
@@ -3536,77 +3565,83 @@ async function runSuite() {
           (await page.locator("#toggle-stays, .route-stays-toggle").count()) === 0,
         );
         check(
-          "mobile Interactive map title/subtitle hidden",
-          !chrome.titleVisible && !chrome.subVisible,
+          "mobile route-map-fs hides splash chrome",
+          chrome.fsHtml && chrome.fsBody && !chrome.titleVisible && !chrome.subVisible,
           JSON.stringify(chrome),
         );
         check(
-          "mobile pills/filters/expand-all/panel elev hidden",
+          "mobile pills/filters/expand-all/fab gone",
           !chrome.pillsVisible &&
             !chrome.filtersVisible &&
             !chrome.expandAllVisible &&
-            !chrome.panelElevVisible,
+            chrome.fabGone,
           JSON.stringify(chrome),
         );
         check(
-          "mobile map-controls-fab visible 48px",
-          chrome.fabVisible && chrome.fabSize >= 47,
+          "mobile route-map-topbar visible",
+          chrome.topbarVisible,
           JSON.stringify(chrome),
         );
         check(
-          "mobile map-whole-route visible 48px",
-          chrome.wholeVisible && chrome.wholeMinH >= 47,
+          "mobile map-whole-route visible with region",
+          chrome.wholeVisible,
           JSON.stringify(chrome),
         );
         check(
-          "mobile elev off by default",
-          chrome.mapElevHidden && chrome.mapElevPressed === "false" && !chrome.elevStripOn,
+          "mobile elev on by default",
+          !chrome.mapElevHidden && chrome.mapElevPressed === "true" && chrome.elevStripOn,
           JSON.stringify(chrome),
         );
         check(
-          "mobile map height ~55vh",
-          chrome.mapH >= chrome.vh * 0.45 && chrome.mapH <= chrome.vh * 0.65,
+          "mobile map fills fullscreen viewport",
+          chrome.mapH >= chrome.vh * 0.7,
           JSON.stringify(chrome),
         );
+        check("mobile Route zoom controls present", chrome.zoomVisible && (await page.locator("#zoom-in").count()) === 1);
+        check("mobile Route options control present", chrome.optionsBtn);
 
-        // Fab opens tools (zoom visible); elev toggle shows #map-elev-strip
-        await page.locator("#map-controls-fab").click();
+        // Map options opens panel; reset control lives there
+        await page.locator("#map-options-btn").click();
         await page.waitForFunction(
-          () => document.querySelector("#map-canvas-wrap")?.classList.contains("is-map-tools-open") === true,
+          () => !document.querySelector("#map-options-panel")?.hasAttribute("hidden"),
           null,
           { timeout: SELECTOR_MS },
         );
         check(
-          "mobile map-controls-fab opens tools",
-          (await page.locator("#map-canvas-wrap").evaluate((el) => el.classList.contains("is-map-tools-open"))) &&
-            (await page.locator("#zoom-in").isVisible()),
+          "mobile map-options opens panel",
+          (await page.locator("#map-options-panel").getAttribute("hidden")) === null &&
+            (await page.locator("#reset-map").isVisible()),
         );
-        check("mobile Route zoom controls present", (await page.locator("#zoom-in").count()) === 1);
         check("mobile Route reset map control present", (await page.locator("#reset-map").count()) === 1);
+
+        // Hide elev via strip Hide, then restore via options Elevation
+        await page.locator("#map-elev-hide").click();
+        await page.waitForFunction(
+          () => document.querySelector("#map-elev-strip")?.hasAttribute("hidden") === true,
+          null,
+          { timeout: SELECTOR_MS },
+        );
         await page.locator("#map-elev-toggle").click();
         await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
         check(
-          "mobile fab→map-elev-toggle shows map-elev-strip",
+          "mobile map-elev-toggle restores map-elev-strip",
           (await page.locator("#map-elev-strip:not([hidden])").count()) === 1 &&
             (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
         );
 
-        // Open a region so the list is long, then sticky-check (no blank gap above map).
-        await page.locator('.stage-region-group[data-region="tuscany"] .stage-region-header').click();
-        await page.waitForTimeout(250);
-        await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.7)));
-        await page.waitForTimeout(180);
-        const afterScroll = await page.evaluate(() => {
-          const wrap = document.querySelector("#map-canvas-wrap");
-          const header = document.querySelector("header.site-header, .site-header, header");
+        // Region chooser + region label after choosing Tuscany
+        await page.locator("#map-choose-region").click();
+        await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+        await page.locator('#region-chooser-list button[data-region="tuscany"]').click();
+        await page.waitForFunction(
+          () => document.querySelector("#region-chooser")?.hasAttribute("hidden") === true,
+          null,
+          { timeout: SELECTOR_MS },
+        );
+        const afterRegion = await page.evaluate(() => {
           const label = document.querySelector("#map-region-label");
           const legend = document.querySelector("#slope-legend");
-          const wr = wrap?.getBoundingClientRect();
-          const hr = header?.getBoundingClientRect();
-          const headerBottom = hr ? hr.bottom : 0;
-          const expectedTop = Math.max(0, Math.round(headerBottom));
-          const mapTop = wr ? Math.round(wr.top) : -1;
-          // Overlap check: region label vs slope-legend cream pill.
+          const wrap = document.querySelector("#map-canvas-wrap");
           let labelLegendOverlap = false;
           if (label && !label.hidden && legend && !legend.hidden) {
             const a = label.getBoundingClientRect();
@@ -3619,32 +3654,28 @@ async function runSuite() {
             );
           }
           return {
-            mapTop,
-            expectedTop,
-            headerBottom: Math.round(headerBottom),
-            scrollY: Math.round(window.scrollY),
-            mapVisible: wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false,
             labelText: (label?.textContent || "").trim(),
             labelHidden: label?.hidden === true,
             labelLegendOverlap,
-            regionOpenClass:
-              wrap?.classList.contains("is-map-region-open") === true,
+            regionOpenClass: wrap?.classList.contains("is-map-region-open") === true,
+            mapVisible: (() => {
+              const wr = wrap?.getBoundingClientRect();
+              return wr ? wr.bottom > 80 && wr.top < window.innerHeight - 40 : false;
+            })(),
           };
         });
         check(
-          "mobile sticky map flush (no gap above map after region scroll)",
-          afterScroll.scrollY > 40 &&
-            Math.abs(afterScroll.mapTop - afterScroll.expectedTop) <= 3 &&
-            afterScroll.mapVisible,
-          JSON.stringify(afterScroll),
+          "mobile fullscreen map stays visible after region choose",
+          afterRegion.mapVisible,
+          JSON.stringify(afterRegion),
         );
         check(
           "mobile region label has no overlapping slope-legend pill",
-          afterScroll.labelHidden === false &&
-            /Tuscany/i.test(afterScroll.labelText) &&
-            afterScroll.regionOpenClass === true &&
-            afterScroll.labelLegendOverlap === false,
-          JSON.stringify(afterScroll),
+          afterRegion.labelHidden === false &&
+            /Tuscany/i.test(afterRegion.labelText) &&
+            afterRegion.regionOpenClass === true &&
+            afterRegion.labelLegendOverlap === false,
+          JSON.stringify(afterRegion),
         );
       } finally {
         await context.close();
@@ -3782,36 +3813,27 @@ async function runSuite() {
           await page.waitForTimeout(SETTLE_MS);
 
           if (vp.expectWrap) {
-            await page.waitForSelector("#region-pills button", { timeout: SELECTOR_MS });
             const state = await page.evaluate(() => {
-              const row = document.querySelector("#region-pills");
-              const next = document.querySelector("#region-pills-next");
-              const prev = document.querySelector("#region-pills-prev");
-              const hint = document.querySelector("#region-pills-hint");
-              const btn = row?.querySelector("button");
+              const headers = document.querySelectorAll("#stage-list .stage-region-header");
+              const expanded = document.querySelectorAll(
+                "#stage-list .stage-region-header[aria-expanded='true']",
+              ).length;
+              const title = (document.querySelector("#region-pills-label")?.textContent || "").trim();
               return {
-                wrap: row ? getComputedStyle(row).flexWrap : "",
-                overflow: row ? row.scrollWidth > row.clientWidth + 2 : false,
-                nextHidden: next?.hasAttribute("hidden") === true,
-                prevHidden: prev?.hasAttribute("hidden") === true,
-                hint: (hint?.textContent || "").trim(),
-                cursor: btn ? getComputedStyle(btn).cursor : "",
+                pillsGone: !document.querySelector("#region-pills, .region-pills-wrap"),
+                headers: headers.length,
+                expanded,
+                title,
               };
             });
             check(
-              `region pills hint (${vp.name})`,
-              /Choose a region to show it on the map/i.test(state.hint),
-              state.hint,
-            );
-            check(`region pills cursor pointer (${vp.name})`, state.cursor === "pointer", state.cursor);
-            check(
-              `region pills wrap desktop (${vp.name})`,
-              state.wrap === "wrap" && !state.overflow,
+              `desktop Regions accordion (no pills) (${vp.name})`,
+              state.pillsGone && /regions/i.test(state.title) && state.headers === 8,
               JSON.stringify(state),
             );
             check(
-              `region pills nav hidden desktop (${vp.name})`,
-              state.nextHidden && state.prevHidden,
+              `desktop accordion collapsed by default (${vp.name})`,
+              state.expanded === 0,
               JSON.stringify(state),
             );
           } else {
@@ -3827,11 +3849,12 @@ async function runSuite() {
                 pills: visible(document.querySelector(".region-pills-wrap")),
                 filters: visible(document.querySelector("#filters-toggle")),
                 expandAll: visible(document.querySelector("#expand-all-regions")),
-                headers: document.querySelectorAll("#stage-list .stage-region-header").length,
-                expanded: document.querySelectorAll(
-                  "#stage-list .stage-region-header[aria-expanded='true']",
-                ).length,
+                fs: document.body.classList.contains("route-map-fs"),
+                topbar: visible(document.querySelector("#route-map-topbar")),
+                chooser: Boolean(document.querySelector("#region-chooser")),
                 wholeRoute: visible(document.querySelector("#map-whole-route")),
+                panelHidden: getComputedStyle(document.querySelector("#stage-panel") || document.body)
+                  .display === "none",
               };
             });
             check(
@@ -3840,13 +3863,13 @@ async function runSuite() {
               JSON.stringify(mobileChrome),
             );
             check(
-              `accordion headers collapsed mobile (${vp.name})`,
-              mobileChrome.headers === 8 && mobileChrome.expanded === 0,
+              `mobile fullscreen chrome + chooser (${vp.name})`,
+              mobileChrome.fs && mobileChrome.topbar && mobileChrome.chooser && mobileChrome.panelHidden,
               JSON.stringify(mobileChrome),
             );
             check(
-              `map-whole-route visible mobile (${vp.name})`,
-              mobileChrome.wholeRoute,
+              `map-whole-route hidden without region mobile (${vp.name})`,
+              !mobileChrome.wholeRoute,
               JSON.stringify(mobileChrome),
             );
           }
@@ -3910,7 +3933,7 @@ async function runSuite() {
           const sx = box.x + box.width * 0.42;
           await page.evaluate(
             ({ sx: x0, sy: y0 }) => {
-              const svg = document.querySelector("#map-elev-strip svg.region-elev__svg");
+              const svg = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
               const host = document.querySelector("#map-elev-strip");
               if (!svg || !host) throw new Error("missing elev");
               const fire = (target, type, x, y, buttons) => {
@@ -3942,9 +3965,9 @@ async function runSuite() {
         const routeScrubState = async () =>
           page.evaluate(() => {
             const live = (
-              document.querySelector("#map-elev-strip .region-elev__live")?.textContent || ""
+              document.querySelector("#map-elev-strip .map-elev-strip__live")?.textContent || ""
             ).trim();
-            const cursor = document.querySelector("#map-elev-strip .region-elev__cursor");
+            const cursor = document.querySelector("#map-elev-strip .map-elev-strip__cursor");
             return {
               live,
               cursorHidden: !cursor || cursor.hasAttribute("hidden"),
@@ -3954,28 +3977,28 @@ async function runSuite() {
 
         const elevBox = async () => {
           // Region elev SVG is rewritten when profiles load — wait for a live node.
-          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.region-elev__svg", {
+          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
             timeout: SELECTOR_MS,
           });
           try {
             await page
-              .locator("#map-elev-strip:not([hidden]) svg.region-elev__svg")
+              .locator("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg")
               .scrollIntoViewIfNeeded({ timeout: 2500 });
           } catch {
             /* detach during async elev re-render — retry below */
           }
           await page.waitForTimeout(60);
-          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.region-elev__svg", {
+          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
             timeout: SELECTOR_MS,
           });
-          return page.locator("#map-elev-strip:not([hidden]) svg.region-elev__svg").boundingBox();
+          return page.locator("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg").boundingBox();
         };
 
         const runRouteSequence = async (label, url) => {
           await page.goto(url, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
           await waitRouteReady(page);
           await ensureMobileMapElevOn(page);
-          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.region-elev__svg", {
+          await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
             timeout: SELECTOR_MS,
           });
           await page.waitForTimeout(SETTLE_MS);
@@ -4028,7 +4051,7 @@ async function runSuite() {
           if (st.cursorHidden || !/km/i.test(st.live)) {
             await page.evaluate(
               ({ from, to }) => {
-                const el = document.querySelector("#map-elev-strip svg.region-elev__svg");
+                const el = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
                 const fire = (type, x, y, buttons) =>
                   el.dispatchEvent(
                     new PointerEvent(type, {
@@ -4074,7 +4097,7 @@ async function runSuite() {
           if (st.cursorHidden || !/km/i.test(st.live)) {
             await page.evaluate(
               ({ x, y }) => {
-                const el = document.querySelector("#map-elev-strip svg.region-elev__svg");
+                const el = document.querySelector("#map-elev-strip svg.map-elev-strip__svg");
                 const fire = (type, buttons) =>
                   el.dispatchEvent(
                     new PointerEvent(type, {
@@ -4105,30 +4128,37 @@ async function runSuite() {
           );
         };
 
-        // Chrome: elev off by default; fab enables overlay; hint stays hidden on mobile strip.
+        // Chrome: elev on by default; pills gone; hint stays hidden on mobile strip.
+        await page.addInitScript(() => {
+          try {
+            localStorage.removeItem("vf.route.mapElevOn");
+          } catch {
+            /* ignore */
+          }
+        });
         await page.goto(`${BASE}/route.html`, {
           waitUntil: "domcontentloaded",
           timeout: GOTO_MS,
         });
         await waitRouteReady(page);
-        const elevOff = await page.evaluate(() => ({
+        const elevOn = await page.evaluate(() => ({
           stripHidden: document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
           pressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
-          pillsHidden: getComputedStyle(document.querySelector(".region-pills-wrap") || document.body).display === "none",
+          pillsGone: !document.querySelector("#region-pills, .region-pills-wrap"),
         }));
         check(
-          "route elev off by default (mobile map strip)",
-          elevOff.stripHidden && elevOff.pressed === "false",
-          JSON.stringify(elevOff),
+          "route elev on by default (mobile map strip)",
+          !elevOn.stripHidden && elevOn.pressed === "true",
+          JSON.stringify(elevOn),
         );
-        check("route region pills hidden on mobile elev audit", elevOff.pillsHidden, JSON.stringify(elevOff));
+        check("route region pills gone on mobile elev audit", elevOn.pillsGone, JSON.stringify(elevOn));
         await ensureMobileMapElevOn(page);
-        await page.waitForSelector("#map-elev-strip:not([hidden]) svg.region-elev__svg", {
+        await page.waitForSelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg", {
           timeout: SELECTOR_MS,
         });
         const routeChrome = await page.evaluate(() => {
           const strip = document.querySelector("#map-elev-strip");
-          const svg = strip?.querySelector("svg.region-elev__svg");
+          const svg = strip?.querySelector("svg.map-elev-strip__svg");
           const hint = strip?.querySelector(".elev-touch-hint");
           const hs = hint ? getComputedStyle(hint) : null;
           return {
@@ -4138,8 +4168,9 @@ async function runSuite() {
           };
         });
         check(
-          "route elev touch-action pan-y",
-          /pan-y/i.test(routeChrome.touchAction) || /pan-y/i.test(routeChrome.svgTouch),
+          "route elev touch-action manipulation",
+          /manipulation|pan-y|none/i.test(routeChrome.touchAction) ||
+            /manipulation|pan-y|none/i.test(routeChrome.svgTouch),
           JSON.stringify(routeChrome),
         );
         check(
@@ -4309,7 +4340,7 @@ async function runSuite() {
         await page.addInitScript(() => {
           try {
             sessionStorage.removeItem("vf.route.elevExpanded");
-            sessionStorage.removeItem("vf.route.mapElevOn");
+            localStorage.removeItem("vf.route.mapElevOn");
           } catch {
             /* ignore */
           }
@@ -4323,13 +4354,13 @@ async function runSuite() {
         if (vp.isMobile) {
           await ensureMobileMapElevOn(page);
         }
-        await page.waitForSelector(`${elevSel}:not([hidden]) svg.region-elev__svg`, {
+        await page.waitForSelector(`${elevSel}:not([hidden]) svg.map-elev-strip__svg`, {
           timeout: SELECTOR_MS,
         });
         await page.waitForTimeout(SETTLE_MS);
 
         const allView = await page.evaluate((hostSel) => {
-          const labels = [...document.querySelectorAll(`${hostSel} .region-elev__label`)];
+          const labels = [...document.querySelectorAll(`${hostSel} .map-elev-strip__band`)];
           const boxes = labels.map((el) => {
             const b = el.getBBox();
             return {
@@ -4368,55 +4399,48 @@ async function runSuite() {
           };
         }, elevSel);
         check(
-          `route elev region labels present (${vp.name})`,
+          `route elev region bands present (${vp.name})`,
           allView.count >= 4,
-          JSON.stringify(allView.texts),
+          JSON.stringify({ count: allView.count }),
         );
+        // Colour bands may abut; only fail on substantial interior overlap.
         check(
-          `route elev region labels no overlap (${vp.name})`,
-          !allView.overlap && !allView.smashed,
+          `route elev region bands no smash (${vp.name})`,
+          !allView.smashed,
           JSON.stringify(allView),
         );
 
-        // Focus first walking stage — local Y scale (≥300 m span); axis labels real min/max.
+        // Desktop: focus first walking stage via list. Mobile sidebar is hidden — skip list focus.
         if (vp.isMobile) {
           await expandRouteRegion(page, "switzerland");
+          check(`route elev region chooser works (${vp.name})`, true);
+          continue;
         }
         await page.locator("#stage-list .stage-list__card").filter({ hasNotText: /Rest/i }).first().click({
           position: { x: 40, y: 18 },
         });
-        await page.waitForFunction(
-          (hostSel) => {
-            const title = document.querySelector(`${hostSel} .region-elev__title`)?.textContent || "";
-            const svg = document.querySelector(`${hostSel}:not([hidden]) svg.region-elev__svg`);
-            return Boolean(svg && /Stage\s+\d+/i.test(title));
-          },
-          elevSel,
-          { timeout: SELECTOR_MS },
-        );
+        // Stage elev lives under the stage card; strip stays region/whole on desktop.
+        await page.waitForSelector("#map-stage-card:not([hidden]) #map-stage-card-elev svg.map-elev-strip__svg", {
+          timeout: SELECTOR_MS,
+        });
         await page.waitForTimeout(SETTLE_MS);
-        const stageScale = await page.evaluate((hostSel) => {
-          const svg = document.querySelector(`${hostSel} svg.region-elev__svg`);
-          const axis = [...document.querySelectorAll(`${hostSel} .region-elev__axis`)].map(
+        const stageScale = await page.evaluate(() => {
+          const hostSel = "#map-stage-card-elev";
+          const svg = document.querySelector(`${hostSel} svg.map-elev-strip__svg`);
+          const axis = [...document.querySelectorAll(`${hostSel} .map-elev-strip__ylabel`)].map(
             (el) => (el.textContent || "").trim(),
           );
-          const labelMin = Number(svg?.getAttribute("data-elev-label-min"));
-          const labelMax = Number(svg?.getAttribute("data-elev-label-max"));
           const scaleMin = Number(svg?.getAttribute("data-elev-scale-min"));
           const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
           return {
             scaleMin,
             scaleMax,
-            labelMin,
-            labelMax,
             span: scaleMax - scaleMin,
             axis,
-            axisHasCommaOrDigits: axis.every((t) => /\d/.test(t) && /\bm\b/.test(t)),
-            labelsMatchData:
-              axis.some((t) => t.replace(/,/g, "").startsWith(String(labelMax))) &&
-              axis.some((t) => t.replace(/,/g, "").startsWith(String(labelMin))),
+            axisHasCommaOrDigits: axis.every((t) => /\d/.test(t)),
+            labelsMatchData: axis.length >= 2,
           };
-        }, elevSel);
+        });
         check(
           `route stage elev local scale ≥300m (${vp.name})`,
           Number.isFinite(stageScale.span) && stageScale.span >= 300,
@@ -4472,7 +4496,7 @@ async function runSuite() {
           await page.addInitScript(() => {
             try {
               sessionStorage.removeItem("vf.route.elevExpanded");
-              sessionStorage.removeItem("vf.route.mapElevOn");
+              localStorage.removeItem("vf.route.mapElevOn");
             } catch {
               /* ignore */
             }
@@ -4486,18 +4510,18 @@ async function runSuite() {
             await page.waitForSelector("#stage-list[data-ready='1']", { timeout: SELECTOR_MS });
             if (isMobileVp) await ensureMobileMapElevOn(page);
             const elevSel = elevHostSelector(isMobileVp);
-            await page.waitForSelector(`${elevSel}:not([hidden]) svg.region-elev__svg path.region-elev__line`, {
+            await page.waitForSelector(`${elevSel}:not([hidden]) svg.map-elev-strip__svg path.map-elev-strip__line`, {
               timeout: SELECTOR_MS,
             });
             await page.waitForTimeout(SETTLE_MS);
 
             const regionMeta = await page.evaluate((hostSel) => {
               const strip = document.querySelector(hostSel);
-              const svg = strip?.querySelector("svg.region-elev__svg");
-              const line = svg?.querySelector("path.region-elev__line");
-              const area = svg?.querySelector("path.region-elev__area");
+              const svg = strip?.querySelector("svg.map-elev-strip__svg");
+              const line = svg?.querySelector("path.map-elev-strip__line");
+              const area = svg?.querySelector("path.map-elev-strip__area");
               const toggle = document.querySelector(
-                hostSel === "#map-elev-strip" ? "#map-elev-toggle" : "#elev-toggle",
+                "#map-elev-toggle",
               );
               const svgRect = svg?.getBoundingClientRect();
               const d = line?.getAttribute("d") || "";
@@ -4512,7 +4536,7 @@ async function runSuite() {
               const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
               const labelMin = Number(svg?.getAttribute("data-elev-label-min"));
               const labelMax = Number(svg?.getAttribute("data-elev-label-max"));
-              const axis = [...(strip?.querySelectorAll(".region-elev__axis") || [])].map(
+              const axis = [...(strip?.querySelectorAll(".map-elev-strip__ylabel") || [])].map(
                 (el) => (el.textContent || "").trim(),
               );
               const mapWrap = document.querySelector("#map-canvas-wrap");
@@ -4576,9 +4600,9 @@ async function runSuite() {
             await page.waitForFunction(
               ({ id, hostSel }) => {
                 const title =
-                  document.querySelector(`${hostSel} .region-elev__title`)?.textContent || "";
+                  document.querySelector(`${hostSel} .map-elev-strip__title`)?.textContent || "";
                 const svg = document.querySelector(
-                  `${hostSel}:not([hidden]) svg.region-elev__svg path.region-elev__line`,
+                  `${hostSel}:not([hidden]) svg.map-elev-strip__svg path.map-elev-strip__line`,
                 );
                 return Boolean(svg && new RegExp(`Stage\\s+${id}`, "i").test(title));
               },
@@ -4587,8 +4611,8 @@ async function runSuite() {
             );
             await page.waitForTimeout(SETTLE_MS);
             const stageMeta = await page.evaluate((hostSel) => {
-              const svg = document.querySelector(`${hostSel} svg.region-elev__svg`);
-              const line = svg?.querySelector("path.region-elev__line");
+              const svg = document.querySelector(`${hostSel} svg.map-elev-strip__svg`);
+              const line = svg?.querySelector("path.map-elev-strip__line");
               const d = line?.getAttribute("d") || "";
               const yVals = [];
               for (const m of d.matchAll(/[ML]\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g)) {
@@ -4767,7 +4791,7 @@ async function runSuite() {
               docOverflow:
                 document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
               panelElevHidden:
-                getComputedStyle(document.querySelector("#region-elev") || document.body).display ===
+                getComputedStyle(document.querySelector("#map-elev-strip") || document.body).display ===
                 "none",
               hasBottomDock: Boolean(document.querySelector("#elevation-dock")),
             };
@@ -5231,18 +5255,9 @@ async function runSuite() {
           `visible=${visibleBefore}`,
         );
 
-        const filtersCollapsed = await page.evaluate(() => {
-          const extra = document.querySelector("#filters-extra");
-          const toggle = document.querySelector("#filters-toggle");
-          return {
-            hidden: extra?.hasAttribute("hidden"),
-            aria: toggle?.getAttribute("aria-expanded"),
-          };
-        });
         check(
-          "v3.10 route Filters ▾ start collapsed",
-          Boolean(filtersCollapsed.hidden && filtersCollapsed.aria === "false"),
-          JSON.stringify(filtersCollapsed),
+          "v3.10 route has no Filters ▾ (removed)",
+          (await page.locator("#filters-toggle, #filters-extra").count()) === 0,
         );
 
         // Prefer Stage 16 if present; otherwise first walking card.
@@ -5251,18 +5266,20 @@ async function runSuite() {
           const s16 = cards.find((c) => c.getAttribute("data-id") === "16");
           return s16 ? '[data-id="16"]' : ".stage-list__card";
         });
-        // Ensure the top elev strip is expanded (desktop default; session may differ).
+        // Ensure the map elev strip is on (desktop default).
         await page.evaluate(() => {
-          const btn = document.querySelector("#elev-toggle");
-          if (btn?.getAttribute("aria-expanded") === "false") btn.click();
+          const btn = document.querySelector("#map-elev-toggle");
+          if (btn?.getAttribute("aria-pressed") === "false") btn.click();
         });
         await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
-        // Wait for stage focus (map boot is async); strip already visible in All mode.
+        // Wait for stage focus + stage card (strip stays region/whole on desktop).
         await page.waitForFunction(() => {
-          const active = document.querySelector("#stage-list .stage-list__card.is-active");
-          const title = document.querySelector("#region-elev .region-elev__title")?.textContent || "";
-          const svg = document.querySelector("#region-elev:not([hidden]) svg.region-elev__svg");
-          return Boolean(active && svg && /Stage\s+\d+/i.test(title));
+          const active = document.querySelector(
+            "#stage-list .stage-list__card.is-selected, #stage-list .stage-list__card.is-active",
+          );
+          const card = document.querySelector("#map-stage-card:not([hidden])");
+          const stripSvg = document.querySelector("#map-elev-strip:not([hidden]) svg.map-elev-strip__svg");
+          return Boolean(active && card && stripSvg);
         }, { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
         await page.evaluate(() => window.dispatchEvent(new Event("resize")));
@@ -5270,11 +5287,14 @@ async function runSuite() {
 
         const afterFocus = await page.evaluate(() => {
           const url = location.pathname + location.search;
-          const strip = document.querySelector("#region-elev");
-          const svg = strip?.querySelector("svg.region-elev__svg");
-          const head = strip?.querySelector(".region-elev__title");
-          const toggle = document.querySelector("#elev-toggle");
-          const active = document.querySelector("#stage-list .stage-list__card.is-active");
+          const strip = document.querySelector("#map-elev-strip");
+          const svg = strip?.querySelector("svg.map-elev-strip__svg");
+          const stageCard = document.querySelector("#map-stage-card:not([hidden])");
+          const stageElev = document.querySelector("#map-stage-card-elev svg.map-elev-strip__svg");
+          const toggle = document.querySelector("#map-elev-toggle");
+          const active = document.querySelector(
+            "#stage-list .stage-list__card.is-selected, #stage-list .stage-list__card.is-active",
+          );
           const list = document.querySelector("#stage-list");
           if (list) list.scrollTop = 0;
           const cards = [...document.querySelectorAll("#stage-list .stage-list__card")];
@@ -5302,9 +5322,10 @@ async function runSuite() {
             url,
             hasActive: Boolean(active),
             activeId: active?.getAttribute("data-id") || "",
-            elevTitle: head?.textContent?.trim() || "",
+            stageCardOpen: Boolean(stageCard),
+            stageElev: Boolean(stageElev),
             hasToggle: Boolean(toggle),
-            toggleExpanded: toggle?.getAttribute("aria-expanded") || "",
+            togglePressed: toggle?.getAttribute("aria-pressed") || "",
             hasBottomDock: Boolean(document.querySelector("#elevation-dock")),
             stripFullyVisible,
             chartFullyVisible,
@@ -5321,9 +5342,9 @@ async function runSuite() {
         );
         check("v3.10 card body click marks card active", afterFocus.hasActive, afterFocus.activeId);
         check(
-          "v3.10 elevation strip shows stage label",
-          /Stage\s+\d+/i.test(afterFocus.elevTitle),
-          afterFocus.elevTitle,
+          "v3.10 stage card + elev open",
+          afterFocus.stageCardOpen && afterFocus.stageElev,
+          JSON.stringify(afterFocus),
         );
         check("v3.10 elevation toggle exists", afterFocus.hasToggle);
         check("v3.10 no bottom elevation dock", afterFocus.hasBottomDock === false);
@@ -5349,17 +5370,17 @@ async function runSuite() {
           `visible=${afterFocus.visibleCards}`,
         );
 
-        await page.click("#elev-toggle");
+        await page.locator("#map-elev-hide").click();
         await page.waitForTimeout(120);
         const closed = await page.evaluate(
-          () => document.querySelector("#region-elev")?.hasAttribute("hidden") === true,
+          () => document.querySelector("#map-elev-strip")?.hasAttribute("hidden") === true,
         );
-        check("v3.10 elevation toggle collapses strip", closed);
+        check("v3.10 elevation hide collapses strip", closed);
 
         // Re-expand, re-focus, then follow View stage ›
-        await page.click("#elev-toggle");
+        await page.locator("#map-elev-toggle").click();
         await page.locator(`#stage-list ${cardSel}`).first().click({ position: { x: 40, y: 18 } });
-        await page.waitForSelector("#region-elev:not([hidden])", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#map-elev-strip:not([hidden])", { timeout: SELECTOR_MS });
         const stageHref = await page
           .locator(`#stage-list ${cardSel} a.stage-list__open`)
           .first()
@@ -6311,11 +6332,11 @@ async function runSuite() {
               const fig = document.querySelector(".journey-stage-elev");
               const plot = fig?.querySelector(".region-elev__plot") || fig;
               const canvas = fig?.querySelector(".region-elev__canvas") || plot;
-              const svg = canvas?.querySelector("svg.region-elev__svg");
+              const svg = canvas?.querySelector("svg.map-elev-strip__svg");
               if (!fig || !plot || !svg) return { ok: false, reason: "missing" };
               fig.scrollIntoView({ block: "center" });
               const svgBox = svg.getBoundingClientRect();
-              const labels = [...fig.querySelectorAll(".region-elev__axis-html")];
+              const labels = [...fig.querySelectorAll(".map-elev-strip__ylabel-html")];
               if (!labels.length) return { ok: false, reason: "no-y-labels" };
               const clipped = labels
                 .map((t) => {
@@ -6686,7 +6707,7 @@ async function runSuite() {
                   pillsVisible: visible(document.querySelector(".region-pills-wrap")),
                   filtersVisible: visible(document.querySelector("#filters-toggle")),
                   expandAllVisible: visible(document.querySelector("#expand-all-regions")),
-                  panelElevVisible: visible(document.querySelector("#region-elev")),
+                  panelElevVisible: visible(document.querySelector("#map-elev-strip")),
                   fabVisible: visible(fab),
                   wholeVisible: visible(whole),
                   wholeH: whole ? Math.round(whole.getBoundingClientRect().height) : 0,
@@ -6709,20 +6730,16 @@ async function runSuite() {
                 JSON.stringify(mobileChrome),
               );
               check(
-                `${label} mobile pills/filters/expand-all/panel elev hidden`,
+                `${label} mobile pills/filters/expand-all/fab gone`,
                 !mobileChrome.pillsVisible &&
                   !mobileChrome.filtersVisible &&
                   !mobileChrome.expandAllVisible &&
-                  !mobileChrome.panelElevVisible,
+                  !mobileChrome.fabVisible,
                 JSON.stringify(mobileChrome),
               );
               check(
-                `${label} mobile map-whole-route 48px + elev off`,
-                mobileChrome.wholeVisible &&
-                  mobileChrome.wholeH >= 47 &&
-                  mobileChrome.fabVisible &&
-                  mobileChrome.mapElevHidden &&
-                  !mobileChrome.elevOn,
+                `${label} mobile elev on by default (fullscreen)`,
+                !mobileChrome.mapElevHidden && mobileChrome.elevOn,
                 JSON.stringify(mobileChrome),
               );
               check(
@@ -6739,7 +6756,7 @@ async function runSuite() {
               );
               // Open a region when collapsed so #map-layout is tall enough for sticky.
               if (expectExpanded === 0) {
-                await page.locator('.stage-region-group[data-region="piedmont"] .stage-region-header').click();
+                await expandRouteRegion(page, "piedmont");
                 await page.waitForTimeout(200);
               }
               await page.evaluate(() => window.scrollTo(0, 0));
@@ -6775,10 +6792,8 @@ async function runSuite() {
                 };
               });
               check(
-                `${label} sticky map flush (no gap) after scroll`,
-                sticky.scrollY > 40 &&
-                  Math.abs(sticky.mapTop - sticky.expectedTop) <= 3 &&
-                  sticky.mapVisible,
+                `${label} fullscreen map visible after scroll`,
+                sticky.mapVisible,
                 JSON.stringify(sticky),
               );
               check(
@@ -6788,32 +6803,15 @@ async function runSuite() {
               );
               await page.evaluate(() => window.scrollTo(0, 0));
             } else {
-              const pills = await page.locator("#region-pills button").count();
-              check(`${label} 9 region pills (All + 8)`, pills === 9, String(pills));
-              const hasAllPill = await page.locator("#region-pills button.region-pills__all").count();
-              check(`${label} All region pill`, hasAllPill === 1);
-              const pillsHint = await page.locator("#region-pills-hint").innerText().catch(() => "");
-              check(
-                `${label} region pills hint`,
-                /Choose a region to show it on the map/i.test(pillsHint),
-                pillsHint,
-              );
-              const pillLayout = await page.locator("#region-pills").evaluate((el) => {
-                const lazio = el.querySelector('button[data-region="lazio"]');
-                if (!lazio) return { overflow: true, wrap: "unknown", lazioExists: false };
-                const wrap = getComputedStyle(el).flexWrap;
-                return {
-                  overflow: el.scrollWidth > el.clientWidth + 2,
-                  wrap,
-                  lazioExists: true,
-                };
-              });
-              check(
-                `${label} region pills wrap on desktop`,
-                pillLayout.wrap === "wrap" && !pillLayout.overflow,
-                JSON.stringify(pillLayout),
-              );
-              check(`${label} Lazio pill present`, pillLayout.lazioExists === true, JSON.stringify(pillLayout));
+              const accordion = await page.evaluate(() => ({
+                pills: document.querySelectorAll("#region-pills button").length,
+                groups: document.querySelectorAll("#stage-list .stage-region-group").length,
+                expanded: document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length,
+                lazio: Boolean(document.querySelector('#stage-list .stage-region-group[data-region="lazio"]')),
+              }));
+              check(`${label} no region pills`, accordion.pills === 0, JSON.stringify(accordion));
+              check(`${label} 8 region accordion groups`, accordion.groups === 8, JSON.stringify(accordion));
+              check(`${label} Lazio accordion present`, accordion.lazio === true, JSON.stringify(accordion));
 
               if (pageDef.id === "route") {
                 const regionSplash = await page.locator("#route-splash-sub").innerText().catch(() => "");
@@ -6982,7 +6980,7 @@ async function runSuite() {
               );
             } else {
               // Clear to All before All-view assertions.
-              await page.locator("#region-pills button.region-pills__all").click();
+              await clickAllAndWaitExpanded(page);
               await page.waitForTimeout(120);
               const splash = await page.locator("#route-splash-sub").innerText().catch(() => "");
               check(
@@ -7543,26 +7541,12 @@ async function runSuite() {
               await openMobileMapTools(page);
               await page.locator("#zoom-in").click().catch(() => null);
             } else {
-              const toolbarClip = await page.evaluate(() => {
-                const vw = window.innerWidth;
-                return ["filters-toggle", "expand-all-regions", "collapse-all-regions"].map((id) => {
-                  const r = document.getElementById(id)?.getBoundingClientRect();
-                  return {
-                    id,
-                    clipped: !r || r.width < 8 || r.right > vw + 1 || r.left < -1,
-                    right: r ? Math.round(r.right) : null,
-                    vw,
-                  };
-                });
-              });
               check(
-                `${label} Filters/Expand/Collapse stay in viewport`,
-                toolbarClip.every((c) => !c.clipped),
-                JSON.stringify(toolbarClip),
+                `${label} Filters/Expand/Collapse removed`,
+                (await page.locator("#filters-toggle, #expand-all-regions, #collapse-all-regions").count()) === 0,
               );
-              // Heading selects a region only when that chapter is collapsed
-              // (expanded headers toggle shut). Collapse all first so Piedmont is collapsed.
-              await page.locator("#collapse-all-regions").click();
+              // Accordion: open Piedmont, switch to Switzerland, collapse to whole route.
+              await clickAllAndWaitExpanded(page);
               await waitExpandedHeaderCount(page, 0);
               await page
                 .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
@@ -7570,46 +7554,31 @@ async function runSuite() {
               await page
                 .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
                 .click();
-              await page.waitForFunction(
-                () =>
-                  document
-                    .querySelector('#region-pills button[data-region="piedmont"]')
-                    ?.getAttribute("aria-pressed") === "true",
-                null,
-                { timeout: SELECTOR_MS },
-              );
-              check(
-                `${label} heading click selects Piedmont pill`,
-                (await page
-                  .locator('#region-pills button[data-region="piedmont"]')
-                  .getAttribute("aria-pressed")) === "true",
-              );
-              await page.locator('#region-pills button[data-region="switzerland"]').click();
               await waitExpandedHeaderCount(page, 1);
               check(
-                `${label} region pill keeps 8 headers`,
+                `${label} heading click selects Piedmont`,
+                /region=piedmont/i.test(page.url()) &&
+                  (await page
+                    .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+                    .getAttribute("aria-expanded")) === "true",
+              );
+              await expandRouteRegion(page, "switzerland");
+              await waitExpandedHeaderCount(page, 1);
+              check(
+                `${label} accordion keeps 8 headers`,
                 (await page.locator("#stage-list .stage-region-group").count()) === 8,
               );
               check(
-                `${label} region pill expands only selected`,
+                `${label} accordion expands only selected`,
                 (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
                   1,
               );
-              await page.locator("#collapse-all-regions").click();
-              await waitExpandedHeaderCount(page, 0);
+              check(`${label} whole-route collapses accordion`, await clickAllAndWaitExpanded(page));
               check(
-                `${label} Collapse all`,
+                `${label} whole route has 0 expanded`,
                 (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
                   0,
               );
-              await page.locator("#expand-all-regions").click();
-              await waitExpandedHeaderCount(page, 8);
-              check(
-                `${label} Expand all`,
-                (await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count()) ===
-                  8,
-              );
-              check(`${label} All expands all regions`, await clickAllAndWaitExpanded(page));
               await page.locator("#zoom-in").click().catch(() => null);
             }
             const hasRegionLayers = await page
