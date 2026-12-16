@@ -47,6 +47,28 @@ const SCROLL_STORAGE_KEY = "vf.spa.scrollByIdx";
 let nextHistoryIdx = 1;
 /** Scroll Y keyed by history.state.idx (sessionStorage-backed). */
 let scrollByIdx = new Map<number, number>();
+/**
+ * Idx of the history entry the user is currently viewing. Kept separately from
+ * `history.state` because popstate has already swapped state before our handler
+ * runs — we need this to save the LEAVING entry's scroll.
+ */
+let activeIdx: number | null = null;
+/** Last scrollY observed while `activeIdx` was current (scroll listener). */
+let lastKnownScrollY = 0;
+/** rAF handle for throttling scroll tracking. */
+let scrollTrackRaf = 0;
+/** Generation token so stale scrollToYPersistent timers cannot move a newer page. */
+let scrollRestoreGen = 0;
+/** Active ResizeObserver from the latest scrollToYPersistent call, if any. */
+let scrollRestoreObserver: ResizeObserver | null = null;
+/** Pending timeout ids from the latest scrollToYPersistent call. */
+let scrollRestoreTimeouts: number[] = [];
+/**
+ * While true, the scroll listener must not write scrollByIdx — async mount after
+ * popstate can briefly sit at y=0/clamped and would clobber the remembered Y
+ * before restoreScrollForState reads it.
+ */
+let scrollTrackingPaused = false;
 
 const VIEW_FILE: Record<ViewId, string> = {
   home: "index.html",
@@ -121,12 +143,49 @@ function allocIdx(): number {
   return nextHistoryIdx++;
 }
 
+/** Mark which history idx the user is looking at (and seed lastKnownScrollY). */
+function setActiveIdx(idx: number, scrollY?: number): void {
+  activeIdx = idx;
+  lastKnownScrollY = typeof scrollY === "number" ? scrollY : window.scrollY;
+}
+
+/**
+ * Persist scroll for the entry being left. Prefer `lastKnownScrollY` — on
+ * popstate `window.scrollY` may already reflect the destination (or a clamp).
+ */
+function saveLeavingScroll(): void {
+  if (typeof activeIdx !== "number") return;
+  scrollByIdx.set(activeIdx, lastKnownScrollY);
+  persistScrollMap();
+}
+
 /** Persist the current entry's scrollY under its idx (no-op if idx missing). */
 export function saveCurrentScroll(): void {
-  const idx = currentIdx();
+  const idx = activeIdx ?? currentIdx();
   if (typeof idx !== "number") return;
-  scrollByIdx.set(idx, window.scrollY);
+  lastKnownScrollY = window.scrollY;
+  scrollByIdx.set(idx, lastKnownScrollY);
   persistScrollMap();
+}
+
+/** Throttled scroll tracker — keeps in-memory Y for the active idx up to date. */
+function armScrollTracking(): void {
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (scrollTrackingPaused) return;
+      if (scrollTrackRaf) return;
+      scrollTrackRaf = requestAnimationFrame(() => {
+        scrollTrackRaf = 0;
+        if (scrollTrackingPaused) return;
+        lastKnownScrollY = window.scrollY;
+        if (typeof activeIdx === "number") {
+          scrollByIdx.set(activeIdx, lastKnownScrollY);
+        }
+      });
+    },
+    { passive: true },
+  );
 }
 
 /**
@@ -148,6 +207,7 @@ export function replaceSpaState(
     "",
     url,
   );
+  setActiveIdx(idx);
 }
 
 /**
@@ -165,24 +225,94 @@ export function pushSpaState(url: string, patch: Record<string, unknown> = {}): 
     "",
     url,
   );
+  setActiveIdx(idx, 0);
 }
 
 function scrollToY(y: number): void {
-  window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+  // Prefer "instant"; fall back to "auto" so CSS `scroll-behavior: smooth` cannot
+  // animate Back/Forward restores (and leave us short of the remembered Y).
+  try {
+    window.scrollTo({ top: y, behavior: "instant" as ScrollBehavior });
+  } catch {
+    window.scrollTo({ top: y, behavior: "auto" });
+  }
+  if (Math.abs(window.scrollY - y) > 1) {
+    window.scrollTo(0, y);
+  }
+}
+
+function cancelScrollRestore(): void {
+  scrollRestoreGen += 1;
+  for (const id of scrollRestoreTimeouts) window.clearTimeout(id);
+  scrollRestoreTimeouts = [];
+  try {
+    scrollRestoreObserver?.disconnect();
+  } catch {
+    /* ignore */
+  }
+  scrollRestoreObserver = null;
 }
 
 /**
  * Re-apply scroll after layout. Mobile remounts often clamp scrollY before
- * images/fonts grow the document, so a single scrollTo loses ~100px+.
+ * stay cards / images grow the document, so a single scrollTo loses the target.
+ * Keep nudging until the document is tall enough (or a short deadline passes).
+ * Cancelled when a newer restore / navigation starts so stale timers cannot
+ * paint a previous page's Y onto the next one.
  */
 function scrollToYPersistent(y: number): void {
-  scrollToY(y);
-  requestAnimationFrame(() => {
+  cancelScrollRestore();
+  const gen = scrollRestoreGen;
+  lastKnownScrollY = y;
+  // Image/map layout above the fold can shift scroll via overflow anchoring;
+  // pin the document while we re-apply the remembered Y.
+  const root = document.documentElement;
+  const prevAnchor = root.style.overflowAnchor;
+  root.style.overflowAnchor = "none";
+  const apply = () => {
+    if (gen !== scrollRestoreGen) return;
     scrollToY(y);
-    requestAnimationFrame(() => scrollToY(y));
+    lastKnownScrollY = y;
+  };
+  const finish = () => {
+    if (gen !== scrollRestoreGen) return;
+    apply();
+    root.style.overflowAnchor = prevAnchor;
+  };
+  apply();
+  requestAnimationFrame(() => {
+    apply();
+    requestAnimationFrame(apply);
   });
-  window.setTimeout(() => scrollToY(y), 120);
-  window.setTimeout(() => scrollToY(y), 400);
+  for (const ms of [50, 120, 250, 400, 800, 1600]) {
+    scrollRestoreTimeouts.push(window.setTimeout(apply, ms));
+  }
+  scrollRestoreTimeouts.push(window.setTimeout(finish, 2000));
+  if (typeof ResizeObserver === "undefined") return;
+  const start = performance.now();
+  const ro = new ResizeObserver(() => {
+    if (gen !== scrollRestoreGen) {
+      ro.disconnect();
+      return;
+    }
+    apply();
+    const tallEnough =
+      document.documentElement.scrollHeight >= y + Math.min(240, window.innerHeight * 0.35);
+    if (tallEnough || performance.now() - start > 2800) {
+      ro.disconnect();
+      if (scrollRestoreObserver === ro) scrollRestoreObserver = null;
+    }
+  });
+  scrollRestoreObserver = ro;
+  ro.observe(document.documentElement);
+  scrollRestoreTimeouts.push(
+    window.setTimeout(() => {
+      if (gen !== scrollRestoreGen) return;
+      ro.disconnect();
+      if (scrollRestoreObserver === ro) scrollRestoreObserver = null;
+      finish();
+    }, 3000),
+  );
 }
 
 /** Strip Vite/GitHub Pages base prefix from a pathname. */
@@ -286,21 +416,28 @@ function setBodyClass(view: ViewModule): void {
   document.body.className = view.bodyClass || "";
 }
 
-function restoreScrollForState(state: unknown): boolean {
+function restoreScrollForState(state: unknown, frozenScrollY?: number): boolean {
   const idx =
     state && typeof state === "object" && typeof (state as SpaHistoryState).idx === "number"
       ? (state as SpaHistoryState).idx
       : currentIdx();
   if (typeof idx !== "number") return false;
-  const y = scrollByIdx.get(idx);
+  // Prefer the Y frozen at popstate time (before mount can clobber the map).
+  let y = typeof frozenScrollY === "number" ? frozenScrollY : scrollByIdx.get(idx);
+  if (typeof y !== "number") {
+    loadScrollMap();
+    y = scrollByIdx.get(idx);
+  }
   if (typeof y !== "number") return false;
+  scrollByIdx.set(idx, y);
+  setActiveIdx(idx, y);
   scrollToYPersistent(y);
   return true;
 }
 
 async function activateImpl(
   route: RouteState,
-  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown },
+  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown; frozenScrollY?: number },
   gen: number,
 ): Promise<void> {
   if (!hooks || !viewRoot) return;
@@ -325,7 +462,12 @@ async function activateImpl(
       // Stay-map / stay-return entries manage their own scroll inside the view.
       const st = (opts.historyState ?? history.state) as Partial<SpaHistoryState> | null;
       if (st?.stayReturn || st?.stayMap) return;
-      if (opts.restoreScroll && restoreScrollForState(opts.historyState ?? history.state)) return;
+      if (
+        opts.restoreScroll &&
+        restoreScrollForState(opts.historyState ?? history.state, opts.frozenScrollY)
+      ) {
+        return;
+      }
       if (route.hash) {
         const id = route.hash.slice(1);
         // #stay-map-* is not a DOM id — stage update already handled it.
@@ -372,7 +514,7 @@ async function activateImpl(
   if (gen !== activateGen) return;
 
   if (opts.restoreScroll) {
-    if (restoreScrollForState(opts.historyState ?? history.state)) return;
+    if (restoreScrollForState(opts.historyState ?? history.state, opts.frozenScrollY)) return;
     // Nothing stored for this idx — leave the browser's own restoration alone
     // (fall through only for hash anchors when moving forward with no memory).
   }
@@ -386,13 +528,15 @@ async function activateImpl(
     }
   } else if (!opts.restoreScroll) {
     window.scrollTo(0, 0);
+    lastKnownScrollY = 0;
+    if (typeof activeIdx === "number") scrollByIdx.set(activeIdx, 0);
   }
 }
 
 /** Serialize activations; stale generations no-op so rapid Back/Forward cannot interleave. */
 function activate(
   route: RouteState,
-  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown },
+  opts: { restoreScroll: boolean; soft: boolean; historyState?: unknown; frozenScrollY?: number },
 ): Promise<void> {
   const gen = ++activateGen;
   const run = () => activateImpl(route, opts, gen);
@@ -405,6 +549,7 @@ export async function navigate(
   opts: { replace?: boolean; soft?: boolean } = {},
 ): Promise<void> {
   navigating = true;
+  scrollTrackingPaused = true;
   try {
     // Mark in-app hops so the Map view can push a {mapFs:true} sentinel
     // (cold landings on /route.html must not).
@@ -416,6 +561,8 @@ export async function navigate(
     const url = new URL(href, location.href);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const cur = `${location.pathname}${location.search}${location.hash}`;
+    // Drop any in-flight scroll restore from the page we are leaving.
+    cancelScrollRestore();
     // Save the LEAVING entry before the address changes (pushSpaState saves too).
     if (opts.replace || next === cur) {
       replaceSpaState(next, {});
@@ -427,6 +574,7 @@ export async function navigate(
     await activate(route, { restoreScroll: false, soft });
   } finally {
     navigating = false;
+    scrollTrackingPaused = false;
   }
 }
 
@@ -434,6 +582,13 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
   hooks = routerHooks;
   viewRoot = root;
   loadScrollMap();
+  // SPA owns Back/Forward scroll via idx memory — browser auto-restoration
+  // otherwise fights popstate restores (and can land on another page's Y).
+  try {
+    history.scrollRestoration = "manual";
+  } catch {
+    /* older engines */
+  }
 
   document.addEventListener(
     "click",
@@ -448,16 +603,42 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
     true,
   );
 
+  armScrollTracking();
+
   window.addEventListener("popstate", (event) => {
+    // history.state is already the destination. Persist the LEAVING entry's
+    // scroll under activeIdx using lastKnownScrollY (not window.scrollY).
+    saveLeavingScroll();
+    cancelScrollRestore();
+    // Freeze destination Y before async mount can clobber scrollByIdx via the
+    // scroll listener (DOM swap often jumps to y=0 temporarily).
+    scrollTrackingPaused = true;
+    const nextState = event.state as Partial<SpaHistoryState> | null;
+    let frozenY: number | undefined;
+    if (nextState && typeof nextState.idx === "number") {
+      frozenY = scrollByIdx.get(nextState.idx);
+      if (typeof frozenY !== "number") {
+        loadScrollMap();
+        frozenY = scrollByIdx.get(nextState.idx);
+      }
+      if (typeof frozenY === "number") {
+        scrollByIdx.set(nextState.idx, frozenY);
+      }
+      setActiveIdx(nextState.idx, frozenY ?? lastKnownScrollY);
+    }
     const route = parseLocation();
     void activate(route, {
       restoreScroll: true,
       soft: currentView?.id === route.viewId,
       historyState: event.state,
+      frozenScrollY: frozenY,
+    }).finally(() => {
+      scrollTrackingPaused = false;
     });
   });
 
   // pagehide (not unload) keeps bfcache working and still catches full-document leaves.
+  // On pagehide, window.scrollY is still the leaving page — unlike popstate.
   window.addEventListener("pagehide", () => {
     saveCurrentScroll();
   });
@@ -480,6 +661,7 @@ export async function startRouter(root: HTMLElement, routerHooks: RouterHooks): 
     "",
     `${location.pathname}${location.search}${location.hash}`,
   );
+  setActiveIdx(idx);
   // Full-document Back (e.g. stage → Overview/journey.html → Back) reloads the
   // shell; restore scroll when this entry still has a remembered Y.
   const restoreBoot = scrollByIdx.has(idx);
