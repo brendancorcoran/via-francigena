@@ -119,6 +119,10 @@ jobs:
 
   deploy:
     needs: build
+    # When qa-suite is skipped (PR merge path), GitHub still treats the graph as
+    # having a skipped ancestor — so deploy must re-assert build success or it
+    # is skipped too and Pages never updates.
+    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
