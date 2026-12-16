@@ -28,6 +28,7 @@ import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
+import { WALK_END_ISO, WALK_START_ISO } from "../scripts/lib/planner-dates.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VF_QA_PORT || 4173);
@@ -2046,6 +2047,337 @@ async function runSuite() {
   });
 
   try {
+    // Planner "Choose by dates": live min/max, JS validation, no invalid plans.
+    await section("Planner free-from / until date bounds", async () => {
+      logStep("Planner free-from / until date bounds");
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/planner.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#free-from, #free-until, #tab-dates, #planner-date-hint", {
+          timeout: SELECTOR_MS,
+        });
+
+        const withinWalk = (iso) =>
+          Boolean(iso) && iso >= WALK_START_ISO && iso <= WALK_END_ISO;
+
+        const readBounds = () =>
+          page.evaluate(() => {
+            const from = document.querySelector("#free-from");
+            const until = document.querySelector("#free-until");
+            const hint = document.querySelector("#planner-date-hint");
+            const summary = document.querySelector("#planner-summary");
+            const km = document.querySelector("#stat-km");
+            const hintStyle = hint ? getComputedStyle(hint) : null;
+            return {
+              fromMin: from?.min || "",
+              fromMax: from?.max || "",
+              untilMin: until?.min || "",
+              untilMax: until?.max || "",
+              fromVal: from?.value || "",
+              untilVal: until?.value || "",
+              hint: (hint?.textContent || "").trim(),
+              summary: (summary?.textContent || "").trim(),
+              km: (km?.textContent || "").trim(),
+              hintMinH: hintStyle ? parseFloat(hintStyle.minHeight) || 0 : 0,
+            };
+          });
+
+        const setDates = async (from, until, fire = "change") => {
+          await page.evaluate(
+            ({ from, until, fire }) => {
+              const fromEl = document.querySelector("#free-from");
+              const untilEl = document.querySelector("#free-until");
+              if (!fromEl || !untilEl) return;
+              fromEl.value = from;
+              untilEl.value = until;
+              for (const el of [fromEl, untilEl]) {
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+                if (fire === "change" || fire === "blur") {
+                  el.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+                if (fire === "blur") {
+                  el.dispatchEvent(new Event("blur", { bubbles: true }));
+                }
+              }
+            },
+            { from, until, fire },
+          );
+          await page.waitForTimeout(CI ? 120 : 200);
+        };
+
+        const initial = await readBounds();
+        check(
+          "planner date hint reserves height (no layout shift)",
+          initial.hintMinH >= 16,
+          JSON.stringify(initial),
+        );
+        check(
+          "planner date inputs start with walk min/max",
+          initial.fromMin === WALK_START_ISO &&
+            initial.untilMax === WALK_END_ISO &&
+            withinWalk(initial.fromMin) &&
+            withinWalk(initial.fromMax) &&
+            withinWalk(initial.untilMin) &&
+            withinWalk(initial.untilMax),
+          JSON.stringify(initial),
+        );
+
+        await page.fill("#free-from", "2027-06-10");
+        await page.dispatchEvent("#free-from", "input");
+        await page.dispatchEvent("#free-from", "change");
+        await page.waitForTimeout(CI ? 150 : 250);
+
+        const afterFrom = await readBounds();
+        check(
+          "after from=2027-06-10, until.min === 2027-06-10",
+          afterFrom.untilMin === "2027-06-10",
+          JSON.stringify(afterFrom),
+        );
+        check(
+          "after from set, both inputs have min/max within walk dates",
+          withinWalk(afterFrom.fromMin) &&
+            withinWalk(afterFrom.fromMax) &&
+            withinWalk(afterFrom.untilMin) &&
+            withinWalk(afterFrom.untilMax) &&
+            afterFrom.fromMin === WALK_START_ISO &&
+            afterFrom.untilMax === WALK_END_ISO,
+          JSON.stringify(afterFrom),
+        );
+        check(
+          "from.max tracks until when until is set",
+          !afterFrom.untilVal || afterFrom.fromMax === afterFrom.untilVal,
+          JSON.stringify(afterFrom),
+        );
+
+        // Screenshot case: from after until must not stand.
+        await setDates("2027-06-26", "2027-06-18", "change");
+        const reversed = await readBounds();
+        check(
+          "screenshot reversed from=2027-06-26 until=2027-06-18 is corrected",
+          reversed.fromVal === "2027-06-26" &&
+            reversed.untilVal >= reversed.fromVal &&
+            reversed.untilMin === reversed.fromVal,
+          JSON.stringify(reversed),
+        );
+        check(
+          "reversed range shows plain on-or-after message",
+          /on or after the start date/i.test(reversed.hint) ||
+            /on or after the start date/i.test(reversed.summary),
+          JSON.stringify(reversed),
+        );
+        check(
+          "reversed range does not leave NaN/empty km silently",
+          reversed.km !== "" && !/nan/i.test(reversed.km),
+          JSON.stringify(reversed),
+        );
+
+        // Same day is valid (one-day plan).
+        await setDates("2027-06-10", "2027-06-10", "blur");
+        await page
+          .waitForFunction(
+            () => {
+              const km = document.querySelector("#stat-km");
+              const t = (km?.textContent || "").trim();
+              return t && t !== "—" && !/nan/i.test(t);
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          )
+          .catch(() => {});
+        const sameDay = await readBounds();
+        check(
+          "same-day from/until is a valid one-day plan",
+          sameDay.fromVal === "2027-06-10" &&
+            sameDay.untilVal === "2027-06-10" &&
+            sameDay.untilMin === "2027-06-10" &&
+            sameDay.km !== "—" &&
+            !/nan/i.test(sameDay.km),
+          JSON.stringify(sameDay),
+        );
+
+        // Outside walk window clamps.
+        await setDates("2026-06-10", "2028-08-01", "change");
+        const clamped = await readBounds();
+        check(
+          "dates outside walk clamp into 29 May–27 Jul 2027",
+          clamped.fromVal === WALK_START_ISO &&
+            clamped.untilVal === WALK_END_ISO &&
+            withinWalk(clamped.fromMin) &&
+            withinWalk(clamped.fromMax) &&
+            withinWalk(clamped.untilMin) &&
+            withinWalk(clamped.untilMax),
+          JSON.stringify(clamped),
+        );
+
+        // Invalid / impossible calendar date — no crash, no NaN plan.
+        await setDates("2027-02-31", "2027-06-10", "input");
+        const invalid = await readBounds();
+        check(
+          "invalid calendar date clears plan without NaN",
+          !/nan/i.test(invalid.summary) &&
+            !/nan/i.test(invalid.km) &&
+            (invalid.km === "—" || invalid.fromVal === "" || invalid.hint.length > 0),
+          JSON.stringify(invalid),
+        );
+
+        // Clearing a field resets the other field's bound and summary.
+        await setDates("2027-06-10", "2027-06-20", "change");
+        await page.evaluate(() => {
+          const fromEl = document.querySelector("#free-from");
+          if (!fromEl) return;
+          fromEl.value = "";
+          fromEl.dispatchEvent(new Event("input", { bubbles: true }));
+          fromEl.dispatchEvent(new Event("change", { bubbles: true }));
+          fromEl.dispatchEvent(new Event("blur", { bubbles: true }));
+        });
+        await page.waitForFunction(
+          () => (document.querySelector("#stat-km")?.textContent || "").trim() === "—",
+          null,
+          { timeout: SELECTOR_MS },
+        ).catch(() => {});
+        const cleared = await readBounds();
+        check(
+          "clearing free-from resets until.min to walk start",
+          cleared.untilMin === WALK_START_ISO,
+          JSON.stringify(cleared),
+        );
+        check(
+          "clearing a date shows a plain choose-dates message (no NaN)",
+          /choose dates|29 May|27 July/i.test(cleared.hint) ||
+            /choose dates|29 May|27 July/i.test(cleared.summary),
+          JSON.stringify(cleared),
+        );
+        check(
+          "cleared range does not show NaN stats",
+          cleared.km === "—" && !/nan/i.test(cleared.summary),
+          JSON.stringify(cleared),
+        );
+
+        // Blur the date field before shortcuts so focus does not re-fire clear.
+        await page.locator("#shortcut-reset").focus();
+        await page.waitForTimeout(CI ? 80 : 120);
+
+        // Quick buttons still set valid min/max.
+        for (const [id, label] of [
+          ["#shortcut-whole", "Whole pilgrimage"],
+          ["#shortcut-day", "One day"],
+          ["#shortcut-week", "One week"],
+          ["#shortcut-reset", "Start again"],
+        ]) {
+          await page.click(id);
+          await page.waitForTimeout(CI ? 120 : 200);
+          const b = await readBounds();
+          check(
+            `${label} keeps date min/max within walk`,
+            withinWalk(b.fromMin) &&
+              withinWalk(b.fromMax) &&
+              withinWalk(b.untilMin) &&
+              withinWalk(b.untilMax) &&
+              b.fromVal &&
+              b.untilVal &&
+              b.untilVal >= b.fromVal &&
+              b.untilMin === b.fromVal &&
+              b.fromMax === b.untilVal,
+            JSON.stringify(b),
+          );
+        }
+
+        // Dates ↔ places tab keeps state consistent.
+        const beforeTab = await readBounds();
+        await page.click("#tab-places");
+        await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+        await page.click("#tab-dates");
+        await page.waitForSelector("#free-from", { timeout: SELECTOR_MS });
+        const afterTab = await readBounds();
+        check(
+          "switching dates↔places keeps a valid from≤until with matching min/max",
+          afterTab.fromVal &&
+            afterTab.untilVal &&
+            afterTab.untilVal >= afterTab.fromVal &&
+            afterTab.untilMin === afterTab.fromVal &&
+            afterTab.fromMax === afterTab.untilVal &&
+            afterTab.fromVal === beforeTab.fromVal &&
+            afterTab.untilVal === beforeTab.untilVal,
+          JSON.stringify({ beforeTab, afterTab }),
+        );
+
+        // Query params / reload restore a valid range.
+        await page.goto(`${BASE}/planner.html?from=6&to=12`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#free-from, #free-until", { timeout: SELECTOR_MS });
+        const fromUrl = await readBounds();
+        check(
+          "URL from/to restores valid date min/max",
+          fromUrl.fromVal &&
+            fromUrl.untilVal &&
+            fromUrl.untilVal >= fromUrl.fromVal &&
+            fromUrl.untilMin === fromUrl.fromVal &&
+            withinWalk(fromUrl.fromMin) &&
+            withinWalk(fromUrl.untilMax),
+          JSON.stringify(fromUrl),
+        );
+
+        await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+        await page.waitForSelector("#free-from, #free-until", { timeout: SELECTOR_MS });
+        const afterReload = await readBounds();
+        check(
+          "reload keeps valid date range and min/max",
+          afterReload.fromVal &&
+            afterReload.untilVal &&
+            afterReload.untilVal >= afterReload.fromVal &&
+            afterReload.untilMin === afterReload.fromVal &&
+            afterReload.fromMax === afterReload.untilVal,
+          JSON.stringify(afterReload),
+        );
+
+        // History Back/Forward keeps a valid range.
+        await page.goto(`${BASE}/planner.html?from=1&to=5`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#free-from", { timeout: SELECTOR_MS });
+        await page.goto(`${BASE}/planner.html?from=20&to=25`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#free-from", { timeout: SELECTOR_MS });
+        await page.goBack({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+        await page.waitForSelector("#free-from", { timeout: SELECTOR_MS });
+        const afterBack = await readBounds();
+        check(
+          "browser Back restores a valid from≤until with min/max",
+          afterBack.fromVal &&
+            afterBack.untilVal &&
+            afterBack.untilVal >= afterBack.fromVal &&
+            afterBack.untilMin === afterBack.fromVal,
+          JSON.stringify(afterBack),
+        );
+        await page.goForward({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+        await page.waitForSelector("#free-from", { timeout: SELECTOR_MS });
+        const afterFwd = await readBounds();
+        check(
+          "browser Forward restores a valid from≤until with min/max",
+          afterFwd.fromVal &&
+            afterFwd.untilVal &&
+            afterFwd.untilVal >= afterFwd.fromVal &&
+            afterFwd.untilMin === afterFwd.fromVal,
+          JSON.stringify(afterFwd),
+        );
+      } finally {
+        await context.close();
+      }
+    });
+
     // Journey sticky nav: Go to region (all 8) + Back to top — desktop + mobile
     await section("Journey sticky region dropdown + Back to top", async () => {
       logStep("Journey sticky region dropdown + Back to top");
