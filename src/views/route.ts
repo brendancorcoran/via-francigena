@@ -745,6 +745,8 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
 
 async function openStageCard(stage: Stage): Promise<void> {
   if (!mapStageCardEl) return;
+  // Publish ?stage= immediately — do not wait on optional stage photos.
+  syncStageUrl(String(stage.id));
   const metaBits = stage.rest
     ? `${formatShortDate(stage.date)} · Rest day`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
@@ -775,7 +777,6 @@ async function openStageCard(stage: Stage): Promise<void> {
     <div class="map-stage-card__elev" id="map-stage-card-elev"></div>`;
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
-  syncStageUrl(String(stage.id));
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
     activeId = null;
     closeStageCard({ updateUrl: true });

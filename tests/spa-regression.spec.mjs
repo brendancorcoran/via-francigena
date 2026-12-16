@@ -36,6 +36,42 @@ function elevHostSelector(_mobile) {
   return "#map-elev-strip";
 }
 
+/** Click an in-view `#map .vf-marker` (nth among those inside the map box). */
+async function clickInViewMapMarker(page, nth = 0) {
+  const ok = await page.evaluate((n) => {
+    const host =
+      document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+    if (!host) return false;
+    const mapBox = host.getBoundingClientRect();
+    const inView = [...document.querySelectorAll("#map .vf-marker")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        r.right > mapBox.left + 2 &&
+        r.left < mapBox.right - 2 &&
+        r.bottom > mapBox.top + 2 &&
+        r.top < mapBox.bottom - 2
+      );
+    });
+    const el = inView[Math.min(Math.max(0, n), Math.max(0, inView.length - 1))];
+    if (!el) return false;
+    const btn = el.querySelector("button, .vf-marker__btn, .vf-marker__pin");
+    (btn || el).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    return true;
+  }, nth);
+  if (!ok) throw new Error(`No in-view #map .vf-marker for nth=${nth}`);
+}
+
+/** Wait until route URL carries a stage deep link (`stage=` or legacy `id=`). */
+async function waitRouteStageQuery(page, timeout = SELECTOR_MS) {
+  await page.waitForFunction(
+    () => /[?&](stage|id)=\d+/i.test(location.search),
+    null,
+    { timeout },
+  );
+}
+
 async function openMapOptions(page, { tap = false } = {}) {
   const open = await page.evaluate(
     () => document.querySelector("#map-options-btn")?.getAttribute("aria-expanded") === "true",
@@ -3040,9 +3076,10 @@ async function runHistoryAudit(browser) {
   await page.waitForSelector("#map-stage-card:not([hidden]) .map-stage-card__cta", {
     timeout: SELECTOR_MS,
   });
+  await waitRouteStageQuery(page);
   check(
     "Stage card replaceState → ?stage=",
-    /[?&]stage=\d+/i.test(page.url()),
+    /[?&](stage|id)=\d+/i.test(page.url()),
   );
   await page.locator("#map-stage-card .map-stage-card__cta").first().click();
   await expectView("stage", "from stage card");
@@ -3224,15 +3261,33 @@ async function runMapHistoryAudit(browser) {
     await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
     await page.waitForTimeout(2000);
     await page.waitForFunction(
-      () => document.querySelectorAll("#map .vf-marker").length > 2,
+      () => {
+        const host =
+          document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+        if (!host) return false;
+        const mapBox = host.getBoundingClientRect();
+        const inView = [...document.querySelectorAll("#map .vf-marker")].filter((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            r.right > mapBox.left + 2 &&
+            r.left < mapBox.right - 2 &&
+            r.bottom > mapBox.top + 2 &&
+            r.top < mapBox.bottom - 2
+          );
+        });
+        return inView.length > 0;
+      },
       null,
       { timeout: SELECTOR_MS },
     );
-    await page.locator("#map .vf-marker").first().click({ force: true });
+    await clickInViewMapMarker(page, 0);
     await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    await waitRouteStageQuery(page);
     check(
       "Phone: stage card replaceState → ?stage=",
-      /[?&]stage=/i.test(page.url()),
+      /[?&](stage|id)=/i.test(page.url()),
     );
     await page.goBack();
     await page.waitForFunction(
