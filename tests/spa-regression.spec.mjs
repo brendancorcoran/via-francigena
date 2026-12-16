@@ -2896,9 +2896,11 @@ async function runBackButtonScrollAudit(browser) {
     check(`${name}: Stages → stage 37 clicked`, stage37Clicked, `stagesY=${stagesListY}`);
     await page2.waitForURL(/stage\.html.*id=37/, { timeout: SELECTOR_MS });
     await page2.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    // Wait for stay cards — scrolling #stage-content alone can leave scrollY at 0.
+    await page2.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
     await page2.evaluate(() => {
       document
-        .querySelector("#stage-stay .stay-card, #stage-content, #stage-facts")
+        .querySelector("#stage-stay .stay-card")
         ?.scrollIntoView({ block: "center", behavior: "instant" });
     });
     await waitSmoothScrollSettle(page2);
