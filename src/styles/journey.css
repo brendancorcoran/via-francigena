@@ -255,7 +255,7 @@
 
 .journey-stats strong {
   font-family: var(--font-display);
-  font-size: clamp(1.35rem, 5.5vw, 1.625rem); /* ~22–26px; 1,104.8 fits at 360 */
+  font-size: clamp(1.35rem, 5.5vw, 1.625rem); /* ~22–26px; 1,085.8 fits at 360 */
   line-height: 1.05;
   color: var(--color-primary);
   font-weight: 400;

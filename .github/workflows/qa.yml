@@ -28,6 +28,8 @@ jobs:
         run: npm run test:stay-quality && npm run validate:accommodations
       - name: Planner date mapping unit tests
         run: npm run test:planner-dates
+      - name: Route totals stay in sync with stages.json
+        run: npm run test:route-totals
       - name: Suite shard helper unit tests
         run: node scripts/test-shard.mjs
       - name: Cache Playwright browsers

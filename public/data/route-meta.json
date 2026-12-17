@@ -240,21 +240,21 @@
       "end_snap_m": 11
     },
     "26": {
-      "points": 165,
-      "track_km": 19.12,
+      "points": 146,
+      "track_km": 16.86,
       "fallback": false,
       "elev_min": 712.2,
       "elev_max": 1110.5,
       "start_snap_m": 11,
-      "end_snap_m": 28
+      "end_snap_m": 197
     },
     "27": {
-      "points": 200,
-      "track_km": 19,
+      "points": 219,
+      "track_km": 21.26,
       "fallback": false,
       "elev_min": 245.3,
       "elev_max": 1112.7,
-      "start_snap_m": 28,
+      "start_snap_m": 197,
       "end_snap_m": 30
     },
     "28": {
@@ -447,21 +447,21 @@
       "end_snap_m": 85
     },
     "49": {
-      "points": 154,
-      "track_km": 22.52,
+      "points": 146,
+      "track_km": 20.78,
       "fallback": false,
       "elev_min": 74.4,
       "elev_max": 383,
       "start_snap_m": 85,
-      "end_snap_m": 25
+      "end_snap_m": 202
     },
     "50": {
-      "points": 133,
-      "track_km": 19.14,
+      "points": 141,
+      "track_km": 20.87,
       "fallback": false,
       "elev_min": 22.4,
-      "elev_max": 163.6,
-      "start_snap_m": 25,
+      "elev_max": 169.3,
+      "start_snap_m": 202,
       "end_snap_m": 70
     }
   },
@@ -475,5 +475,33 @@
     "fallback": false
   },
   "waypoint_source": "EAVF official GPX/API + SwitzerlandMobility Route 70 cross-check",
-  "eavf_provenance": "public/data/eavf-waypoint-provenance.json"
+  "eavf_provenance": "public/data/eavf-waypoint-provenance.json",
+  "hostel_pins": {
+    "Cisa Pass": {
+      "stay": "Ostello della Cisa",
+      "stay_id": "vf-169",
+      "lat": 44.47954,
+      "lon": 9.94963,
+      "official_lat": 44.4717,
+      "official_lon": 9.92881,
+      "offset_km_along_route": 2.3,
+      "hostel_before_official": true,
+      "stage_26_km": 16.9,
+      "stage_27_km": 21.3
+    },
+    "La Storta": {
+      "stay": "Casa Nostra Signora",
+      "stay_id": "vf-337",
+      "lat": 42.01633,
+      "lon": 12.37762,
+      "official_lat": 42.00202,
+      "official_lon": 12.38403,
+      "offset_km_along_route": 1.7,
+      "hostel_before_official": true,
+      "stage_49_km": 20.8,
+      "stage_50_km": 20.9
+    }
+  },
+  "listed_total_km": 1085.8,
+  "distance_source": "EAVF API lengthInMeters for stages 1–25,28–48; mapped waymarked track for hostel stages 26–27 and 49–50"
 }

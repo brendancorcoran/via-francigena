@@ -23,6 +23,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { spawnSync } from "node:child_process";
 import { imageSize } from "image-size";
+import { computeRouteTotals } from "./lib/route-totals.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "public/images/journey");
@@ -864,9 +865,25 @@ async function main() {
 
   const walking = stages.filter((s) => !s.rest);
   const restDays = stages.filter((s) => s.rest);
-  const totalKm = Math.round(walking.reduce((n, s) => n + (s.distance || 0), 0) * 10) / 10;
-  // Site copy uses 686 miles (floor of summed stage miles ≈ 686.6).
-  const totalMiles = Math.floor(walking.reduce((n, s) => n + (s.distanceMiles || 0), 0));
+  const totals = computeRouteTotals(stages);
+  const totalKm = totals.totalKm;
+  const totalMiles = totals.totalMiles;
+  // Prefer ledeTemplate so brochure copy always tracks stages.json totals.
+  if (copy.opening?.ledeTemplate) {
+    copy.opening.lede = String(copy.opening.ledeTemplate)
+      .replaceAll("{{ROUTE_KM}}", totals.kmExact)
+      .replaceAll("{{ROUTE_MILES}}", totals.miles)
+      .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded);
+  } else if (copy.opening?.lede) {
+    copy.opening.lede = String(copy.opening.lede)
+      .replaceAll("{{ROUTE_KM}}", totals.kmExact)
+      .replaceAll("{{ROUTE_MILES}}", totals.miles)
+      .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded)
+      .replace(
+        /from Aigle to Rome:\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*km\s*\([0-9][0-9,]*\s*miles\)/,
+        `from Aigle to Rome: ${totals.kmExact} km (${totals.miles} miles)`,
+      );
+  }
   const firstDate = stages[0]?.date;
   const lastDate = stages[stages.length - 1]?.date;
 
