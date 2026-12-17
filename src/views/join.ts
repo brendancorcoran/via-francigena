@@ -11,6 +11,7 @@ let copyHandlers: Array<{ btn: HTMLButtonElement; handler: () => void }> = [];
 let townSelectHandler: ((e: Event) => void) | null = null;
 let abort: AbortController | null = null;
 let travelHubsCache: TravelHubsFile | null = null;
+let signImageObserver: IntersectionObserver | null = null;
 
 /** Legacy hashes → current Join hub anchors. */
 const HASH_REDIRECTS: Record<string, string> = {
@@ -247,6 +248,50 @@ function renderTownNotes(hubs: TravelHubsFile | null, town: string): string {
   return `<p style="margin:0"><strong>${escapeHtml(town)}</strong></p><p class="muted" style="margin:0.35rem 0 0">${escapeHtml(bits.join(" · "))}</p>`;
 }
 
+/** Load sign photos only when near the viewport (keeps join transfer under budget). */
+function wireSignImages(root: HTMLElement): void {
+  signImageObserver?.disconnect();
+  signImageObserver = null;
+  const imgs = [...root.querySelectorAll<HTMLImageElement>("img.join-sign__img[data-src]")];
+  if (!imgs.length) return;
+
+  const activate = (img: HTMLImageElement): void => {
+    const picture = img.closest("picture");
+    picture?.querySelectorAll<HTMLSourceElement>("source[data-srcset]").forEach((source) => {
+      const srcset = source.getAttribute("data-srcset");
+      if (srcset) {
+        source.setAttribute("srcset", srcset);
+        source.removeAttribute("data-srcset");
+      }
+    });
+    const src = img.getAttribute("data-src");
+    if (src) {
+      img.src = src;
+      img.removeAttribute("data-src");
+    }
+    img.classList.add("is-loaded");
+  };
+
+  if (typeof IntersectionObserver !== "function") {
+    imgs.forEach(activate);
+    return;
+  }
+
+  signImageObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const img = entry.target;
+        if (!(img instanceof HTMLImageElement)) continue;
+        activate(img);
+        signImageObserver?.unobserve(img);
+      }
+    },
+    { rootMargin: "80px 0px", threshold: 0.01 },
+  );
+  imgs.forEach((img) => signImageObserver?.observe(img));
+}
+
 export const joinView: ViewModule = {
   id: "join",
   title: "How to join | Via Francigena 2027",
@@ -361,6 +406,8 @@ export const joinView: ViewModule = {
         .join("");
     }
 
+    wireSignImages(root);
+
     if (ctx.hash) scrollToHash(ctx.hash);
   },
   update(ctx: ViewContext) {
@@ -372,6 +419,8 @@ export const joinView: ViewModule = {
   unmount() {
     abort?.abort();
     abort = null;
+    signImageObserver?.disconnect();
+    signImageObserver = null;
     for (const { btn, handler } of copyHandlers) {
       btn.removeEventListener("click", handler);
     }

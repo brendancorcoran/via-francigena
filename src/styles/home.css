@@ -702,6 +702,64 @@
   max-width: 42ch;
 }
 
+.vf-history h2.vf-history__section-title {
+  margin: 2.25rem 0 0.85rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.35rem, 3.2vw, 1.75rem);
+  line-height: 1.2;
+  color: var(--color-primary);
+  max-width: 28ch;
+}
+
+.vf-history__sources p {
+  margin: 0 0 0.85rem;
+  font-size: 0.98rem;
+  line-height: 1.62;
+  color: var(--ink);
+  max-width: 62ch;
+}
+
+.vf-history__sources a {
+  color: var(--color-accent-dark) !important;
+  text-underline-offset: 2px;
+}
+
+.vf-history__links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+  max-width: 42rem;
+}
+
+.vf-history__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0.35rem 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--color-accent-dark) !important;
+  text-underline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .vf-history h2.vf-history__section-title {
+    margin-top: 2rem;
+    font-size: 1.45rem;
+  }
+
+  .vf-history__sources p {
+    font-size: 0.95rem;
+  }
+
+  .vf-history__links a {
+    font-size: 0.95rem;
+  }
+}
+
 .region-preview {
   width: min(100% - 2rem, var(--max));
   margin: 0 auto 3rem;

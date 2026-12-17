@@ -246,6 +246,71 @@
       }
       .join-details__body ul { margin: 0.35rem 0 0; }
       #join-plan-summary[hidden] { display: none !important; }
+      .join-signs {
+        list-style: none;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        display: grid;
+        gap: 1.15rem;
+      }
+      @media (min-width: 720px) {
+        .join-signs {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1.15rem 1.25rem;
+        }
+      }
+      .join-sign {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        min-width: 0;
+      }
+      .join-sign picture,
+      .join-sign img {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: rgba(6, 32, 56, 0.06);
+      }
+      .join-sign img {
+        border: 1px solid var(--color-border);
+      }
+      .join-sign figcaption {
+        margin: 0;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        color: var(--color-text);
+      }
+      .join-sign__credit {
+        margin: 0;
+        font-size: 0.88rem;
+        line-height: 1.45;
+        color: var(--color-text-muted, #5a5248);
+      }
+      .join-sign__credit a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0.35rem 0;
+        color: var(--color-accent-dark) !important;
+        text-underline-offset: 2px;
+      }
+      .join-cred p { margin: 0 0 0.75rem; }
+      .join-cred p:last-child { margin-bottom: 0; }
+      .join-cred a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 48px;
+        padding: 0.25rem 0;
+        color: var(--color-accent-dark) !important;
+        text-underline-offset: 2px;
+      }
+      @media (min-width: 900px) {
+        .join-signs { gap: 1rem 1.1rem; }
+        .join-sign figcaption { font-size: 0.92rem; }
+        .join-sign__credit { font-size: 0.82rem; }
+      }
     </style>
 <section class="page-splash" aria-labelledby="join-title">
       <div class="hero-watermark" aria-hidden="true">
@@ -265,6 +330,8 @@
         <ul class="join-toc">
           <li><a href="#steps">Steps</a></li>
           <li><a href="#travel">Travel</a></li>
+          <li><a href="#signs">Signs</a></li>
+          <li><a href="#credential">Credential</a></li>
           <li><a href="#before">Before you go</a></li>
           <li><a href="#tell-us">Contact</a></li>
         </ul>
@@ -366,6 +433,121 @@
             There are ten rest and arrival days on the calendar. They are useful days to join or leave, and to rest.
           </p>
           <ul class="join-rest-list" id="join-rest-list" aria-labelledby="join-leave-title"></ul>
+        </section>
+
+        <section class="join-card" id="signs" aria-labelledby="signs-title">
+          <h2 id="signs-title">Following the signs</h2>
+          <p style="margin:0">
+            Waymarks change as you walk south. These are the main signs you will meet, based on the European Association of the Vie Francigene guidance.
+          </p>
+          <ul class="join-signs">
+            <li>
+              <figure class="join-sign">
+                <picture>
+                  <source type="image/webp" data-srcset="/images/signs/switzerland-fingerpost.webp" />
+                  <img
+                    class="join-sign__img"
+                    data-src="/images/signs/switzerland-fingerpost.jpg"
+                    src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='528'%3E%3C/svg%3E"
+                    width="720"
+                    height="528"
+                    alt="Yellow SwitzerlandMobility fingerposts marked Via Francigena route 70"
+                    decoding="async"
+                  />
+                </picture>
+                <figcaption>
+                  In Switzerland you will see yellow SwitzerlandMobility fingerposts with route 70 in a green frame, the words Via Francigena, and a yellow pilgrim.
+                </figcaption>
+                <p class="join-sign__credit">
+                  Photo:
+                  <a href="https://commons.wikimedia.org/wiki/File:Via_Francigena_Wegweiser_Le_Borgeaud.jpg" target="_blank" rel="noopener noreferrer">Arkelin · CC BY 4.0</a>
+                </p>
+              </figure>
+            </li>
+            <li>
+              <figure class="join-sign">
+                <picture>
+                  <source type="image/webp" data-srcset="/images/signs/aosta-yellow-signs.webp" />
+                  <img
+                    class="join-sign__img"
+                    data-src="/images/signs/aosta-yellow-signs.jpg"
+                    src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='850'%3E%3C/svg%3E"
+                    width="720"
+                    height="850"
+                    alt="Yellow Aosta Valley path signs with number 103 and a pilgrim sticker"
+                    decoding="async"
+                  />
+                </picture>
+                <figcaption>
+                  In the Aosta Valley you will see yellow signs with path number 103 and pilgrim stickers.
+                </figcaption>
+                <p class="join-sign__credit">
+                  Photo:
+                  <a href="https://commons.wikimedia.org/wiki/File:H%C3%B4ne_2018_abc3_cartelli.jpg" target="_blank" rel="noopener noreferrer">Patafisik · CC BY-SA 4.0</a>
+                </p>
+              </figure>
+            </li>
+            <li>
+              <figure class="join-sign">
+                <picture>
+                  <source type="image/webp" data-srcset="/images/signs/italy-path-signs.webp" />
+                  <img
+                    class="join-sign__img"
+                    data-src="/images/signs/italy-path-signs.jpg"
+                    src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='480'%3E%3C/svg%3E"
+                    width="720"
+                    height="480"
+                    alt="Red-and-white Via Francigena path sign with a pilgrim figure"
+                    decoding="async"
+                  />
+                </picture>
+                <figcaption>
+                  In the rest of Italy the most common markers on footpaths are red-and-white signs and stickers with the black pilgrim.
+                </figcaption>
+                <p class="join-sign__credit">
+                  Photo:
+                  <a href="https://commons.wikimedia.org/wiki/File:Via-Francigena-sign.jpg" target="_blank" rel="noopener noreferrer">J.P.Lon · CC BY-SA 3.0</a>
+                </p>
+              </figure>
+            </li>
+            <li>
+              <figure class="join-sign">
+                <picture>
+                  <source type="image/webp" data-srcset="/images/signs/italy-road-signs.webp" />
+                  <img
+                    class="join-sign__img"
+                    data-src="/images/signs/italy-road-signs.jpg"
+                    src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='960'%3E%3C/svg%3E"
+                    width="720"
+                    height="960"
+                    alt="Brown Via Francigena tourist road sign with pilgrim and walker symbols"
+                    decoding="async"
+                  />
+                </picture>
+                <figcaption>
+                  On roads in the rest of Italy you will also see brown tourist signs with the pilgrim and walker, cyclist or car symbols.
+                </figcaption>
+                <p class="join-sign__credit">
+                  Photo:
+                  <a href="https://commons.wikimedia.org/wiki/File:Pic-VF4-IT28_Altopascio-San_Miniato_02_(se%C3%B1al).JPG" target="_blank" rel="noopener noreferrer">Paulusburg · CC BY-SA 4.0</a>
+                </p>
+              </figure>
+            </li>
+          </ul>
+        </section>
+
+        <section class="join-card join-cred" id="credential" aria-labelledby="credential-title">
+          <h2 id="credential-title">Credential and Testimonium</h2>
+          <p>
+            The pilgrim credential is the pass you get stamped along the way.
+            Details and how to obtain one are on the
+            <a href="https://www.viefrancigene.org/en/credentials" target="_blank" rel="noopener noreferrer">Vie Francigene credentials page</a>.
+          </p>
+          <p>
+            The Testimonium is the certificate of pilgrimage given in Rome.
+            See the
+            <a href="https://www.basilicasanpietro.va/en/testimonium" target="_blank" rel="noopener noreferrer">Basilica of St Peter Testimonium page</a>.
+          </p>
         </section>
 
         <section class="join-card" id="before" aria-labelledby="before-title">
