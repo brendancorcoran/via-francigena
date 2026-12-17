@@ -28,7 +28,6 @@ import {
 import { getTravelHubs, townTravel, type TownTravel } from "../lib/travel-hubs";
 import { wireSlopeLegend } from "../lib/slope-legend";
 import {
-  bookingUrlWithDates,
   categoryLabel,
   destinationDistanceLabel,
   distanceLabel,
@@ -37,7 +36,6 @@ import {
   formatBookingDateLabel,
   formatSleepsLabel,
   formatStarLabel,
-  websiteHref,
   isPilgrimStyle,
   sanitizeCardCost,
   sanitizeCardNotes,
@@ -49,14 +47,13 @@ import {
   staySortPrice,
   stayStars,
   STAY_SORT_MODE_VALUES,
-  telHref,
   townBookingBrowseUrl,
-  waHref,
   type DestCoords,
   type Stay,
   type StayFilter,
   type StaySortMode,
 } from "../lib/accommodations";
+import { renderStayActionsHtml } from "../lib/stay-actions";
 import { getStageImages, imageForStage, imageUrl } from "../lib/stage-images";
 import type { Stage } from "../lib/types";
 import type { Chart } from "chart.js";
@@ -321,81 +318,10 @@ function enrichStagePhotoFromBundle(
   }
 }
 
-function actionButtons(
-  stay: Stay,
-  bookingDates: { checkin: string; checkout: string } | null,
-): string {
-  const call = telHref(stay.phone) || telHref(stay.mobile_phone);
-  const waConfirmed = stay.whatsapp ? waHref(stay.whatsapp) : null;
-  const waTry = !waConfirmed && stay.mobile_phone ? waHref(stay.mobile_phone) : null;
-  const directions =
-    stay.lat != null && stay.lon != null ? googleMapsUrl(stay.lat, stay.lon) : "";
-  const pilgrim = isPilgrimStyle(stay.category);
-  const bits: string[] = [];
-  const bookingHref =
-    stay.booking_url && bookingDates
-      ? bookingUrlWithDates(stay.booking_url, bookingDates.checkin, bookingDates.checkout)
-      : stay.booking_url || "";
-
-  if (pilgrim) {
-    if (call) bits.push(`<a class="btn btn-primary" href="${call}">Call →</a>`);
-    if (waConfirmed) {
-      bits.push(
-        `<a class="btn btn-secondary" href="${waConfirmed}" target="_blank" rel="noopener noreferrer">WhatsApp →</a>`,
-      );
-    } else if (waTry) {
-      bits.push(
-        `<a class="btn btn-secondary" href="${waTry}" target="_blank" rel="noopener noreferrer" title="Mobile number — not yet confirmed on WhatsApp">Try WhatsApp →</a>`,
-      );
-    }
-    const site = websiteHref(stay.website);
-    if (site) {
-      bits.push(
-        `<a class="btn btn-ghost" href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
-      );
-    }
-    if (stay.email) {
-      bits.push(`<a class="btn btn-ghost" href="mailto:${escapeHtml(stay.email)}">Email →</a>`);
-    }
-    if (bookingHref) {
-      bits.push(
-        `<a class="btn btn-ghost stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com →</a>`,
-      );
-    }
-  } else {
-    const site = websiteHref(stay.website);
-    if (site) {
-      bits.push(
-        `<a class="btn btn-primary" href="${escapeHtml(site)}" target="_blank" rel="noopener noreferrer">Website →</a>`,
-      );
-    }
-    if (bookingHref) {
-      bits.push(
-        `<a class="btn btn-secondary stay-booking-direct" href="${escapeHtml(bookingHref)}" target="_blank" rel="noopener noreferrer">Booking.com →</a>`,
-      );
-    }
-    if (call) bits.push(`<a class="btn btn-ghost" href="${call}">Call →</a>`);
-    if (stay.email) {
-      bits.push(`<a class="btn btn-ghost" href="mailto:${escapeHtml(stay.email)}">Email →</a>`);
-    }
-    if (directions) {
-      bits.push(
-        `<a class="btn btn-ghost" href="${directions}" target="_blank" rel="noopener noreferrer">Directions →</a>`,
-      );
-    }
-  }
-
-  bits.push(
-    `<button type="button" class="btn btn-ghost stay-show-map" data-stay-map="${escapeHtml(stay.id)}">Show on map →</button>`,
-  );
-  return bits.join("");
-}
-
 function stayCardHtml(
   stay: Stay,
   activeId: string | null,
   stageDate: string,
-  bookingDates: { checkin: string; checkout: string } | null,
   destCoords: DestCoords,
 ): string {
   const meta: string[] = [];
@@ -436,7 +362,9 @@ function stayCardHtml(
       <h3>${escapeHtml(stay.name)}</h3>
       <div class="town">${escapeHtml(stay.town)}${stay.address ? ` · ${escapeHtml(stay.address)}` : ""}</div>
       <div class="stay-meta">${meta.join("")}</div>
-      <div class="stay-actions">${actionButtons(stay, bookingDates)}</div>
+      <div class="stay-actions">${renderStayActionsHtml(stay, {
+        directionsUrl: stayHasCoords(stay) ? googleMapsUrl(stay.lat, stay.lon) : "",
+      })}</div>
     </article>
   `;
 }
@@ -656,7 +584,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       return;
     }
     el.innerHTML = visible
-      .map((s) => stayCardHtml(s, activeStayId, stageDate, bookingDates, destCoords))
+      .map((s) => stayCardHtml(s, activeStayId, stageDate, destCoords))
       .join("");
   }
 

@@ -3235,28 +3235,26 @@ async function runSuite() {
           .count();
         check("Stage 5 UI lists Great St Bernard Hospice", hospiceVisible > 0);
 
-        const bookingHrefs = await page.$$eval(
-          '#stage-stay a[href*="booking.com"], #stay-booking-browse a[href*="booking.com"]',
-          (els) => els.map((a) => a.href),
+        const browseHrefs = await page.$$eval('#stay-booking-browse a[href*="booking.com"]', (els) =>
+          els.map((a) => a.href),
         );
-        check("Stage 5 has Booking.com links", bookingHrefs.length > 0, String(bookingHrefs.length));
+        check("Stage 5 has town Browse Booking.com link", browseHrefs.length > 0, String(browseHrefs.length));
         check(
-          "Stage 5 Booking.com links include checkin=2027-",
-          bookingHrefs.every((h) => /[?&]checkin=2027-/.test(h)),
-          bookingHrefs.slice(0, 2).join(" | "),
+          "Stage 5 Browse Booking.com includes checkin=2027-",
+          browseHrefs.every((h) => /[?&]checkin=2027-/.test(h)),
+          browseHrefs.slice(0, 2).join(" | "),
         );
         check(
-          "Stage 5 Booking.com links include checkout=2027-",
-          bookingHrefs.every((h) => /[?&]checkout=2027-/.test(h)),
-          bookingHrefs.slice(0, 2).join(" | "),
+          "Stage 5 Browse Booking.com includes checkout=2027-",
+          browseHrefs.every((h) => /[?&]checkout=2027-/.test(h)),
+          browseHrefs.slice(0, 2).join(" | "),
         );
         const cardBookingHrefs = await page.$$eval("#stage-stay .stay-card a[href*='booking.com']", (els) =>
           els.map((a) => a.href),
         );
         check(
-          "Stage 5 card Booking.com links are property pages (not searchresults)",
-          cardBookingHrefs.length > 0 &&
-            cardBookingHrefs.every((h) => /booking\.com\/hotel\//i.test(h) && !/searchresults\.html/i.test(h)),
+          "Stage 5 stay cards have no Booking.com action buttons",
+          cardBookingHrefs.length === 0,
           cardBookingHrefs.slice(0, 2).join(" | "),
         );
 
@@ -3491,13 +3489,8 @@ async function runSuite() {
         );
         check("Stage 8 lists B&B Au Coin du Château (vf-510)", !chatillon.vf510.missing);
         check(
-          "vf-510 has direct au-coin-du-chateau Booking.com property link",
-          chatillon.vf510.booking.some(
-            (h) =>
-              /booking\.com\/hotel\/it\/au-coin-du-chateau\.html/i.test(h) &&
-              /[?&]checkin=2027-/.test(h) &&
-              /[?&]checkout=2027-/.test(h),
-          ),
+          "vf-510 has no card-level Booking.com link (actions are Call/WhatsApp/Website/Email/Directions/Show on map)",
+          !chatillon.vf510.missing && chatillon.vf510.booking.length === 0,
           chatillon.vf510.booking.join(" | "),
         );
         check(
@@ -3510,8 +3503,11 @@ async function runSuite() {
         );
         check("Stage 8 cards have no OSM tourism= text", !chatillon.osmTourism);
         check(
-          "Stage 8 card Booking.com links never use searchresults.html",
-          !chatillon.anyCardSearchresults,
+          "Stage 8 stay cards have no Booking.com action buttons",
+          !chatillon.anyCardSearchresults &&
+            chatillon.vf060.booking.length === 0 &&
+            chatillon.vf064.booking.length === 0 &&
+            chatillon.vf510.booking.length === 0,
         );
 
         const cardHygiene = await page.evaluate(() => {
@@ -3533,6 +3529,112 @@ async function runSuite() {
           "Stage 8 Website links use http(s)",
           cardHygiene.badWebsites.length === 0,
           cardHygiene.badWebsites.join(" | "),
+        );
+      } finally {
+        await context.close();
+      }
+    });
+
+    // Stay card actions: fixed order Call → WhatsApp → Website → Email → Directions → Show on map.
+    await section("Stage 26 stay card action button order", async () => {
+      logStep("Stage 26 stay card action button order");
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 900 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/stage.html?id=26`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForSelector("#stage-stay .stay-card", { timeout: SELECTOR_MS });
+        await page.waitForTimeout(SETTLE_MS);
+
+        const report = await page.evaluate(() => {
+          const ORDER = ["Call", "WhatsApp", "Try WhatsApp", "Website", "Email", "Directions", "Show on map"];
+          const kindRank = (label) => {
+            const t = label.replace(/\s*→\s*$/, "").trim();
+            if (t === "Try WhatsApp") return ORDER.indexOf("WhatsApp");
+            return ORDER.indexOf(t);
+          };
+          const cards = [...document.querySelectorAll("#stage-stay .stay-card")].map((card) => {
+            const name = card.querySelector("h3")?.textContent?.trim() || "";
+            const btns = [...card.querySelectorAll(".stay-actions .btn")].map((el) => ({
+              text: (el.textContent || "").replace(/\s+/g, " ").trim(),
+              primary: el.classList.contains("btn-primary"),
+              ghost: el.classList.contains("btn-ghost"),
+              tag: el.tagName,
+              stayMap: el.getAttribute("data-stay-map") || "",
+              minHeight: Number.parseFloat(getComputedStyle(el).minHeight) || 0,
+            }));
+            const labels = btns.map((b) => b.text.replace(/\s*→\s*$/, "").trim());
+            const ranks = labels.map(kindRank);
+            const orderOk = ranks.every((r) => r >= 0) && ranks.every((r, i) => i === 0 || r > ranks[i - 1]);
+            return {
+              id: card.getAttribute("data-stay") || "",
+              name,
+              geo: card.getAttribute("data-geo") || "",
+              labels,
+              orderOk,
+              firstPrimary: btns[0]?.primary === true && btns.slice(1).every((b) => !b.primary && b.ghost),
+              showOnMapIsButton: btns.every((b) =>
+                /Show on map/i.test(b.text) ? b.tag === "BUTTON" && Boolean(b.stayMap) : true,
+              ),
+              directionsWhenGeo:
+                card.getAttribute("data-geo") !== "1" || labels.includes("Directions"),
+              minHeightOk: btns.every((b) => b.minHeight >= 48),
+              hasBooking: btns.some((b) => /Booking\.com/i.test(b.text)),
+            };
+          });
+          const byName = (re) => cards.find((c) => re.test(c.name));
+          return {
+            cards,
+            ostello: byName(/Ostello della Cisa/i),
+            ca: byName(/Cà del Vento|Ca del Vento/i),
+          };
+        });
+
+        check("Stage 26 lists Ostello della Cisa", Boolean(report.ostello));
+        check("Stage 26 lists Cà del Vento", Boolean(report.ca));
+        check(
+          "Ostello della Cisa action order Call→Website→Email→Directions→Show on map",
+          report.ostello?.labels?.join(",") === "Call,Website,Email,Directions,Show on map",
+          report.ostello?.labels?.join(",") || "missing",
+        );
+        check(
+          "Cà del Vento action order Call→Website→Email→Directions→Show on map",
+          report.ca?.labels?.join(",") === "Call,Website,Email,Directions,Show on map",
+          report.ca?.labels?.join(",") || "missing",
+        );
+        check(
+          "every Stage 26 stay card respects action order",
+          report.cards.every((c) => c.orderOk),
+          report.cards
+            .filter((c) => !c.orderOk)
+            .map((c) => `${c.name}:${c.labels.join(",")}`)
+            .join(" | "),
+        );
+        check(
+          "first stay action is dark primary on every Stage 26 card",
+          report.cards.every((c) => c.firstPrimary),
+        );
+        check(
+          "geocoded Stage 26 cards include Directions",
+          report.cards.every((c) => c.directionsWhenGeo),
+        );
+        check(
+          "Show on map is a button (only map mover) on Stage 26 cards",
+          report.cards.every((c) => c.showOnMapIsButton),
+        );
+        check(
+          "Stage 26 stay action buttons are at least 48px tall",
+          report.cards.every((c) => c.minHeightOk),
+        );
+        check(
+          "Stage 26 stay cards have no Booking.com action buttons",
+          report.cards.every((c) => !c.hasBooking),
         );
       } finally {
         await context.close();

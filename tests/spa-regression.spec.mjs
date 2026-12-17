@@ -4427,10 +4427,20 @@ async function main() {
       "stay-card markup has no tabindex",
       !/class="stay-card[^"]*"[^>]*tabindex/.test(stageViewSrc),
     );
+    const stayActionsSrc = readFileSync(join(root, "src/lib/stay-actions.ts"), "utf8");
     check(
       "stage Show on map is a button focusing the stage map (no route.html?stay= link)",
-      /<button type="button" class="btn btn-ghost stay-show-map" data-stay-map=/.test(stageViewSrc) &&
+      /renderStayActionsHtml/.test(stageViewSrc) &&
+        /kind === "show_on_map"/.test(stayActionsSrc) &&
+        /<button type="button"/.test(stayActionsSrc) &&
+        /stay-show-map/.test(stayActionsSrc) &&
         !/route\.html\?stay=/.test(stageViewSrc),
+    );
+    check(
+      "stay action order is Call→WhatsApp→Website→Email→Directions→Show on map",
+      /STAY_ACTION_ORDER\s*=\s*\[[\s\S]*?"call"[\s\S]*?"whatsapp"[\s\S]*?"website"[\s\S]*?"email"[\s\S]*?"directions"[\s\S]*?"show_on_map"/.test(
+        stayActionsSrc,
+      ),
     );
     check(
       "stage Show on map writes stayReturn + stayMap history",

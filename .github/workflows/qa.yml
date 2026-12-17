@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - name: Accommodation classification + data validation
         run: npm run test:stay-quality && npm run validate:accommodations
+      - name: Stay card action order unit tests
+        run: npm run test:stay-actions
       - name: Planner date mapping unit tests
         run: npm run test:planner-dates
       - name: Route totals stay in sync with stages.json
