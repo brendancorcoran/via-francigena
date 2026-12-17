@@ -536,50 +536,164 @@ export function distanceLabel(metres: number | null | undefined): string {
 }
 
 /**
+ * Hosts whose http:// websites are known to serve working https://.
+ * Dead http sites (e.g. hotelpaolalucca, affittacameremartelli, ilcrocifisso)
+ * are intentionally left alone.
+ */
+const HTTPS_UPGRADE_HOSTS = new Set(["www.cavalierideltau.it", "cavalierideltau.it"]);
+
+/**
  * Normalize a stay website for use in `href`. Ensures http(s) scheme so
- * scheme-less values never become broken relative links.
+ * scheme-less values never become broken relative links. Upgrades http→https
+ * only for hosts known to serve HTTPS successfully.
  */
 export function websiteHref(raw: string | undefined | null): string {
   const url = String(raw || "").trim();
   if (!url) return "";
-  if (/^https?:\/\//i.test(url)) return url;
-  if (/^\/\//.test(url)) return `https:${url}`;
-  return `https://${url}`;
+  let href = url;
+  if (/^https?:\/\//i.test(href)) {
+    // keep as-is for now; may upgrade http below
+  } else if (/^\/\//.test(href)) {
+    href = `https:${href}`;
+  } else {
+    href = `https://${href}`;
+  }
+  try {
+    const u = new URL(href);
+    if (u.protocol === "http:" && HTTPS_UPGRADE_HOSTS.has(u.hostname.toLowerCase())) {
+      u.protocol = "https:";
+      return u.toString();
+    }
+  } catch {
+    /* keep href */
+  }
+  return href;
 }
 
-/** Split a phone cell that may contain several numbers into candidates. */
+/**
+ * Split a phone cell that may contain several numbers into candidates.
+ * Do NOT split on hyphens inside a single number or inside notes like
+ * "(12:30-13:30, or WhatsApp)" — only real separators: ";", "|", " / ",
+ * a hyphen/dash surrounded by spaces, 2+ spaces, or " and ".
+ */
 export function splitPhoneNumbers(raw: string | null | undefined): string[] {
   return String(raw || "")
-    .split(/[;|/]|[–—-]{1}|\s{2,}|\s+and\s+/i)
+    .split(/;|\||\s+\/\s+|\s+[–—-]\s+|\s{2,}|\s+and\s+/i)
     .map((p) => p.trim())
     .filter(Boolean);
 }
 
+/** Strip parenthetical / bracket notes from a phone candidate (kept in stored text). */
+export function stripPhoneNotes(part: string): string {
+  return String(part || "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
- * Build a `tel:` href from the first valid phone number only.
- * Never concatenates multiple numbers into one link.
+ * Extract the first parenthetical / bracket note from a phone cell for display.
+ * Used so Call hrefs can drop hours notes while the card still shows them.
  */
-export function telHref(raw: string): string | null {
+export function phoneAnnotation(raw: string | null | undefined): string {
+  const m = String(raw || "").match(/\(([^)]+)\)|\[([^\]]+)\]/);
+  return (m?.[1] || m?.[2] || "").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Italian mobiles are 3xxxxxxxx(x) (9–10 digits). When a candidate has no
+ * country code yet, prefix +39 / 39 for tel: and wa.me. Do not invent missing
+ * digits for incomplete numbers that already carry a country code.
+ */
+export function normalizeItalianMobileDigits(digits: string): string {
+  const d = String(digits || "");
+  if (/^3\d{8,9}$/.test(d)) return `39${d}`;
+  return d;
+}
+
+function firstPhoneCandidate(raw: string | null | undefined): { digits: string } | null {
   for (const part of splitPhoneNumbers(raw)) {
-    let cleaned = part.replace(/[^\d+]/g, "");
-    // Keep a single leading +, strip any later pluses
+    const stripped = stripPhoneNotes(part);
+    let cleaned = stripped.replace(/[^\d+]/g, "");
     cleaned = cleaned.replace(/(?!^)\+/g, "");
     if (!cleaned) continue;
-    const digits = cleaned.replace(/\D/g, "");
+    let digits = cleaned.replace(/\D/g, "");
+    digits = normalizeItalianMobileDigits(digits);
     if (digits.length < 8 || digits.length > 15) continue;
-    if (!/^\+?\d{8,15}$/.test(cleaned)) continue;
-    return `tel:${cleaned}`;
+    return { digits };
   }
   return null;
 }
 
+/**
+ * Build a `tel:` href from the first valid phone number only.
+ * Never concatenates multiple numbers into one link. Output is `tel:+digits`
+ * when a country code is present or an Italian mobile was normalised.
+ */
+export function telHref(raw: string): string | null {
+  const hit = firstPhoneCandidate(raw);
+  if (!hit) return null;
+  const e164 = `+${hit.digits.replace(/^\+/, "")}`;
+  if (!/^\+\d{8,15}$/.test(e164)) return null;
+  return `tel:${e164}`;
+}
+
+/**
+ * Build a WhatsApp `wa.me` href from the first valid number (digits only,
+ * including a country code). Italian bare mobiles get `39` prefixed.
+ */
 export function waHref(raw: string): string | null {
-  for (const part of splitPhoneNumbers(raw)) {
-    const digits = part.replace(/\D/g, "");
-    if (digits.length < 8 || digits.length > 15) continue;
-    return `https://wa.me/${digits}`;
-  }
-  return null;
+  const hit = firstPhoneCandidate(raw);
+  if (!hit) return null;
+  const digits = hit.digits.replace(/\D/g, "");
+  // Require a country calling code (IT 39, CH 41, FR 33, …) — bare national
+  // numbers that we could not normalise are skipped.
+  if (!hasWhatsAppCountryCode(digits)) return null;
+  if (digits.length < 8 || digits.length > 15) return null;
+  return `https://wa.me/${digits}`;
+}
+
+/** True when digits already include a known country calling code. */
+export function hasWhatsAppCountryCode(digits: string): boolean {
+  const d = String(digits || "");
+  // Common codes on this route; national number must leave ≥7 trailing digits.
+  const codes = [
+    "39",
+    "41",
+    "33",
+    "44",
+    "49",
+    "43",
+    "34",
+    "31",
+    "32",
+    "351",
+    "352",
+    "353",
+    "358",
+    "36",
+    "30",
+    "48",
+    "420",
+    "421",
+    "1",
+  ];
+  return codes.some((cc) => d.startsWith(cc) && d.length >= cc.length + 7);
+}
+
+const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+
+/** First valid email address in a cell that may list several. */
+export function firstEmail(raw: string | null | undefined): string | null {
+  const m = String(raw || "").match(EMAIL_RE);
+  return m ? m[0] : null;
+}
+
+/** Build a `mailto:` href from the first valid address only. */
+export function emailHref(raw: string | null | undefined): string | null {
+  const email = firstEmail(raw);
+  return email ? `mailto:${email}` : null;
 }
 
 export function geocodedStays(stays: Stay[]): Stay[] {

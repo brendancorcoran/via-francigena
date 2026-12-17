@@ -27,10 +27,18 @@
       "beds": "3"
     },
     "vf-100": {
-      "beds": "25"
+      "beds": "25",
+      "mobile_phone": "+39 388 6333865"
+    },
+    "vf-101": {
+      "mobile_phone": "+39 335 5481452"
     },
     "vf-107": {
-      "beds": ""
+      "beds": "",
+      "mobile_phone": "+39 334 2386911"
+    },
+    "vf-222": {
+      "website": "https://www.cavalierideltau.it/"
     },
     "vf-115": {
       "beds": "5"
