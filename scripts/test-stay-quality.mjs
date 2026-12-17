@@ -205,6 +205,31 @@ check(
   ).beds === "",
 );
 check(
+  "mobile_phone override survives improveStay (nightly sync path)",
+  improveStay(
+    {
+      id: "vf-100",
+      name: "Ostello Amici",
+      category: "pilgrim_hostel",
+      mobile_phone: "388.6333865",
+      beds: "25",
+    },
+    { overrides: { "vf-100": { mobile_phone: "+39 388 6333865", beds: "25" } } },
+  ).mobile_phone === "+39 388 6333865",
+);
+check(
+  "website https override survives improveStay",
+  improveStay(
+    {
+      id: "vf-222",
+      name: "Cavalieri del Tau",
+      category: "hotel",
+      website: "http://www.cavalierideltau.it/",
+    },
+    { overrides: { "vf-222": { website: "https://www.cavalierideltau.it/" } } },
+  ).website === "https://www.cavalierideltau.it/",
+);
+check(
   "textHasBedCount ignores bedrooms",
   textHasBedCount("2 bedrooms with private bathrooms") === false,
 );

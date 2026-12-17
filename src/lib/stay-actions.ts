@@ -4,6 +4,7 @@
  * Only "Show on map" moves the map (handled by the stage view click handler).
  */
 import {
+  emailHref,
   stayHasCoords,
   telHref,
   waHref,
@@ -73,8 +74,9 @@ export function listStayActions(stay: Stay, links: StayActionLinks = {}): StayAc
     actions.push({ kind: "website", label: "Website", href: site });
   }
 
-  if (stay.email) {
-    actions.push({ kind: "email", label: "Email", href: `mailto:${stay.email}` });
+  const mail = emailHref(stay.email);
+  if (mail) {
+    actions.push({ kind: "email", label: "Email", href: mail });
   }
 
   const hasCoords = stayHasCoords(stay);

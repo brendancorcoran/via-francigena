@@ -37,6 +37,7 @@ import {
   formatSleepsLabel,
   formatStarLabel,
   isPilgrimStyle,
+  phoneAnnotation,
   sanitizeCardCost,
   sanitizeCardNotes,
   seasonalOpensAfterStage,
@@ -341,6 +342,10 @@ function stayCardHtml(
     );
   }
   if (notes) meta.push(`<div>${escapeHtml(notes)}</div>`);
+  // Phone cells may carry hours / WhatsApp hints in brackets — stripped from
+  // tel: hrefs, but kept visible here whenever the card already shows notes.
+  const callNote = phoneAnnotation(stay.phone) || phoneAnnotation(stay.mobile_phone);
+  if (notes && callNote) meta.push(`<div>${escapeHtml(callNote)}</div>`);
   const destM = distanceToDestinationM(stay, destCoords);
   const sortPrice = staySortPrice(stay.cost_note);
   const destBadge =

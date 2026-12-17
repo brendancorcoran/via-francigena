@@ -617,6 +617,13 @@ export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
   if (bedsOverridden) next.beds = ov.beds;
   if (ov.website != null) next.website = ov.website;
   if (ov.booking_url != null) next.booking_url = ov.booking_url;
+  // Contact fields that are not (or not reliably) sheet columns — nightly sync
+  // preserves repo values via PRESERVE_KEYS, and overrides win on every sync.
+  if (ov.phone != null) next.phone = ov.phone;
+  if (ov.mobile_phone != null) next.mobile_phone = ov.mobile_phone;
+  if (ov.whatsapp != null) next.whatsapp = ov.whatsapp;
+  if (ov.whatsapp_note != null) next.whatsapp_note = ov.whatsapp_note;
+  if (ov.email != null) next.email = ov.email;
   if (ov.lat != null) next.lat = Number(ov.lat);
   if (ov.lon != null) next.lon = Number(ov.lon);
   if (ov.osm_url) next.osm_url = String(ov.osm_url);
@@ -655,6 +662,8 @@ export function improveStay(stay, { overrides = {}, country = "Italy" } = {}) {
     : parseBedsCapacity(next.beds);
   next.opening_hours = collapseWhitespace(decodeHtmlEntities(next.opening_hours));
   next.phone = collapseWhitespace(next.phone);
+  next.mobile_phone = collapseWhitespace(next.mobile_phone);
+  next.whatsapp = collapseWhitespace(next.whatsapp);
   next.email = collapseWhitespace(next.email);
 
   if (typeof next.lat === "number" && !Number.isFinite(next.lat)) next.lat = null;

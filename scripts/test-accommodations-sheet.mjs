@@ -272,6 +272,40 @@ function runNode(script, args = [], env = {}) {
   );
 }
 
+{
+  // mobile_phone is not a sheet column — sync preserves the repo value, then
+  // accommodation-overrides.json must still win so Italian +39 fixes stick.
+  const stay = applySheetRowToStay(
+    {
+      id: "vf-100",
+      publish: "Yes",
+      stage: "13",
+      name: "Ostello Amici della VF Santhià",
+      category: "pilgrim_hostel",
+      town: "Santhià",
+      address: "Via della Madonnetta 2",
+      phone: "+39 388 633 3865",
+      email: "info@example.com",
+      website: "https://example.com/",
+      beds: "25",
+      notes: "",
+      lat: "45.366417",
+      lon: "8.174443",
+    },
+    { mobile_phone: "388.6333865", whatsapp: "" },
+    {
+      overrides: {
+        "vf-100": { mobile_phone: "+39 388 6333865", beds: "25" },
+      },
+    },
+  );
+  check(
+    "sheet sync honours mobile_phone override for vf-100",
+    stay.mobile_phone === "+39 388 6333865",
+    stay.mobile_phone,
+  );
+}
+
 // 3) publish=No excludes a row
 {
   const csvPath = join(root, "data/accommodations-sheet.csv");
