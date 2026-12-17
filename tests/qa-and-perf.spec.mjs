@@ -9546,13 +9546,18 @@ async function runSuite() {
           },
           async (route) => {
             const url = route.request().url();
-            // Style metadata must resolve instantly; stall only raster/vector tile bodies.
+            // Style / TileJSON / sprite metadata must resolve instantly; stall
+            // only raster/vector tile bodies so nav budgets never wait on basemap I/O.
             if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
               await route.fulfill({
                 status: 200,
                 contentType: "application/json",
                 body: OPENFREEMAP_PLANET_TILEJSON,
               });
+              return;
+            }
+            if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
+              await fulfillExternalHangRisk(route);
               return;
             }
             // Stall tiles — content/nav must never wait on them.

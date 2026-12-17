@@ -451,12 +451,18 @@ async function installGuards(page, { stallTiles = false } = {}) {
     (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
     async (route) => {
       const url = route.request().url();
+      // Style / TileJSON / sprite metadata must resolve instantly. stallTiles only
+      // delays raster/vector tile bodies so nav budgets never wait on basemap I/O.
       if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
           body: OPENFREEMAP_PLANET_TILEJSON,
         });
+        return;
+      }
+      if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
+        await fulfillExternalHangRisk(route);
         return;
       }
       if (stallTiles && /arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
