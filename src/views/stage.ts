@@ -593,11 +593,33 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       .join("");
   }
 
+  function renderOfficialStayLinks(): void {
+    const el = document.querySelector<HTMLElement>("#stay-official-more");
+    if (!el) return;
+    const region = regionForStage(stage);
+    const swissPdf =
+      "https://backend.viefrancigene.org/media/019b9eb4-0c73-74b6-81c2-74047e25756c/services_switzerland.pdf";
+    const italyPdf =
+      "https://backend.viefrancigene.org/media/019b9eb2-6e6c-738c-b481-f5139bd09ece/services_italy.pdf";
+    const pdfHref = region.id === "switzerland" ? swissPdf : italyPdf;
+    const links = [
+      `<a href="${escapeHtml(pdfHref)}" target="_blank" rel="noopener noreferrer">More pilgrim accommodation: official list (PDF)</a>`,
+    ];
+    if (region.id === "tuscany") {
+      links.push(
+        `<a href="https://viafrancigena.visittuscany.com/site/en/hospitality/" target="_blank" rel="noopener noreferrer">Tuscany pilgrim accommodation</a>`,
+      );
+    }
+    el.innerHTML = links.join("");
+    el.hidden = false;
+  }
+
   // Stays + photo render without waiting for MapLibre (~408KB).
   renderBookingBrowse();
   renderFilters();
   wireStaySort();
   renderStayList();
+  renderOfficialStayLinks();
 
   type MapApp = typeof import("../lib/map-app");
   let mapApp: MapApp | null = null;
