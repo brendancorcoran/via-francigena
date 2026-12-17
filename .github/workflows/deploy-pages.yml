@@ -60,14 +60,45 @@ jobs:
           fi
 
           # List PRs associated with this commit (works for squash/merge/rebase).
-          response="$(curl -sS -f -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${REPO}/commits/${SHA}/pulls")"
-
-          merged_count="$(echo "$response" | jq '[.[] | select(.merged_at != null)] | length')"
-          echo "Associated merged PRs for $SHA: $merged_count"
+          # GitHub's /commits/{sha}/pulls can briefly return [] right after a
+          # squash-merge, so retry a few times before falling back to the
+          # conventional "(#N)" in the squash commit subject.
+          merged_count=0
+          response="[]"
+          for attempt in 1 2 3 4 5; do
+            response="$(curl -sS -f -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/${REPO}/commits/${SHA}/pulls" || echo '[]')"
+            merged_count="$(echo "$response" | jq '[.[] | select(.merged_at != null)] | length')"
+            echo "Associated merged PRs for $SHA (attempt $attempt): $merged_count"
+            if [ "$merged_count" -gt 0 ]; then
+              break
+            fi
+            sleep 3
+          done
           echo "$response" | jq -r '.[] | select(.merged_at != null) | "#\(.number) \(.title) merged_at=\(.merged_at)"' || true
+
+          if [ "$merged_count" -eq 0 ]; then
+            subject="$(curl -sS -f -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com/repos/${REPO}/commits/${SHA}" \
+              | jq -r '.commit.message | split("\n")[0] // empty')"
+            echo "Commit subject: $subject"
+            if echo "$subject" | grep -Eq '\(#[0-9]+\)$'; then
+              pr_num="$(echo "$subject" | sed -n 's/.*(#\([0-9][0-9]*\))$/\1/p')"
+              pr_json="$(curl -sS -f -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                "https://api.github.com/repos/${REPO}/pulls/${pr_num}" || echo '{}')"
+              pr_merged="$(echo "$pr_json" | jq -r '.merged_at // empty')"
+              echo "Subject (#$pr_num) merged_at=${pr_merged:-none}"
+              if [ -n "$pr_merged" ]; then
+                merged_count=1
+              fi
+            fi
+          fi
 
           if [ "$merged_count" -gt 0 ]; then
             echo "run_full_qa=false" >> "$GITHUB_OUTPUT"
