@@ -92,9 +92,12 @@ check(
   /for \(const region of REGIONS\)/.test(mapAppSrc) && /region\.accent/.test(mapAppSrc),
 );
 const routeSrc = readFileSync(join(root, "src/views/route.ts"), "utf8");
+const stagesListSrc = readFileSync(join(root, "src/lib/stages-list.ts"), "utf8");
 check(
-  "pills + RHS bars use region.accent",
-  /--region-accent:\$\{r\.accent\}/.test(routeSrc) && /setProperty\("--region-accent", region\.accent\)/.test(routeSrc),
+  "RHS bars + region sections use region.accent",
+  /setProperty\("--region-accent", region\.accent\)/.test(routeSrc) &&
+    /--region-accent:\$\{escapeHtml\(region\.accent\)\}/.test(stagesListSrc) &&
+    /background:\$\{escapeHtml\(r\.accent\)\}/.test(routeSrc),
 );
 
 const labs = accents.map((a) => ({ ...a, ...hexToOklab(a.hex) }));

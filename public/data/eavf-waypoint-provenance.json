@@ -12,7 +12,9 @@
     "Swiss Aigle→Col stages use EAVF VFS-055…059, cross-checked with SwitzerlandMobility Route 70 stages 6–10.",
     "Italian stages use EAVF VFI-060…104 (tappa 01–45).",
     "Col du Grand-Saint-Bernard uses the shared hospice/pass point (~5 m from Italian-side stage-1 start).",
-    "Stage tracks remain OSM-derived geometry; only split points move to nearest OSM vertices."
+    "Stage tracks remain OSM-derived geometry; only split points move to nearest OSM vertices.",
+    "2026-12-16: Cisa Pass and La Storta pins moved to Ostello della Cisa and Casa Nostra Signora; stages 26/27 and 49/50 use mapped track distances.",
+    "Listed distances for other stages updated to EAVF API lengthInMeters (Swiss VFS-055…059 decimals)."
   ],
   "non_one_to_one": [
     {
@@ -318,13 +320,21 @@
       "switzerlandmobility": null
     },
     "Cisa Pass": {
-      "lat": 44.4717,
-      "lon": 9.92881,
+      "lat": 44.47954,
+      "lon": 9.94963,
       "eavf_name": "Passo della Cisa",
-      "landmark": "Passo della Cisa",
+      "landmark": "Ostello della Cisa (pilgrim hostel; official Passo della Cisa 2.3 km on)",
       "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track437.gpx",
       "source_type": "EAVF GPX end (VFI-080 = tappa-21, official stage 21/45)",
-      "switzerlandmobility": null
+      "switzerlandmobility": null,
+      "pin_override": {
+        "type": "pilgrim_hostel",
+        "stay_id": "vf-169",
+        "stay_name": "Ostello della Cisa",
+        "official_lat": 44.4717,
+        "official_lon": 9.92881,
+        "offset_km_along_route": 2.3
+      }
     },
     "Pontremoli": {
       "lat": 44.37767,
@@ -525,13 +535,21 @@
       "switzerlandmobility": null
     },
     "La Storta": {
-      "lat": 42.00202,
-      "lon": 12.38403,
+      "lat": 42.01633,
+      "lon": 12.37762,
       "eavf_name": "La Storta",
-      "landmark": "La Storta, Chiesa Parrocchiale",
+      "landmark": "Casa Nostra Signora (pilgrim hostel; official La Storta church 1.7 km on)",
       "source_url": "https://stfrancigenaprod.blob.core.windows.net/website-public/tracks/Track419.gpx",
       "source_type": "EAVF GPX end (VFI-103 = tappa-44, official stage 44/45)",
-      "switzerlandmobility": null
+      "switzerlandmobility": null,
+      "pin_override": {
+        "type": "pilgrim_hostel",
+        "stay_id": "vf-337",
+        "stay_name": "Casa Nostra Signora",
+        "official_lat": 42.00202,
+        "official_lon": 12.38403,
+        "offset_km_along_route": 1.7
+      }
     },
     "Rome": {
       "lat": 41.90236,

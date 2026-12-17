@@ -24,11 +24,13 @@ export function computeStats(stages: Stage[]): RouteStats {
   const walking = stages.filter((s) => !s.rest);
   const rest = stages.filter((s) => s.rest);
   const totalKm = walking.reduce((sum, s) => sum + (s.distance || 0), 0);
+  // Match brochure / journey-credits: floor of summed stage distanceMiles.
+  const totalMiles = Math.floor(walking.reduce((sum, s) => sum + (s.distanceMiles || 0), 0));
   const first = stages[0];
   const last = stages[stages.length - 1];
   return {
     totalKm: Math.round(totalKm * 10) / 10,
-    totalMiles: Math.round(totalKm * 0.621371),
+    totalMiles,
     walkingStages: walking.length,
     restDays: rest.length,
     totalEntries: stages.length,

@@ -1422,9 +1422,21 @@ function assertSitewidePerfStaticBudgets() {
   }
   if (existsSync(orderSrc)) {
     const html = readFileSync(orderSrc, "utf8");
+    // Rounded / exact totals must track stages.json (stamp-route-totals + computeStats).
+    const stages = JSON.parse(readFileSync(join(root, "public/data/stages.json"), "utf8"));
+    const walking = stages.filter((s) => !s.rest);
+    const totalKm =
+      Math.round(walking.reduce((n, s) => n + (Number(s.distance) || 0), 0) * 10) / 10;
+    const kmRounded = new Intl.NumberFormat("en-GB").format(Math.round(totalKm));
+    const kmApprox = `~${kmRounded}`;
+    const walkRe = new RegExp(
+      `Fr Nicholas Leviseur is walking ${kmRounded.replaceAll(",", "\\,")} km to Rome`,
+      "i",
+    );
+    const approxRe = new RegExp(`${kmApprox.replaceAll(",", "\\,")} km`, "i");
     check(
-      "home hero map caption names ~1,105 km and 50 stages",
-      /~1,105 km/i.test(html) && /50 stages/i.test(html) && /home-hero__map-caption/.test(html),
+      `home hero map caption names ${kmApprox} km and 50 stages`,
+      approxRe.test(html) && /50 stages/i.test(html) && /home-hero__map-caption/.test(html),
     );
     check(
       "home hero has The Route button (outlined, under Sponsor)",
@@ -1434,8 +1446,7 @@ function assertSitewidePerfStaticBudgets() {
     );
     check(
       "home hero tagline mentions Clergy Support Fund",
-      /Clergy Support Fund/i.test(html) &&
-        /Fr Nicholas Leviseur is walking 1,105 km to Rome/i.test(html),
+      /Clergy Support Fund/i.test(html) && walkRe.test(html),
     );
   }
 

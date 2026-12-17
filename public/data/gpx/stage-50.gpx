@@ -2,6 +2,14 @@
 <gpx version="1.1" creator="Via Francigena 2027" xmlns="http://www.topografix.com/GPX/1/1">
 <metadata><name>50. La Storta - Rome</name></metadata>
 <trk><name>50. La Storta - Rome</name><trkseg>
+<trkpt lat="42.015321" lon="12.379653"><ele>150.0</ele></trkpt>
+<trkpt lat="42.013681" lon="12.378478"><ele>157.8</ele></trkpt>
+<trkpt lat="42.012669" lon="12.377234"><ele>161.8</ele></trkpt>
+<trkpt lat="42.011116" lon="12.377596"><ele>162.8</ele></trkpt>
+<trkpt lat="42.008814" lon="12.379102"><ele>161.3</ele></trkpt>
+<trkpt lat="42.007641" lon="12.379656"><ele>166.9</ele></trkpt>
+<trkpt lat="42.006438" lon="12.379736"><ele>169.3</ele></trkpt>
+<trkpt lat="42.004045" lon="12.381155"><ele>161.5</ele></trkpt>
 <trkpt lat="42.001840" lon="12.384211"><ele>163.6</ele></trkpt>
 <trkpt lat="41.999985" lon="12.385780"><ele>162.8</ele></trkpt>
 <trkpt lat="41.999144" lon="12.387398"><ele>158.6</ele></trkpt>

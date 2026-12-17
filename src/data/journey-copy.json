@@ -1,7 +1,8 @@
 {
   "opening": {
     "title": "The Via Francigena",
-    "lede": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: 1,104.8 km (686 miles) through 8 regions in 50 walking stages and 10 rest days — 60 days from 29 May to 27 July 2027."
+    "lede": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: 1,085.8 km (675 miles) through 8 regions in 50 walking stages and 10 rest days — 60 days from 29 May to 27 July 2027.",
+    "ledeTemplate": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: {{ROUTE_KM}} km ({{ROUTE_MILES}} miles) through 8 regions in 50 walking stages and 10 rest days — 60 days from 29 May to 27 July 2027."
   },
   "closing": {
     "paragraph": "The final stage ends at St Peter’s in Rome. To choose dates and stages, use the Pilgrimage Planner. To join for a day or longer, see Join."
