@@ -2,6 +2,7 @@
  * Collapsible gentle/moderate/steep legend — parchment/navy/bronze.
  * Collapsed by default on all viewports (desktop + mobile).
  */
+import { iconSlopeColourKey } from "./map-icons";
 
 const LEGEND_BODY = `
   <div class="slope-legend__swatches">
@@ -11,7 +12,8 @@ const LEGEND_BODY = `
   </div>
 `;
 
-const TOGGLE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M2 12.5 L6 4.5 L10 9.5 L14 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12.5 H14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.45"/></svg>`;
+/** Mini green→amber→red colour key — distinct from the Elevation mountain icon. */
+const TOGGLE_ICON = iconSlopeColourKey(14);
 
 export function ensureSlopeLegendStructure(root: HTMLElement): {
   toggle: HTMLButtonElement;
@@ -47,6 +49,12 @@ export function ensureSlopeLegendStructure(root: HTMLElement): {
     body.id = `${root.id || "slope-legend"}-body`;
   }
   toggle.setAttribute("aria-controls", body.id);
+  // Keep the colour-key icon even when markup was baked with an older mountain SVG.
+  const sr = toggle.querySelector(".sr-only, .visually-hidden");
+  const srHtml = sr ? sr.outerHTML : `<span class="sr-only">Gradient</span>`;
+  if (!toggle.querySelector("rect[fill='#1b4332']")) {
+    toggle.innerHTML = `${TOGGLE_ICON}${srHtml}`;
+  }
   return { toggle, body };
 }
 

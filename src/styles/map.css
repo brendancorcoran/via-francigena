@@ -1475,7 +1475,7 @@ body.map-expanded-lock {
 
 .slope-legend__toggle svg {
   flex: 0 0 auto;
-  color: #8a7355;
+  /* Colour-key swatches use their own fills; do not tint them bronze. */
 }
 
 .slope-legend__body {

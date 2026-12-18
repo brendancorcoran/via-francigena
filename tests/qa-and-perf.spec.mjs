@@ -4187,6 +4187,10 @@ async function runSuite() {
             elevVisible: visible(elevBtn),
             elevMin: elevBtnR ? Math.min(elevBtnR.width, elevBtnR.height) : 0,
             elevIconOnly: Boolean(elevBtn && !(elevBtn.textContent || "").replace(/\s+/g, "")),
+            elevMountainIcon: Boolean(
+              elevBtn?.querySelector("svg path[d*='13.2']") ||
+                elevBtn?.querySelector("svg path[fill-opacity]"),
+            ),
             elevLeft: elevBtnR && wrapR ? elevBtnR.left - wrapR.left : -1,
             elevBottomGap: elevBtnR && wrapR ? wrapR.bottom - elevBtnR.bottom : -1,
             locateVisible: visible(locateBtn),
@@ -4196,6 +4200,12 @@ async function runSuite() {
             gradientCollapsed:
               legendToggle?.getAttribute("aria-expanded") === "false" &&
               Boolean(legend?.querySelector(".slope-legend__body")?.hidden),
+            gradientColourKey: Boolean(
+              legendToggle?.querySelector("rect[fill='#1b4332']") &&
+                legendToggle?.querySelector("rect[fill='#f4a261']") &&
+                legendToggle?.querySelector("rect[fill='#9b2226']"),
+            ),
+            gradientNotMountain: !legendToggle?.querySelector("path[d*='12.5']"),
             closeVisible: visible(closeBtn),
             closeText: (closeBtn?.textContent || "").trim(),
             chooseVisible: visible(chooseBtn),
@@ -4271,6 +4281,7 @@ async function runSuite() {
           "mobile Elevation BL icon ≥48px",
           chrome.elevVisible &&
             chrome.elevIconOnly &&
+            chrome.elevMountainIcon &&
             chrome.elevMin >= 47 &&
             chrome.elevLeft <= 16,
           JSON.stringify(chrome),
@@ -4285,7 +4296,9 @@ async function runSuite() {
         );
         check(
           "mobile Gradient collapsed by default at top right",
-          chrome.gradientCollapsed,
+          chrome.gradientCollapsed &&
+            chrome.gradientColourKey &&
+            chrome.gradientNotMountain,
           JSON.stringify(chrome),
         );
         check(
@@ -10685,6 +10698,12 @@ async function runSuite() {
                   bodyHidden: Boolean(body?.hidden),
                   hasToggle: Boolean(toggle),
                   hasIcon: Boolean(toggle?.querySelector("svg")),
+                  colourKey: Boolean(
+                    toggle?.querySelector("rect[fill='#1b4332']") &&
+                      toggle?.querySelector("rect[fill='#f4a261']") &&
+                      toggle?.querySelector("rect[fill='#9b2226']"),
+                  ),
+                  notMountainLine: !toggle?.querySelector("path[d*='12.5']"),
                   visibleGradientWord: (visibleLabel?.textContent || "").trim(),
                   srGradient: /gradient/i.test(sr?.textContent || "") || /gradient/i.test(aria),
                   rowLayout:
@@ -10703,6 +10722,8 @@ async function runSuite() {
                 check(
                   `Slope legend icon-only row ${pageDef.id} ${vp.name} ×${attempt}`,
                   legendMeta.hasIcon &&
+                    legendMeta.colourKey &&
+                    legendMeta.notMountainLine &&
                     legendMeta.rowLayout &&
                     !legendMeta.visibleGradientWord &&
                     legendMeta.srGradient,
