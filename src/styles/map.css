@@ -1346,8 +1346,7 @@ button.map-corner-pill.route-stays-toggle {
   display: block;
 }
 
-.map-icon-btn,
-.map-corner-btn {
+.map-icon-btn {
   position: relative;
   z-index: 5;
   min-width: 44px;
@@ -1364,12 +1363,6 @@ button.map-corner-pill.route-stays-toggle {
   cursor: pointer;
   font: 700 1rem/1 var(--font-body, system-ui);
   padding: 0;
-}
-
-.map-corner-btn {
-  position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
 }
 
 /* Glass column buttons inherit padding from .map-glass; keep icon centered. */
@@ -1804,15 +1797,19 @@ body.map-expanded-lock {
   color: var(--color-primary, #062038);
   box-shadow: 0 1px 3px rgba(6, 32, 56, 0.14);
   cursor: pointer;
+  /* Clear any legacy top/left corner pinning. */
+  top: auto;
   bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px) + var(--map-corner-lift, 0px));
 }
 
 .map-corner-btn--bl {
   left: 0.65rem;
+  right: auto;
 }
 
 .map-corner-btn--br {
   right: 0.65rem;
+  left: auto;
 }
 
 .map-corner-btn:hover,

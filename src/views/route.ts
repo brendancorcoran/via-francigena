@@ -729,28 +729,31 @@ function syncMapCornerBtnLift(): void {
     return;
   }
   const tops: number[] = [];
-  if (mapStageCardEl && !mapStageCardEl.hidden) {
-    tops.push(mapStageCardEl.getBoundingClientRect().top);
+  const pushTop = (el: HTMLElement | null | undefined) => {
+    if (!el || el.hidden) return;
+    const r = el.getBoundingClientRect();
+    // Ignore zero-size / not-yet-laid-out nodes (top===0 would yank buttons to the top).
+    if (!(r.height > 1) || !(r.width > 1)) return;
+    if (r.bottom <= wrapRect.top + 1 || r.top >= wrapRect.bottom - 1) return;
+    tops.push(r.top);
+  };
+  pushTop(mapStageCardEl);
+  if (elevStripOn) {
+    pushTop(mapElevStripEl);
+    if (mapElevHideBtn && getComputedStyle(mapElevHideBtn).display !== "none") {
+      pushTop(mapElevHideBtn);
+    }
   }
-  if (elevStripOn && mapElevStripEl && !mapElevStripEl.hidden) {
-    const stripTop = mapElevStripEl.getBoundingClientRect().top;
-    const hide = mapElevHideBtn;
-    const hideTop =
-      hide && getComputedStyle(hide).display !== "none"
-        ? hide.getBoundingClientRect().top
-        : stripTop;
-    tops.push(Math.min(stripTop, hideTop));
-  }
-  // Also clear MapLibre attribution when the elev strip is open on desktop.
-  const attrib = wrap.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
-  if (attrib && elevStripOn && mapElevStripEl && !mapElevStripEl.hidden) {
-    const ar = attrib.getBoundingClientRect();
-    if (ar.width > 0 && ar.height > 0) tops.push(ar.top);
+  // Keep clear of MapLibre attribution when the elev strip is open on desktop.
+  if (elevStripOn) {
+    pushTop(wrap.querySelector<HTMLElement>(".maplibregl-ctrl-attrib"));
   }
   const lift = tops.length
     ? Math.max(0, Math.round(wrapRect.bottom - Math.min(...tops)))
     : 0;
-  wrap.style.setProperty("--map-corner-lift", `${lift}px`);
+  // Cap so a bad measurement cannot park controls in the top half of the map.
+  const maxLift = Math.round(wrapRect.height * 0.55);
+  wrap.style.setProperty("--map-corner-lift", `${Math.min(lift, maxLift)}px`);
 }
 
 function scheduleMapCornerBtnLift(): void {

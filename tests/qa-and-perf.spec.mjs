@@ -4192,11 +4192,12 @@ async function runSuite() {
                 elevBtn?.querySelector("svg path[fill-opacity]"),
             ),
             elevLeft: elevBtnR && wrapR ? elevBtnR.left - wrapR.left : -1,
-            elevBottomGap: elevBtnR && wrapR ? wrapR.bottom - elevBtnR.bottom : -1,
+            elevBottomGap: elevBtnR && wrapR ? Math.round(wrapR.bottom - elevBtnR.bottom) : -1,
             locateVisible: visible(locateBtn),
             locateMin: locateR ? Math.min(locateR.width, locateR.height) : 0,
             locateIconOnly: Boolean(locateBtn && !(locateBtn.textContent || "").replace(/\s+/g, "")),
-            locateRightGap: locateR && wrapR ? wrapR.right - locateR.right : -1,
+            locateRightGap: locateR && wrapR ? Math.round(wrapR.right - locateR.right) : -1,
+            locateBottomGap: locateR && wrapR ? Math.round(wrapR.bottom - locateR.bottom) : -1,
             gradientCollapsed:
               legendToggle?.getAttribute("aria-expanded") === "false" &&
               Boolean(legend?.querySelector(".slope-legend__body")?.hidden),
@@ -4283,7 +4284,9 @@ async function runSuite() {
             chrome.elevIconOnly &&
             chrome.elevMountainIcon &&
             chrome.elevMin >= 47 &&
-            chrome.elevLeft <= 16,
+            chrome.elevLeft <= 16 &&
+            chrome.elevBottomGap >= 80 &&
+            chrome.elevBottomGap <= 160,
           JSON.stringify(chrome),
         );
         check(
@@ -4291,7 +4294,10 @@ async function runSuite() {
           chrome.locateVisible &&
             chrome.locateIconOnly &&
             chrome.locateMin >= 47 &&
-            chrome.locateRightGap <= 16,
+            chrome.locateRightGap <= 16 &&
+            chrome.locateBottomGap >= 80 &&
+            chrome.locateBottomGap <= 160 &&
+            Math.abs(chrome.elevBottomGap - chrome.locateBottomGap) <= 2,
           JSON.stringify(chrome),
         );
         check(
