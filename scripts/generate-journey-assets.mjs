@@ -1080,9 +1080,12 @@ async function main() {
       if (r.dateRange) metaBits.push(r.dateRange);
       return `<li>
       <a class="journey-region-index__link" href="#region-${r.id}" style="--region-accent:${r.accent}">
-        <span class="journey-region-index__name">${escapeHtml(r.short)}</span>
-        <span class="journey-region-index__meta">${escapeHtml(metaBits.join(" · "))}</span>
-        <span class="journey-region-index__arrow" aria-hidden="true">›</span>
+        <span class="journey-region-index__node" aria-hidden="true"></span>
+        <span class="journey-region-index__txt">
+          <span class="journey-region-index__name">${escapeHtml(r.short)}</span>
+          <span class="journey-region-index__meta">${escapeHtml(metaBits.join(" · "))}</span>
+        </span>
+        <svg class="journey-region-index__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
       </a>
     </li>`;
     })
