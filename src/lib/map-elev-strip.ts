@@ -77,12 +77,13 @@ export function renderMapElevStrip(
   // Left gutter must fit the widest y tick ("2,513") at 360px strip width.
   // Y title sits horizontally in the top pad, starting at the plot edge so it
   // never shares the tick column (rotated titles clipped "2,513" → "513").
+  // Bottom pad keeps mid x-tick labels (e.g. "10") clear of "Distance (km)".
   const padL = showTitles ? 70 : 30;
   const padR = 14;
   const padTop = showTitles ? 18 : 10;
-  const padBot = showTitles ? 28 : 20;
+  const padBot = showTitles ? 36 : 22;
   const w = 640;
-  const h = 88;
+  const h = 96;
   const plotW = w - padL - padR;
   const plotH = h - padTop - padBot;
   const elevSpan = Math.max(40, yMax - yMin);
@@ -116,7 +117,8 @@ export function renderMapElevStrip(
     .map((km, i) => {
       const x = xAt(km);
       const edge = i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "mid";
-      return `<span class="map-elev-strip__xlabel map-elev-strip__xlabel--${edge}" style="left:${pct(x, w)};top:${pct(padTop + plotH + 6, h)}">${escapeHtml(formatKmTick(km))}</span>`;
+      // Sit just under the tick marks — well above the Distance title band.
+      return `<span class="map-elev-strip__xlabel map-elev-strip__xlabel--${edge}" style="left:${pct(x, w)};top:${pct(padTop + plotH + 8, h)}">${escapeHtml(formatKmTick(km))}</span>`;
     })
     .join("");
 
@@ -131,9 +133,10 @@ export function renderMapElevStrip(
     .join("");
 
   // Y title: small horizontal label above the plot (right of the tick column).
+  // X title: bottom band — clear of tick labels (see padBot).
   const axisTitleEls = showTitles
     ? `<span class="map-elev-strip__axis-title map-elev-strip__axis-title--y" style="left:${pct(padL + 2, w)};top:${pct(3, h)}">Height (m)</span>
-       <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 11, h)}">Distance (km)</span>`
+       <span class="map-elev-strip__axis-title map-elev-strip__axis-title--x" style="left:${pct(padL + plotW / 2, w)};top:${pct(h - 3, h)}">Distance (km)</span>`
     : "";
 
   host.innerHTML = `

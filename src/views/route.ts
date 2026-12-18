@@ -54,8 +54,7 @@ let mapElevPlotEl: HTMLElement | null = null;
 let mapElevHideBtn: HTMLButtonElement | null = null;
 let mapElevToggleBtn: HTMLButtonElement | null = null;
 let mapSlopeToggleBtn: HTMLButtonElement | null = null;
-let mapOptionsBtn: HTMLButtonElement | null = null;
-let mapOptionsPanel: HTMLElement | null = null;
+let mapLocateBtn: HTMLButtonElement | null = null;
 let mapWholeRouteBtn: HTMLButtonElement | null = null;
 let mapRegionLabelEl: HTMLElement | null = null;
 let mapCanvasWrapEl: HTMLElement | null = null;
@@ -98,8 +97,7 @@ function bindDom(): void {
   mapElevHideBtn = document.querySelector<HTMLButtonElement>("#map-elev-hide");
   mapElevToggleBtn = document.querySelector<HTMLButtonElement>("#map-elev-toggle");
   mapSlopeToggleBtn = document.querySelector<HTMLButtonElement>("#map-slope-toggle");
-  mapOptionsBtn = document.querySelector<HTMLButtonElement>("#map-options-btn");
-  mapOptionsPanel = document.querySelector<HTMLElement>("#map-options-panel");
+  mapLocateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
   mapWholeRouteBtn = document.querySelector<HTMLButtonElement>("#map-whole-route");
   mapRegionLabelEl = document.querySelector<HTMLElement>("#map-region-label");
   mapCanvasWrapEl = document.querySelector<HTMLElement>("#map-canvas-wrap");
@@ -124,7 +122,11 @@ function regionFitPadding(): number {
 function scheduleMapLayoutInvalidate(): void {
   requestAnimationFrame(() => {
     fitMapLayoutToViewport();
-    setTimeout(() => fitMapLayoutToViewport(), 120);
+    scheduleMapCornerBtnLift();
+    setTimeout(() => {
+      fitMapLayoutToViewport();
+      scheduleMapCornerBtnLift();
+    }, 120);
   });
 }
 
@@ -331,6 +333,7 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   // route-map-fs during unmount (after setRouteMapFullscreen(false)).
   syncWholeRouteBtnVisibility();
   syncElevStripDom();
+  scheduleMapCornerBtnLift();
   // Revert strip to region / whole-route (cached profile — no extra network).
   if (elevStripOn) void updateElevStrip().finally(() => scheduleMapLayoutInvalidate());
   else scheduleMapLayoutInvalidate();
@@ -713,11 +716,59 @@ async function syncStageCardElevContent(): Promise<void> {
   if (stage) await renderStageCardElev(stage);
 }
 
+/**
+ * Lift bottom-left / bottom-right corner buttons above the stage card and/or
+ * elev strip. Uses measured chrome so flush stacking and Hide placement stay clear.
+ */
+function syncMapCornerBtnLift(): void {
+  const wrap = mapCanvasWrapEl;
+  if (!wrap) return;
+  const wrapRect = wrap.getBoundingClientRect();
+  if (!(wrapRect.height > 0)) {
+    wrap.style.setProperty("--map-corner-lift", "0px");
+    return;
+  }
+  const tops: number[] = [];
+  if (mapStageCardEl && !mapStageCardEl.hidden) {
+    tops.push(mapStageCardEl.getBoundingClientRect().top);
+  }
+  if (elevStripOn && mapElevStripEl && !mapElevStripEl.hidden) {
+    const stripTop = mapElevStripEl.getBoundingClientRect().top;
+    const hide = mapElevHideBtn;
+    const hideTop =
+      hide && getComputedStyle(hide).display !== "none"
+        ? hide.getBoundingClientRect().top
+        : stripTop;
+    tops.push(Math.min(stripTop, hideTop));
+  }
+  // Also clear MapLibre attribution when the elev strip is open on desktop.
+  const attrib = wrap.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+  if (attrib && elevStripOn && mapElevStripEl && !mapElevStripEl.hidden) {
+    const ar = attrib.getBoundingClientRect();
+    if (ar.width > 0 && ar.height > 0) tops.push(ar.top);
+  }
+  const lift = tops.length
+    ? Math.max(0, Math.round(wrapRect.bottom - Math.min(...tops)))
+    : 0;
+  wrap.style.setProperty("--map-corner-lift", `${lift}px`);
+}
+
+function scheduleMapCornerBtnLift(): void {
+  requestAnimationFrame(() => {
+    syncMapCornerBtnLift();
+    requestAnimationFrame(() => syncMapCornerBtnLift());
+  });
+}
+
 function syncElevToggleUi(): void {
   if (mapElevToggleBtn) {
-    mapElevToggleBtn.setAttribute("aria-pressed", String(elevStripOn));
+    // Clear pressed/active while the elevation profile is open — the strip (and
+    // aria-expanded) carry the open state; the corner icon stays visually quiet.
+    mapElevToggleBtn.setAttribute("aria-pressed", "false");
+    mapElevToggleBtn.setAttribute("aria-expanded", elevStripOn ? "true" : "false");
   }
   syncElevStripDom();
+  scheduleMapCornerBtnLift();
 }
 
 function setElevStripOn(on: boolean, persist = true): void {
@@ -966,6 +1017,7 @@ function paintStageCardShell(stage: Stage, thumbHtml = ""): void {
   mapStageCardEl.hidden = false;
   mapCanvasWrapEl?.classList.add("is-stage-card-open");
   syncWholeRouteBtnVisibility();
+  scheduleMapCornerBtnLift();
   mapStageCardEl.querySelector("#map-stage-card-close")?.addEventListener("click", () => {
     activeId = null;
     closeStageCard({ updateUrl: true });
@@ -993,6 +1045,7 @@ async function fillStageCardThumb(stage: Stage): Promise<void> {
     thumb.loading = "lazy";
     thumb.decoding = "async";
     row.insertBefore(thumb, row.firstChild);
+    scheduleMapCornerBtnLift();
   } catch {
     /* photos optional */
   }
@@ -1698,13 +1751,11 @@ function pushMapFsHistory(): void {
 function setSlopeColoursOn(on: boolean): void {
   slopeColoursOn = on;
   mapSlopeToggleBtn?.setAttribute("aria-pressed", String(on));
-  if (!map || !mapApp) {
-    if (slopeLegend) slopeLegend.hidden = true;
-    return;
-  }
+  slopeLegend?.classList.toggle("is-colours-off", !on);
+  if (!map || !mapApp) return;
   if (!on) {
     safeRemoveSlopeRoute();
-    if (slopeLegend) slopeLegend.hidden = true;
+    // Keep Gradient at top-right so Slope colours can be turned back on.
     return;
   }
   if (activeId) {
@@ -1846,12 +1897,6 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   mapElevHideBtn?.addEventListener("click", () => setElevStripOn(false));
   mapElevToggleBtn?.addEventListener("click", () => setElevStripOn(!elevStripOn));
   mapSlopeToggleBtn?.addEventListener("click", () => setSlopeColoursOn(!slopeColoursOn));
-  mapOptionsBtn?.addEventListener("click", () => {
-    if (!mapOptionsPanel || !mapOptionsBtn) return;
-    const open = mapOptionsPanel.hasAttribute("hidden");
-    mapOptionsPanel.toggleAttribute("hidden", !open);
-    mapOptionsBtn.setAttribute("aria-expanded", String(open));
-  });
   mapWholeRouteBtn?.addEventListener("click", () => {
     applyRegion(null, { updateUrl: true, animate: true });
   });
@@ -1862,6 +1907,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
     setCooperativeGestures(!isMobileRouteLayout());
     syncElevStripDom();
     fitMapLayoutToViewport();
+    scheduleMapCornerBtnLift();
   };
   window.addEventListener("resize", resizeHandler);
   window.addEventListener("orientationchange", resizeHandler);
@@ -1877,10 +1923,9 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   };
   document.querySelector("#zoom-in")?.addEventListener("click", bootMapNow, { once: true });
   document.querySelector("#zoom-out")?.addEventListener("click", bootMapNow, { once: true });
-  document.querySelector("#locate-me")?.addEventListener("click", bootMapNow, { once: true });
+  mapLocateBtn?.addEventListener("click", bootMapNow, { once: true });
   mapWholeRouteBtn?.addEventListener("click", bootMapNow, { once: true });
   mapElevToggleBtn?.addEventListener("click", bootMapNow, { once: true });
-  mapOptionsBtn?.addEventListener("click", bootMapNow, { once: true });
   // Do NOT boot MapLibre on Choose region — opening the sheet must stay cheap.
   // applyRegion() starts the map after the URL settles when a region is picked.
   // Reset map was removed — Whole route covers that action (sidebar / chooser / pill).

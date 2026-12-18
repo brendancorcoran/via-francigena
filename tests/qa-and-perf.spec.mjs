@@ -68,36 +68,27 @@ function elevHostSelector(_mobile) {
   return "#map-elev-strip";
 }
 
-async function openMapOptions(page) {
-  const open = await page.evaluate(
-    () => document.querySelector("#map-options-btn")?.getAttribute("aria-expanded") === "true",
-  );
-  if (open) return;
-  await page.locator("#map-options-btn").click();
-  await page.waitForFunction(
-    () => document.querySelector("#map-options-btn")?.getAttribute("aria-expanded") === "true",
-    null,
-    { timeout: SELECTOR_MS },
-  );
+/** Legacy no-op — Map options removed; Elevation / Locate / Gradient are direct controls. */
+async function openMapOptions(_page) {
+  /* intentionally empty */
 }
 
-/** Legacy name — Map options replaces the fab tools sheet. */
+/** Legacy name — Map options removed. */
 async function openMobileMapTools(page) {
   return openMapOptions(page);
 }
 
-/** Ensure map elev strip is on (default on; options → #map-elev-toggle if off). */
+/** Ensure map elev strip is on (default on; corner #map-elev-toggle if off). */
 async function ensureMapElevOn(page) {
-  const pressed = await page.locator("#map-elev-toggle").getAttribute("aria-pressed");
-  if (pressed !== "true") {
-    await openMapOptions(page);
+  const stripOn = await page.evaluate(() => {
+    const strip = document.querySelector("#map-elev-strip");
+    return Boolean(strip && !strip.hasAttribute("hidden"));
+  });
+  if (!stripOn) {
     await page.locator("#map-elev-toggle").click();
   }
   await page.waitForFunction(
     () => {
-      if (document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") !== "true") {
-        return false;
-      }
       // Strip is the elev host even when a stage card is open (card elev only when Hide).
       const strip = document.querySelector("#map-elev-strip");
       return Boolean(strip && !strip.hasAttribute("hidden"));
@@ -4130,9 +4121,9 @@ async function runSuite() {
       }
     });
 
-    // Mobile route: fullscreen map + Map options; elev on by default
-    await section("Route map mobile controls (fullscreen + options)", async () => {
-      logStep("Route map mobile controls (fullscreen + options)");
+    // Mobile route: fullscreen map + corner controls; elev on by default
+    await section("Route map mobile controls (fullscreen + corner controls)", async () => {
+      logStep("Route map mobile controls (fullscreen + corner controls)");
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
@@ -4152,7 +4143,7 @@ async function runSuite() {
           timeout: GOTO_MS,
         });
         await page.waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS });
-        await page.waitForSelector("#map-options-btn", { timeout: SELECTOR_MS });
+        await page.waitForSelector("#map-elev-toggle", { timeout: SELECTOR_MS });
         await page.waitForTimeout(SETTLE_MS);
 
         const chrome = await page.evaluate(() => {
@@ -4165,7 +4156,10 @@ async function runSuite() {
           };
           const title = document.querySelector("#route-splash-title");
           const sub = document.querySelector("#route-splash-sub");
-          const optionsBtn = document.querySelector("#map-options-btn");
+          const elevBtn = document.querySelector("#map-elev-toggle");
+          const locateBtn = document.querySelector("#locate-me");
+          const legend = document.querySelector("#slope-legend");
+          const legendToggle = legend?.querySelector(".slope-legend__toggle");
           const whole = document.querySelector("#map-whole-route");
           const wrap = document.querySelector("#map-canvas-wrap");
           const zoomIn = document.querySelector("#zoom-in");
@@ -4174,6 +4168,9 @@ async function runSuite() {
           const chooseBtn = document.querySelector("#map-choose-region");
           const elevStrip = document.querySelector("#map-elev-strip");
           const elevR = elevStrip?.getBoundingClientRect();
+          const elevBtnR = elevBtn?.getBoundingClientRect();
+          const locateR = locateBtn?.getBoundingClientRect();
+          const wrapR = wrap?.getBoundingClientRect();
           return {
             fsHtml: document.documentElement.classList.contains("route-map-fs"),
             fsBody: document.body.classList.contains("route-map-fs"),
@@ -4186,8 +4183,19 @@ async function runSuite() {
             expandAllVisible: visible(document.querySelector("#expand-all-regions")),
             panelElevVisible: visible(document.querySelector("#region-elev")),
             fabCount: document.querySelectorAll("#map-controls-fab").length,
-            optionsVisible: visible(optionsBtn),
-            optionsMinH: optionsBtn ? Math.round(optionsBtn.getBoundingClientRect().height) : 0,
+            optionsCount: document.querySelectorAll("#map-options, #map-options-btn, #map-options-panel").length,
+            elevVisible: visible(elevBtn),
+            elevMin: elevBtnR ? Math.min(elevBtnR.width, elevBtnR.height) : 0,
+            elevIconOnly: Boolean(elevBtn && !(elevBtn.textContent || "").replace(/\s+/g, "")),
+            elevLeft: elevBtnR && wrapR ? elevBtnR.left - wrapR.left : -1,
+            elevBottomGap: elevBtnR && wrapR ? wrapR.bottom - elevBtnR.bottom : -1,
+            locateVisible: visible(locateBtn),
+            locateMin: locateR ? Math.min(locateR.width, locateR.height) : 0,
+            locateIconOnly: Boolean(locateBtn && !(locateBtn.textContent || "").replace(/\s+/g, "")),
+            locateRightGap: locateR && wrapR ? wrapR.right - locateR.right : -1,
+            gradientCollapsed:
+              legendToggle?.getAttribute("aria-expanded") === "false" &&
+              Boolean(legend?.querySelector(".slope-legend__body")?.hidden),
             closeVisible: visible(closeBtn),
             closeText: (closeBtn?.textContent || "").trim(),
             chooseVisible: visible(chooseBtn),
@@ -4196,6 +4204,7 @@ async function runSuite() {
             elevStripOn: wrap?.classList.contains("is-map-elev-on") === true,
             mapElevHidden: elevStrip?.hasAttribute("hidden") !== false,
             mapElevPressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
+            mapElevExpanded: document.querySelector("#map-elev-toggle")?.getAttribute("aria-expanded") || "",
             elevH: elevR ? Math.round(elevR.height) : 0,
             mapTop: wrap ? Math.round(wrap.getBoundingClientRect().top) : -1,
             mapH: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0,
@@ -4254,8 +4263,29 @@ async function runSuite() {
           JSON.stringify(chrome),
         );
         check(
-          "mobile map-options-btn visible (no fab)",
-          chrome.optionsVisible && chrome.optionsMinH >= 40,
+          "mobile Map options removed",
+          chrome.optionsCount === 0,
+          JSON.stringify(chrome),
+        );
+        check(
+          "mobile Elevation BL icon ≥48px",
+          chrome.elevVisible &&
+            chrome.elevIconOnly &&
+            chrome.elevMin >= 47 &&
+            chrome.elevLeft <= 16,
+          JSON.stringify(chrome),
+        );
+        check(
+          "mobile Locate me BR icon ≥48px",
+          chrome.locateVisible &&
+            chrome.locateIconOnly &&
+            chrome.locateMin >= 47 &&
+            chrome.locateRightGap <= 16,
+          JSON.stringify(chrome),
+        );
+        check(
+          "mobile Gradient collapsed by default at top right",
+          chrome.gradientCollapsed,
           JSON.stringify(chrome),
         );
         check(
@@ -4271,7 +4301,8 @@ async function runSuite() {
         check(
           "mobile elev on by default (~90–100px strip)",
           !chrome.mapElevHidden &&
-            chrome.mapElevPressed === "true" &&
+            chrome.mapElevPressed === "false" &&
+            chrome.mapElevExpanded === "true" &&
             chrome.elevStripOn &&
             chrome.elevH >= 80 &&
             chrome.elevH <= 120,
@@ -4295,13 +4326,6 @@ async function runSuite() {
           JSON.stringify(chrome),
         );
 
-        // Map options opens panel; Hide then re-enable elev via toggle
-        await openMapOptions(page);
-        check(
-          "mobile map-options-btn opens panel",
-          (await page.locator("#map-options-btn").getAttribute("aria-expanded")) === "true" &&
-            (await page.locator("#map-options-panel:not([hidden])").count()) === 1,
-        );
         check("mobile Route zoom controls present", (await page.locator("#zoom-in").count()) === 1);
         check("mobile Route has no Reset map control", (await page.locator("#reset-map").count()) === 0);
         check(
@@ -4317,13 +4341,15 @@ async function runSuite() {
         check(
           "mobile map-elev-hide collapses strip",
           (await page.locator("#map-elev-strip[hidden]").count()) === 1 &&
+            (await page.locator("#map-elev-toggle").getAttribute("aria-expanded")) === "false" &&
             (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "false",
         );
         await ensureMapElevOn(page);
         check(
-          "mobile options→map-elev-toggle shows map-elev-strip",
+          "mobile map-elev-toggle shows map-elev-strip",
           (await page.locator("#map-elev-strip:not([hidden])").count()) === 1 &&
-            (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "true",
+            (await page.locator("#map-elev-toggle").getAttribute("aria-expanded")) === "true" &&
+            (await page.locator("#map-elev-toggle").getAttribute("aria-pressed")) === "false",
         );
 
         // Region chooser + region label (no sticky scroll — panel is hidden)
@@ -4513,6 +4539,34 @@ async function runSuite() {
             vvLayout.cardBottom <= vvLayout.vvBottom + 1 &&
             vvLayout.cardBottom <= vvLayout.stripBottom + 1,
           JSON.stringify(vvLayout),
+        );
+        const flushStack = await page.evaluate(() => {
+          const card = document.querySelector("#map-stage-card");
+          const strip = document.querySelector("#map-elev-strip");
+          const elevBtn = document.querySelector("#map-elev-toggle");
+          const locateBtn = document.querySelector("#locate-me");
+          const cardR = card?.getBoundingClientRect();
+          const stripR = strip?.getBoundingClientRect();
+          const elevR = elevBtn?.getBoundingClientRect();
+          const locateR = locateBtn?.getBoundingClientRect();
+          return {
+            cardBottom: cardR ? Math.round(cardR.bottom) : -1,
+            stripTop: stripR ? Math.round(stripR.top) : -1,
+            elevBottom: elevR ? Math.round(elevR.bottom) : -1,
+            locateBottom: locateR ? Math.round(locateR.bottom) : -1,
+            cardTop: cardR ? Math.round(cardR.top) : -1,
+          };
+        });
+        check(
+          "Android Chrome stage card flush on elev strip",
+          Math.abs(flushStack.cardBottom - flushStack.stripTop) <= 3,
+          JSON.stringify(flushStack),
+        );
+        check(
+          "Android Chrome BL/BR buttons above stage card",
+          flushStack.elevBottom <= flushStack.cardTop + 1 &&
+            flushStack.locateBottom <= flushStack.cardTop + 1,
+          JSON.stringify(flushStack),
         );
         check(
           "Android Chrome stage 5 region pill is Switzerland",
@@ -5127,7 +5181,15 @@ async function runSuite() {
                 overlapsTitle: Boolean(yTitleBox && rectsOverlap(b, yTitleBox)),
               };
             });
-            const xTicks = xlabels.map(checkEl);
+            const xTitleBox = xTitle?.getBoundingClientRect();
+            const xTicks = xlabels.map((el) => {
+              const info = checkEl(el);
+              const b = el.getBoundingClientRect();
+              return {
+                ...info,
+                overlapsTitle: Boolean(xTitleBox && rectsOverlap(b, xTitleBox)),
+              };
+            });
             return {
               htmlOverlay: Boolean(root?.querySelector(".map-elev-strip__labels")),
               yTitle: yTitle?.textContent?.trim() || "",
@@ -5137,6 +5199,7 @@ async function runSuite() {
               yTicks,
               xTicks,
               yOverlap: yTicks.some((t) => t.overlapsTitle),
+              xOverlap: xTicks.some((t) => t.overlapsTitle),
               yClipped: yTicks.some((t) => t.clipped),
               xClipped: xTicks.some((t) => t.clipped),
               yStretched: yTicks.some((t) => t.stretched),
@@ -5152,6 +5215,7 @@ async function runSuite() {
               labelGeom.xTitleTag === "SPAN" &&
               labelGeom.yTicks.length >= 2 &&
               !labelGeom.yOverlap &&
+              !labelGeom.xOverlap &&
               !labelGeom.yClipped &&
               !labelGeom.xClipped &&
               !labelGeom.yStretched &&
@@ -5984,10 +6048,12 @@ async function runSuite() {
         await waitRouteReady(page);
         const elevOn = await page.evaluate(() => {
           const pills = document.querySelector(".region-pills-wrap");
+          const toggle = document.querySelector("#map-elev-toggle");
           return {
             stripHidden:
               document.querySelector("#map-elev-strip")?.hasAttribute("hidden") !== false,
-            pressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") || "",
+            pressed: toggle?.getAttribute("aria-pressed") || "",
+            expanded: toggle?.getAttribute("aria-expanded") || "",
             // Pills removed from the route template; missing node counts as absent.
             pillsHidden: !pills || getComputedStyle(pills).display === "none",
             fab: document.querySelectorAll("#map-controls-fab").length,
@@ -5995,7 +6061,7 @@ async function runSuite() {
         });
         check(
           "route elev on by default (mobile map strip)",
-          !elevOn.stripHidden && elevOn.pressed === "true",
+          !elevOn.stripHidden && elevOn.pressed === "false" && elevOn.expanded === "true",
           JSON.stringify(elevOn),
         );
         check(
@@ -6414,7 +6480,8 @@ async function runSuite() {
               const scaleMin = Number(svg?.getAttribute("data-elev-scale-min"));
               const scaleMax = Number(svg?.getAttribute("data-elev-scale-max"));
               return {
-                expanded: toggle?.getAttribute("aria-pressed") === "true",
+                expanded: toggle?.getAttribute("aria-expanded") === "true",
+                pressed: toggle?.getAttribute("aria-pressed") || "",
                 stripHidden: strip?.hasAttribute("hidden") === true,
                 svgH: svgRect?.height || 0,
                 hasLine: Boolean(line && d.length > 8),
@@ -6428,7 +6495,9 @@ async function runSuite() {
             const minSvgH = isMobileVp ? 30 : 40;
             check(
               `route elev expanded ${region} (${vp.name})`,
-              regionMeta.expanded && !regionMeta.stripHidden,
+              regionMeta.expanded &&
+                regionMeta.pressed === "false" &&
+                !regionMeta.stripHidden,
               JSON.stringify(regionMeta),
             );
             check(
@@ -8103,7 +8172,11 @@ async function runSuite() {
                   expandAllVisible: visible(document.querySelector("#expand-all-regions")),
                   panelElevVisible: visible(document.querySelector("#region-elev")),
                   fabCount: document.querySelectorAll("#map-controls-fab").length,
-                  optionsVisible: visible(document.querySelector("#map-options-btn")),
+                  optionsCount: document.querySelectorAll(
+                    "#map-options, #map-options-btn, #map-options-panel",
+                  ).length,
+                  elevBtnVisible: visible(document.querySelector("#map-elev-toggle")),
+                  locateVisible: visible(document.querySelector("#locate-me")),
                   closeVisible: visible(document.querySelector("#map-close")),
                   chooseVisible: visible(document.querySelector("#map-choose-region")),
                   wholeVisible: visible(whole),
@@ -8142,11 +8215,13 @@ async function runSuite() {
                 JSON.stringify(mobileChrome),
               );
               check(
-                `${label} mobile fullscreen chrome (close/choose/options)`,
+                `${label} mobile fullscreen chrome (close/choose/corner controls)`,
                 mobileChrome.fs &&
                   mobileChrome.closeVisible &&
                   mobileChrome.chooseVisible &&
-                  mobileChrome.optionsVisible &&
+                  mobileChrome.optionsCount === 0 &&
+                  mobileChrome.elevBtnVisible &&
+                  mobileChrome.locateVisible &&
                   !mobileChrome.stagePanelVisible,
                 JSON.stringify(mobileChrome),
               );
@@ -10455,7 +10530,7 @@ async function runSuite() {
         },
       ];
       const viewports = [
-        { name: "desktop", width: 1440, height: 1000, expectLegendExpanded: true },
+        { name: "desktop", width: 1440, height: 1000, expectLegendExpanded: false },
         { name: "mobile", width: 390, height: 844, expectLegendExpanded: false },
       ];
 

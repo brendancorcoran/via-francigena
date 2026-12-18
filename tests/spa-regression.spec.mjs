@@ -80,47 +80,24 @@ async function waitRouteStageQuery(page, timeout = SELECTOR_MS) {
   );
 }
 
-async function openMapOptions(page, { tap = false } = {}) {
-  const open = await page.evaluate(
-    () => document.querySelector("#map-options-btn")?.getAttribute("aria-expanded") === "true",
-  );
-  if (open) return;
-  const btn = page.locator("#map-options-btn");
-  if (tap) await btn.tap();
-  else await btn.click();
-  await page.waitForFunction(
-    () => document.querySelector("#map-options-btn")?.getAttribute("aria-expanded") === "true",
-    null,
-    { timeout: SELECTOR_MS },
-  );
+/** Legacy no-op — Map options removed; Elevation / Locate / Gradient are direct controls. */
+async function openMapOptions(_page, _opts) {
+  /* intentionally empty */
 }
 
-/** Ensure map elev strip is on (default on; use options panel toggle if off). */
+/** Ensure map elev strip is on (default on; corner #map-elev-toggle if off). */
 async function ensureMapElevOn(page, { tap = false } = {}) {
-  const on = await page.evaluate(() => {
-    const pressed = document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") === "true";
+  const stripOn = await page.evaluate(() => {
     const strip = document.querySelector("#map-elev-strip");
-    const stripVisible = strip && !strip.hasAttribute("hidden");
-    const stageCard = document.querySelector("#map-stage-card");
-    const cardOpen = stageCard && !stageCard.hidden;
-    return pressed && (stripVisible || cardOpen);
+    return Boolean(strip && !strip.hasAttribute("hidden"));
   });
-  if (on) {
-    // If pressed but strip hidden only because stage card open, OK; if pressed false, toggle.
-  }
-  const pressed = await page.locator("#map-elev-toggle").getAttribute("aria-pressed");
-  if (pressed !== "true") {
-    await openMapOptions(page, { tap });
+  if (!stripOn) {
     const btn = page.locator("#map-elev-toggle");
     if (tap) await btn.tap();
     else await btn.click();
   }
   await page.waitForFunction(
     () => {
-      const pressed = document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") === "true";
-      if (!pressed) return false;
-      const stageCard = document.querySelector("#map-stage-card");
-      if (stageCard && !stageCard.hidden) return true;
       const strip = document.querySelector("#map-elev-strip");
       return Boolean(strip && !strip.hasAttribute("hidden"));
     },
@@ -135,7 +112,7 @@ async function ensureMobileMapElevOn(page, opts) {
 }
 
 async function openMobileMapTools(page, opts) {
-  // Legacy name — map options panel replaces fab tools.
+  // Legacy name — Map options removed.
   return openMapOptions(page, opts);
 }
 
@@ -1526,8 +1503,7 @@ async function runExhaustiveInteractions(browser) {
   const z2 = await page.evaluate(() => document.querySelector("#map")?.__vfMap?.getZoom?.() ?? null);
   check("Zoom out decreases zoom", z2 != null && z1 != null && z2 < z1, JSON.stringify({ z1, z2 }));
 
-  // Locate / GPS lives under Map options (panel starts hidden).
-  await openMapOptions(page);
+  // Locate me is a bottom-right icon button.
   await page.click("#locate-me");
   const locateOk = await page
     .waitForFunction(
@@ -1548,7 +1524,6 @@ async function runExhaustiveInteractions(browser) {
       err?.({ code: 1, message: "denied" });
     };
   });
-  await openMapOptions(page);
   await page.click("#locate-me");
   await page.waitForTimeout(150);
   check(
@@ -3570,7 +3545,10 @@ async function runMobileInteractions(browser) {
       vh: Math.round(window.innerHeight),
       routeExpand: document.querySelectorAll("#map-canvas-wrap .map-expand-btn").length,
       fab: document.querySelectorAll("#map-controls-fab").length,
-      optionsBtn: visible(document.querySelector("#map-options-btn")),
+      optionsCount: document.querySelectorAll("#map-options, #map-options-btn, #map-options-panel")
+        .length,
+      elevBtn: visible(document.querySelector("#map-elev-toggle")),
+      locateBtn: visible(document.querySelector("#locate-me")),
       chooseRegion: visible(document.querySelector("#map-choose-region")),
       closeMap: visible(document.querySelector("#map-close")),
       pills: visible(document.querySelector(".region-pills-wrap")),
@@ -3580,9 +3558,19 @@ async function runMobileInteractions(browser) {
       splash: visible(document.querySelector("#route-splash-title")),
       stagePanel: visible(document.querySelector("#stage-panel")),
       elevPressed: document.querySelector("#map-elev-toggle")?.getAttribute("aria-pressed") === "true",
+      elevExpanded: document.querySelector("#map-elev-toggle")?.getAttribute("aria-expanded") === "true",
       stripVisible: Boolean(strip && !strip.hasAttribute("hidden")),
       stripH: sr ? Math.round(sr.height) : 0,
       zoomH: zr ? Math.round(zr.height) : 0,
+      elevBtnH: document.querySelector("#map-elev-toggle")
+        ? Math.round(document.querySelector("#map-elev-toggle").getBoundingClientRect().height)
+        : 0,
+      locateH: document.querySelector("#locate-me")
+        ? Math.round(document.querySelector("#locate-me").getBoundingClientRect().height)
+        : 0,
+      gradientCollapsed:
+        document.querySelector("#slope-legend .slope-legend__toggle")?.getAttribute("aria-expanded") ===
+          "false",
       wholeHidden: whole?.hasAttribute("hidden") !== false,
       coopScreen: Boolean(document.querySelector("#map .maplibregl-cooperative-gesture-screen")),
     };
@@ -3598,8 +3586,10 @@ async function runMobileInteractions(browser) {
   check("Mobile route map has no expand control", mobileChrome.routeExpand === 0);
   check("Mobile route map has no controls fab", mobileChrome.fab === 0);
   check(
-    "Mobile chrome: topbar + options (no pills/filters/splash/panel elev)",
-    mobileChrome.optionsBtn &&
+    "Mobile chrome: topbar + corner controls (no Map options/pills/filters/splash)",
+    mobileChrome.optionsCount === 0 &&
+      mobileChrome.elevBtn &&
+      mobileChrome.locateBtn &&
       mobileChrome.chooseRegion &&
       mobileChrome.closeMap &&
       !mobileChrome.pills &&
@@ -3612,21 +3602,26 @@ async function runMobileInteractions(browser) {
   );
   check(
     "Mobile elevation strip on by default",
-    mobileChrome.elevPressed &&
+    !mobileChrome.elevPressed &&
+      mobileChrome.elevExpanded &&
       mobileChrome.stripVisible &&
       mobileChrome.stripH >= 85 &&
       mobileChrome.stripH <= 110,
     JSON.stringify(mobileChrome),
   );
   check("Mobile zoom control at least 48px tall", mobileChrome.zoomH >= 47, String(mobileChrome.zoomH));
+  check(
+    "Mobile Elevation + Locate me ≥48px icon buttons",
+    mobileChrome.elevBtnH >= 47 && mobileChrome.locateH >= 47,
+    JSON.stringify(mobileChrome),
+  );
+  check(
+    "Mobile Gradient collapsed by default",
+    mobileChrome.gradientCollapsed,
+    JSON.stringify(mobileChrome),
+  );
   check("Mobile route map has no cooperative gesture screen", !mobileChrome.coopScreen);
   check("Mobile whole-route hidden until region selected", mobileChrome.wholeHidden);
-
-  await openMapOptions(page, { tap: true });
-  check(
-    "Mobile Map options panel opens",
-    (await page.locator("#map-options-btn").getAttribute("aria-expanded")) === "true",
-  );
 
   await expandRouteRegion(page, "piedmont", { tap: true });
   const afterPiedmont = await page.evaluate(() => {
