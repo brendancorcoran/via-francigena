@@ -3398,6 +3398,157 @@ async function runSuite() {
       }
     });
 
+    // Locate me bottom-right on stage map — no overlap with Expand / Gradient / attribution.
+    await section("Stage map control corners (Expand / Locate / Gradient / attrib)", async () => {
+      logStep("Stage map control corners (Expand / Locate / Gradient / attrib)");
+      for (const vp of [
+        { name: "desktop", width: 1280, height: 900 },
+        { name: "mobile", width: 390, height: 844 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: vp.width < 960 ? 2 : 1,
+          isMobile: vp.width < 960,
+          hasTouch: vp.width < 960,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          await page.goto(`${BASE}/stage.html?id=5`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#stage-map-wrap .map-expand-btn", { timeout: SELECTOR_MS });
+          await page.waitForSelector("#stage-locate-me", { timeout: SELECTOR_MS });
+          await page.waitForSelector("#stage-slope-legend .slope-legend__toggle", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForSelector("#stage-map .maplibregl-ctrl-attrib", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const measureCorners = async (mode) =>
+            page.evaluate((label) => {
+              const visible = (el) => {
+                if (!el) return false;
+                const cs = getComputedStyle(el);
+                if (cs.display === "none" || cs.visibility === "hidden") return false;
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0;
+              };
+              const box = (el) => {
+                const r = el.getBoundingClientRect();
+                return {
+                  left: r.left,
+                  right: r.right,
+                  top: r.top,
+                  bottom: r.bottom,
+                  w: Math.round(r.width),
+                  h: Math.round(r.height),
+                };
+              };
+              const overlaps = (a, b) =>
+                !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+              const expand = document.querySelector("#stage-map-wrap .map-expand-btn");
+              const locate = document.querySelector("#stage-locate-me");
+              const gradient = document.querySelector("#stage-slope-legend .slope-legend__toggle");
+              const attrib =
+                document.querySelector("#stage-map .maplibregl-ctrl-attrib-button") ||
+                document.querySelector("#stage-map .maplibregl-ctrl-attrib");
+              const shell = document.querySelector("#stage-map-wrap");
+              const pairs = [
+                ["expand", expand],
+                ["locate", locate],
+                ["gradient", gradient],
+                ["attrib", attrib],
+              ];
+              const present = Object.fromEntries(
+                pairs.map(([k, el]) => [k, visible(el)]),
+              );
+              const boxes = {};
+              for (const [k, el] of pairs) {
+                if (visible(el)) boxes[k] = box(el);
+              }
+              const clashes = [];
+              const keys = Object.keys(boxes);
+              for (let i = 0; i < keys.length; i++) {
+                for (let j = i + 1; j < keys.length; j++) {
+                  if (overlaps(boxes[keys[i]], boxes[keys[j]])) {
+                    clashes.push(`${keys[i]}↔${keys[j]}`);
+                  }
+                }
+              }
+              const shellR = shell?.getBoundingClientRect();
+              return {
+                mode: label,
+                present,
+                clashes,
+                locateBR:
+                  boxes.locate &&
+                  shellR &&
+                  boxes.locate.left > (shellR.left + shellR.right) / 2 &&
+                  boxes.locate.top > (shellR.top + shellR.bottom) / 2,
+                expandBL:
+                  boxes.expand &&
+                  shellR &&
+                  boxes.expand.right < (shellR.left + shellR.right) / 2 &&
+                  boxes.expand.top > (shellR.top + shellR.bottom) / 2,
+                boxes,
+              };
+            }, mode);
+
+          const collapsed = await measureCorners("collapsed");
+          check(
+            `stage map corners present collapsed (${vp.name})`,
+            collapsed.present.expand &&
+              collapsed.present.locate &&
+              collapsed.present.gradient &&
+              collapsed.present.attrib,
+            JSON.stringify(collapsed),
+          );
+          check(
+            `stage Locate BR / Expand BL collapsed (${vp.name})`,
+            Boolean(collapsed.locateBR && collapsed.expandBL),
+            JSON.stringify(collapsed),
+          );
+          check(
+            `stage map corners zero overlap collapsed (${vp.name})`,
+            collapsed.clashes.length === 0,
+            JSON.stringify(collapsed),
+          );
+
+          await page.locator("#stage-map-wrap .map-expand-btn").click();
+          await page.waitForFunction(
+            () => document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(200);
+          const expanded = await measureCorners("expanded");
+          check(
+            `stage map corners present expanded (${vp.name})`,
+            expanded.present.expand &&
+              expanded.present.locate &&
+              expanded.present.gradient &&
+              expanded.present.attrib,
+            JSON.stringify(expanded),
+          );
+          check(
+            `stage Locate BR / Expand BL expanded (${vp.name})`,
+            Boolean(expanded.locateBR && expanded.expandBL),
+            JSON.stringify(expanded),
+          );
+          check(
+            `stage map corners zero overlap expanded (${vp.name})`,
+            expanded.clashes.length === 0,
+            JSON.stringify(expanded),
+          );
+          await page.locator("#stage-map-wrap .map-expand-btn").click();
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
     // v3.8: Châtillon (Stage 8) verified booking links + OSM note cleanup
     await section("Stage 8 verified Booking.com links + OSM notes", async () => {
       logStep("Stage 8 verified Booking.com links + OSM notes");

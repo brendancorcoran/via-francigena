@@ -339,9 +339,23 @@
   right: calc(0.75rem + env(safe-area-inset-right, 0px));
 }
 
-.stage-map.is-map-expanded .map-corner-btn {
-  top: calc(0.55rem + env(safe-area-inset-top, 0px));
-  left: calc(0.55rem + env(safe-area-inset-left, 0px));
+/* Locate me: bottom-right, clear of Expand (BL) and MapLibre (i) attribution. */
+.stage-map .map-corner-btn--br,
+.stage-map #stage-locate-me {
+  top: auto;
+  left: auto;
+  right: 0.55rem;
+  /* Compact attrib control is ~24–30px; sit clearly above it. */
+  bottom: calc(0.55rem + 2.75rem);
+  z-index: 6;
+}
+
+.stage-map.is-map-expanded .map-corner-btn--br,
+.stage-map.is-map-expanded #stage-locate-me {
+  top: auto;
+  left: auto;
+  right: calc(0.55rem + env(safe-area-inset-right, 0px));
+  bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px) + 2.75rem);
 }
 
 .elev-panel {
