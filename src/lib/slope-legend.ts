@@ -1,17 +1,19 @@
 /**
  * Collapsible gentle/moderate/steep legend — parchment/navy/bronze.
- * Expanded by default on desktop (≥768px), collapsed on mobile.
+ * Collapsed by default on all viewports (desktop + mobile).
  */
-
-const MOBILE_MQ = "(max-width: 767px)";
+import { iconSlopeColourKey } from "./map-icons";
 
 const LEGEND_BODY = `
-  <span><i style="background:#1b4332"></i>gentle</span>
-  <span><i style="background:#f4a261"></i>moderate</span>
-  <span><i style="background:#9b2226"></i>steep</span>
+  <div class="slope-legend__swatches">
+    <span><i style="background:#1b4332"></i>gentle</span>
+    <span><i style="background:#f4a261"></i>moderate</span>
+    <span><i style="background:#9b2226"></i>steep</span>
+  </div>
 `;
 
-const TOGGLE_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false"><path d="M2 12.5 L6 4.5 L10 9.5 L14 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 12.5 H14" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.45"/></svg>`;
+/** Mini green→amber→red colour key — distinct from the Elevation mountain icon. */
+const TOGGLE_ICON = iconSlopeColourKey(14);
 
 export function ensureSlopeLegendStructure(root: HTMLElement): {
   toggle: HTMLButtonElement;
@@ -21,6 +23,7 @@ export function ensureSlopeLegendStructure(root: HTMLElement): {
   let body = root.querySelector<HTMLElement>(".slope-legend__body");
   if (!toggle || !body) {
     const existing = root.innerHTML.trim();
+    const coloursBtn = root.querySelector("#map-slope-toggle");
     root.innerHTML = "";
     toggle = document.createElement("button");
     toggle.type = "button";
@@ -30,43 +33,55 @@ export function ensureSlopeLegendStructure(root: HTMLElement): {
     body = document.createElement("div");
     body.className = "slope-legend__body";
     body.innerHTML = existing.includes("gentle") ? existing : LEGEND_BODY;
+    if (coloursBtn && !body.contains(coloursBtn)) {
+      body.append(coloursBtn);
+    }
     root.append(toggle, body);
+  }
+  if (!body.querySelector(".slope-legend__swatches") && body.querySelector("span i")) {
+    const swatches = document.createElement("div");
+    swatches.className = "slope-legend__swatches";
+    const spans = [...body.querySelectorAll(":scope > span")];
+    for (const span of spans) swatches.append(span);
+    body.prepend(swatches);
   }
   if (!body.id) {
     body.id = `${root.id || "slope-legend"}-body`;
   }
   toggle.setAttribute("aria-controls", body.id);
+  // Keep the colour-key icon even when markup was baked with an older mountain SVG.
+  const sr = toggle.querySelector(".sr-only, .visually-hidden");
+  const srHtml = sr ? sr.outerHTML : `<span class="sr-only">Gradient</span>`;
+  if (!toggle.querySelector("rect[fill='#1b4332']")) {
+    toggle.innerHTML = `${TOGGLE_ICON}${srHtml}`;
+  }
   return { toggle, body };
 }
 
 export function wireSlopeLegend(root: HTMLElement | null): () => void {
   if (!root) return () => {};
   const { toggle, body } = ensureSlopeLegendStructure(root);
-  const mq = window.matchMedia(MOBILE_MQ);
 
   const apply = (expanded: boolean) => {
     root.classList.toggle("is-collapsed", !expanded);
     toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
     body.hidden = !expanded;
-    toggle.setAttribute("aria-label", expanded ? "Hide slope gradient legend" : "Show slope gradient legend");
+    toggle.setAttribute(
+      "aria-label",
+      expanded ? "Hide slope gradient legend" : "Show slope gradient legend",
+    );
   };
-
-  const syncToViewport = () => apply(!mq.matches);
 
   const onToggle = () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     apply(open);
   };
 
-  syncToViewport();
+  // Collapsed by default on every viewport (including desktop).
+  apply(false);
   toggle.addEventListener("click", onToggle);
-  const onMq = () => syncToViewport();
-  if (typeof mq.addEventListener === "function") mq.addEventListener("change", onMq);
-  else mq.addListener(onMq);
 
   return () => {
     toggle.removeEventListener("click", onToggle);
-    if (typeof mq.removeEventListener === "function") mq.removeEventListener("change", onMq);
-    else mq.removeListener(onMq);
   };
 }

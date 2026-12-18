@@ -158,8 +158,8 @@ export function renderElevationChart(
       interaction: { mode: "index", intersect: false },
       events: [...chartEvents],
       layout: compact
-        ? { padding: { top: 4, right: 4, bottom: 2, left: 2 } }
-        : { padding: { top: 4, right: 4, bottom: 0, left: 0 } },
+        ? { padding: { top: 4, right: 4, bottom: 10, left: 2 } }
+        : { padding: { top: 4, right: 4, bottom: 8, left: 0 } },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -188,14 +188,14 @@ export function renderElevationChart(
             text: "Distance (km)",
             color: "#3d2a22",
             font: titleFont,
-            padding: compact ? { top: 0, bottom: 0 } : undefined,
+            padding: { top: compact ? 6 : 8, bottom: 0 },
           },
           ticks: {
             color: "#5c4638",
             autoSkip: false,
             includeBounds: true,
             font: tickFont,
-            padding: compact ? 2 : 3,
+            padding: compact ? 4 : 5,
             callback: (value) => {
               const n = Number(value);
               if (!Number.isFinite(n)) return "";

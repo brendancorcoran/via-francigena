@@ -54,9 +54,24 @@ export function iconChevronRight(size = 20, strokeWidth = 2.5): string {
 </svg>`;
 }
 
-/** Mountain / elevation profile for the regions-panel elev toggle. */
-export function iconElevation(size = 14): string {
-  return `<svg ${SVG_ATTRS} width="${size}" height="${size}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M1.5 12.5L5.2 6.2l2.3 3.1 2.8-4.8L14.5 12.5H1.5z"/>
+/** Clear mountain / elevation-profile silhouette for the Elevation control. */
+export function iconElevation(size = 16): string {
+  return `<svg ${SVG_ATTRS} width="${size}" height="${size}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="currentColor" fill-opacity="0.18" stroke="none" d="M1.5 13.2 L4.8 7.2 L7.2 10.1 L10.4 3.6 L14.5 13.2 Z"/>
+  <path d="M1.5 13.2 L4.8 7.2 L7.2 10.1 L10.4 3.6 L14.5 13.2"/>
+  <path d="M1.5 13.2 H14.5" opacity="0.55"/>
+</svg>`;
+}
+
+/**
+ * Mini colour-key for the collapsed Gradient legend toggle.
+ * Three horizontal swatches in the gentle → moderate → steep slope colours —
+ * deliberately not a mountain/line so it stays distinct from Elevation.
+ */
+export function iconSlopeColourKey(size = 14): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+  <rect x="2" y="2.5" width="12" height="2.6" rx="0.7" fill="#1b4332"/>
+  <rect x="2" y="6.7" width="12" height="2.6" rx="0.7" fill="#f4a261"/>
+  <rect x="2" y="10.9" width="12" height="2.6" rx="0.7" fill="#9b2226"/>
 </svg>`;
 }

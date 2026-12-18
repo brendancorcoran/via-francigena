@@ -1346,8 +1346,7 @@ button.map-corner-pill.route-stays-toggle {
   display: block;
 }
 
-.map-icon-btn,
-.map-corner-btn {
+.map-icon-btn {
   position: relative;
   z-index: 5;
   min-width: 44px;
@@ -1364,12 +1363,6 @@ button.map-corner-pill.route-stays-toggle {
   cursor: pointer;
   font: 700 1rem/1 var(--font-body, system-ui);
   padding: 0;
-}
-
-.map-corner-btn {
-  position: absolute;
-  top: 0.55rem;
-  left: 0.55rem;
 }
 
 /* Glass column buttons inherit padding from .map-glass; keep icon centered. */
@@ -1436,6 +1429,16 @@ body.map-expanded-lock {
   padding: 0.2rem 0.45rem 0.2rem 0.2rem;
 }
 
+.slope-legend.is-collapsed {
+  padding: 0.2rem;
+}
+
+.slope-legend:not(.is-collapsed) {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: min(15rem, calc(100vw - 5.5rem));
+}
+
 .slope-legend[hidden] {
   display: none !important;
 }
@@ -1465,10 +1468,23 @@ body.map-expanded-lock {
 
 .slope-legend__toggle svg {
   flex: 0 0 auto;
-  color: #8a7355;
+  /* Colour-key swatches use their own fills; do not tint them bronze. */
 }
 
 .slope-legend__body {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.slope-legend__body[hidden] {
+  display: none !important;
+}
+
+.slope-legend__swatches {
   display: flex;
   flex-wrap: nowrap;
   gap: 0.4rem;
@@ -1476,8 +1492,36 @@ body.map-expanded-lock {
   min-width: 0;
 }
 
-.slope-legend__body[hidden] {
-  display: none !important;
+.slope-legend.is-colours-off .slope-legend__swatches {
+  opacity: 0.45;
+}
+
+.slope-legend__colours {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 0.25rem 0.45rem;
+  margin: 0;
+  border: 1px solid rgba(6, 32, 56, 0.16);
+  border-radius: 8px;
+  background: color-mix(in srgb, #f4efe4 88%, #fff);
+  color: #062038;
+  font: 700 0.72rem/1.1 var(--font-body);
+  cursor: pointer;
+}
+
+.slope-legend__colours[aria-pressed="true"] {
+  background: #062038;
+  color: #f4efe4;
+  border-color: #062038;
+}
+
+.slope-legend__colours:hover,
+.slope-legend__colours:focus-visible {
+  outline: 2px solid rgba(199, 173, 115, 0.55);
+  outline-offset: 1px;
 }
 
 .slope-legend span {
@@ -1723,7 +1767,6 @@ body.map-expanded-lock {
 
 .route-map-topbar,
 .region-chooser,
-.map-options,
 .map-elev-strip__hide {
   display: none;
 }
@@ -1735,67 +1778,76 @@ body.map-expanded-lock {
   padding: 0.3rem;
 }
 
-.map-options {
-  position: absolute;
-  z-index: 8;
-  top: 0.65rem;
-  left: calc(0.65rem + 48px + 0.45rem);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
+/* Icon-only Elevation (BL) + Locate me (BR).
+   Default elev-on lift is CSS (avoids CLS from post-paint JS); --map-corner-lift
+   adds extra clearance when a stage card (or Hide tab) sits above the strip. */
+#map-canvas-wrap {
+  --map-corner-lift: 0px;
+  --map-elev-chrome: 0px;
 }
 
-.map-options-btn {
+#map-canvas-wrap.is-map-elev-on {
+  /* 72px desktop strip + Hide overhang; mobile media overrides to 96px. */
+  --map-elev-chrome: calc(72px + 1.1rem);
+}
+
+/* Stage card clearance is measured in JS as --map-corner-lift (full stack height). */
+#map-canvas-wrap.is-stage-card-open {
+  --map-elev-chrome: 0px;
+}
+
+.map-corner-btn {
+  position: absolute;
+  z-index: 8;
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  padding: 0.35rem 0.7rem;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  margin: 0;
   border: 1px solid rgba(6, 32, 56, 0.18);
   border-radius: 10px;
   background: color-mix(in srgb, #f4efe4 92%, #fff);
   color: var(--color-primary, #062038);
-  font: 700 0.78rem/1.1 var(--font-body);
-  cursor: pointer;
   box-shadow: 0 1px 3px rgba(6, 32, 56, 0.14);
-}
-
-.map-options-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  min-width: 10.5rem;
-  padding: 0.4rem;
-  border-radius: 12px;
-  background: color-mix(in srgb, #f4efe4 94%, #fff);
-  border: 1px solid rgba(6, 32, 56, 0.14);
-  box-shadow: 0 4px 16px rgba(6, 32, 56, 0.16);
-}
-
-.map-options-panel[hidden] {
-  display: none !important;
-}
-
-.map-options-panel .map-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.45rem;
-  width: 100%;
-  min-height: 40px;
-  padding: 0.35rem 0.55rem;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-primary, #062038);
-  font: 600 0.78rem/1.2 var(--font-body);
   cursor: pointer;
+  /* Clear any legacy top/left corner pinning. */
+  top: auto;
+  bottom: calc(
+    0.65rem + env(safe-area-inset-bottom, 0px) + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px)
+  );
 }
 
-.map-options-panel .map-icon-btn[aria-pressed="true"] {
-  background: var(--color-primary, #062038);
-  color: #f4efe4;
+.map-corner-btn--bl {
+  left: 0.65rem;
+  right: auto;
+}
+
+.map-corner-btn--br {
+  right: 0.65rem;
+  left: auto;
+}
+
+.map-corner-btn:hover,
+.map-corner-btn:focus-visible {
+  outline: 2px solid rgba(199, 173, 115, 0.55);
+  outline-offset: 1px;
+}
+
+.map-corner-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+/* Clear pressed/active navy fill while the elev profile is open (and in general). */
+.map-corner-btn.map-elev-toggle[aria-pressed="true"],
+.map-corner-btn.map-elev-toggle[aria-pressed="false"] {
+  background: color-mix(in srgb, #f4efe4 92%, #fff);
+  color: var(--color-primary, #062038);
+  border-color: rgba(6, 32, 56, 0.18);
 }
 
 .map-elev-strip {
@@ -2295,17 +2347,27 @@ a.map-stage-card__cta:focus-visible {
     min-height: 48px;
   }
 
-  .map-options {
-    top: calc(3.35rem + env(safe-area-inset-top, 0px));
-    left: calc(0.55rem + 48px + 0.4rem);
+  #map-canvas-wrap.is-map-elev-on {
+    /* Strip is 96px + safe-area; Hide overhang ≈1.1rem. Safe-area is on button bottom. */
+    --map-elev-chrome: calc(96px + 1.1rem);
   }
 
-  .map-options-btn {
+  .map-corner-btn {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
     min-height: 48px;
+    bottom: calc(
+      0.55rem + env(safe-area-inset-bottom, 0px) + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px)
+    );
   }
 
-  .map-options-panel .map-icon-btn {
-    min-height: 48px;
+  .map-corner-btn--bl {
+    left: 0.55rem;
+  }
+
+  .map-corner-btn--br {
+    right: 0.55rem;
   }
 
   .map-whole-route {
@@ -2371,14 +2433,25 @@ a.map-stage-card__cta:focus-visible {
     display: inline-flex;
   }
 
-  /* Card sits above the bottom strip when elev is on; drops to the floor when Hide.
-     Strip height includes safe-area padding so Hide + plot stay above browser UI. */
+  /* Card sits flush on the elev strip when both are open (Hide moves inside strip). */
   .map-stage-card {
     left: 0;
     right: 0;
-    bottom: calc(96px + 1.65rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     border-radius: 14px 14px 0 0;
     max-height: min(42dvh, 14rem);
+  }
+
+  #map-canvas-wrap.is-map-elev-on.is-stage-card-open .map-elev-strip__hide {
+    top: 0.2rem;
+    right: 0.35rem;
+    left: auto;
+    transform: none;
+    border: 1px solid rgba(6, 32, 56, 0.14);
+    border-radius: 6px;
+    min-height: 24px;
+    padding: 0.1rem 0.55rem;
+    z-index: 3;
   }
 
   #map-canvas-wrap:not(.is-map-elev-on) .map-stage-card {
@@ -2479,15 +2552,20 @@ a.map-stage-card__cta:focus-visible {
     min-height: 36px;
   }
 
-  .map-options {
-    display: flex;
-    top: 0.65rem;
-    left: calc(0.65rem + 36px + 0.4rem);
+  .map-corner-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    bottom: calc(0.65rem + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px));
   }
 
-  .map-options-btn {
-    min-height: 36px;
-    font-size: 0.72rem;
+  .map-corner-btn--bl {
+    left: 0.65rem;
+  }
+
+  .map-corner-btn--br {
+    right: 0.65rem;
   }
 
   .map-elev-strip {
