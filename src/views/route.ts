@@ -723,37 +723,21 @@ async function syncStageCardElevContent(): Promise<void> {
 function syncMapCornerBtnLift(): void {
   const wrap = mapCanvasWrapEl;
   if (!wrap) return;
+  // Elev-strip clearance is CSS (--map-elev-chrome) when no stage card — first paint
+  // stays stable. With a stage card open, measure the full stack (card ± strip).
   const wrapRect = wrap.getBoundingClientRect();
   if (!(wrapRect.height > 0)) {
     wrap.style.setProperty("--map-corner-lift", "0px");
     return;
   }
-  const tops: number[] = [];
-  const pushTop = (el: HTMLElement | null | undefined) => {
-    if (!el || el.hidden) return;
-    const r = el.getBoundingClientRect();
-    // Ignore zero-size / not-yet-laid-out nodes (top===0 would yank buttons to the top).
-    if (!(r.height > 1) || !(r.width > 1)) return;
-    if (r.bottom <= wrapRect.top + 1 || r.top >= wrapRect.bottom - 1) return;
-    tops.push(r.top);
-  };
-  pushTop(mapStageCardEl);
-  if (elevStripOn) {
-    pushTop(mapElevStripEl);
-    if (mapElevHideBtn && getComputedStyle(mapElevHideBtn).display !== "none") {
-      pushTop(mapElevHideBtn);
+  let extra = 0;
+  if (mapStageCardEl && !mapStageCardEl.hidden) {
+    const cardTop = mapStageCardEl.getBoundingClientRect().top;
+    if (Number.isFinite(cardTop)) {
+      extra = Math.max(0, Math.round(wrapRect.bottom - cardTop));
     }
   }
-  // Keep clear of MapLibre attribution when the elev strip is open on desktop.
-  if (elevStripOn) {
-    pushTop(wrap.querySelector<HTMLElement>(".maplibregl-ctrl-attrib"));
-  }
-  const lift = tops.length
-    ? Math.max(0, Math.round(wrapRect.bottom - Math.min(...tops)))
-    : 0;
-  // Cap so a bad measurement cannot park controls in the top half of the map.
-  const maxLift = Math.round(wrapRect.height * 0.55);
-  wrap.style.setProperty("--map-corner-lift", `${Math.min(lift, maxLift)}px`);
+  wrap.style.setProperty("--map-corner-lift", `${extra}px`);
 }
 
 function scheduleMapCornerBtnLift(): void {

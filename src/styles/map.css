@@ -1778,7 +1778,24 @@ body.map-expanded-lock {
   padding: 0.3rem;
 }
 
-/* Icon-only Elevation (BL) + Locate me (BR). Lifted via --map-corner-lift. */
+/* Icon-only Elevation (BL) + Locate me (BR).
+   Default elev-on lift is CSS (avoids CLS from post-paint JS); --map-corner-lift
+   adds extra clearance when a stage card (or Hide tab) sits above the strip. */
+#map-canvas-wrap {
+  --map-corner-lift: 0px;
+  --map-elev-chrome: 0px;
+}
+
+#map-canvas-wrap.is-map-elev-on {
+  /* 72px desktop strip + Hide overhang; mobile media overrides to 96px. */
+  --map-elev-chrome: calc(72px + 1.1rem);
+}
+
+/* Stage card clearance is measured in JS as --map-corner-lift (full stack height). */
+#map-canvas-wrap.is-stage-card-open {
+  --map-elev-chrome: 0px;
+}
+
 .map-corner-btn {
   position: absolute;
   z-index: 8;
@@ -1799,7 +1816,9 @@ body.map-expanded-lock {
   cursor: pointer;
   /* Clear any legacy top/left corner pinning. */
   top: auto;
-  bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px) + var(--map-corner-lift, 0px));
+  bottom: calc(
+    0.65rem + env(safe-area-inset-bottom, 0px) + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px)
+  );
 }
 
 .map-corner-btn--bl {
@@ -2328,12 +2347,19 @@ a.map-stage-card__cta:focus-visible {
     min-height: 48px;
   }
 
+  #map-canvas-wrap.is-map-elev-on {
+    /* Strip is 96px + safe-area; Hide overhang ≈1.1rem. Safe-area is on button bottom. */
+    --map-elev-chrome: calc(96px + 1.1rem);
+  }
+
   .map-corner-btn {
     width: 48px;
     height: 48px;
     min-width: 48px;
     min-height: 48px;
-    bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px) + var(--map-corner-lift, 0px));
+    bottom: calc(
+      0.55rem + env(safe-area-inset-bottom, 0px) + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px)
+    );
   }
 
   .map-corner-btn--bl {
@@ -2531,7 +2557,7 @@ a.map-stage-card__cta:focus-visible {
     height: 36px;
     min-width: 36px;
     min-height: 36px;
-    bottom: calc(0.65rem + var(--map-corner-lift, 0px));
+    bottom: calc(0.65rem + var(--map-elev-chrome, 0px) + var(--map-corner-lift, 0px));
   }
 
   .map-corner-btn--bl {
