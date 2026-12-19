@@ -39,7 +39,7 @@ async function mount(root: HTMLElement, ctx: ViewContext): Promise<void> {
   if (meta) {
     meta.setAttribute(
       "content",
-      "All 50 Via Francigena walking stages and rest days from Aigle to Rome, grouped by region with dates and distances.",
+      "All 50 Via Francigena walking stages, the arrival day, and rest days from Aigle to Rome, grouped by region with dates and distances.",
     );
   }
 

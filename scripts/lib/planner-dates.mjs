@@ -3,6 +3,8 @@
  * Keep behaviour in sync with the TypeScript source.
  */
 
+import { isArrivalDay } from "./stage-kind.mjs";
+
 export const WALK_START_ISO = "2027-05-29";
 export const WALK_END_ISO = "2027-07-27";
 
@@ -79,9 +81,12 @@ export function placeFinishLabel(stage) {
 export function describeJoinWindow(start, end, walkingCount) {
   if (walkingCount === 0) {
     if (String(start.id) === String(end.id)) {
+      if (isArrivalDay(start)) {
+        return `Fr Nicholas arrives in ${start.start} on ${formatPlannerDay(start.date)}. That day is an arrival day with no walking.`;
+      }
       return `Fr Nicholas is resting in ${start.start} on ${formatPlannerDay(start.date)}. That day is a rest day with no walking.`;
     }
-    return `Those dates fall on rest days (${start.start} to ${end.end}). There is no walking between them.`;
+    return `Those dates fall on non-walking days (${start.start} to ${end.end}). There is no walking between them.`;
   }
   return `You would join at ${start.start} on ${formatPlannerDay(start.date)} and finish at ${end.end} on ${formatPlannerDay(end.date)}.`;
 }
@@ -90,25 +95,49 @@ function pluralDays(n, singular, plural) {
   return n === 1 ? `1 ${singular}` : `${n} ${plural}`;
 }
 
+function nonWalkingSummaryPart(restDays, arrivalDays) {
+  const parts = [];
+  if (arrivalDays === 1) parts.push("an arrival day");
+  else if (arrivalDays > 1) parts.push(`${arrivalDays} arrival days`);
+  if (restDays === 1) parts.push("1 rest day");
+  else if (restDays > 1) parts.push(`${restDays} rest days`);
+  if (!parts.length) return "no rest days";
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} and ${parts[1]}`;
+}
+
 export function summarizeSelection(input) {
-  const { startDate, endDate, walkingDays, restDays, totalKm, totalMiles, totalAscent, totalDescent } =
-    input;
+  const {
+    startDate,
+    endDate,
+    walkingDays,
+    restDays,
+    arrivalDays = 0,
+    totalKm,
+    totalMiles,
+    totalAscent,
+    totalDescent,
+  } = input;
   const dateSpan =
     startDate === endDate
       ? formatPlannerDay(startDate)
       : `${formatPlannerDay(startDate)} to ${formatPlannerDay(endDate)}`;
 
   if (walkingDays === 0) {
-    const restPart = pluralDays(Math.max(restDays, 1), "rest day", "rest days");
+    const nonWalk =
+      arrivalDays > 0 && restDays === 0
+        ? pluralDays(Math.max(arrivalDays, 1), "arrival day", "arrival days")
+        : arrivalDays === 0
+          ? pluralDays(Math.max(restDays, 1), "rest day", "rest days")
+          : nonWalkingSummaryPart(restDays, arrivalDays);
     return {
-      lead: `${dateSpan}: ${restPart}, no walking.`,
+      lead: `${dateSpan}: ${nonWalk}, no walking.`,
       climbing: "",
     };
   }
 
   const walkPart = pluralDays(walkingDays, "day walking", "days walking");
-  const restPart =
-    restDays === 0 ? "no rest days" : pluralDays(restDays, "rest day", "rest days");
+  const restPart = nonWalkingSummaryPart(restDays, arrivalDays);
   const km = Number.isInteger(totalKm) ? String(totalKm) : String(totalKm);
   const miles = Number.isInteger(totalMiles) ? String(totalMiles) : String(totalMiles);
   const lead = `${dateSpan}: ${walkPart}, ${restPart}, ${km} km (${miles} miles).`;

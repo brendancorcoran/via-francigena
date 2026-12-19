@@ -212,6 +212,7 @@
 .journey-region__banner,
 .journey-stage,
 .journey-rest,
+.journey-arrival,
 .journey-close {
   scroll-margin-top: 6.5rem;
 }
@@ -1214,7 +1215,8 @@
   text-decoration: underline !important;
 }
 
-.journey-rest {
+.journey-rest,
+.journey-arrival {
   padding: 0.85rem 1rem;
   background: color-mix(in srgb, var(--region-accent) 16%, #fff);
   border: 1px solid color-mix(in srgb, var(--region-accent) 35%, var(--color-border));
@@ -1223,7 +1225,8 @@
   box-shadow: 0 4px 14px rgba(8, 19, 29, 0.05);
 }
 
-.journey-rest p {
+.journey-rest p,
+.journey-arrival p {
   margin: 0;
   font-size: 1.05rem;
 }

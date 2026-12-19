@@ -2,6 +2,20 @@ import type { RouteStats, Stage } from "./types";
 import { dataUrl } from "./paths";
 import { fetchJson } from "../runtime/fetch";
 import { earlyStagesPromise } from "../spa/early-data";
+import {
+  formatScheduleClause,
+  isArrivalDay,
+  isRestDay,
+} from "./stage-kind";
+
+export {
+  formatScheduleClause,
+  isArrivalDay,
+  isRestDay,
+  nonWalkingLabel,
+  nonWalkingPlace,
+  stageBadgeText,
+} from "./stage-kind";
 
 let cache: Stage[] | null = null;
 
@@ -22,22 +36,30 @@ export async function getStages(): Promise<Stage[]> {
 
 export function computeStats(stages: Stage[]): RouteStats {
   const walking = stages.filter((s) => !s.rest);
-  const rest = stages.filter((s) => s.rest);
+  const rest = stages.filter(isRestDay);
+  const arrival = stages.filter(isArrivalDay);
   const totalKm = walking.reduce((sum, s) => sum + (s.distance || 0), 0);
   // Match brochure / journey-credits: floor of summed stage distanceMiles.
   const totalMiles = Math.floor(walking.reduce((sum, s) => sum + (s.distanceMiles || 0), 0));
   const first = stages[0];
   const last = stages[stages.length - 1];
-  return {
+  const startLabel = formatLongDate(first?.date ?? "");
+  const endLabel = formatLongDate(last?.date ?? "");
+  const base = {
     totalKm: Math.round(totalKm * 10) / 10,
     totalMiles,
     walkingStages: walking.length,
     restDays: rest.length,
+    arrivalDays: arrival.length,
     totalEntries: stages.length,
     startDate: first?.date ?? "",
     endDate: last?.date ?? "",
-    startLabel: formatLongDate(first?.date ?? ""),
-    endLabel: formatLongDate(last?.date ?? ""),
+    startLabel,
+    endLabel,
+  };
+  return {
+    ...base,
+    scheduleClause: formatScheduleClause(base),
   };
 }
 

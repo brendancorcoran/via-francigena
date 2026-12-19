@@ -3,6 +3,7 @@ import "../styles/planner.css";
 import "../styles/map.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
 import { getStages } from "../lib/stages";
+import { isArrivalDay, nonWalkingLabel } from "../lib/stage-kind";
 import { REGIONS, regionForStage } from "../lib/regions";
 import { buildLegGpx, computeLeg, downloadBlob, type LegStats } from "../lib/gpx";
 import { dataUrl } from "../lib/paths";
@@ -352,8 +353,13 @@ function renderCalendarStrip(leg: LegStats | null): void {
     .map((s, idx) => {
       const region = regionForStage(s);
       const selected = i0 >= 0 && i1 >= 0 && idx >= i0 && idx <= i1;
-      const title = `${formatPlannerDay(s.date)} · ${s.rest ? `Rest in ${s.start}` : `${s.start} to ${s.end}`}`;
-      return `<span class="planner-cal-day${selected ? " is-selected" : ""}${s.rest ? " is-rest" : ""}" style="--cal-accent:${region.accent}" title="${escapeHtml(title)}"></span>`;
+      const title = `${formatPlannerDay(s.date)} · ${
+        s.rest
+          ? `${nonWalkingLabel(s)} in ${s.start}`
+          : `${s.start} to ${s.end}`
+      }`;
+      const kindClass = s.rest ? (isArrivalDay(s) ? " is-rest is-arrival" : " is-rest") : "";
+      return `<span class="planner-cal-day${selected ? " is-selected" : ""}${kindClass}" style="--cal-accent:${region.accent}" title="${escapeHtml(title)}"></span>`;
     })
     .join("");
 }
@@ -421,7 +427,7 @@ async function renderItinerary(leg: LegStats | null): Promise<void> {
         ? escapeHtml(s.start)
         : `${escapeHtml(s.start)} → ${escapeHtml(s.end)}`;
       const meta = s.rest
-        ? `<span>Rest day</span>`
+        ? `<span>${escapeHtml(nonWalkingLabel(s))}</span>`
         : `<span>${s.distance} km</span><span>${s.ascent} m up</span><span>${escapeHtml(s.difficulty)}</span>`;
       const travelHtml = travelBits.length
         ? `<div class="planner-day__travel">${travelBits.join(" · ")}</div>`
@@ -439,7 +445,8 @@ async function renderItinerary(leg: LegStats | null): Promise<void> {
           </div>`
         : `<div class="planner-day__stay"><span class="muted">No suggested stay listed yet.</span>
             <a class="planner-day__link" href="./stage.html?id=${encodeURIComponent(String(s.id))}">Open stage explorer ›</a></div>`;
-      return `<li class="planner-day${s.rest ? " is-rest" : ""}">
+      const dayKind = s.rest ? (isArrivalDay(s) ? " is-rest is-arrival" : " is-rest") : "";
+      return `<li class="planner-day${dayKind}">
         <div class="planner-day__head">
           <span class="planner-day__date">${escapeHtml(formatPlannerDay(s.date))}</span>
           <a class="planner-day__link" href="./stage.html?id=${encodeURIComponent(String(s.id))}">View stage ›</a>
@@ -581,10 +588,12 @@ function buildIcs(leg: LegStats): string {
     const endDate = new Date(`${s.date}T12:00:00Z`);
     endDate.setUTCDate(endDate.getUTCDate() + 1);
     const endDay = endDate.toISOString().slice(0, 10).replaceAll("-", "");
-    const summary = s.rest ? `Rest · ${s.start}` : `${s.start} → ${s.end}`;
+    const summary = s.rest
+      ? `${isArrivalDay(s) ? "Arrival" : "Rest"} · ${s.start}`
+      : `${s.start} → ${s.end}`;
     const descParts = [
       s.title,
-      s.rest ? "Rest day" : `${s.distance} km · ${s.ascent} m up · ${s.difficulty}`,
+      s.rest ? nonWalkingLabel(s) : `${s.distance} km · ${s.ascent} m up · ${s.difficulty}`,
       `https://threescoreyearsandten.org/stage.html?id=${encodeURIComponent(String(s.id))}`,
     ];
     lines.push(
@@ -647,7 +656,7 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
     "#stat-hardest",
     hardest
       ? hardest.rest
-        ? `Rest · ${hardest.start}`
+        ? `${isArrivalDay(hardest) ? "Arrival" : "Rest"} · ${hardest.start}`
         : `${hardest.id} · ${hardest.start}–${hardest.end}`
       : "—",
   );
@@ -657,6 +666,7 @@ async function showSelection(opts: { fitMap?: boolean } = {}): Promise<void> {
     endDate: leg.end.date,
     walkingDays: leg.walking.length,
     restDays: leg.restDays,
+    arrivalDays: leg.arrivalDays,
     totalKm: leg.totalKm,
     totalMiles: leg.totalMiles,
     totalAscent: leg.totalAscent,

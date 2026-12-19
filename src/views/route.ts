@@ -8,6 +8,7 @@ import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
 import { formatShortDate, getStages } from "../lib/stages";
+import { isArrivalDay, nonWalkingLabel, stageBadgeText } from "../lib/stage-kind";
 import {
   REGIONS,
   formatRegionDateRange,
@@ -983,7 +984,7 @@ async function renderStageCardElev(stage: Stage): Promise<void> {
 
 function stageCardMeta(stage: Stage): string {
   return stage.rest
-    ? `${formatShortDate(stage.date)} · Rest day`
+    ? `${formatShortDate(stage.date)} · ${nonWalkingLabel(stage)}`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
 }
 
@@ -1062,11 +1063,12 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
     card.classList.add("is-active");
   }
   const metaBits = stage.rest
-    ? `${formatShortDate(stage.date)} · Rest day`
+    ? `${formatShortDate(stage.date)} · ${nonWalkingLabel(stage)}`
     : `${formatShortDate(stage.date)} · ${stage.distance.toFixed(1)} km · ${escapeHtml(stage.difficulty)}`;
+  const idxKind = stage.rest ? (isArrivalDay(stage) ? "arrival" : "rest") : "";
   card.innerHTML = `
       <div class="stage-list__body">
-        <span class="idx ${stage.rest ? "rest" : ""}">${stage.rest ? "R" : stage.id}</span>
+        <span class="idx ${idxKind}">${stageBadgeText(stage)}</span>
         <span class="meta">
           <span class="stage-list__title-row">
             <strong>${escapeHtml(stage.title)}</strong>

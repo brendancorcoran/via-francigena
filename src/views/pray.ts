@@ -2,6 +2,7 @@ import "../styles/base.css";
 import "../styles/pray.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
 import { formatShortDate, getStages } from "../lib/stages";
+import { nonWalkingLabel } from "../lib/stage-kind";
 import { PRAYER_EMAIL, mailtoHref } from "../lib/site-config";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { prayTemplate } from "./templates/pray";
@@ -92,9 +93,9 @@ export const prayView: ViewModule = {
       cal.innerHTML = stages
         .map((s) => {
           const label = s.rest
-            ? s.title.replace(/^Arrival\s*[-–—]\s*/i, "Arrival — ").replace(/^Rest\s*day\s*[-–—]\s*/i, "Rest day — ")
+            ? `${nonWalkingLabel(s)} — ${s.start}`
             : `Stage ${s.id}: ${s.start} → ${s.end}`;
-          const dist = s.rest ? "Rest day" : `${s.distance} km`;
+          const dist = s.rest ? nonWalkingLabel(s) : `${s.distance} km`;
           const href = `./stage.html?id=${encodeURIComponent(String(s.id))}`;
           return `<a class="pray-day" role="listitem" href="${href}">
             <time datetime="${escapeHtml(s.date)}">${escapeHtml(formatShortDate(s.date))}</time>

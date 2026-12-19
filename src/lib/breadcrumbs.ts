@@ -1,3 +1,5 @@
+import { nonWalkingLabel, nonWalkingPlace } from "./stage-kind";
+
 export interface Crumb {
   label: string;
   href?: string;
@@ -30,10 +32,15 @@ export function breadcrumbHTML(items: Crumb[]): string {
   return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol class="breadcrumbs__list">${lis}</ol></nav>`;
 }
 
-export function stageCrumbLabel(stage: { id: string | number; title: string; rest?: boolean; start: string; end: string }): string {
+export function stageCrumbLabel(stage: {
+  id: string | number;
+  title: string;
+  rest?: boolean;
+  start: string;
+  end: string;
+}): string {
   if (stage.rest) {
-    const name = stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").trim() || stage.start;
-    return `Rest Day: ${name}`;
+    return `${nonWalkingLabel(stage)}: ${nonWalkingPlace(stage)}`;
   }
   return `Stage ${stage.id}: ${stage.end}`;
 }

@@ -39,6 +39,49 @@ check("stages cover every day", stages.length === 60);
 const first = stageForDate(stages, "2027-05-29");
 const last = stageForDate(stages, "2027-07-27");
 check("29 May maps to arrival rest A", first?.id === "A" && first?.rest === true);
+
+const arrivalOnly = selectionFromDateRange(stages, "2027-05-29", "2027-05-29");
+check("single arrival day ok", arrivalOnly.ok === true && arrivalOnly.startId === "A");
+if (arrivalOnly.ok) {
+  const msg = describeJoinWindow(arrivalOnly.start, arrivalOnly.end, 0);
+  check(
+    "arrival-only wording",
+    /arrives in Aigle/.test(msg) && /arrival day/.test(msg) && /no walking/.test(msg),
+    msg,
+  );
+  const sum = summarizeSelection({
+    startDate: arrivalOnly.start.date,
+    endDate: arrivalOnly.end.date,
+    walkingDays: 0,
+    restDays: 0,
+    arrivalDays: 1,
+    totalKm: 0,
+    totalMiles: 0,
+    totalAscent: 0,
+    totalDescent: 0,
+  });
+  check("arrival-only summary", /arrival day/.test(sum.lead) && /no walking/.test(sum.lead), sum.lead);
+}
+
+const fullWalk = summarizeSelection({
+  startDate: "2027-05-29",
+  endDate: "2027-07-27",
+  walkingDays: 50,
+  restDays: 9,
+  arrivalDays: 1,
+  totalKm: 1085.8,
+  totalMiles: 675,
+  totalAscent: 1,
+  totalDescent: 1,
+});
+check(
+  "full-walk summary names arrival and 9 rest days",
+  /an arrival day/.test(fullWalk.lead) &&
+    /9 rest days/.test(fullWalk.lead) &&
+    /50 days walking/.test(fullWalk.lead) &&
+    !/10 rest days/.test(fullWalk.lead),
+  fullWalk.lead,
+);
 check("27 July maps to stage 50 Rome", last?.id === "50" && last?.end === "Rome");
 check("unknown date returns undefined", stageForDate(stages, "2027-05-28") === undefined);
 

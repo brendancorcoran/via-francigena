@@ -255,7 +255,7 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 3. Route: 2D/3D panel open/switch/close + slope legend labels.
 4. Route: **On map** → popup + stay on Route; **Open Stage N →** → Stage view; **View stage ›** → Stage view.
 5. Route: region pills + reset; header Regions submenu.
-6. Route: rest days A & B On map → 0 `stage-A/B.geojson` requests / 0 404s.
+6. Route: Arrival A & rest day B On map → 0 `stage-A/B.geojson` requests / 0 404s.
 7. Stage 1, 9, 42, and one rest day: hero `naturalWidth > 0`, caption, stays sheet counts (9→8, 42→18), action buttons, filters/sort, `#stay-` highlight.
 8. Stage elev scrub moves scrub-dot; Prev/Next in-SPA (no full reload).
 9. Planner: from Home, from Route hamburger **touch tap**, from `planner.html` direct URL; start/end/stats/map/GPX/open stage.
@@ -323,8 +323,8 @@ New Playwright suite `tests/spa-regression.spec.mjs` (plus keep/adapt SW/perf as
 
 ### Iteration 7 → 8: Rest-day IDs beyond A/B
 
-**Critique:** Spec calls out A & B; IDs C–J are also rest days without geojson.  
-**Resolution:** Generic `if (stage.rest) skip track fetch` covers all rest days; tests at least A & B plus one letter rest day on Stage view.
+**Critique:** Spec calls out A & B; IDs C–J are also non-walking days without geojson (A is Arrival; B–J are rest days).  
+**Resolution:** Generic `if (stage.rest) skip track fetch` covers Arrival and all rest days; tests at least A & B plus one letter rest day on Stage view. Labels use Arrival for A and Rest day for B–J.
 
 ### Iteration 8 → 9: Credits CLS vs stage Slow4G budgets
 

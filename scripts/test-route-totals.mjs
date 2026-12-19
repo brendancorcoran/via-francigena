@@ -20,6 +20,17 @@ function check(name, cond, detail = "") {
 
 check("totalKm is finite and > 0", Number.isFinite(t.totalKm) && t.totalKm > 1000, String(t.totalKm));
 check("walkingStages is 50", t.walkingStages === 50, String(t.walkingStages));
+check("arrivalDays is 1", t.arrivalDays === 1, String(t.arrivalDays));
+check("restDays is 9", t.restDays === 9, String(t.restDays));
+check("totalDays is 60", t.totalDays === 60, String(t.totalDays));
+check(
+  "scheduleClause names arrival and 9 rest days",
+  /an arrival day/.test(t.scheduleClause) &&
+    /9 rest days/.test(t.scheduleClause) &&
+    /50 walking stages/.test(t.scheduleClause) &&
+    !/10 rest days/.test(t.scheduleClause),
+  t.scheduleClause,
+);
 
 const credits = JSON.parse(readFileSync(join(root, "public/data/journey-credits.json"), "utf8"));
 check(
@@ -32,6 +43,14 @@ check(
   credits.stats?.totalMiles === t.totalMiles,
   `${credits.stats?.totalMiles} vs ${t.totalMiles}`,
 );
+check(
+  "journey-credits rest/arrival counts",
+  credits.stats?.restDays === t.restDays && credits.stats?.arrivalDays === t.arrivalDays,
+  JSON.stringify({
+    creditsRest: credits.stats?.restDays,
+    creditsArrival: credits.stats?.arrivalDays,
+  }),
+);
 
 const home = readFileSync(join(root, "src/views/templates/home.html"), "utf8");
 check(`home map caption has ${t.kmApprox} km`, home.includes(`${t.kmApprox} km`));
@@ -43,6 +62,12 @@ check(`index meta has ${t.kmExact} km`, indexHtml.includes(`${t.kmExact} km`));
 
 const journeyHtml = readFileSync(join(root, "journey.html"), "utf8");
 check(`journey meta has ${t.kmRounded} km`, journeyHtml.includes(`${t.kmRounded} km`));
+check(
+  "journey meta names arrival day and 9 rest days",
+  /an arrival day/.test(journeyHtml) &&
+    /9 rest days/.test(journeyHtml) &&
+    !/10 rest days/.test(journeyHtml),
+);
 
 const og = readFileSync(join(root, "public/og-image.svg"), "utf8");
 check(`og-image has ${t.kmExact} km`, og.includes(`${t.kmExact} km`));
@@ -50,12 +75,38 @@ check(`og-image has ${t.kmExact} km`, og.includes(`${t.kmExact} km`));
 const copy = JSON.parse(readFileSync(join(root, "src/data/journey-copy.json"), "utf8"));
 check("journey-copy has ledeTemplate", Boolean(copy.opening?.ledeTemplate));
 check(
+  "journey-copy ledeTemplate uses SCHEDULE_CLAUSE",
+  String(copy.opening?.ledeTemplate || "").includes("{{SCHEDULE_CLAUSE}}"),
+);
+check(
   `journey-copy lede has ${t.kmExact} km (${t.miles} miles)`,
   String(copy.opening?.lede || "").includes(`${t.kmExact} km (${t.miles} miles)`),
+);
+check(
+  "journey-copy lede has arrival day and 9 rest days",
+  /an arrival day/.test(String(copy.opening?.lede || "")) &&
+    /9 rest days/.test(String(copy.opening?.lede || "")) &&
+    !/10 rest days/.test(String(copy.opening?.lede || "")),
+  String(copy.opening?.lede || ""),
 );
 
 const frag = readFileSync(join(root, "public/data/journey-content.fragment.html"), "utf8");
 check(`journey fragment lede has ${t.kmExact}`, frag.includes(`${t.kmExact} km (${t.miles} miles)`));
+check(
+  "journey fragment day-A is Arrival not Rest day",
+  /id="day-A"[^>]*>[\s\S]*?<strong>Arrival<\/strong>/.test(frag) &&
+    !/id="day-A"[^>]*aria-label="Rest day"/.test(frag),
+);
+check(
+  "journey fragment day-B remains Rest day",
+  /id="day-B"[^>]*>[\s\S]*?<strong>Rest day<\/strong>/.test(frag),
+);
+check(
+  "journey fragment close meta has arrival day and 9 rest days",
+  /an arrival day/.test(frag) &&
+    /9 rest days/.test(frag) &&
+    !/10 rest days/.test(frag),
+);
 
 // Old brochure totals must not linger in marketing surfaces.
 const ban = [

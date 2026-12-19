@@ -130,7 +130,7 @@
         margin: 0.75rem 0 0;
         padding: 0;
         list-style: none;
-        /* Reserve space for 10 rest/arrival rows so async fill does not spike CLS. */
+        /* Reserve space for 10 non-walking rows (1 arrival + 9 rest) so async fill does not spike CLS. */
         min-height: 28rem;
       }
       .join-rest-list a {
@@ -430,7 +430,7 @@
 
           <h3 id="join-leave-title">Good places to join or leave</h3>
           <p style="margin:0">
-            There are ten rest and arrival days on the calendar. They are useful days to join or leave, and to rest.
+            There is one arrival day and nine rest days on the calendar. They are useful days to join or leave, and to rest.
           </p>
           <ul class="join-rest-list" id="join-rest-list" aria-labelledby="join-leave-title"></ul>
         </section>

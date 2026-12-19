@@ -8,6 +8,7 @@ import {
   stagesInRegion,
 } from "./regions";
 import { formatShortDate } from "./stages";
+import { isArrivalDay, nonWalkingLabel, nonWalkingPlace } from "./stage-kind";
 import { WALK_END_ISO, WALK_START_ISO } from "./site-config";
 import type { Stage } from "./types";
 
@@ -37,14 +38,7 @@ export function stageForLocalDate(stages: Stage[], iso: string): Stage | undefin
 }
 
 function stageRowLabel(s: Stage): string {
-  if (s.rest) {
-    const place =
-      s.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
-      s.start;
-    return s.id === "A" || /arrival/i.test(s.title)
-      ? `Arrival / rest day · ${place}`
-      : `Rest day · ${place}`;
-  }
+  if (s.rest) return `${nonWalkingLabel(s)} · ${nonWalkingPlace(s)}`;
   return `Stage ${s.id}`;
 }
 
@@ -58,7 +52,7 @@ function stageOptionLabel(s: Stage): string {
   return `Stage ${s.id} · ${date} · ${s.start} – ${s.end}`;
 }
 
-/** Choose-a-stage <select> options (all stages + rest days). */
+/** Choose-a-stage <select> options (walking stages + arrival + rest days). */
 export function stagesChooserOptionsHTML(stages: Stage[]): string {
   return stages
     .map(
@@ -75,11 +69,13 @@ function stageRowHTML(s: Stage, opts?: { today?: boolean }): string {
     ? `<span class="stages-list__today">Today</span>`
     : "";
   if (s.rest) {
-    return `<a class="stages-list__row stages-list__row--rest${opts?.today ? " is-today" : ""}" href="${href}">
+    const kind = isArrivalDay(s) ? "arrival" : "rest";
+    const label = nonWalkingLabel(s);
+    return `<a class="stages-list__row stages-list__row--rest stages-list__row--${kind}${opts?.today ? " is-today" : ""}" href="${href}">
   <span class="stages-list__num">${escapeHtml(stageRowLabel(s))}${today}</span>
   <span class="stages-list__date">${escapeHtml(date)}</span>
   <span class="stages-list__places">${escapeHtml(s.start)}</span>
-  <span class="stages-list__km">Rest day</span>
+  <span class="stages-list__km">${escapeHtml(label)}</span>
 </a>`;
   }
   const km = Number.isFinite(s.distance) ? `${s.distance} km` : "";

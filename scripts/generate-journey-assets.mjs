@@ -24,6 +24,7 @@ import { Readable } from "node:stream";
 import { spawnSync } from "node:child_process";
 import { imageSize } from "image-size";
 import { computeRouteTotals } from "./lib/route-totals.mjs";
+import { isArrivalDay, isRestDay, nonWalkingLabel } from "./lib/stage-kind.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(root, "public/images/journey");
@@ -864,7 +865,8 @@ async function main() {
   const imageByStage = new Map(imagesBundle.stages.map((s) => [s.stage_number, s]));
 
   const walking = stages.filter((s) => !s.rest);
-  const restDays = stages.filter((s) => s.rest);
+  const restDays = stages.filter(isRestDay);
+  const arrivalDays = stages.filter(isArrivalDay);
   const totals = computeRouteTotals(stages);
   const totalKm = totals.totalKm;
   const totalMiles = totals.totalMiles;
@@ -873,12 +875,14 @@ async function main() {
     copy.opening.lede = String(copy.opening.ledeTemplate)
       .replaceAll("{{ROUTE_KM}}", totals.kmExact)
       .replaceAll("{{ROUTE_MILES}}", totals.miles)
-      .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded);
+      .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded)
+      .replaceAll("{{SCHEDULE_CLAUSE}}", totals.scheduleClause);
   } else if (copy.opening?.lede) {
     copy.opening.lede = String(copy.opening.lede)
       .replaceAll("{{ROUTE_KM}}", totals.kmExact)
       .replaceAll("{{ROUTE_MILES}}", totals.miles)
       .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded)
+      .replaceAll("{{SCHEDULE_CLAUSE}}", totals.scheduleClause)
       .replace(
         /from Aigle to Rome:\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*km\s*\([0-9][0-9,]*\s*miles\)/,
         `from Aigle to Rome: ${totals.kmExact} km (${totals.miles} miles)`,
@@ -1234,10 +1238,12 @@ async function main() {
       const dayN = dayIndexById[String(s.id)] || "";
       const dayLabel = dayN ? `Day ${dayN} of ${totalDays}` : "";
       if (s.rest) {
+        const kind = nonWalkingLabel(s);
+        const kindClass = isArrivalDay(s) ? "journey-rest journey-arrival" : "journey-rest";
         body += `
-      <aside class="journey-rest" id="day-${escapeHtml(String(s.id))}" aria-label="Rest day" data-region-name="${escapeHtml(region.name)}" data-stage-label="Rest day · ${escapeHtml(s.start)}">
+      <aside class="${kindClass}" id="day-${escapeHtml(String(s.id))}" aria-label="${escapeHtml(kind)}" data-region-name="${escapeHtml(region.name)}" data-stage-label="${escapeHtml(kind)} · ${escapeHtml(s.start)}">
         <p class="journey-day">${escapeHtml(dayLabel)}</p>
-        <p><strong>Rest day</strong> · ${escapeHtml(s.start)} · ${escapeHtml(formatDate(s.date))}</p>
+        <p><strong>${escapeHtml(kind)}</strong> · ${escapeHtml(s.start)} · ${escapeHtml(formatDate(s.date))}</p>
       </aside>`;
         continue;
       }
@@ -1297,7 +1303,9 @@ async function main() {
 <section class="journey-close wrap" aria-labelledby="journey-close-title">
   <h2 id="journey-close-title">Arriving in Rome</h2>
   <p>${escapeHtml(copy.closing.paragraph)} <a href="/planner.html">Pilgrimage Planner</a> · <a href="/join.html">Join</a>.</p>
-  <p class="journey-close__meta muted">${totalKm} km · ${totalMiles} miles · ${walking.length} walking stages · ${restDays.length} rest days · ${formatDate(firstDate)} – ${formatDate(lastDate)}</p>
+  <p class="journey-close__meta muted">${totalKm} km · ${totalMiles} miles · ${walking.length} walking stages · ${
+    arrivalDays.length === 1 ? "an arrival day" : `${arrivalDays.length} arrival days`
+  } · ${restDays.length} rest days · ${formatDate(firstDate)} – ${formatDate(lastDate)}</p>
   <p class="journey-photo-credits-link"><a href="/photo-credits.html">Photo credits</a></p>
 </section>`;
 
@@ -1454,6 +1462,7 @@ async function main() {
           totalKm,
           totalMiles,
           walkingStages: walking.length,
+          arrivalDays: arrivalDays.length,
           restDays: restDays.length,
           days: stages.length,
           regions: REGIONS.length,

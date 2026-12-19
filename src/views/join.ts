@@ -1,6 +1,7 @@
 import "../styles/base.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
 import { formatShortDate, getStages } from "../lib/stages";
+import { nonWalkingLabel } from "../lib/stage-kind";
 import { CONTACT_EMAIL, mailtoHref, WHATSAPP_URL } from "../lib/site-config";
 import { getTravelHubs, townTravel, type TownTravel, type TravelHubsFile } from "../lib/travel-hubs";
 import type { Stage } from "../lib/types";
@@ -392,6 +393,7 @@ export const joinView: ViewModule = {
         .filter((s) => s.rest)
         .map((s) => {
           const town = s.start || s.end;
+          const kind = nonWalkingLabel(s);
           const hub = townTravel(hubs, town);
           const station = hub?.railway?.name;
           const stationHtml = station
@@ -399,7 +401,7 @@ export const joinView: ViewModule = {
             : "";
           return `<li><a href="./stage.html?id=${encodeURIComponent(String(s.id))}">
             <time datetime="${escapeHtml(s.date)}">${escapeHtml(formatShortDate(s.date))}</time>
-            <span>${escapeHtml(town)}</span>
+            <span>${escapeHtml(kind)} · ${escapeHtml(town)}</span>
             ${stationHtml}
           </a></li>`;
         })

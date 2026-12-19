@@ -1,7 +1,7 @@
 /**
  * Shared in-memory data store for the SPA.
  * Stages / overview geo / per-stage tracks / accommodation sheets are cached
- * after first successful fetch. Rest days never request missing geojson.
+ * after first successful fetch. Non-walking days (Arrival + rest) never request missing geojson.
  */
 import { dataUrl } from "../lib/paths";
 import type { Stage } from "../lib/types";
@@ -90,7 +90,7 @@ function featureHasElevation(feature: GeoJSON.Feature | null | undefined): boole
 }
 
 /**
- * Load a walking-stage track. Rest days never hit the network (no stage-A.geojson).
+ * Load a walking-stage track. Arrival/rest days never hit the network (no stage-A.geojson).
  */
 export async function loadStageFeature(
   stage: Stage,
