@@ -1,6 +1,6 @@
 # Via Francigena 2027 — Aigle to Rome
 
-Static, mobile-first pilgrimage website for the Friends of the Ordinariate of Our Lady of Walsingham walk from **Aigle to Rome**: **50 walking stages + 10 rest days**, **1,085.8 km (~675 miles)**, **29 May – 27 July 2027**.
+Static, mobile-first pilgrimage website for the Friends of the Ordinariate of Our Lady of Walsingham walk from **Aigle to Rome**: **50 walking stages, an arrival day and 9 rest days**, **1,085.8 km (~675 miles)**, **29 May – 27 July 2027**.
 
 No backend. Deploys to GitHub Pages.
 

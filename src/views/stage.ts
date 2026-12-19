@@ -25,6 +25,7 @@ import {
   stageById,
   walkingNeighbors,
 } from "../lib/stages";
+import { isArrivalDay, nonWalkingLabel, nonWalkingPlace } from "../lib/stage-kind";
 import { getTravelHubs, townTravel, type TownTravel } from "../lib/travel-hubs";
 import { wireSlopeLegend } from "../lib/slope-legend";
 import {
@@ -79,10 +80,9 @@ function escapeHtml(s: string): string {
 /** Desktop prev/next label — short when space is tight. */
 function desktopNavLabel(stage: Stage, side: "prev" | "next"): string {
   if (stage.rest) {
-    const name =
-      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
-      stage.start;
-    return side === "prev" ? `‹ Rest: ${name}` : `Rest: ${name} ›`;
+    const name = nonWalkingPlace(stage);
+    const short = isArrivalDay(stage) ? "Arrival" : "Rest";
+    return side === "prev" ? `‹ ${short}: ${name}` : `${short}: ${name} ›`;
   }
   return side === "prev" ? `‹ Stage ${stage.id}` : `Stage ${stage.id} ›`;
 }
@@ -94,10 +94,9 @@ function mobileNavLabel(stage: Stage, side: "prev" | "next"): string {
 
 function navAriaLabel(stage: Stage, side: "prev" | "next"): string {
   if (stage.rest) {
-    const name =
-      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
-      stage.start;
-    return side === "prev" ? `Previous: Rest day, ${name}` : `Next: Rest day, ${name}`;
+    const name = nonWalkingPlace(stage);
+    const kind = nonWalkingLabel(stage);
+    return side === "prev" ? `Previous: ${kind}, ${name}` : `Next: ${kind}, ${name}`;
   }
   const place = stage.end || stage.start;
   return side === "prev"
@@ -108,10 +107,7 @@ function navAriaLabel(stage: Stage, side: "prev" | "next"): string {
 /** Select option / current jump label — full stage name. */
 function stageSelectLabel(stage: Stage): string {
   if (stage.rest) {
-    const name =
-      stage.title.replace(/^Arrival\s*[-–—]\s*/i, "").replace(/^Rest\s*day\s*[-–—]\s*/i, "").trim() ||
-      stage.start;
-    return `Rest Day: ${name}`;
+    return `${nonWalkingLabel(stage)}: ${nonWalkingPlace(stage)}`;
   }
   const stripped = stage.title.replace(/^\d+\.\s*/, "").trim();
   return `Stage ${stage.id}: ${stripped || `${stage.start} – ${stage.end}`}`;
@@ -121,7 +117,7 @@ function renderFacts(stage: Stage): void {
   const el = document.querySelector("#stage-facts")!;
   if (stage.rest) {
     el.innerHTML =
-      `<span class="stage-stats__item"><strong>Rest day</strong></span>` +
+      `<span class="stage-stats__item"><strong>${escapeHtml(nonWalkingLabel(stage))}</strong></span>` +
       `<span class="stage-stats__sep" aria-hidden="true"> · </span>` +
       `<span class="stage-stats__item">${escapeHtml(stage.start)}</span>`;
     return;

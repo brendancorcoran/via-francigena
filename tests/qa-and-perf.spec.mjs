@@ -2508,7 +2508,7 @@ async function runSuite() {
               const expected = region.getAttribute("data-region-name") || "";
               const dates = region.getAttribute("data-region-dates") || "";
               // Opener may show the region date range on the stage line (not a stage card).
-              const stageOk = !stageText || stageText === dates || !/^(Stage |Rest day)/i.test(stageText);
+              const stageOk = !stageText || stageText === dates || !/^(Stage |Rest day|Arrival)/i.test(stageText);
               return {
                 ok:
                   Math.abs(sticky.getBoundingClientRect().top) < 1.5 &&
@@ -2537,7 +2537,7 @@ async function runSuite() {
               jump.name === jump.expected &&
                 (!jump.stageText ||
                   jump.stageText === jump.dates ||
-                  !/^(Stage |Rest day)/i.test(jump.stageText || "")),
+                  !/^(Stage |Rest day|Arrival)/i.test(jump.stageText || "")),
               JSON.stringify(jump),
             );
           }
@@ -2581,7 +2581,7 @@ async function runSuite() {
               const introStageOk =
                 !intro.stage ||
                 intro.stage === dates ||
-                !/^(Stage |Rest day)/i.test(intro.stage);
+                !/^(Stage |Rest day|Arrival)/i.test(intro.stage);
               results.push({
                 expected,
                 intro,
@@ -2593,12 +2593,12 @@ async function runSuite() {
                   !midCard ||
                   (mid.name === expected &&
                     !!mid.stage &&
-                    /^(Stage |Rest day)/i.test(mid.stage)),
+                    /^(Stage |Rest day|Arrival)/i.test(mid.stage)),
                 lastOk:
                   !lastCard ||
                   (last.name === expected &&
                     !!last.stage &&
-                    /^(Stage |Rest day)/i.test(last.stage)),
+                    /^(Stage |Rest day|Arrival)/i.test(last.stage)),
               });
             }
             return results;

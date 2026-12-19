@@ -698,7 +698,7 @@ async function runDesktop(browser) {
     await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
   }
 
-  // Rest-day On map
+  // Arrival / rest-day On map (no geojson tracks)
   track.geo404.length = 0;
   const restCard = page.locator("#stage-list .stage-list__card").filter({ hasText: "Arrival - Aigle" }).first();
   if (await restCard.count()) {
@@ -712,7 +712,7 @@ async function runDesktop(browser) {
       .click();
     await page.waitForTimeout(500);
   }
-  check("Rest-day On map: 0 stage-A/B.geojson 404s", track.geo404.length === 0, track.geo404.join(", "));
+  check("Arrival On map: 0 stage-A/B.geojson 404s", track.geo404.length === 0, track.geo404.join(", "));
 
   await page.waitForTimeout(800);
   check(
@@ -743,8 +743,8 @@ async function runDesktop(browser) {
   await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
   check("Stage 1 title", (await page.locator("#stage-title").textContent())?.includes("Aigle"));
 
-  // Rest day stages — must render with zero same-origin 404s / console errors
-  async function assertRestDayClean(id, titleHint) {
+  // Arrival / rest days — must render with zero same-origin 404s / console errors
+  async function assertNonWalkingDayClean(id, titleHint, kind) {
     const beforeFail = track.failedSameOrigin.length;
     const beforeConsole = track.consoleErrors.length;
     const beforePage = track.pageErrors.length;
@@ -753,25 +753,53 @@ async function runDesktop(browser) {
     await page.waitForTimeout(500);
     const title = (await page.locator("#stage-title").textContent()) || "";
     const bandMeta = ((await page.locator("#stage-band-meta").textContent()) || "").toLowerCase();
+    const facts = ((await page.locator("#stage-facts").textContent()) || "").trim();
     check(
-      `Rest day ${id} loads`,
-      /rest/i.test(title) || title.includes(titleHint) || bandMeta.length > 0,
-      title,
+      `${kind} ${id} loads`,
+      new RegExp(kind, "i").test(title) ||
+        new RegExp(kind, "i").test(facts) ||
+        title.includes(titleHint) ||
+        bandMeta.length > 0,
+      `${title} | ${facts}`,
     );
+    if (kind === "Arrival") {
+      check(
+        `Arrival ${id} facts are not Rest day`,
+        /^Arrival\b/.test(facts) && !/^Rest day\b/i.test(facts),
+        facts,
+      );
+    }
     const heroHidden = await page.locator("#stage-photo").isHidden().catch(() => true);
-    check(`Rest day ${id} skips missing hero JPEG`, heroHidden);
+    check(`${kind} ${id} skips missing hero JPEG`, heroHidden);
     const new404s = track.failedSameOrigin.slice(beforeFail);
     const newConsole = track.consoleErrors.slice(beforeConsole);
     const newPage = track.pageErrors.slice(beforePage);
-    check(`Rest day ${id}: 0 same-origin 404s`, new404s.length === 0, new404s.slice(0, 5).join(" | "));
-    check(`Rest day ${id}: 0 console errors`, newConsole.length === 0, newConsole.slice(0, 3).join(" | "));
-    check(`Rest day ${id}: 0 page errors`, newPage.length === 0, newPage.slice(0, 3).join(" | "));
+    check(`${kind} ${id}: 0 same-origin 404s`, new404s.length === 0, new404s.slice(0, 5).join(" | "));
+    check(`${kind} ${id}: 0 console errors`, newConsole.length === 0, newConsole.slice(0, 3).join(" | "));
+    check(`${kind} ${id}: 0 page errors`, newPage.length === 0, newPage.slice(0, 3).join(" | "));
     const stayCards = await page.locator("#stage-stay .stay-card").count();
-    check(`Rest day ${id} lists stays (not All 0)`, stayCards > 0, String(stayCards));
+    check(`${kind} ${id} lists stays (not All 0)`, stayCards > 0, String(stayCards));
   }
-  await assertRestDayClean("A", "Aigle");
-  await assertRestDayClean("B", "Aosta");
-  await assertRestDayClean("G", "Lucca");
+  await assertNonWalkingDayClean("A", "Aigle", "Arrival");
+  await assertNonWalkingDayClean("B", "Aosta", "Rest");
+  await assertNonWalkingDayClean("G", "Lucca", "Rest");
+
+  // Route Arrival A badge uses "A" (rest days use "R")
+  {
+    await page.goto(`${BASE}/route.html?region=switzerland`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#stage-list .stage-list__card", { timeout: SELECTOR_MS });
+    const arrivalCard = page
+      .locator("#stage-list .stage-list__card")
+      .filter({ hasText: "Arrival - Aigle" })
+      .first();
+    const badge = ((await arrivalCard.locator(".idx").textContent()) || "").trim();
+    const meta = ((await arrivalCard.locator(".meta-row").textContent()) || "").trim();
+    check("Route Arrival A badge is A (not R)", badge === "A", badge);
+    check("Route Arrival A meta says Arrival", /Arrival/i.test(meta) && !/Rest day/i.test(meta), meta);
+  }
 
   // Planner
   await page.goto(`${BASE}/planner.html?from=6&to=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2142,7 +2170,14 @@ async function runExhaustiveInteractions(browser) {
   );
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
   const restItems = await page.locator("#join-rest-list > li").count();
-  check("Join hub lists 10 rest/arrival days", restItems === 10, `count=${restItems}`);
+  check("Join hub lists 10 non-walking days (arrival + rest)", restItems === 10, `count=${restItems}`);
+  const joinRestText = (await page.locator("#join-rest-list").textContent()) || "";
+  check(
+    "Join hub labels Arrival · Aigle (not Rest day · Aigle)",
+    /Arrival\s*·\s*Aigle/.test(joinRestText) && !/Rest day\s*·\s*Aigle/.test(joinRestText),
+    joinRestText.slice(0, 200),
+  );
+  check("Join hub still labels Rest day · Aosta", /Rest day\s*·\s*Aosta/.test(joinRestText));
   await page.selectOption("#join-town-select", "Aosta");
   await page.waitForFunction(
     () => /Aosta FS|Turin/i.test(document.querySelector("#join-town-notes")?.textContent || ""),
@@ -4121,7 +4156,7 @@ async function runStageMapElevLayout(browser) {
       );
     }
 
-    // Rest day — elevation hidden; map spans content width (no half-width gap)
+    // Arrival A — elevation hidden; map spans content width (no half-width gap)
     await page.goto(`${BASE}/stage.html?id=A`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.waitForSelector("#stage-content:not(.is-loading)", { timeout: SELECTOR_MS });
     await page.waitForTimeout(150);
@@ -4135,9 +4170,9 @@ async function runStageMapElevLayout(browser) {
         wrapWidth: wrap?.width || 0,
       };
     });
-    check("Rest day A: elevation panel hidden", rest.elevHidden);
+    check("Arrival A: elevation panel hidden", rest.elevHidden);
     check(
-      "Rest day A: map spans content width (not half-column)",
+      "Arrival A: map spans content width (not half-column)",
       rest.mapWidth > 0 && rest.wrapWidth > 0 && rest.mapWidth >= rest.wrapWidth * 0.85,
       JSON.stringify(rest),
     );

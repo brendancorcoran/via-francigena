@@ -1004,7 +1004,8 @@ button.map-corner-pill.route-stays-toggle {
   font-weight: 700;
 }
 
-.stage-list .idx.rest {
+.stage-list .idx.rest,
+.stage-list .idx.arrival {
   background: var(--color-primary-dark);
 }
 
@@ -1587,7 +1588,8 @@ body.map-expanded-lock {
   place-items: center;
 }
 
-.vf-marker.is-rest .vf-marker__pin {
+.vf-marker.is-rest .vf-marker__pin,
+.vf-marker.is-arrival .vf-marker__pin {
   background: var(--color-primary-dark);
 }
 

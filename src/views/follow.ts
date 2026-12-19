@@ -2,6 +2,7 @@ import "../styles/base.css";
 import "../styles/follow.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
 import { formatLongDate, formatShortDate, getStages } from "../lib/stages";
+import { nonWalkingLabel } from "../lib/stage-kind";
 import { WALK_END_ISO, WALK_START_ISO } from "../lib/site-config";
 import { dataUrl } from "../lib/paths";
 import { destroyAllMaps } from "../runtime/map-registry";
@@ -84,7 +85,7 @@ export const followView: ViewModule = {
       }
       if (detail && focusStage) {
         detail.innerHTML = focusStage.rest
-          ? `Rest day in <strong>${focusStage.end}</strong>. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`
+          ? `${nonWalkingLabel(focusStage)} in <strong>${focusStage.end}</strong>. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`
           : `${focusStage.distance} km. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`;
       }
     }

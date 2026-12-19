@@ -32,6 +32,8 @@ jobs:
         run: npm run test:planner-dates
       - name: Route totals stay in sync with stages.json
         run: npm run test:route-totals
+      - name: Arrival vs rest-day labels and counts
+        run: npm run test:stage-kind
       - name: Suite shard helper unit tests
         run: node scripts/test-shard.mjs
       - name: Cache Playwright browsers

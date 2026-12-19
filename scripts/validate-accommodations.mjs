@@ -234,7 +234,7 @@ if (existsSync(pubPath)) {
 const restIds = stages.filter((s) => s.rest).map((s) => String(s.id));
 if (
   !check(
-    "rest days A–J are present",
+    "arrival A and rest days B–J are present",
     restIds.join(",") === "A,B,C,D,E,F,G,H,I,J",
     restIds.join(","),
   )
@@ -245,7 +245,8 @@ if (
 for (const [restId, expected] of Object.entries(EXPECTED_REST_STAY_SOURCE)) {
   const stage = stagesById.get(restId);
   const got = stage ? staySourceStageId(stage, stages) : "(missing)";
-  if (!check(`rest ${restId} stay sheet is inbound stage ${expected}`, got === expected, `got=${got}`)) {
+  const kind = restId === "A" ? "arrival" : "rest";
+  if (!check(`${kind} ${restId} stay sheet is inbound stage ${expected}`, got === expected, `got=${got}`)) {
     failed += 1;
   }
 }
@@ -300,7 +301,7 @@ if (
 
 if (
   !check(
-    "pin count equals list count for every stage and rest day (geocoded cards)",
+    "pin count equals list count for every stage, arrival, and rest day (geocoded cards)",
     pinListMismatches === 0,
     mismatchDetails.slice(0, 12).join(" | "),
   )

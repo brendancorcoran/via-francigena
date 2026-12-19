@@ -1,10 +1,13 @@
 import { dataUrl } from "./paths";
+import { isArrivalDay, isRestDay } from "./stage-kind";
 import type { Stage } from "./types";
 
 export interface LegStats {
   stages: Stage[];
   walking: Stage[];
+  /** Mid-route rest days only (excludes Arrival). */
   restDays: number;
+  arrivalDays: number;
   days: number;
   totalKm: number;
   totalMiles: number;
@@ -24,7 +27,8 @@ export function computeLeg(stages: Stage[], startId: string, endId: string): Leg
   return {
     stages: slice,
     walking,
-    restDays: slice.filter((s) => s.rest).length,
+    restDays: slice.filter(isRestDay).length,
+    arrivalDays: slice.filter(isArrivalDay).length,
     days: slice.length,
     totalKm: Math.round(totalKm * 10) / 10,
     totalMiles: Math.round(totalKm * 0.621371 * 10) / 10,

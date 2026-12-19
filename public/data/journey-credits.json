@@ -1,10 +1,11 @@
 {
-  "generated": "2026-12-17",
+  "generated": "2026-12-19",
   "stats": {
     "totalKm": 1085.8,
     "totalMiles": 675,
     "walkingStages": 50,
-    "restDays": 10,
+    "arrivalDays": 1,
+    "restDays": 9,
     "days": 60,
     "regions": 8,
     "townsWithPhoto": 50,

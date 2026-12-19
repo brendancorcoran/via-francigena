@@ -30,12 +30,17 @@ export interface RouteStats {
   totalKm: number;
   totalMiles: number;
   walkingStages: number;
+  /** Mid-route rest days only (excludes Arrival). */
   restDays: number;
+  /** Arrival day(s) — currently id A. */
+  arrivalDays: number;
   totalEntries: number;
   startDate: string;
   endDate: string;
   startLabel: string;
   endLabel: string;
+  /** e.g. "50 walking stages, an arrival day and 9 rest days — 60 days from …" */
+  scheduleClause: string;
 }
 
 export interface StageLineProperties {

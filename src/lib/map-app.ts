@@ -15,6 +15,7 @@ import { dataUrl } from "./paths";
 import { REGIONS } from "./regions";
 import { slopeColorExpression, slopeSegments } from "./slope";
 import type { Stage } from "./types";
+import { isArrivalDay, stageBadgeText } from "./stage-kind";
 import { flushMapDestroys, trackMap } from "../runtime/map-registry";
 import { fetchJson, fetchJsonOrNull } from "../runtime/fetch";
 import {
@@ -1248,7 +1249,12 @@ export function createStageMarker(
   // Root is a positioned group so the stay-occlusion badge can be a real <button>
   // sibling (nested interactive content inside one <button> is invalid HTML).
   const el = document.createElement("div");
-  el.className = `vf-marker${stage.rest ? " is-rest" : ""}${className ? ` ${className}` : ""}`;
+  const kindClass = stage.rest
+    ? isArrivalDay(stage)
+      ? " is-arrival"
+      : " is-rest"
+    : "";
+  el.className = `vf-marker${kindClass}${className ? ` ${className}` : ""}`;
   el.setAttribute("data-stage-id", String(stage.id));
   el.setAttribute("role", "group");
   const btn = document.createElement("button");
@@ -1257,7 +1263,7 @@ export function createStageMarker(
   btn.setAttribute("aria-label", `${stage.title}, ${stage.date}`);
   const pin = document.createElement("span");
   pin.className = "vf-marker__pin";
-  pin.textContent = stage.rest ? "R" : String(stage.id);
+  pin.textContent = stageBadgeText(stage);
   btn.appendChild(pin);
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
