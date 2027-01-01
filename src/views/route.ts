@@ -343,10 +343,13 @@ function clearElevTapMarker(): void {
 
 function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   if (!mapStageCardEl) return;
-  stageCardElevDestroy?.();
-  stageCardElevDestroy = null;
   // Invalidate in-flight openStageCard / selectStage paints from a prior tap.
   routeSyncGen += 1;
+  // Region hops call this with the card already closed. Rebuilding the elev
+  // strip here doubled that work on every chooser tap.
+  if (mapStageCardEl.hidden && opts.updateUrl === false) return;
+  stageCardElevDestroy?.();
+  stageCardElevDestroy = null;
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
@@ -398,6 +401,63 @@ function publishActiveRegionSignal(regionId: string | null): void {
   const value = regionId || "";
   if (listEl) listEl.dataset.activeRegion = value;
   if (layoutEl) layoutEl.dataset.activeRegion = value;
+}
+
+/**
+ * Camera settle after a region fit. Hop timers wait on data-active-region;
+ * the next chooser tap must not start while the previous 700ms fly still
+ * occupies the main thread (CI saw region hops at 2.2–3.8s under 4× CPU).
+ */
+let regionFocusGen = 0;
+/** In-flight slope / elev work for the current region focus (settled with the camera). */
+let regionSlopeWork: Promise<void> = Promise.resolve();
+let regionElevWork: Promise<void> = Promise.resolve();
+
+function markRegionFocusPending(): void {
+  regionFocusGen += 1;
+  if (listEl) listEl.dataset.regionFocus = "pending";
+  if (layoutEl) layoutEl.dataset.regionFocus = "pending";
+}
+
+function publishRegionFocusSignal(regionId: string | null, gen: number): void {
+  if (gen !== regionFocusGen) return;
+  const value = regionId || "";
+  if (listEl) listEl.dataset.regionFocus = value;
+  if (layoutEl) layoutEl.dataset.regionFocus = value;
+}
+
+function settleRegionFocusAfterCamera(regionId: string | null): void {
+  const gen = regionFocusGen;
+  const m = map;
+  const publish = () => publishRegionFocusSignal(regionId, gen);
+  if (!m || viewAbort?.signal.aborted) {
+    publish();
+    return;
+  }
+  const publishWhenIdle = (): void => {
+    if (gen !== regionFocusGen || map !== m) return;
+    // Camera moveend is not enough: slope colouring, the elev strip, and
+    // resumed hillshade DEM decode still run on the main thread.
+    mapApp?.resumeTerrariumHillshade(m);
+    void Promise.all([
+      regionSlopeWork,
+      regionElevWork,
+      mapApp?.waitTerrariumReady(m) ?? Promise.resolve(),
+    ])
+      .catch(() => {})
+      .finally(() => publish());
+  };
+  const arm = (): void => {
+    if (gen !== regionFocusGen || map !== m) return;
+    if (m.isMoving()) {
+      m.once("moveend", publishWhenIdle);
+      return;
+    }
+    publishWhenIdle();
+  };
+  // fitBounds can start the camera on the following frame.
+  if (m.isMoving()) arm();
+  else requestAnimationFrame(arm);
 }
 
 function scrollRegionHeaderIntoView(regionId: string): void {
@@ -550,6 +610,14 @@ function renderRouteSplashChrome(): void {
 /** Restore stride-decimated overview geometries after a focused-stage swap. */
 function restoreOverviewGeometries(): void {
   if (!map || !mapApp || !overviewFc) return;
+  const host =
+    map.getContainer().closest<HTMLElement>("#map-layout, #map-canvas-wrap, #map-wrap") ||
+    map.getContainer();
+  // Region hops do not swap in a detailed stage track. Re-pushing the overview
+  // collection re-tiles every stage line and showed up as repeated vf-route sourcedata.
+  if (host instanceof HTMLElement && !host.dataset.overviewAligned && map.getSource("vf-route")) {
+    return;
+  }
   mapApp.setRouteOverviewData(map, overviewFc);
 }
 
@@ -563,6 +631,9 @@ function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
   if (!map || !mapApp || viewAbort?.signal.aborted) return;
   if (activeRegion !== regionId) return;
 
+  // Drop DEM hillshade for the camera move. Terrarium PNG decode otherwise
+  // blocks the main thread on the long jump into a large region such as Tuscany.
+  mapApp.pauseTerrariumHillshade(map);
   restoreOverviewGeometries();
 
   if (regionId) {
@@ -584,15 +655,22 @@ function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
     }
     paintRegionEmphasis();
     if (slopeColoursOn) {
-      scheduleAfterPaint(() => {
-        if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
-        void colourRegionSlope(regionId);
+      regionSlopeWork = new Promise((resolve) => {
+        scheduleAfterPaint(() => {
+          if (viewAbort?.signal.aborted || activeRegion !== regionId) {
+            resolve();
+            return;
+          }
+          void colourRegionSlope(regionId).finally(() => resolve());
+        });
       });
     } else {
+      regionSlopeWork = Promise.resolve();
       safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
+    regionSlopeWork = Promise.resolve();
     progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
@@ -613,6 +691,7 @@ function applyRegion(
   activeRegion = regionId;
   activeId = null;
   if (collapseOthers) applyRegionCollapseState(regionId);
+  markRegionFocusPending();
 
   // Publish URL before card/list/map work so SPA hop ready checks settle early.
   // Chooser taps are timed until ?region= updates — keep that path sync + tiny.
@@ -631,13 +710,14 @@ function applyRegion(
 
   if (!map || !mapApp) {
     // Region chooser must not pay MapLibre boot; start it after URL/list settle.
+    // Leave data-region-focus=pending until initMap applies the camera fit.
     if (!mapReady && !mapInitPromise) {
       showMapLoading();
       void initMap();
     }
     scheduleAfterPaint(() => {
       if (viewAbort?.signal.aborted) return;
-      void updateElevStrip();
+      regionElevWork = updateElevStrip();
     });
     return;
   }
@@ -647,12 +727,15 @@ function applyRegion(
   scheduleAfterPaint(() => {
     if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
     applyRegionMapFocus(regionId, animate);
-    void updateElevStrip();
+    regionElevWork = updateElevStrip();
+    settleRegionFocusAfterCamera(regionId);
   });
 }
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
 let regionSlopeGen = 0;
+/** Walking-stage tracks already fetched for a region slope overlay. */
+const regionSlopeTrackCache = new Map<string, GeoJSON.Feature[]>();
 
 function safeRemoveSlopeRoute(): void {
   const app = mapApp;
@@ -673,12 +756,18 @@ async function colourRegionSlope(regionId: string): Promise<void> {
   const region = REGIONS.find((r) => r.id === regionId);
   if (!region) return;
   const walking = stages.filter((s) => region.stageIds.includes(String(s.id)) && !s.rest);
-  const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
+  let tracks = regionSlopeTrackCache.get(regionId);
+  if (!tracks) {
+    const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
+    if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
+    if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
+    tracks = features.filter(
+      (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
+    );
+    regionSlopeTrackCache.set(regionId, tracks);
+  }
   if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
-  const tracks = features.filter(
-    (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
-  );
   if (!tracks.length) {
     safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
@@ -960,6 +1049,12 @@ function onElevStripScrub(detail: ElevStripTapDetail): void {
  * Fix 6: while strip is on, card elev stays hidden (no duplicate).
  */
 async function updateElevStrip(): Promise<void> {
+  const run = updateElevStripBody();
+  regionElevWork = run;
+  return run;
+}
+
+async function updateElevStripBody(): Promise<void> {
   syncElevStripDom();
   if (!elevStripOn) return;
 
@@ -1689,20 +1784,36 @@ async function doInitMap(): Promise<void> {
       } else if (regionToApply) {
         applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else if (overviewFc) {
+        markRegionFocusPending();
         mapApp.fitToCollection(map, overviewFc, 48, false);
+        settleRegionFocusAfterCamera(null);
       }
     } else if (regionToApply) {
       // Do not clobber a stage card opened while init was in flight.
       if (!activeId && !stageIdFromParams(liveParams)) {
         applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else {
+        markRegionFocusPending();
         applyRegionMapFocus(regionToApply, false);
+        settleRegionFocusAfterCamera(regionToApply);
       }
     } else if (overviewFc) {
+      markRegionFocusPending();
       mapApp.fitToCollection(map, overviewFc, 48, false);
+      settleRegionFocusAfterCamera(null);
     }
     if (!map || !mapApp || viewAbort?.signal.aborted) return;
     mapApp.scheduleTerrariumHillshade(map);
+    const prefetchSlopeTracks = (): void => {
+      for (const stage of stages) {
+        if (!stage.rest) void loadStageFeature(stage);
+      }
+    };
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(prefetchSlopeTracks, { timeout: 1800 });
+    } else {
+      window.setTimeout(prefetchSlopeTracks, 500);
+    }
 
     mapReady = true;
   } finally {
@@ -1911,8 +2022,13 @@ function resetRouteState(): void {
   progressive = null;
   activeId = null;
   activeRegion = null;
+  regionFocusGen += 1;
+  // resetRouteState runs before bindDom on first mount — listEl may be unset.
+  if (listEl) delete listEl.dataset.regionFocus;
+  if (layoutEl) delete layoutEl.dataset.regionFocus;
   collapsedRegions.clear();
   elevProfileCache = null;
+  regionSlopeTrackCache.clear();
   stageFeatures = new Map();
   overviewFc = null;
   elevTapPopup = null;

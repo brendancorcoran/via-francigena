@@ -11,7 +11,7 @@
  * - CI sharding: VF_SHARD=1/4 (or VF_SHARD + VF_SHARDS) with optional VF_PERF_ISOLATE=1
  *   so performance-budget sections run alone on the last shard (no budget changes).
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import {
@@ -20,7 +20,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
   statSync,
   unlinkSync,
 } from "node:fs";
@@ -108,9 +107,13 @@ async function expandRouteRegion(page, id = "switzerland") {
     await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
     await page.locator(`#region-chooser-list button[data-region="${id}"]`).click();
     await page.waitForFunction(
-      (rid) =>
-        new URLSearchParams(location.search).get("region") === rid ||
-        document.querySelector("#map-whole-route")?.hasAttribute("hidden") === false,
+      (rid) => {
+        const list = document.querySelector("#stage-list");
+        const layout = document.querySelector("#map-layout");
+        const signal =
+          list?.getAttribute("data-active-region") ?? layout?.getAttribute("data-active-region");
+        return signal === rid || new URLSearchParams(location.search).get("region") === rid;
+      },
       id,
       { timeout: SELECTOR_MS },
     );
@@ -182,6 +185,68 @@ async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
   await page.waitForFunction(
     (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
     n,
+    { timeout },
+  );
+}
+
+/** Wait until route soft-update published the active region (URL alone is too early). */
+async function waitActiveRegion(page, regionId, timeout = SELECTOR_MS) {
+  const want = regionId || "";
+  await page.waitForFunction(
+    (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const signal =
+        list?.getAttribute("data-active-region") ?? layout?.getAttribute("data-active-region");
+      if (signal !== rid) return false;
+      if (!rid) return true;
+      const mobile = window.matchMedia("(max-width: 959px)").matches;
+      if (mobile) {
+        return new URLSearchParams(location.search).get("region") === rid;
+      }
+      return (
+        document
+          .querySelector(
+            `#stage-list .stage-region-group[data-region="${rid}"] .stage-region-header`,
+          )
+          ?.getAttribute("aria-expanded") === "true" &&
+        document.querySelectorAll(
+          `#stage-list .stage-region-group[data-region="${rid}"] .stage-list__card [data-map-focus]`,
+        ).length > 0
+      );
+    },
+    want,
+    { timeout },
+  );
+}
+
+/** Wait until the region camera fit has finished (outside hop timers). */
+async function waitRegionFocusSettled(page, regionId, timeout = SELECTOR_MS) {
+  const want = regionId || "";
+  await page.waitForFunction(
+    (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const focus =
+        layout?.getAttribute("data-region-focus") ?? list?.getAttribute("data-region-focus");
+      return focus === rid;
+    },
+    want,
+    { timeout },
+  );
+}
+
+/** Wait until MapLibre reports the vf-route layer painted (data-route-paint). */
+async function waitRoutePaint(page, timeout = Math.max(SELECTOR_MS, 25000)) {
+  await page.waitForFunction(
+    () => {
+      const host =
+        document.querySelector("#follow-map") ||
+        document.querySelector("#map") ||
+        document.querySelector("#map-canvas-wrap");
+      return host?.getAttribute("data-route-paint") === "ready";
+    },
+    null,
     { timeout },
   );
 }
@@ -1984,7 +2049,16 @@ async function fulfillExternalHangRisk(route) {
     });
     return;
   }
-  // Glyphs / vector tiles / sprite JSON
+  // Sprite sheets (ofm.png / ofm@2x.png) + sprite JSON — never hit the network.
+  if (/openfreemap\.org\/sprites\//i.test(url)) {
+    if (/\.json(\?|$)/i.test(url)) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+    return;
+  }
+  // Glyphs / vector tiles / other OpenFreeMap JSON
   if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
     await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     return;
@@ -2992,9 +3066,7 @@ async function runSuite() {
               .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
               .click();
           }
-          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          await waitActiveRegion(page, "switzerland");
           // Same-region re-pick must not duplicate (mobile chooser; desktop skip —
           // accordion re-click means Whole route, which is a real view change).
           if (vp.mobile) {
@@ -3002,7 +3074,7 @@ async function runSuite() {
             await page.locator("#map-choose-region").click();
             await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
             await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
-            await page.waitForTimeout(80);
+            await waitActiveRegion(page, "switzerland");
             const len2 = await page.evaluate(() => history.length);
             check(
               `map back (${vp.name}): same-region re-pick does not grow history`,
@@ -3020,13 +3092,11 @@ async function runSuite() {
               .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
               .click();
           }
-          await page.waitForFunction(() => /region=piedmont/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          await waitActiveRegion(page, "piedmont");
           await page.goBack();
-          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          // URL can update before soft updateRoute re-expands the accordion —
+          // wait on data-active-region + expanded cards, not location alone.
+          await waitActiveRegion(page, "switzerland");
           check(
             `map back (${vp.name}): Back from Piedmont → Switzerland`,
             /region=switzerland/i.test(page.url()),
@@ -3035,22 +3105,8 @@ async function runSuite() {
 
           // Stage card: Back closes card
           if (!vp.mobile) {
-            // Wait for Back's updateRoute to expand Switzerland (accordion only —
-            // do not wait on map-loading; tile stubs can leave the veil up).
-            await page.waitForFunction(
-              () =>
-                document
-                  .querySelector(
-                    '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
-                  )
-                  ?.getAttribute("aria-expanded") === "true" &&
-                document.querySelectorAll(
-                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card [data-map-focus]',
-                ).length > 0,
-              null,
-              { timeout: SELECTOR_MS },
-            );
             await expandRouteRegion(page, "switzerland");
+            await waitActiveRegion(page, "switzerland");
             const walking = page
               .locator(
                 '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card',
@@ -3072,6 +3128,7 @@ async function runSuite() {
               null,
               { timeout: SELECTOR_MS },
             );
+            await waitActiveRegion(page, "switzerland");
             check(
               `map back (${vp.name}): Back closes stage card`,
               /region=switzerland/i.test(page.url()) && !/[?&]stage=/i.test(page.url()),
@@ -6401,7 +6458,7 @@ async function runSuite() {
           JSON.stringify(atWhole),
         );
         await expandRouteRegion(page, "tuscany");
-        await page.waitForTimeout(600);
+        await waitRegionFocusSettled(page, "tuscany", Math.max(SELECTOR_MS, 30000));
         const atRegion = await page.evaluate(() => {
           const map = document.querySelector("#map")?.__vfMap;
           if (!map) return { ok: false };
@@ -10986,7 +11043,8 @@ async function runSuite() {
         await page
           .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
           .catch(() => null);
-        await page.waitForTimeout(600);
+        await waitRoutePaint(page).catch(() => {});
+        await waitRegionFocusSettled(page, "", Math.max(SELECTOR_MS, 30000)).catch(() => {});
 
         // 3–5) Region chooser hops (mobile FS hides the stage accordion)
         for (const region of ["switzerland", "tuscany", "lazio"]) {
@@ -11000,6 +11058,7 @@ async function runSuite() {
                 { timeout: SELECTOR_MS },
               ),
           );
+          await waitRegionFocusSettled(page, region, Math.max(SELECTOR_MS, 30000));
         }
         // Clear region → whole route
         await hop(
@@ -11014,6 +11073,7 @@ async function runSuite() {
             await waitRouteReady(page);
           },
         );
+        await waitRegionFocusSettled(page, "", Math.max(SELECTOR_MS, 30000));
 
         // Same region chooser toggled many times (intermittent stall check)
         for (let i = 0; i < 6; i++) {
@@ -11024,21 +11084,24 @@ async function runSuite() {
               else await page.locator("#map-whole-route").click();
             },
             async () => {
-              await page.waitForTimeout(80);
               await waitRouteReady(page);
             },
+          );
+          await waitRegionFocusSettled(
+            page,
+            i % 2 === 0 ? "switzerland" : "",
+            Math.max(SELECTOR_MS, 30000),
           );
         }
 
         // Marker taps → stage card (list On-map controls are hidden on mobile FS)
         await expandRouteRegion(page, "tuscany");
+        await waitRegionFocusSettled(page, "tuscany", Math.max(SELECTOR_MS, 30000));
         await page.waitForFunction(
           () => document.querySelectorAll("#map .vf-marker").length > 3,
           null,
           { timeout: SELECTOR_MS },
         );
-        // Let region fitBounds settle so Tuscany pins land in the map viewport.
-        await page.waitForTimeout(600);
         await page.waitForFunction(
           () => {
             const host =
