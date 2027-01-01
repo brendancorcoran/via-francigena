@@ -3,7 +3,7 @@
  * Stamp every static marketing total from stages.json (via route-totals).
  * Run from prebuild after stages.json is final; also safe to run alone.
  *
- * Tokens (journey-copy): {{ROUTE_KM}} {{ROUTE_MILES}} {{ROUTE_KM_ROUNDED}} {{SCHEDULE_CLAUSE}}
+ * Tokens (journey-copy): {{ROUTE_KM}} {{ROUTE_MILES}} {{ROUTE_KM_ROUNDED}} {{WALKING}} {{SCHEDULE_CLAUSE}}
  * Fallback numbers in HTML/SVG/README are rewritten by regex so first paint matches.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,16 +30,17 @@ function write(path, next, label) {
   const copy = JSON.parse(readFileSync(path, "utf8"));
   // Keep placeholders in a sibling field so the next stamp/generate cycle can re-expand cleanly.
   copy.opening.ledeTemplate =
-    "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: {{ROUTE_KM}} km ({{ROUTE_MILES}} miles) through 8 regions in {{SCHEDULE_CLAUSE}}.";
+    "Fr Nicholas Leviseur is walking from Aigle to Rome from 29 May to 27 July 2027. The route is {{ROUTE_KM}} km ({{ROUTE_MILES}} miles), in {{WALKING}} walking stages across 8 regions. There are also an arrival day and 9 rest days.";
   let lede = String(copy.opening.ledeTemplate)
     .replaceAll("{{ROUTE_KM}}", t.kmExact)
     .replaceAll("{{ROUTE_MILES}}", t.miles)
     .replaceAll("{{ROUTE_KM_ROUNDED}}", t.kmRounded)
+    .replaceAll("{{WALKING}}", String(t.walkingStages))
     .replaceAll("{{SCHEDULE_CLAUSE}}", t.scheduleClause);
-  // If a prior expanded lede drifted, force the distance + schedule clauses.
+  // If a prior expanded lede drifted, force the distance clause.
   lede = lede.replace(
-    /from Aigle to Rome:\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*km\s*\([0-9][0-9,]*\s*miles\)/,
-    `from Aigle to Rome: ${t.kmExact} km (${t.miles} miles)`,
+    /The route is [0-9][0-9,]*(?:\.[0-9]+)? km \([0-9][0-9,]* miles\)/,
+    `The route is ${t.kmExact} km (${t.miles} miles)`,
   );
   copy.opening.lede = lede;
   write(path, `${JSON.stringify(copy, null, 2)}\n`, "src/data/journey-copy.json");
@@ -108,7 +109,7 @@ function write(path, next, label) {
     t.arrivalDays === 1 ? "an arrival day" : `${t.arrivalDays} arrival days`;
   html = html.replace(
     /content="The Via Francigena from Aigle to Rome: [^"]+"/,
-    `content="The Via Francigena from Aigle to Rome: ${t.kmRounded} km, 8 regions, ${t.walkingStages} walking stages, ${arrivalPart} and ${t.restDays} rest days — a clear page-by-page guide to Fr Nicholas’s 2027 pilgrimage."`,
+    `content="The Via Francigena from Aigle to Rome: ${t.kmRounded} km, 8 regions, ${t.walkingStages} walking stages, ${arrivalPart} and ${t.restDays} rest days."`,
   );
   write(path, html, "journey.html");
 }

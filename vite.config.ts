@@ -75,20 +75,6 @@ function injectJourneyPage(html: string): string {
   return injectStandaloneChrome(out);
 }
 
-/** Companion photo-credits page for the journey guidebook. */
-function injectPhotoCreditsPage(html: string): string {
-  const fragPath = join(root, "public/data/photo-credits.fragment.html");
-  if (!existsSync(fragPath)) {
-    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
-  }
-  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
-  const out = html.replace(
-    '<div id="photo-credits-fragment"></div>',
-    `<div id="photo-credits-fragment">${frag}</div>`,
-  );
-  return injectStandaloneChrome(out);
-}
-
 function readViewHtml(viewId: string): string {
   const path = join(root, "src/views/templates", `${viewId}.html`);
   let html = existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -123,7 +109,7 @@ function spaShellPlugin(): Plugin {
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
         if (baseName === "journey.html") return injectGoatCounter(injectJourneyPage(html));
-        if (baseName === "photo-credits.html") return injectGoatCounter(injectPhotoCreditsPage(html));
+        if (baseName === "photo-credits.html") return injectGoatCounter(html);
         const viewId = SHELL_VIEWS[baseName];
         if (!viewId) return injectGoatCounter(html);
         const viewHtml = readViewHtml(viewId);
