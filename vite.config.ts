@@ -83,6 +83,11 @@ function readViewHtml(viewId: string): string {
     const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
     html = html.replace('<div id="credits-fragment"></div>', `<div id="credits-fragment">${frag}</div>`);
   }
+  if (viewId === "home" || viewId === "letter") {
+    const bodyPath = join(root, "src/views/templates/partials/fr-nicholas-letter-body.html");
+    const body = existsSync(bodyPath) ? readFileSync(bodyPath, "utf8") : "";
+    html = html.replace("<!--FR_NICHOLAS_LETTER_BODY-->", body);
+  }
   return html;
 }
 

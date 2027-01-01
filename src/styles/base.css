@@ -572,6 +572,27 @@ p {
   color: var(--color-accent-dark) !important;
 }
 
+/*
+ * Mobile hamburger: Join / Pray / About are plain top-level links (same as
+ * The Route / Planner / Follow). Hide caret + expandable panels — sub-pages
+ * live on Join tabs, Pray tabs, and the About landing. Desktop keeps ▾ dropdowns.
+ */
+@media (max-width: 959px) {
+  .nav-submenu__caret,
+  .nav-submenu__panel {
+    display: none !important;
+  }
+
+  .nav-submenu__head {
+    display: block;
+    width: 100%;
+  }
+
+  .nav-submenu__parent {
+    width: 100%;
+  }
+}
+
 /* Desktop: horizontal top nav visible; hamburger hidden */
 @media (min-width: 960px) {
   .site-header__inner {

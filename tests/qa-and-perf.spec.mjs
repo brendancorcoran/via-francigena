@@ -6445,7 +6445,7 @@ async function runSuite() {
             JSON.stringify(prayState),
           );
 
-          // Nav: Pray parent link + caret submenu → Request a prayer
+          // Nav: mobile = plain Pray link (no ▾); desktop keeps caret submenu.
           if (vp.name === "mobile360") {
             await page.click("#nav-toggle");
             await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
@@ -6456,34 +6456,82 @@ async function runSuite() {
             /pray\.html/i.test(prayParent || ""),
             prayParent || "",
           );
-          await page.click("#nav-pray-toggle");
-          await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
-            timeout: SELECTOR_MS,
-          });
-          const navPray = await page.evaluate(() => {
-            const panel = document.querySelector("#nav-pray");
-            const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
-              text: (a.textContent || "").trim(),
-              href: a.getAttribute("href") || "",
-              page: a.getAttribute("data-page") || "",
-            }));
-            return {
-              open: panel && !panel.hasAttribute("hidden"),
-              items,
-            };
-          });
-          check(
-            `nav Pray submenu has Request a prayer and Prayer calendar (${vp.name})`,
-            navPray.open &&
-              navPray.items.length === 2 &&
-              navPray.items[0]?.text === "Request a prayer" &&
-              navPray.items[0]?.page === "request-prayer" &&
-              /request-a-prayer\.html/i.test(navPray.items[0]?.href || "") &&
-              navPray.items[1]?.text === "Prayer calendar" &&
-              navPray.items[1]?.page === "prayer-calendar" &&
-              /prayer-calendar\.html/i.test(navPray.items[1]?.href || ""),
-            JSON.stringify(navPray),
-          );
+          if (vp.name === "mobile360") {
+            const mobilePrayNav = await page.evaluate(() => {
+              const caret = document.querySelector("#nav-pray-toggle");
+              const panel = document.querySelector("#nav-pray");
+              const parent = document.querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]');
+              const joinCaret = document.querySelector("#nav-join-toggle");
+              const joinPanel = document.querySelector("#nav-join");
+              const joinParent = document.querySelector(
+                '#site-nav a.nav-submenu__parent[data-page="join"]',
+              );
+              const cs = caret ? getComputedStyle(caret) : null;
+              const pcs = panel ? getComputedStyle(panel) : null;
+              const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
+              const jps = joinPanel ? getComputedStyle(joinPanel) : null;
+              const pr = parent?.getBoundingClientRect();
+              const jr = joinParent?.getBoundingClientRect();
+              return {
+                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
+                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
+                parentH: pr ? Math.round(pr.height) : 0,
+                parentText: (parent?.textContent || "").trim(),
+                joinCaretHidden:
+                  !joinCaret || jcs?.display === "none" || jcs?.visibility === "hidden",
+                joinPanelHidden:
+                  !joinPanel || jps?.display === "none" || joinPanel.hasAttribute("hidden"),
+                joinParentH: jr ? Math.round(jr.height) : 0,
+                joinParentText: (joinParent?.textContent || "").trim(),
+              };
+            });
+            check(
+              `mobile nav Pray is plain link (no ▾ submenu)`,
+              mobilePrayNav.caretHidden &&
+                mobilePrayNav.panelHidden &&
+                mobilePrayNav.parentText === "Pray" &&
+                // Same tap target as other mobile top-level nav links (--touch: 44px).
+                mobilePrayNav.parentH >= 44,
+              JSON.stringify(mobilePrayNav),
+            );
+            check(
+              `mobile nav Join is plain link (no ▾ submenu)`,
+              mobilePrayNav.joinCaretHidden &&
+                mobilePrayNav.joinPanelHidden &&
+                mobilePrayNav.joinParentText === "Join" &&
+                mobilePrayNav.joinParentH >= 44,
+              JSON.stringify(mobilePrayNav),
+            );
+          } else {
+            await page.click("#nav-pray-toggle");
+            await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
+              timeout: SELECTOR_MS,
+            });
+            const navPray = await page.evaluate(() => {
+              const panel = document.querySelector("#nav-pray");
+              const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
+                text: (a.textContent || "").trim(),
+                href: a.getAttribute("href") || "",
+                page: a.getAttribute("data-page") || "",
+              }));
+              return {
+                open: panel && !panel.hasAttribute("hidden"),
+                items,
+              };
+            });
+            check(
+              `nav Pray submenu has Request a prayer and Prayer calendar (${vp.name})`,
+              navPray.open &&
+                navPray.items.length === 2 &&
+                navPray.items[0]?.text === "Request a prayer" &&
+                navPray.items[0]?.page === "request-prayer" &&
+                /request-a-prayer\.html/i.test(navPray.items[0]?.href || "") &&
+                navPray.items[1]?.text === "Prayer calendar" &&
+                navPray.items[1]?.page === "prayer-calendar" &&
+                /prayer-calendar\.html/i.test(navPray.items[1]?.href || ""),
+              JSON.stringify(navPray),
+            );
+          }
 
           await page.goto(`${BASE}/request-a-prayer.html`, {
             waitUntil: "domcontentloaded",
@@ -6745,29 +6793,57 @@ async function runSuite() {
             /about\.html/i.test(aboutParent || ""),
             aboutParent || "",
           );
-          await page.click("#nav-about-toggle");
-          await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
-            timeout: SELECTOR_MS,
-          });
-          const navAbout = await page.evaluate(() => {
-            const panel = document.querySelector("#nav-about");
-            return {
-              open: panel && !panel.hasAttribute("hidden"),
-              items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
-                (a.textContent || "").trim(),
-              ),
-            };
-          });
-          check(
-            `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
-            navAbout.open &&
-              navAbout.items.includes("Letter") &&
-              navAbout.items.includes("History") &&
-              navAbout.items.includes("Ordinariate") &&
-              navAbout.items.includes("Photo credits") &&
-              navAbout.items.includes("Information sources"),
-            JSON.stringify(navAbout),
-          );
+          if (vp.name === "mobile360") {
+            const mobileAboutNav = await page.evaluate(() => {
+              const caret = document.querySelector("#nav-about-toggle");
+              const panel = document.querySelector("#nav-about");
+              const parent = document.querySelector(
+                '#site-nav a.nav-submenu__parent[data-page="about"]',
+              );
+              const cs = caret ? getComputedStyle(caret) : null;
+              const pcs = panel ? getComputedStyle(panel) : null;
+              const pr = parent?.getBoundingClientRect();
+              return {
+                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
+                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
+                parentH: pr ? Math.round(pr.height) : 0,
+                parentText: (parent?.textContent || "").trim(),
+              };
+            });
+            check(
+              `mobile nav About is plain link (no ▾ submenu)`,
+              mobileAboutNav.caretHidden &&
+                mobileAboutNav.panelHidden &&
+                mobileAboutNav.parentText === "About" &&
+                // Same tap target as other mobile top-level nav links (--touch: 44px).
+                mobileAboutNav.parentH >= 44,
+              JSON.stringify(mobileAboutNav),
+            );
+          } else {
+            await page.click("#nav-about-toggle");
+            await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
+              timeout: SELECTOR_MS,
+            });
+            const navAbout = await page.evaluate(() => {
+              const panel = document.querySelector("#nav-about");
+              return {
+                open: panel && !panel.hasAttribute("hidden"),
+                items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
+                  (a.textContent || "").trim(),
+                ),
+              };
+            });
+            check(
+              `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
+              navAbout.open &&
+                navAbout.items.includes("Letter") &&
+                navAbout.items.includes("History") &&
+                navAbout.items.includes("Ordinariate") &&
+                navAbout.items.includes("Photo credits") &&
+                navAbout.items.includes("Information sources"),
+              JSON.stringify(navAbout),
+            );
+          }
 
           await page.goto(`${BASE}/information-sources.html`, {
             waitUntil: "domcontentloaded",
@@ -8891,9 +8967,18 @@ async function runSuite() {
                 noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
                 hasTeaser: letter.classList.contains("letter--teaser"),
+                fullText: /three score years and ten/i.test(letter.innerText || ""),
+                selectable:
+                  (letter.innerText || "").length > 400 &&
+                  !letter.querySelector("details, [hidden], .letter--collapsed, .read-more"),
                 letterHref:
                   letter.querySelector('a[href*="letter.html"]')?.getAttribute("href") || "",
                 hasSponsor: Boolean(sponsor),
+                hasSponsorInLetter: Boolean(
+                  letter.querySelector('a[data-sponsor-link][href*="totalgiving.co.uk"]'),
+                ),
+                hasNewman: Boolean(letter.querySelector('img[src*="newman-portrait"]')),
+                hasDistance: Boolean(letter.querySelector("#letter-distance")),
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
@@ -8958,9 +9043,22 @@ async function runSuite() {
               }),
             );
             check(
-              `${label} Fr Nicholas letter teaser links to letter.html`,
-              Boolean(letterTop?.hasFeatured && letterTop?.hasTeaser && /letter\.html/i.test(letterTop?.letterHref || "")),
+              `${label} Fr Nicholas letter fully expanded on home`,
+              Boolean(
+                letterTop?.hasFeatured &&
+                  !letterTop?.hasTeaser &&
+                  letterTop?.fullText &&
+                  letterTop?.selectable &&
+                  letterTop?.hasSponsorInLetter &&
+                  letterTop?.hasNewman &&
+                  letterTop?.hasDistance,
+              ),
               JSON.stringify(letterTop),
+            );
+            check(
+              `${label} home letter keeps Letter page link`,
+              /letter\.html/i.test(letterTop?.letterHref || ""),
+              JSON.stringify({ href: letterTop?.letterHref }),
             );
             check(
               `${label} hero static route image`,
@@ -9915,9 +10013,11 @@ async function runSuite() {
             );
           }
 
-          // Header nav: Pray (link+caret) then Follow then About (link+caret); root-relative /follow.html.
+          // Header nav: Route·Join·Planner·Pray·Follow·About; desktop keeps ▾ panels,
+          // mobile hamburger shows plain Pray/About links (carets hidden).
           {
             const nav = await page.evaluate(() => {
+              const mobile = window.matchMedia("(max-width: 959px)").matches;
               const top = [
                 ...document.querySelectorAll(
                   "#site-nav .site-nav__inner > a[data-page], #site-nav .site-nav__inner > .nav-submenu",
@@ -9926,12 +10026,16 @@ async function runSuite() {
                 if (el.classList.contains("nav-submenu")) {
                   const parent = el.querySelector("a.nav-submenu__parent");
                   const btn = el.querySelector("button.nav-submenu__caret");
+                  const bcs = btn ? getComputedStyle(btn) : null;
                   return {
                     kind: "submenu",
                     page: parent?.getAttribute("data-page") || "",
                     href: parent?.getAttribute("href") || "",
                     text: (parent?.textContent || "").trim(),
                     caretId: btn?.id || "",
+                    caretVisible: Boolean(
+                      btn && bcs && bcs.display !== "none" && bcs.visibility !== "hidden",
+                    ),
                   };
                 }
                 return {
@@ -9939,16 +10043,24 @@ async function runSuite() {
                   page: el.getAttribute("data-page"),
                   href: el.getAttribute("href") || "",
                   text: (el.textContent || "").trim(),
+                  caretVisible: false,
                 };
               });
               const order = top.map((t) => t.page);
               const follow = top.find((t) => t.page === "follow");
+              const join = top.find((t) => t.page === "join");
               const pray = top.find((t) => t.page === "pray");
               const about = top.find((t) => t.page === "about");
               const prayIdx = order.indexOf("pray");
               const followIdx = order.indexOf("follow");
+              const joinBtn = document.querySelector("#nav-join-toggle");
               const aboutBtn = document.querySelector("#nav-about-toggle");
               const prayBtn = document.querySelector("#nav-pray-toggle");
+              const joinPanelLinks = [...document.querySelectorAll("#nav-join a")].map((a) => ({
+                text: (a.textContent || "").trim(),
+                page: a.getAttribute("data-page") || "",
+                href: a.getAttribute("href") || "",
+              }));
               const prayPanelLinks = [...document.querySelectorAll("#nav-pray a")].map((a) => ({
                 text: (a.textContent || "").trim(),
                 page: a.getAttribute("data-page") || "",
@@ -9975,13 +10087,20 @@ async function runSuite() {
                 wrapped = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8;
               }
               return {
+                mobile,
                 order,
                 followHref: follow?.href || "",
+                joinHref: join?.href || "",
                 prayHref: pray?.href || "",
                 aboutHref: about?.href || "",
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
+                joinPresent: Boolean(joinBtn),
                 aboutPresent: Boolean(aboutBtn),
                 prayPresent: Boolean(prayBtn),
+                joinCaretVisible: Boolean(join?.caretVisible),
+                prayCaretVisible: Boolean(pray?.caretVisible),
+                aboutCaretVisible: Boolean(about?.caretVisible),
+                joinPanelLinks,
                 prayPanelLinks,
                 aboutPanelLinks,
                 crowded,
@@ -9993,20 +10112,43 @@ async function runSuite() {
                 path: location.pathname,
               };
             });
-            check(
-              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
-              nav.followAfterPray &&
+            const navOk = nav.mobile
+              ? nav.followAfterPray &&
+                nav.order.join(",") === "route,join,planner,pray,follow,about" &&
+                /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /join\.html/i.test(nav.joinHref) &&
+                /pray\.html/i.test(nav.prayHref) &&
+                /about\.html/i.test(nav.aboutHref) &&
+                !nav.joinCaretVisible &&
+                !nav.prayCaretVisible &&
+                !nav.aboutCaretVisible
+              : nav.followAfterPray &&
+                nav.joinPresent &&
                 nav.aboutPresent &&
                 nav.prayPresent &&
                 nav.order.join(",") === "route,join,planner,pray,follow,about" &&
                 /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /join\.html/i.test(nav.joinHref) &&
                 /pray\.html/i.test(nav.prayHref) &&
                 /about\.html/i.test(nav.aboutHref) &&
+                nav.joinCaretVisible &&
+                nav.prayCaretVisible &&
+                nav.aboutCaretVisible &&
+                nav.joinPanelLinks.some((i) => i.text === "Travel" && i.page === "travel") &&
+                nav.joinPanelLinks.some(
+                  (i) => i.text === "Walking and preparation" && i.page === "walking-and-preparation",
+                ) &&
                 nav.prayPanelLinks.some(
                   (i) => i.text === "Request a prayer" && i.page === "request-prayer",
                 ) &&
+                nav.prayPanelLinks.some(
+                  (i) => i.text === "Prayer calendar" && i.page === "prayer-calendar",
+                ) &&
                 nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
-                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history"),
+                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history");
+            check(
+              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
+              navOk,
               JSON.stringify(nav),
             );
             if (vp.name === "desktop") {
@@ -10398,6 +10540,162 @@ async function runSuite() {
         );
       } finally {
         await context.close();
+      }
+    });
+
+    // Mobile document scroll must not snap back toward 0 while flinging
+    // (regression: SPA scrollToYPersistent re-applied remembered Y=0 on URL-bar resize).
+    await section("Mobile touch scroll does not jump back to top", async () => {
+      logStep("Mobile touch scroll does not jump back to top");
+      const scrollPages = [
+        { name: "home", path: "/index.html" },
+        { name: "journey", path: "/journey.html" },
+        { name: "map", path: "/route.html" },
+        { name: "stages", path: "/stages.html" },
+        { name: "stage", path: "/stage.html?id=1" },
+        { name: "planner", path: "/planner.html" },
+        { name: "join", path: "/join.html" },
+        { name: "travel", path: "/travel.html" },
+        { name: "walking-and-preparation", path: "/walking-and-preparation.html" },
+        { name: "pray", path: "/pray.html" },
+        { name: "request-prayer", path: "/request-a-prayer.html" },
+        { name: "prayer-calendar", path: "/prayer-calendar.html" },
+        { name: "about", path: "/about.html" },
+        { name: "letter", path: "/letter.html" },
+        { name: "history", path: "/history.html" },
+        { name: "information-sources", path: "/information-sources.html" },
+        { name: "follow", path: "/follow.html" },
+      ];
+      const viewports = [
+        { name: "412x915", width: 412, height: 915 },
+        { name: "390x844", width: 390, height: 844 },
+      ];
+
+      async function cdpTouchFling(cdp, page, fromY, toY, steps = 14) {
+        const x = Math.round((page.viewportSize()?.width || 390) * 0.5);
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y: fromY }],
+        });
+        for (let i = 1; i < steps; i += 1) {
+          const y = fromY + ((toY - fromY) * i) / steps;
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y }],
+          });
+          await page.waitForTimeout(12);
+        }
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      }
+
+      for (const vp of viewports) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          const cdp = await context.newCDPSession(page);
+
+          for (const def of scrollPages) {
+            // Route fullscreen map owns the viewport — exit FS so document can scroll.
+            const url =
+              def.name === "map" ? `${BASE}/route.html?region=piedmont` : `${BASE}${def.path}`;
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+            await page.waitForTimeout(CI ? 350 : 500);
+
+            // Seed y=0 scroll memory + reload — the historical jump-to-top trigger.
+            await page.evaluate(() => {
+              try {
+                const st = history.state;
+                const idx = st && typeof st.idx === "number" ? st.idx : 1;
+                sessionStorage.setItem("vf.spa.scrollByIdx", JSON.stringify({ [String(idx)]: 0 }));
+              } catch {
+                /* private mode */
+              }
+            });
+            await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+            await page.waitForTimeout(CI ? 350 : 500);
+
+            if (def.name === "map") {
+              // Leave mobile fullscreen map so the document (panel/footer) can scroll.
+              const closeBtn = page.locator("#map-close");
+              if ((await closeBtn.count()) > 0) {
+                await closeBtn.click({ force: true }).catch(() => null);
+                await page.waitForTimeout(200);
+              }
+              await page.evaluate(() => {
+                document.documentElement.classList.remove("route-map-fs", "vf-route-mobile");
+                document.body.classList.remove("route-map-fs");
+              });
+            }
+
+            const scrollable = await page.evaluate(() => {
+              const max =
+                Math.max(
+                  document.documentElement.scrollHeight,
+                  document.body.scrollHeight,
+                ) - window.innerHeight;
+              return max > 180;
+            });
+            if (!scrollable) {
+              // Short pages (e.g. About on some phones) cannot fling — nothing to
+              // regress for jump-to-top. Still assert we are not stuck mid-restore.
+              const y = await page.evaluate(() => Math.round(window.scrollY));
+              check(
+                `mobile scroll ${def.name} (${vp.name}) short page stays near top without restore fight`,
+                y < 40,
+                `scrollY=${y} (document too short to fling)`,
+              );
+              continue;
+            }
+
+            const samples = [];
+            await page.evaluate(() => window.scrollTo(0, 120));
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Slow fling.
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.78), Math.round(vp.height * 0.22), 16);
+            await page.waitForTimeout(80);
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Fast fling + URL-bar-like viewport resize (innerHeight churn).
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.82), Math.round(vp.height * 0.18), 8);
+            const grown = vp.height + 64;
+            await page.setViewportSize({ width: vp.width, height: grown });
+            await page.waitForTimeout(60);
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+            await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+            await page.waitForTimeout(120);
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Keep scrolling down; remembered Y=0 must not win.
+            await page.evaluate(() => window.scrollBy(0, 280));
+            await page.waitForTimeout(100);
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.75), Math.round(vp.height * 0.25), 12);
+            await page.waitForTimeout(150);
+            const finalY = await page.evaluate(() => Math.round(window.scrollY));
+            samples.push(finalY);
+
+            const maxY = Math.max(...samples);
+            const snappedToTop = samples.some((y, i) => i > 0 && y < 40 && samples[i - 1] > 120);
+            const endedNearTopAfterScroll = finalY < 50 && maxY > 160;
+
+            check(
+              `mobile scroll ${def.name} (${vp.name}) never snaps back to top`,
+              !snappedToTop && !endedNearTopAfterScroll && finalY > 80,
+              JSON.stringify({ samples, finalY, maxY, snappedToTop, endedNearTopAfterScroll }),
+            );
+          }
+        } finally {
+          await context.close();
+        }
       }
     });
 

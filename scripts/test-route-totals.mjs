@@ -55,8 +55,14 @@ check(
 const home = readFileSync(join(root, "src/views/templates/home.html"), "utf8");
 check(`home map caption has ${t.kmApprox} km`, home.includes(`${t.kmApprox} km`));
 check(`home tagline has ${t.kmRounded} km`, home.includes(`walking ${t.kmRounded} km to Rome`));
-const letter = readFileSync(join(root, "src/views/templates/letter.html"), "utf8");
-check(`letter page has ${t.kmExact}`, letter.includes(`${t.kmExact} kilometres (${t.miles} miles)`));
+const letterBody = readFileSync(
+  join(root, "src/views/templates/partials/fr-nicholas-letter-body.html"),
+  "utf8",
+);
+check(
+  `letter body (home + letter.html) has ${t.kmExact}`,
+  letterBody.includes(`${t.kmExact} kilometres (${t.miles} miles)`),
+);
 
 const indexHtml = readFileSync(join(root, "index.html"), "utf8");
 check(`index meta has ${t.kmExact} km`, indexHtml.includes(`${t.kmExact} km`));

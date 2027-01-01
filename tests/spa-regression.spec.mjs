@@ -2498,8 +2498,17 @@ async function runExhaustiveInteractions(browser) {
     ((await heroSponsor.getAttribute("href")) || "") ===
       "https://www.totalgiving.co.uk/mypage/threescoreyearsandten",
   );
+  const homeLetterText = (await page.locator("#fr-nicholas").innerText()) || "";
   check(
-    "Home letter teaser links to letter.html",
+    "Home letter is fully expanded (not a teaser)",
+    /three score years and ten/i.test(homeLetterText) &&
+      /sponsor me/i.test(homeLetterText) &&
+      (await page.locator("#fr-nicholas.letter--teaser").count()) === 0 &&
+      (await page.locator('#fr-nicholas #letter-distance').count()) === 1 &&
+      (await page.locator('#fr-nicholas img[src*="newman-portrait"]').count()) === 1,
+  );
+  check(
+    "Home letter keeps Letter page link",
     (await page.locator('#fr-nicholas a[href*="letter.html"]').count()) >= 1,
   );
   check(
@@ -4107,32 +4116,78 @@ async function runAuditBugFixes(browser) {
         `${name}: menu opens`,
         await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
       );
+      // Mobile: Join/Pray/About are plain links (no ▾). About → landing, then History.
+      const mobileNavPlain = await page.evaluate(() => {
+        const joinCaret = document.querySelector("#nav-join-toggle");
+        const prayCaret = document.querySelector("#nav-pray-toggle");
+        const aboutCaret = document.querySelector("#nav-about-toggle");
+        const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
+        const pcs = prayCaret ? getComputedStyle(prayCaret) : null;
+        const acs = aboutCaret ? getComputedStyle(aboutCaret) : null;
+        return {
+          joinHidden: !joinCaret || jcs?.display === "none",
+          prayHidden: !prayCaret || pcs?.display === "none",
+          aboutHidden: !aboutCaret || acs?.display === "none",
+        };
+      });
+      check(
+        `${name}: mobile menu hides Join/Pray/About ▾ carets`,
+        mobileNavPlain.joinHidden && mobileNavPlain.prayHidden && mobileNavPlain.aboutHidden,
+        JSON.stringify(mobileNavPlain),
+      );
+      await tapOrClick('#site-nav a.nav-submenu__parent[data-page="about"]');
+      await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+      const menuAfterAbout = await page.evaluate(() => ({
+        open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+        navOpen: document.body.classList.contains("nav-open"),
+        url: location.href,
+      }));
+      check(
+        `${name}: About link closes menu`,
+        !menuAfterAbout.open && !menuAfterAbout.navOpen,
+        JSON.stringify(menuAfterAbout),
+      );
+      check(
+        `${name}: About link opens about.html`,
+        /about\.html/i.test(menuAfterAbout.url),
+        menuAfterAbout.url,
+      );
+      // Prefer the About landing card — breadcrumbs/footer also link to history.html.
+      await tapOrClick('.about-index__link[href*="history.html"]');
+      await page.waitForTimeout(200);
+      check(
+        `${name}: About landing → History`,
+        /history\.html/i.test(page.url()),
+        page.url(),
+      );
     } else {
       check(
         `${name}: desktop top nav visible`,
         await page.locator("#site-nav").evaluate((el) => getComputedStyle(el).display !== "none"),
       );
+      await tapOrClick("#nav-about-toggle");
+      await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
+        timeout: SELECTOR_MS,
+      });
+      await tapOrClick('#nav-about a[href*="history.html"]');
+      await page.waitForTimeout(200);
+      const menuAfterAbout = await page.evaluate(() => ({
+        open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+        navOpen: document.body.classList.contains("nav-open"),
+        bodyOv: getComputedStyle(document.body).overflow,
+        url: location.href,
+      }));
+      check(
+        `${name}: About→History closes menu`,
+        !menuAfterAbout.open && !menuAfterAbout.navOpen,
+        JSON.stringify(menuAfterAbout),
+      );
+      check(
+        `${name}: About→History opens history.html`,
+        /history\.html/i.test(menuAfterAbout.url),
+        menuAfterAbout.url,
+      );
     }
-    await tapOrClick("#nav-about-toggle");
-    await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
-    await tapOrClick('#nav-about a[href*="history.html"]');
-    await page.waitForTimeout(200);
-    const menuAfterAbout = await page.evaluate(() => ({
-      open: document.querySelector("#site-nav")?.classList.contains("is-open"),
-      navOpen: document.body.classList.contains("nav-open"),
-      bodyOv: getComputedStyle(document.body).overflow,
-      url: location.href,
-    }));
-    check(
-      `${name}: About→History closes menu`,
-      !menuAfterAbout.open && !menuAfterAbout.navOpen,
-      JSON.stringify(menuAfterAbout),
-    );
-    check(
-      `${name}: About→History opens history.html`,
-      /history\.html/i.test(menuAfterAbout.url),
-      menuAfterAbout.url,
-    );
     await assertPageScrollable(page, `${name}: after About menu link`);
 
     await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -4687,6 +4742,12 @@ async function main() {
         /activeIdx/.test(routerSrc) &&
         /scrollTrackingPaused/.test(routerSrc) &&
         /frozenScrollY/.test(routerSrc),
+    );
+    check(
+      "SPA scroll restore cancels on user scroll gestures",
+      /armScrollRestoreUserCancel/.test(routerSrc) &&
+        /touchstart/.test(routerSrc) &&
+        /y > 0/.test(routerSrc),
     );
     const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
     check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));
