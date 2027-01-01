@@ -6490,7 +6490,8 @@ async function runSuite() {
               mobilePrayNav.caretHidden &&
                 mobilePrayNav.panelHidden &&
                 mobilePrayNav.parentText === "Pray" &&
-                mobilePrayNav.parentH >= 48,
+                // Same tap target as other mobile top-level nav links (--touch: 44px).
+                mobilePrayNav.parentH >= 44,
               JSON.stringify(mobilePrayNav),
             );
             check(
@@ -6498,7 +6499,7 @@ async function runSuite() {
               mobilePrayNav.joinCaretHidden &&
                 mobilePrayNav.joinPanelHidden &&
                 mobilePrayNav.joinParentText === "Join" &&
-                mobilePrayNav.joinParentH >= 48,
+                mobilePrayNav.joinParentH >= 44,
               JSON.stringify(mobilePrayNav),
             );
           } else {
@@ -6814,7 +6815,8 @@ async function runSuite() {
               mobileAboutNav.caretHidden &&
                 mobileAboutNav.panelHidden &&
                 mobileAboutNav.parentText === "About" &&
-                mobileAboutNav.parentH >= 48,
+                // Same tap target as other mobile top-level nav links (--touch: 44px).
+                mobileAboutNav.parentH >= 44,
               JSON.stringify(mobileAboutNav),
             );
           } else {

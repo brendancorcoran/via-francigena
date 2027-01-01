@@ -4152,7 +4152,8 @@ async function runAuditBugFixes(browser) {
         /about\.html/i.test(menuAfterAbout.url),
         menuAfterAbout.url,
       );
-      await tapOrClick('.about-index__link[href*="history.html"], a[href*="history.html"]');
+      // Prefer the About landing card — breadcrumbs/footer also link to history.html.
+      await tapOrClick('.about-index__link[href*="history.html"]');
       await page.waitForTimeout(200);
       check(
         `${name}: About landing → History`,
