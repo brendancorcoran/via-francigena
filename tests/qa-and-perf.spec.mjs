@@ -2638,7 +2638,384 @@ async function runSuite() {
       }
     });
 
-    // Route section tabs + stages index
+    // Journey region Back: each distinct pick pushes history (Android bug was
+    // replaceState → Back skipped off the page). Back walks Lombardy → Piedmont
+    // → Switzerland → overview → previous page. Forward replays. Same-region
+    // re-pick does not duplicate. Shared #region= lands.
+    await section("Journey region picker Back / Forward history", async () => {
+      logStep("Journey region picker Back / Forward history");
+      for (const vp of [
+        { name: "desktop-1440", width: 1440, height: 1000 },
+        { name: "mobile-412", width: 412, height: 915 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+
+          await page.goto(`${BASE}/index.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#main, .site-header", { timeout: SELECTOR_MS });
+          await page.goto(`${BASE}/journey.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#journey-region-select", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const pickRegion = async (hash) => {
+            await page.selectOption("#journey-region-select", hash);
+            await page.waitForFunction((h) => location.hash === h, hash, {
+              timeout: SELECTOR_MS,
+            });
+            await page.waitForTimeout(220);
+          };
+
+          const readNav = async () =>
+            page.evaluate(() => ({
+              path: location.pathname,
+              hash: location.hash,
+              scrollY: window.scrollY,
+              name: document.querySelector(".journey-stickynav__name")?.textContent?.trim() || "",
+              titleVisible:
+                (document.querySelector("#journey-title")?.getBoundingClientRect().top ?? 999) <
+                window.innerHeight,
+              stackLen: Array.isArray(history.state?.regionStack)
+                ? history.state.regionStack.length
+                : 0,
+            }));
+
+          await pickRegion("#region-switzerland");
+          // Re-picking the same region must not push a duplicate entry.
+          const lenAfterFirst = (await readNav()).stackLen;
+          await page.selectOption("#journey-region-select", "#region-switzerland");
+          await page.waitForTimeout(120);
+          const afterDup = await readNav();
+          check(
+            `journey back (${vp.name}): same-region re-pick does not duplicate`,
+            afterDup.hash === "#region-switzerland" && afterDup.stackLen === lenAfterFirst,
+            JSON.stringify({ lenAfterFirst, afterDup }),
+          );
+
+          await pickRegion("#region-piedmont");
+          await pickRegion("#region-lombardy");
+          const afterPicks = await readNav();
+          check(
+            `journey back (${vp.name}): three distinct picks → stack depth 3`,
+            afterPicks.hash === "#region-lombardy" &&
+              afterPicks.stackLen === 3 &&
+              afterPicks.scrollY > 200 &&
+              /Lombardy/i.test(afterPicks.name),
+            JSON.stringify(afterPicks),
+          );
+
+          // Same-document pushState — no full navigation on Back/Forward.
+          await page.goBack();
+          await page.waitForFunction(
+            () => location.hash === "#region-piedmont",
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(220);
+          const back1 = await readNav();
+          check(
+            `journey back (${vp.name}): Back → Piedmont`,
+            /journey\.html$/i.test(back1.path) &&
+              back1.hash === "#region-piedmont" &&
+              /Piedmont/i.test(back1.name),
+            JSON.stringify(back1),
+          );
+
+          await page.goBack();
+          await page.waitForFunction(
+            () => location.hash === "#region-switzerland",
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(220);
+          const back2 = await readNav();
+          check(
+            `journey back (${vp.name}): Back → Switzerland`,
+            back2.hash === "#region-switzerland" && /Switzerland/i.test(back2.name),
+            JSON.stringify(back2),
+          );
+
+          await page.goBack();
+          await page.waitForFunction(
+            () => !/^#region-/i.test(location.hash || ""),
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(120);
+          const back3 = await readNav();
+          check(
+            `journey back (${vp.name}): Back → journey overview near top`,
+            /journey\.html$/i.test(back3.path) &&
+              !/^#region-/i.test(back3.hash || "") &&
+              back3.scrollY < 80 &&
+              back3.titleVisible,
+            JSON.stringify(back3),
+          );
+
+          await page.goForward();
+          await page.waitForFunction(
+            () => location.hash === "#region-switzerland",
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(220);
+          await page.goForward();
+          await page.waitForFunction(
+            () => location.hash === "#region-piedmont",
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(220);
+          await page.goForward();
+          await page.waitForFunction(
+            () => location.hash === "#region-lombardy",
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(220);
+          const afterFwd = await readNav();
+          check(
+            `journey back (${vp.name}): Forward replays Switzerland→Piedmont→Lombardy`,
+            afterFwd.hash === "#region-lombardy" &&
+              afterFwd.scrollY > 200 &&
+              /Lombardy/i.test(afterFwd.name),
+            JSON.stringify(afterFwd),
+          );
+
+          // Pop back to overview, then leave the page.
+          await page.goBack();
+          await page.goBack();
+          await page.goBack();
+          await page.waitForFunction(
+            () => !/^#region-/i.test(location.hash || ""),
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          await page.waitForTimeout(80);
+          await page.goBack({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+          await page.waitForTimeout(120);
+          const afterLeave = await page.evaluate(() => ({
+            path: location.pathname,
+            hash: location.hash,
+          }));
+          check(
+            `journey back (${vp.name}): further Back leaves journey`,
+            !/journey\.html$/i.test(afterLeave.path),
+            JSON.stringify(afterLeave),
+          );
+
+          // Shared region link: lands on region; Top clears without trapping Back.
+          await page.goto(`${BASE}/journey.html#region-lombardy`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#journey-region-select", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(220);
+          const shared = await readNav();
+          check(
+            `journey back (${vp.name}): shared #region-lombardy lands`,
+            shared.hash === "#region-lombardy" &&
+              shared.scrollY > 200 &&
+              /Lombardy/i.test(shared.name),
+            JSON.stringify(shared),
+          );
+          await page.click(".journey-stickynav__top");
+          await page.waitForTimeout(80);
+          const sharedTop = await readNav();
+          check(
+            `journey back (${vp.name}): Top from shared link returns to top`,
+            sharedTop.scrollY < 40 &&
+              (sharedTop.hash === "#journey-title" || sharedTop.hash === ""),
+            JSON.stringify(sharedTop),
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
+    // Map region / stage card Back + Planner from/to Back (desktop + mobile).
+    await section("Map + Planner Back undoes meaningful view changes", async () => {
+      logStep("Map + Planner Back undoes meaningful view changes");
+      for (const vp of [
+        { name: "desktop-1440", width: 1440, height: 1000, mobile: false },
+        { name: "mobile-412", width: 412, height: 915, mobile: true },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+          ...(vp.mobile ? { isMobile: true, hasTouch: true } : {}),
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+
+          // —— Map regions: each distinct pick pushes; Back walks them ——
+          await page.goto(`${BASE}/route.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await waitRouteReady(page);
+          if (vp.mobile) {
+            await page.locator("#map-choose-region").click();
+            await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+            await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
+          } else {
+            await page
+              .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
+              .click();
+          }
+          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
+            timeout: SELECTOR_MS,
+          });
+          // Same-region re-pick must not duplicate (mobile chooser; desktop skip —
+          // accordion re-click means Whole route, which is a real view change).
+          if (vp.mobile) {
+            const len1 = await page.evaluate(() => history.length);
+            await page.locator("#map-choose-region").click();
+            await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+            await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
+            await page.waitForTimeout(80);
+            const len2 = await page.evaluate(() => history.length);
+            check(
+              `map back (${vp.name}): same-region re-pick does not grow history`,
+              len2 === len1 && /region=switzerland/i.test(page.url()),
+              `len1=${len1} len2=${len2} url=${page.url()}`,
+            );
+          }
+
+          if (vp.mobile) {
+            await page.locator("#map-choose-region").click();
+            await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
+            await page.locator('#region-chooser-list button[data-region="piedmont"]').click();
+          } else {
+            await page
+              .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
+              .click();
+          }
+          await page.waitForFunction(() => /region=piedmont/i.test(location.search), {
+            timeout: SELECTOR_MS,
+          });
+          await page.goBack();
+          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
+            timeout: SELECTOR_MS,
+          });
+          check(
+            `map back (${vp.name}): Back from Piedmont → Switzerland`,
+            /region=switzerland/i.test(page.url()),
+            page.url(),
+          );
+
+          // Stage card: Back closes card
+          if (!vp.mobile) {
+            await expandRouteRegion(page, "switzerland");
+            const walking = page
+              .locator("#stage-list .stage-list__card")
+              .filter({ hasNotText: /Rest|Arrival/i })
+              .first()
+              .locator("[data-map-focus]");
+            await walking.click();
+            await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+            await page.waitForFunction(() => /[?&]stage=/i.test(location.search), {
+              timeout: SELECTOR_MS,
+            });
+            await page.goBack();
+            await page.waitForFunction(
+              () =>
+                !/[?&]stage=/i.test(location.search) &&
+                document.querySelector("#map-stage-card")?.hasAttribute("hidden") === true,
+              null,
+              { timeout: SELECTOR_MS },
+            );
+            check(
+              `map back (${vp.name}): Back closes stage card`,
+              /region=switzerland/i.test(page.url()) && !/[?&]stage=/i.test(page.url()),
+              page.url(),
+            );
+          }
+
+          // —— Planner from/to pushes ——
+          await page.goto(`${BASE}/planner.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#start-stage, #free-from", { timeout: SELECTOR_MS });
+          // Prefer stage selects when visible (stages mode) — switch if needed.
+          const hasStageSel = (await page.locator("#start-stage").count()) > 0;
+          if (hasStageSel) {
+            const placesTab = page.locator("#tab-places");
+            if ((await placesTab.count()) > 0) {
+              await placesTab.click();
+              await page.waitForTimeout(80);
+            }
+            await page.waitForSelector("#start-stage", { timeout: SELECTOR_MS });
+            const startOpts = await page.locator("#start-stage option").evaluateAll((opts) =>
+              opts.map((o) => o.value).filter(Boolean),
+            );
+            const endOpts = await page.locator("#end-stage option").evaluateAll((opts) =>
+              opts.map((o) => o.value).filter(Boolean),
+            );
+            if (startOpts.length >= 2 && endOpts.length >= 2) {
+              const a = startOpts[0];
+              const b = endOpts[Math.min(3, endOpts.length - 1)];
+              const c = endOpts[Math.min(5, endOpts.length - 1)];
+              await page.selectOption("#start-stage", a);
+              await page.selectOption("#end-stage", b);
+              await page.waitForFunction(
+                ([from, to]) =>
+                  new URLSearchParams(location.search).get("from") === from &&
+                  new URLSearchParams(location.search).get("to") === to,
+                [a, b],
+                { timeout: SELECTOR_MS },
+              );
+              await page.selectOption("#end-stage", c);
+              await page.waitForFunction(
+                ([from, to]) =>
+                  new URLSearchParams(location.search).get("from") === from &&
+                  new URLSearchParams(location.search).get("to") === to,
+                [a, c],
+                { timeout: SELECTOR_MS },
+              );
+              await page.goBack();
+              await page.waitForFunction(
+                ([from, to]) =>
+                  new URLSearchParams(location.search).get("from") === from &&
+                  new URLSearchParams(location.search).get("to") === to,
+                [a, b],
+                { timeout: SELECTOR_MS },
+              );
+              const planBack = await page.evaluate(() => ({
+                from: new URLSearchParams(location.search).get("from"),
+                to: new URLSearchParams(location.search).get("to"),
+              }));
+              check(
+                `planner back (${vp.name}): Back restores prior from/to`,
+                planBack.from === a && planBack.to === b,
+                JSON.stringify(planBack),
+              );
+            } else {
+              check(`planner back (${vp.name}): stage options available`, false, "no options");
+            }
+          } else {
+            check(`planner back (${vp.name}): start-stage present`, false, "missing select");
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
+    // Route section tabs + stages list page
     await section("Route section tabs in navy band + stages list page", async () => {
       logStep("Route section tabs in navy band + stages list page");
       const tabPages = [
@@ -4902,28 +5279,15 @@ async function runSuite() {
           JSON.stringify(closed),
         );
 
-        // Back → still Switzerland (region-only history entry under the stage entry).
-        await page.goBack();
-        await page.waitForTimeout(SETTLE_MS);
-        const back1 = await page.evaluate(() => ({
-          region: new URLSearchParams(location.search).get("region"),
-          stage: new URLSearchParams(location.search).get("stage"),
-          cardHidden: document.querySelector("#map-stage-card")?.hasAttribute("hidden") !== false,
-        }));
-        check(
-          `${label} first Back still Switzerland (no stage)`,
-          back1.region === "switzerland" && !back1.stage && back1.cardHidden,
-          JSON.stringify(back1),
-        );
-
-        // Back again → Piedmont.
+        // Close pops the stage entry (history.back), so the next Back leaves Switzerland
+        // for the prior region (Piedmont deep-link).
         await page.goBack();
         await page.waitForFunction(
           () => new URLSearchParams(location.search).get("region") === "piedmont",
           null,
           { timeout: SELECTOR_MS },
         );
-        const back2 = await page.evaluate(() => {
+        const backToPiedmont = await page.evaluate(() => {
           const mobile = window.matchMedia("(max-width: 959px)").matches;
           return {
             region: new URLSearchParams(location.search).get("region"),
@@ -4936,12 +5300,12 @@ async function runSuite() {
           };
         });
         check(
-          `${label} second Back returns to Piedmont`,
-          back2.region === "piedmont" &&
-            !back2.stage &&
-            back2.piedmontSelected &&
-            (back2.mobile ? /Piedmont/i.test(back2.label) : true),
-          JSON.stringify(back2),
+          `${label} Back after close returns to Piedmont`,
+          backToPiedmont.region === "piedmont" &&
+            !backToPiedmont.stage &&
+            backToPiedmont.piedmontSelected &&
+            (backToPiedmont.mobile ? /Piedmont/i.test(backToPiedmont.label) : true),
+          JSON.stringify(backToPiedmont),
         );
       };
 

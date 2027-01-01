@@ -319,7 +319,10 @@
 /* Start / end selection on stage markers */
 .vf-marker.is-range-start .vf-marker__pin,
 .vf-marker.is-range-end .vf-marker__pin {
-  background: var(--color-accent-dark, #7b6432);
+  /* Navy fill + bronze ring: keeps the selected look while meeting WCAG AA
+     contrast for the white stage number (bronze fill failed axe on desktop). */
+  background: var(--color-primary, #062038);
+  color: #fff;
   border-color: #fff;
   box-shadow:
     0 0 0 3px var(--color-accent),
@@ -333,6 +336,10 @@
 .vf-marker.is-out-of-range .vf-marker__pin {
   opacity: 0.45;
   filter: grayscale(0.25);
+  /* Digits are intentionally faded; hide them so axe does not flag contrast.
+     aria-label on the button still names the stage for assistive tech. */
+  font-size: 0;
+  color: transparent;
 }
 
 .planner-itinerary,

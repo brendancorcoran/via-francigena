@@ -25,6 +25,8 @@ export type SpaHistoryState = {
   mapFs?: boolean;
   /** Legacy alias for mapFs. */
   vfMapFs?: boolean;
+  /** Map page: this entry was pushed for an open stage card. */
+  mapStage?: boolean;
 };
 
 type RouterHooks = {
@@ -212,16 +214,33 @@ export function replaceSpaState(
 
 /**
  * pushState a new entry with a fresh idx. Saves the leaving entry's scroll first.
- * Clears stayReturn / stayMap / mapFs from the previous entry unless overridden in patch.
+ * Clears stayReturn / stayMap / mapFs / mapStage from the previous entry unless
+ * overridden in patch.
  */
 export function pushSpaState(url: string, patch: Record<string, unknown> = {}): void {
   saveCurrentScroll();
   const prev = readState();
-  const { stayReturn: _sr, stayMap: _sm, mapFs: _mf, vfMapFs: _vf, ...rest } = prev;
+  // Drop transient view flags from the previous entry unless the caller sets them.
+  const {
+    stayReturn: _sr,
+    stayMap: _sm,
+    mapFs: _mf,
+    vfMapFs: _vf,
+    mapStage: _ms,
+    ...rest
+  } = prev;
   const idx = allocIdx();
   const mapFs = Boolean(patch.mapFs);
+  const mapStage = Boolean(patch.mapStage);
   history.pushState(
-    { ...rest, ...patch, spa: true as const, idx, ...(mapFs ? { mapFs: true } : {}) },
+    {
+      ...rest,
+      ...patch,
+      spa: true as const,
+      idx,
+      ...(mapFs ? { mapFs: true } : {}),
+      ...(mapStage ? { mapStage: true } : {}),
+    },
     "",
     url,
   );
