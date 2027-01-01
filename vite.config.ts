@@ -34,9 +34,13 @@ const SHELL_VIEWS: Record<string, string> = {
   "planner.html": "planner",
   "join.html": "join",
   "pray.html": "pray",
+  "request-a-prayer.html": "request-a-prayer",
   "follow.html": "follow",
+  "about.html": "about",
+  "letter.html": "letter",
   "history.html": "history",
   "credits.html": "credits",
+  "information-sources.html": "information-sources",
 };
 
 /** Inject chrome header/footer into a standalone (non-SPA) HTML shell. */
@@ -134,7 +138,14 @@ function spaShellPlugin(): Plugin {
             `<link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />\n    <link rel="preload" href="/data/stages.json" as="fetch" crossorigin />`,
           );
         }
-        if (viewId === "credits" || viewId === "follow" || viewId === "home") {
+        if (
+          viewId === "credits" ||
+          viewId === "follow" ||
+          viewId === "home" ||
+          viewId === "information-sources" ||
+          viewId === "about" ||
+          viewId === "letter"
+        ) {
           const header = readFileSync(join(root, "src/views/templates/chrome-header.html"), "utf8");
           out = out.replace(
             '<div id="app-chrome-header"></div>',
@@ -169,9 +180,13 @@ export default defineConfig({
         join: resolve(root, "join.html"),
         planner: resolve(root, "planner.html"),
         pray: resolve(root, "pray.html"),
+        requestPrayer: resolve(root, "request-a-prayer.html"),
         follow: resolve(root, "follow.html"),
+        about: resolve(root, "about.html"),
+        letter: resolve(root, "letter.html"),
         history: resolve(root, "history.html"),
         credits: resolve(root, "credits.html"),
+        informationSources: resolve(root, "information-sources.html"),
         journey: resolve(root, "journey.html"),
         photoCredits: resolve(root, "photo-credits.html"),
       },

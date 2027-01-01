@@ -1,16 +1,72 @@
 /**
- * Shared Route section chrome — breadcrumb + Overview / Map / Stages
- * tabs inside the navy splash on journey, route, stage, and stages.
- * Primary nav still has a single “The Route” item → /journey.html (no dropdown).
+ * Shared section chrome — cream/gold tab buttons inside the navy splash.
+ * Used by The Route (Overview / Map / Stages), Pray, and About families.
+ * Keep button look identical; only the tab list/count differs.
  */
 
 export type RouteSectionTab = "overview" | "map" | "stages";
+export type PraySectionTab = "pray" | "request-prayer";
+export type AboutSectionTab =
+  | "about"
+  | "letter"
+  | "history"
+  | "ordinariate"
+  | "credits"
+  | "information-sources";
 
-const TABS: { id: RouteSectionTab; label: string; href: string }[] = [
+type TabDef = { id: string; label: string; href: string; external?: boolean };
+
+const ROUTE_TABS: TabDef[] = [
   { id: "overview", label: "Overview", href: "/journey.html" },
   { id: "map", label: "Map", href: "/route.html" },
   { id: "stages", label: "Stages", href: "/stages.html" },
 ];
+
+const PRAY_TABS: TabDef[] = [
+  { id: "pray", label: "Pray", href: "/pray.html" },
+  { id: "request-prayer", label: "Request a prayer", href: "/request-a-prayer.html" },
+];
+
+const ABOUT_TABS: TabDef[] = [
+  { id: "about", label: "About", href: "/about.html" },
+  { id: "letter", label: "Letter", href: "/letter.html" },
+  { id: "history", label: "History", href: "/history.html" },
+  {
+    id: "ordinariate",
+    label: "Ordinariate",
+    href: "https://www.ordinariate.org.uk/",
+    external: true,
+  },
+  { id: "credits", label: "Photo credits", href: "/credits.html" },
+  {
+    id: "information-sources",
+    label: "Information sources",
+    href: "/information-sources.html",
+  },
+];
+
+function tabsHTML(
+  tabs: TabDef[],
+  current: string,
+  opts: { ariaLabel: string; listClass?: string; navClass?: string },
+): string {
+  const items = tabs
+    .map((t) => {
+      const currentAttr = !t.external && t.id === current ? ' aria-current="page"' : "";
+      const ext = t.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return `<li class="route-section-tabs__item"><a class="route-section-tabs__link" href="${t.href}"${currentAttr}${ext}>${t.label}</a></li>`;
+    })
+    .join("\n      ");
+  const navClass = ["route-section-tabs", opts.navClass].filter(Boolean).join(" ");
+  const listClass = ["route-section-tabs__list", opts.listClass].filter(Boolean).join(" ");
+  return `<nav class="${navClass}" aria-label="${opts.ariaLabel}">
+  <div class="route-section-tabs__row">
+    <ul class="${listClass}">
+      ${items}
+    </ul>
+  </div>
+</nav>`;
+}
 
 /**
  * HOME › THE ROUTE — same on all four Route pages so tab tops stay aligned.
@@ -25,15 +81,29 @@ export function routeFamilyBreadcrumbHTML(onJourney: boolean): string {
 
 /** Markup for the three Route section tabs (inside the navy band). */
 export function routeSectionTabsHTML(current: RouteSectionTab): string {
-  const items = TABS.map((t) => {
-    const currentAttr = t.id === current ? ' aria-current="page"' : "";
-    return `<li class="route-section-tabs__item"><a class="route-section-tabs__link" href="${t.href}"${currentAttr}>${t.label}</a></li>`;
-  }).join("\n      ");
-  return `<nav class="route-section-tabs" aria-label="Route sections">
-  <div class="route-section-tabs__row">
-    <ul class="route-section-tabs__list">
-      ${items}
-    </ul>
-  </div>
-</nav>`;
+  return tabsHTML(ROUTE_TABS, current, { ariaLabel: "Route sections" });
+}
+
+/** Pray | Request a prayer — same button look as Route tabs. */
+export function praySectionTabsHTML(current: PraySectionTab): string {
+  return tabsHTML(PRAY_TABS, current, {
+    ariaLabel: "Pray sections",
+    listClass: "route-section-tabs__list--2 route-section-tabs__list--auto",
+  });
+}
+
+/** About | Letter | History | Ordinariate | Photo credits | Information sources. */
+export function aboutSectionTabsHTML(current: AboutSectionTab): string {
+  return tabsHTML(ABOUT_TABS, current, {
+    ariaLabel: "About sections",
+    listClass: "route-section-tabs__list--wrap route-section-tabs__list--auto",
+  });
+}
+
+/** HOME › About — shared crumb for About family pages. */
+export function aboutFamilyBreadcrumbHTML(onAbout: boolean): string {
+  const aboutCrumb = onAbout
+    ? `<li class="breadcrumbs__item"><span aria-current="page">About</span></li>`
+    : `<li class="breadcrumbs__item"><a href="/about.html">About</a></li>`;
+  return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol class="breadcrumbs__list"><li class="breadcrumbs__item"><a href="/">Home</a></li><li class="breadcrumbs__sep" aria-hidden="true">›</li>${aboutCrumb}</ol></nav>`;
 }

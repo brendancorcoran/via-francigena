@@ -19,9 +19,13 @@ import { stagesView } from "./views/stages";
 import { plannerView } from "./views/planner";
 import { joinView } from "./views/join";
 import { prayView } from "./views/pray";
+import { requestPrayerView } from "./views/request-a-prayer";
 import { followView } from "./views/follow";
+import { aboutView } from "./views/about";
+import { letterView } from "./views/letter";
 import { historyView } from "./views/history";
 import { creditsView } from "./views/credits";
+import { informationSourcesView } from "./views/information-sources";
 
 const views: Record<ViewId, ViewModule> = {
   home: homeView,
@@ -31,9 +35,13 @@ const views: Record<ViewId, ViewModule> = {
   planner: plannerView,
   join: joinView,
   pray: prayView,
+  "request-prayer": requestPrayerView,
   follow: followView,
+  about: aboutView,
+  letter: letterView,
   history: historyView,
   credits: creditsView,
+  "information-sources": informationSourcesView,
 };
 
 async function boot(): Promise<void> {

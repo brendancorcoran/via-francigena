@@ -2211,24 +2211,48 @@ async function runExhaustiveInteractions(browser) {
   check("Join plan travel shows start town notes", /Aosta/i.test(planTravel));
   check("Join plan travel shows end town notes", /Lucca/i.test(planTravel));
 
-  // —— Pray / Follow / History ——
+  // —— Pray / Request a prayer / Follow / History ——
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#pray-calendar, #prayer-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#pray-calendar, #pray-title", { timeout: SELECTOR_MS });
   check("Pray page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
   const prayOrder = await page.evaluate(() => {
     const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
       (el) => el.querySelector("h2")?.id || "",
     );
-    return cards;
+    const tabs = [
+      ...document.querySelectorAll(
+        'nav.route-section-tabs[aria-label="Pray sections"] a.route-section-tabs__link',
+      ),
+    ].map((a) => ({
+      text: (a.textContent || "").trim(),
+      href: a.getAttribute("href") || "",
+      current: a.getAttribute("aria-current") === "page",
+    }));
+    return { cards, tabs, hasIntention: Boolean(document.querySelector("#intention")) };
   });
   check(
-    "Pray intention sits at top above prayers and Pray along",
-    prayOrder.indexOf("intention-title") === 0 &&
-      prayOrder.indexOf("calendar-title") >= 0 &&
-      prayOrder.indexOf("collect-guidance-title") >= 0 &&
-      prayOrder.indexOf("intention-title") < prayOrder.indexOf("collect-guidance-title") &&
-      prayOrder.indexOf("intention-title") < prayOrder.indexOf("calendar-title"),
-    JSON.stringify(prayOrder),
+    "Pray page shows prayers first with no intention box",
+    !prayOrder.hasIntention &&
+      prayOrder.cards.indexOf("collect-guidance-title") === 0 &&
+      prayOrder.cards.indexOf("calendar-title") > 0 &&
+      !prayOrder.cards.includes("intention-title"),
+    JSON.stringify(prayOrder.cards),
+  );
+  check(
+    "Pray page has Pray | Request a prayer tabs",
+    prayOrder.tabs.length === 2 &&
+      prayOrder.tabs[0]?.text === "Pray" &&
+      prayOrder.tabs[0]?.current === true &&
+      prayOrder.tabs[1]?.text === "Request a prayer" &&
+      /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || ""),
+    JSON.stringify(prayOrder.tabs),
+  );
+
+  await page.goto(`${BASE}/request-a-prayer.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#pray-intention-address, #intention", { timeout: SELECTOR_MS });
+  check(
+    "Request a prayer page title",
+    /Request a prayer/i.test((await page.locator("#request-prayer-title").textContent()) || ""),
   );
   const addr = page.locator("#pray-intention-address");
   check("Pray intention address visible", await addr.isVisible());
@@ -2250,6 +2274,77 @@ async function runExhaustiveInteractions(browser) {
   check(
     "Pray Copy briefly shows Copied",
     /Copied/i.test((await copyBtn.textContent()) || ""),
+  );
+  // Nav: Pray parent link + caret submenu entry for Request a prayer (desktop)
+  check(
+    "Nav Pray parent links to pray.html",
+    /pray\.html/i.test(
+      (await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("href")) ||
+        "",
+    ),
+  );
+  await page.click("#nav-pray-toggle");
+  await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", { timeout: SELECTOR_MS });
+  check(
+    "Nav Pray submenu lists Request a prayer",
+    (await page.locator('#nav-pray a[data-page="request-prayer"]').count()) === 1,
+  );
+
+  // About landing + Letter
+  await page.goto(`${BASE}/about.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+  check("About landing has section links", (await page.locator(".about-index__link").count()) === 5);
+  check(
+    "About tabs present",
+    (await page.locator('nav.route-section-tabs[aria-label="About sections"] a').count()) === 6,
+  );
+  check(
+    "Nav About parent links to about.html",
+    /about\.html/i.test(
+      (await page.locator('#site-nav a.nav-submenu__parent[data-page="about"]').getAttribute("href")) ||
+        "",
+    ),
+  );
+  await page.click("#nav-about-toggle");
+  await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
+  check(
+    "Nav About submenu lists Letter",
+    (await page.locator('#nav-about a[data-page="letter"]').count()) === 1,
+  );
+  await page.goto(`${BASE}/letter.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#fr-nicholas, #letter-distance", { timeout: SELECTOR_MS });
+  check(
+    "Letter page keeps Fr Nicholas letter text",
+    /reverse Quo Vadis/i.test((await page.locator("#fr-nicholas").innerText()) || ""),
+  );
+  check(
+    "Letter sponsor me link points to TotalGiving",
+    (await page.locator('#fr-nicholas a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) === 1,
+  );
+  await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#history-page-title, #useful-links-title", { timeout: SELECTOR_MS });
+  check(
+    "History page no longer embeds information sources section",
+    (await page.locator("#sources-title").count()) === 0 &&
+      !(await page.locator("body").innerText()).includes("Where our information comes from"),
+  );
+  check(
+    "History page links to Information sources",
+    (await page.locator('a[href*="information-sources.html"]').count()) >= 1,
+  );
+  await page.goto(`${BASE}/information-sources.html`, {
+    waitUntil: "domcontentloaded",
+    timeout: GOTO_MS,
+  });
+  await page.waitForSelector("#information-sources-title", { timeout: SELECTOR_MS });
+  check(
+    "Information sources page keeps ODbL attribution",
+    /Open Database License \(ODbL\)/i.test((await page.locator("main").innerText()) || ""),
+  );
+  check(
+    "Information sources page keeps Eurostat GISCO CC BY 4.0",
+    /Eurostat GISCO/i.test((await page.locator("main").innerText()) || "") &&
+      /CC BY 4\.0/i.test((await page.locator("main").innerText()) || ""),
   );
   await page.goto(`${BASE}/follow.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
@@ -2342,8 +2437,8 @@ async function runExhaustiveInteractions(browser) {
       "https://www.totalgiving.co.uk/mypage/threescoreyearsandten",
   );
   check(
-    "Letter sponsor me link points to TotalGiving",
-    (await page.locator('#fr-nicholas a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) === 1,
+    "Home letter teaser links to letter.html",
+    (await page.locator('#fr-nicholas a[href*="letter.html"]').count()) >= 1,
   );
   check(
     "No sponsorship coming-soon wording",
@@ -2858,7 +2953,7 @@ async function runBackButtonScrollAudit(browser) {
       JSON.stringify(afterDetails),
     );
 
-    // --- Home footer → prayer intention → Back restores Home scroll ---
+    // --- Home footer → Request a prayer → Back restores Home scroll ---
     await page2.goto(`${BASE}/index.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page2.waitForSelector("#hero-title, h1", { timeout: SELECTOR_MS });
     await page2.evaluate(() => {
@@ -2870,13 +2965,13 @@ async function runBackButtonScrollAudit(browser) {
     check(`${name}: Home scrolled toward footer`, homeY > 400, `y=${homeY}`);
     // Click without Playwright auto-scroll: use page coordinates of the in-view link.
     const intentionClicked = await page2.evaluate(() => {
-      const a = document.querySelector('.site-footer a[href="/pray.html#intention"]');
+      const a = document.querySelector('.site-footer a[href="/request-a-prayer.html"]');
       if (!a) return false;
       a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
       return true;
     });
     check(`${name}: prayer intention link clicked`, intentionClicked);
-    await page2.waitForURL(/pray\.html/, { timeout: SELECTOR_MS });
+    await page2.waitForURL(/request-a-prayer\.html/, { timeout: SELECTOR_MS });
     await page2.waitForSelector("#pray-intention-address, #intention, h1", { timeout: SELECTOR_MS });
     await waitSmoothScrollSettle(page2);
     await page2.goBack();
@@ -4462,6 +4557,10 @@ async function main() {
       "follow.html",
       "history.html",
       "pray.html",
+      "request-a-prayer.html",
+      "about.html",
+      "letter.html",
+      "information-sources.html",
     ];
     for (const page of spaPages) {
       const html = readFileSync(join(root, "dist", page), "utf8");

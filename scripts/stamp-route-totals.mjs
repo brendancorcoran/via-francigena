@@ -6,7 +6,7 @@
  * Tokens (journey-copy): {{ROUTE_KM}} {{ROUTE_MILES}} {{ROUTE_KM_ROUNDED}} {{SCHEDULE_CLAUSE}}
  * Fallback numbers in HTML/SVG/README are rewritten by regex so first paint matches.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { computeRouteTotals, rootDir } from "./lib/route-totals.mjs";
 
@@ -62,10 +62,6 @@ function write(path, next, label) {
     `$1${t.kmApprox} km · ${t.walkingStages} stages$2`,
   );
   html = html.replace(
-    /(<strong id="letter-distance">)[0-9][0-9,]*(?:\.[0-9]+)? kilometres \([0-9][0-9,]* miles\)(<\/strong>)/,
-    `$1${t.kmExact} kilometres (${t.miles} miles)$2`,
-  );
-  html = html.replace(
     /(<strong id="stat-km">)[0-9][0-9,]*(?:\.[0-9]+)?(<\/strong>)/,
     `$1${t.kmExact}$2`,
   );
@@ -78,6 +74,19 @@ function write(path, next, label) {
     `$1${t.restDays}$2`,
   );
   write(path, html, "src/views/templates/home.html");
+}
+
+// --- letter page distance fallback ---
+{
+  const path = join(root, "src/views/templates/letter.html");
+  if (existsSync(path)) {
+    let html = readFileSync(path, "utf8");
+    html = html.replace(
+      /(<strong id="letter-distance">)[0-9][0-9,]*(?:\.[0-9]+)? kilometres \([0-9][0-9,]* miles\)(<\/strong>)/,
+      `$1${t.kmExact} kilometres (${t.miles} miles)$2`,
+    );
+    write(path, html, "src/views/templates/letter.html");
+  }
 }
 
 // --- index + journey meta descriptions ---

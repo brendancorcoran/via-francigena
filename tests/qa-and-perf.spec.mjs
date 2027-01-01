@@ -355,6 +355,22 @@ function assertCustomDomainBuild() {
       "sitemap includes stages.html",
       /https:\/\/threescoreyearsandten\.org\/stages\.html/i.test(xml),
     );
+    check(
+      "sitemap includes request-a-prayer.html",
+      /https:\/\/threescoreyearsandten\.org\/request-a-prayer\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes about.html",
+      /https:\/\/threescoreyearsandten\.org\/about\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes letter.html",
+      /https:\/\/threescoreyearsandten\.org\/letter\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes information-sources.html",
+      /https:\/\/threescoreyearsandten\.org\/information-sources\.html/i.test(xml),
+    );
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const stagesPath = join(root, "dist/stages.html");
@@ -750,6 +766,10 @@ function assertCustomDomainBuild() {
     "follow.html",
     "history.html",
     "pray.html",
+    "request-a-prayer.html",
+    "about.html",
+    "letter.html",
+    "information-sources.html",
     "journey.html",
     "photo-credits.html",
     "404.html",
@@ -1077,9 +1097,13 @@ function assertSitewidePerfStaticBudgets() {
     "planner.html",
     "join.html",
     "pray.html",
+    "request-a-prayer.html",
     "follow.html",
+    "about.html",
+    "letter.html",
     "history.html",
     "credits.html",
+    "information-sources.html",
     "journey.html",
     "photo-credits.html",
     "404.html",
@@ -1669,11 +1693,15 @@ const PAGES = [
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
+  { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },
   // Overview (All) — same paint contract as region-zoomed route.
   { id: "route-all", path: "/route.html", transferKb: 1000 },
+  { id: "about", path: "/about.html", transferKb: 400 },
+  { id: "letter", path: "/letter.html", transferKb: 480 },
   { id: "history", path: "/history.html", transferKb: 900 },
   { id: "credits", path: "/credits.html", transferKb: 400 },
+  { id: "information-sources", path: "/information-sources.html", transferKb: 400 },
   // The Route page: large but lazy-loaded media.
   { id: "journey", path: "/journey.html", transferKb: 2800 },
 ];
@@ -6275,9 +6303,9 @@ async function runSuite() {
       }
     });
 
-    // Pray: intention at top (above prayers + Pray along); visible mailto + Copy (88×48); no overflow at 360.
-    await section("Pray intention placement, mailto, Copy (360 + desktop)", async () => {
-      logStep("Pray intention placement, mailto, Copy (360 + desktop)");
+    // Pray page: prayers first (no intention); tabs left-aligned; Request a prayer holds intention.
+    await section("Pray tabs + Request a prayer intention (360 + desktop)", async () => {
+      logStep("Pray tabs + Request a prayer intention (360 + desktop)");
       for (const vp of [
         { name: "mobile360", width: 360, height: 740 },
         { name: "desktop", width: 1280, height: 900 },
@@ -6290,7 +6318,125 @@ async function runSuite() {
           await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
           const page = await context.newPage();
           await installRouteGuards(page);
+
           await page.goto(`${BASE}/pray.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#collect-guidance-title, #pray-calendar", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const prayState = await page.evaluate(() => {
+            const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
+              (el) => el.querySelector("h2")?.id || "",
+            );
+            const tabs = document.querySelector('nav.route-section-tabs[aria-label="Pray sections"]');
+            const links = [...(tabs?.querySelectorAll("a.route-section-tabs__link") || [])].map(
+              (a) => ({
+                text: (a.textContent || "").trim(),
+                href: a.getAttribute("href") || "",
+                current: a.getAttribute("aria-current") === "page",
+              }),
+            );
+            const row = tabs?.querySelector(".route-section-tabs__row");
+            const list = tabs?.querySelector(".route-section-tabs__list");
+            const idle = tabs?.querySelector(
+              'a.route-section-tabs__link:not([aria-current="page"])',
+            );
+            const rr = row?.getBoundingClientRect();
+            const lr = list?.getBoundingClientRect();
+            const cs = idle ? getComputedStyle(idle) : null;
+            const justify =
+              list && window.getComputedStyle(list).justifyContent
+                ? window.getComputedStyle(list).justifyContent
+                : "";
+            return {
+              cards,
+              hasIntention: Boolean(document.querySelector("#intention, #intention-title")),
+              links,
+              tabLeftAligned:
+                Boolean(rr && lr) &&
+                Math.abs((lr?.left || 0) - (rr?.left || 0)) <= 2 &&
+                !/center/i.test(justify),
+              buttonLook:
+                Boolean(tabs?.classList.contains("route-section-tabs")) &&
+                Boolean(idle?.classList.contains("route-section-tabs__link")) &&
+                Boolean(cs) &&
+                cs.borderRadius === "6px" &&
+                parseFloat(cs.minHeight) >= 47,
+            };
+          });
+          const collectIdx = prayState.cards.indexOf("collect-guidance-title");
+          const calIdx = prayState.cards.indexOf("calendar-title");
+          check(
+            `pray page prayers first, no intention (${vp.name})`,
+            !prayState.hasIntention &&
+              collectIdx === 0 &&
+              calIdx > collectIdx &&
+              !prayState.cards.includes("intention-title"),
+            JSON.stringify(prayState.cards),
+          );
+          check(
+            `pray page tabs Pray | Request a prayer (${vp.name})`,
+            prayState.links.length === 2 &&
+              prayState.links[0]?.text === "Pray" &&
+              prayState.links[0]?.current === true &&
+              /\/pray\.html/i.test(prayState.links[0]?.href || "") &&
+              prayState.links[1]?.text === "Request a prayer" &&
+              /request-a-prayer\.html/i.test(prayState.links[1]?.href || ""),
+            JSON.stringify(prayState.links),
+          );
+          check(
+            `pray tabs left-aligned (${vp.name})`,
+            prayState.tabLeftAligned,
+            JSON.stringify(prayState),
+          );
+          check(
+            `pray tabs reuse route button look (${vp.name})`,
+            prayState.buttonLook,
+            JSON.stringify(prayState),
+          );
+
+          // Nav: Pray parent link + caret submenu → Request a prayer
+          if (vp.name === "mobile360") {
+            await page.click("#nav-toggle");
+            await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+          }
+          const prayParent = await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("href");
+          check(
+            `nav Pray parent links to pray.html (${vp.name})`,
+            /pray\.html/i.test(prayParent || ""),
+            prayParent || "",
+          );
+          await page.click("#nav-pray-toggle");
+          await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
+            timeout: SELECTOR_MS,
+          });
+          const navPray = await page.evaluate(() => {
+            const panel = document.querySelector("#nav-pray");
+            const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
+              text: (a.textContent || "").trim(),
+              href: a.getAttribute("href") || "",
+              page: a.getAttribute("data-page") || "",
+            }));
+            return {
+              open: panel && !panel.hasAttribute("hidden"),
+              items,
+            };
+          });
+          check(
+            `nav Pray submenu has Request a prayer (${vp.name})`,
+            navPray.open &&
+              navPray.items.length === 1 &&
+              navPray.items[0]?.text === "Request a prayer" &&
+              navPray.items[0]?.page === "request-prayer" &&
+              /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
+            JSON.stringify(navPray),
+          );
+
+          await page.goto(`${BASE}/request-a-prayer.html`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
@@ -6307,13 +6453,22 @@ async function runSuite() {
             const ar = addr?.getBoundingClientRect();
             const mr = mail?.getBoundingClientRect();
             const cr = copy?.getBoundingClientRect();
-            const overflowX = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
+            const tabs = document.querySelector('nav.route-section-tabs[aria-label="Pray sections"]');
+            const links = [...(tabs?.querySelectorAll("a.route-section-tabs__link") || [])].map(
+              (a) => ({
+                text: (a.textContent || "").trim(),
+                current: a.getAttribute("aria-current") === "page",
+              }),
+            );
+            const overflowX =
+              document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
             return {
               cards,
+              title: (document.querySelector("#request-prayer-title")?.textContent || "").trim(),
+              links,
               addrText: (addr?.textContent || "").trim(),
               addrHref: addr?.getAttribute("href") || "",
               mailHref: mail?.getAttribute("href") || "",
-              addrH: ar ? Math.round(ar.height) : 0,
               mailH: mr ? Math.round(mr.height) : 0,
               copyH: cr ? Math.round(cr.height) : 0,
               copyW: cr ? Math.round(cr.width) : 0,
@@ -6323,20 +6478,17 @@ async function runSuite() {
             };
           });
 
-          const intentIdx = state.cards.indexOf("intention-title");
-          const calIdx = state.cards.indexOf("calendar-title");
-          const collectIdx = state.cards.indexOf("collect-guidance-title");
-          const itinIdx = state.cards.indexOf("itinerarium-title");
           check(
-            `pray intention at top above prayers + calendar (${vp.name})`,
-            intentIdx === 0 &&
-              calIdx >= 0 &&
-              collectIdx >= 0 &&
-              itinIdx >= 0 &&
-              intentIdx < collectIdx &&
-              intentIdx < itinIdx &&
-              intentIdx < calIdx,
-            JSON.stringify(state.cards),
+            `request page title + intention only (${vp.name})`,
+            state.title === "Request a prayer" &&
+              state.cards.length === 1 &&
+              state.cards[0] === "intention-title",
+            JSON.stringify(state),
+          );
+          check(
+            `request page tab current (${vp.name})`,
+            state.links[1]?.text === "Request a prayer" && state.links[1]?.current === true,
+            JSON.stringify(state.links),
           );
           check(
             `pray address visible mailto (${vp.name})`,
@@ -6357,7 +6509,11 @@ async function runSuite() {
           check(
             `pray address fits viewport (${vp.name})`,
             !state.overflowX && state.addrRight <= state.vw + 1,
-            JSON.stringify({ overflowX: state.overflowX, addrRight: state.addrRight, vw: state.vw }),
+            JSON.stringify({
+              overflowX: state.overflowX,
+              addrRight: state.addrRight,
+              vw: state.vw,
+            }),
           );
 
           await page.click("#pray-intention-copy");
@@ -6378,6 +6534,250 @@ async function runSuite() {
               clip,
             );
           }
+        } finally {
+          await context.close();
+        }
+      }
+    });
+
+    // About landing + Letter page + About tabs (route button look) + nav caret.
+    await section("About landing, Letter page, tabs (360 + desktop)", async () => {
+      logStep("About landing, Letter page, tabs (360 + desktop)");
+      for (const vp of [
+        { name: "mobile360", width: 360, height: 740 },
+        { name: "desktop", width: 1280, height: 900 },
+      ]) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 1,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+
+          await page.goto(`${BASE}/about.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+
+          const aboutState = await page.evaluate(() => {
+            const links = [...document.querySelectorAll(".about-index__link")].map((a) => ({
+              text: (a.querySelector(".about-index__title")?.textContent || "").trim(),
+              href: a.getAttribute("href") || "",
+              h: Math.round(a.getBoundingClientRect().height),
+            }));
+            const tabs = [
+              ...(
+                document.querySelectorAll(
+                  'nav.route-section-tabs[aria-label="About sections"] a.route-section-tabs__link',
+                ) || []
+              ),
+            ].map((a) => ({
+              text: (a.textContent || "").trim(),
+              href: a.getAttribute("href") || "",
+              current: a.getAttribute("aria-current") === "page",
+            }));
+            const nav = document.querySelector(
+              'nav.route-section-tabs[aria-label="About sections"]',
+            );
+            const idle = nav?.querySelector(
+              'a.route-section-tabs__link:not([aria-current="page"])',
+            );
+            const cs = idle ? getComputedStyle(idle) : null;
+            const list = nav?.querySelector(".route-section-tabs__list");
+            const row = nav?.querySelector(".route-section-tabs__row");
+            const lr = list?.getBoundingClientRect();
+            const rr = row?.getBoundingClientRect();
+            return {
+              title: (document.querySelector("#about-title")?.textContent || "").trim(),
+              links,
+              tabs,
+              buttonLook:
+                Boolean(nav?.classList.contains("route-section-tabs")) &&
+                Boolean(idle?.classList.contains("route-section-tabs__link")) &&
+                Boolean(cs) &&
+                cs.borderRadius === "6px" &&
+                parseFloat(cs.minHeight) >= 47,
+              tabLeftAligned:
+                Boolean(rr && lr) && Math.abs((lr?.left || 0) - (rr?.left || 0)) <= 2,
+            };
+          });
+          check(
+            `about landing title + 5 links (${vp.name})`,
+            aboutState.title === "About" &&
+              aboutState.links.length === 5 &&
+              aboutState.links.every((l) => l.h >= 47) &&
+              aboutState.links.some((l) => /letter\.html/i.test(l.href)) &&
+              aboutState.links.some((l) => /history\.html/i.test(l.href)) &&
+              aboutState.links.some((l) => /ordinariate\.org\.uk/i.test(l.href)) &&
+              aboutState.links.some((l) => /credits\.html/i.test(l.href)) &&
+              aboutState.links.some((l) => /information-sources\.html/i.test(l.href)),
+            JSON.stringify(aboutState.links),
+          );
+          check(
+            `about tabs include Information sources (${vp.name})`,
+            aboutState.tabs.length === 6 &&
+              aboutState.tabs[0]?.text === "About" &&
+              aboutState.tabs[0]?.current === true &&
+              aboutState.tabs[1]?.text === "Letter" &&
+              aboutState.tabs[4]?.text === "Photo credits" &&
+              aboutState.tabs[5]?.text === "Information sources",
+            JSON.stringify(aboutState.tabs),
+          );
+          check(
+            `about tabs reuse route button look + left-aligned (${vp.name})`,
+            aboutState.buttonLook && aboutState.tabLeftAligned,
+            JSON.stringify(aboutState),
+          );
+
+          if (vp.name === "mobile360") {
+            await page.click("#nav-toggle");
+            await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
+          }
+          const aboutParent = await page
+            .locator('#site-nav a.nav-submenu__parent[data-page="about"]')
+            .getAttribute("href");
+          check(
+            `nav About parent links to about.html (${vp.name})`,
+            /about\.html/i.test(aboutParent || ""),
+            aboutParent || "",
+          );
+          await page.click("#nav-about-toggle");
+          await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
+            timeout: SELECTOR_MS,
+          });
+          const navAbout = await page.evaluate(() => {
+            const panel = document.querySelector("#nav-about");
+            return {
+              open: panel && !panel.hasAttribute("hidden"),
+              items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
+                (a.textContent || "").trim(),
+              ),
+            };
+          });
+          check(
+            `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
+            navAbout.open &&
+              navAbout.items.includes("Letter") &&
+              navAbout.items.includes("History") &&
+              navAbout.items.includes("Ordinariate") &&
+              navAbout.items.includes("Photo credits") &&
+              navAbout.items.includes("Information sources"),
+            JSON.stringify(navAbout),
+          );
+
+          await page.goto(`${BASE}/information-sources.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#information-sources-title, #sources-title", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForTimeout(SETTLE_MS);
+          const sourcesState = await page.evaluate(() => {
+            const body = document.querySelector(".information-sources-page, .vf-history__sources");
+            const text = body?.textContent || "";
+            const tabs = [
+              ...(
+                document.querySelectorAll(
+                  'nav.route-section-tabs[aria-label="About sections"] a.route-section-tabs__link',
+                ) || []
+              ),
+            ].map((a) => ({
+              text: (a.textContent || "").trim(),
+              current: a.getAttribute("aria-current") === "page",
+            }));
+            return {
+              title: (document.querySelector("#information-sources-title")?.textContent || "").trim(),
+              hasODbL: /Open Database License \(ODbL\)/i.test(text),
+              hasOSM: /OpenStreetMap contributors/i.test(text),
+              hasEAVF: /European Association of the Vie Francigene/i.test(text),
+              hasOpenTopo: /OpenTopoData/i.test(text),
+              hasGISCO: /Eurostat GISCO/i.test(text),
+              hasCCBY: /CC BY 4\.0/i.test(text),
+              hasCommons: /Wikimedia Commons/i.test(text),
+              noOurHeading: !/Where our information comes from/i.test(
+                document.body?.innerText || "",
+              ),
+              tabs,
+            };
+          });
+          check(
+            `information sources page title + attributions (${vp.name})`,
+            sourcesState.title === "Information sources" &&
+              sourcesState.hasODbL &&
+              sourcesState.hasOSM &&
+              sourcesState.hasEAVF &&
+              sourcesState.hasOpenTopo &&
+              sourcesState.hasGISCO &&
+              sourcesState.hasCCBY &&
+              sourcesState.hasCommons &&
+              sourcesState.noOurHeading,
+            JSON.stringify(sourcesState),
+          );
+          check(
+            `information sources tab current (${vp.name})`,
+            sourcesState.tabs.some((t) => t.text === "Information sources" && t.current),
+            JSON.stringify(sourcesState.tabs),
+          );
+
+          await page.goto(`${BASE}/letter.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#fr-nicholas, #letter-distance", { timeout: SELECTOR_MS });
+          await page.waitForTimeout(SETTLE_MS);
+          const letterState = await page.evaluate(() => {
+            const letter = document.querySelector("#fr-nicholas");
+            const img = letter?.querySelector(".letter__portrait img");
+            const lr = letter?.getBoundingClientRect();
+            const ir = img?.getBoundingClientRect();
+            const tabs = [
+              ...(
+                document.querySelectorAll(
+                  'nav.route-section-tabs[aria-label="About sections"] a.route-section-tabs__link',
+                ) || []
+              ),
+            ].map((a) => ({
+              text: (a.textContent || "").trim(),
+              current: a.getAttribute("aria-current") === "page",
+            }));
+            return {
+              title: (document.querySelector("#letter-page-title")?.textContent || "").trim(),
+              hasSponsor: Boolean(
+                letter?.querySelector('a[data-sponsor-link][href*="totalgiving.co.uk"]'),
+              ),
+              distance: (document.querySelector("#letter-distance")?.textContent || "").trim(),
+              newmanSrc: img?.getAttribute("src") || "",
+              newmanAlt: img?.getAttribute("alt") || "",
+              newmanInside:
+                Boolean(lr && ir) &&
+                (ir?.left || 0) >= (lr?.left || 0) - 1 &&
+                (ir?.right || 0) <= (lr?.right || 0) + 1,
+              tabs,
+            };
+          });
+          check(
+            `letter page full text + sponsor (${vp.name})`,
+            /A word from Fr Nicholas Leviseur/i.test(letterState.title) &&
+              letterState.hasSponsor &&
+              /\d/.test(letterState.distance),
+            JSON.stringify(letterState),
+          );
+          check(
+            `letter Newman portrait (${vp.name})`,
+            /newman-portrait\.jpg/i.test(letterState.newmanSrc) &&
+              /Newman/i.test(letterState.newmanAlt) &&
+              letterState.newmanInside,
+            JSON.stringify(letterState),
+          );
+          check(
+            `letter tab current (${vp.name})`,
+            letterState.tabs.some((t) => t.text === "Letter" && t.current),
+            JSON.stringify(letterState.tabs),
+          );
         } finally {
           await context.close();
         }
@@ -8389,6 +8789,9 @@ async function runSuite() {
                 locatorBeforeStats: y(locator) < y(stats),
                 noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
+                hasTeaser: letter.classList.contains("letter--teaser"),
+                letterHref:
+                  letter.querySelector('a[href*="letter.html"]')?.getAttribute("href") || "",
                 hasSponsor: Boolean(sponsor),
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
@@ -8453,7 +8856,11 @@ async function runSuite() {
                 href: letterTop?.locatorHref,
               }),
             );
-            check(`${label} Fr Nicholas featured card`, Boolean(letterTop?.hasFeatured));
+            check(
+              `${label} Fr Nicholas letter teaser links to letter.html`,
+              Boolean(letterTop?.hasFeatured && letterTop?.hasTeaser && /letter\.html/i.test(letterTop?.letterHref || "")),
+              JSON.stringify(letterTop),
+            );
             check(
               `${label} hero static route image`,
               Boolean(
@@ -8507,32 +8914,7 @@ async function runSuite() {
               JSON.stringify(letterHeading),
             );
 
-            const newman = await page.evaluate(() => {
-              const letter = document.querySelector("#fr-nicholas");
-              const img = letter?.querySelector(".letter__portrait img");
-              if (!letter || !img) return null;
-              const lr = letter.getBoundingClientRect();
-              const ir = img.getBoundingClientRect();
-              const src = img.getAttribute("src") || "";
-              return {
-                src,
-                alt: img.getAttribute("alt") || "",
-                insideCard: ir.left >= lr.left - 1 && ir.right <= lr.right + 1 && ir.bottom <= lr.bottom + 2,
-                width: Math.round(ir.width),
-              };
-            });
-            check(
-              `${label} Newman portrait in letter card`,
-              Boolean(
-                newman &&
-                  /newman-portrait\.jpg/i.test(newman.src) &&
-                  /Newman/i.test(newman.alt) &&
-                  newman.insideCard &&
-                  newman.width >= 64 &&
-                  newman.width <= 120,
-              ),
-              JSON.stringify(newman),
-            );
+            // Full letter (incl. Newman portrait) lives on letter.html — checked there.
 
             await page.waitForSelector("#hero-gallery img", { timeout: SELECTOR_MS });
             // Nudge the scroller so a couple of lazy images enter the viewport.
@@ -9432,21 +9814,50 @@ async function runSuite() {
             );
           }
 
-          // Header nav: Follow after Pray, before About; root-relative /follow.html.
+          // Header nav: Pray (link+caret) then Follow then About (link+caret); root-relative /follow.html.
           {
             const nav = await page.evaluate(() => {
-              const links = [
-                ...document.querySelectorAll("#site-nav .site-nav__inner > a[data-page]"),
-              ].map((a) => ({
-                page: a.getAttribute("data-page"),
-                href: a.getAttribute("href") || "",
-                text: (a.textContent || "").trim(),
-              }));
-              const order = links.map((l) => l.page);
-              const follow = links.find((l) => l.page === "follow");
+              const top = [
+                ...document.querySelectorAll(
+                  "#site-nav .site-nav__inner > a[data-page], #site-nav .site-nav__inner > .nav-submenu",
+                ),
+              ].map((el) => {
+                if (el.classList.contains("nav-submenu")) {
+                  const parent = el.querySelector("a.nav-submenu__parent");
+                  const btn = el.querySelector("button.nav-submenu__caret");
+                  return {
+                    kind: "submenu",
+                    page: parent?.getAttribute("data-page") || "",
+                    href: parent?.getAttribute("href") || "",
+                    text: (parent?.textContent || "").trim(),
+                    caretId: btn?.id || "",
+                  };
+                }
+                return {
+                  kind: "link",
+                  page: el.getAttribute("data-page"),
+                  href: el.getAttribute("href") || "",
+                  text: (el.textContent || "").trim(),
+                };
+              });
+              const order = top.map((t) => t.page);
+              const follow = top.find((t) => t.page === "follow");
+              const pray = top.find((t) => t.page === "pray");
+              const about = top.find((t) => t.page === "about");
               const prayIdx = order.indexOf("pray");
               const followIdx = order.indexOf("follow");
               const aboutBtn = document.querySelector("#nav-about-toggle");
+              const prayBtn = document.querySelector("#nav-pray-toggle");
+              const prayPanelLinks = [...document.querySelectorAll("#nav-pray a")].map((a) => ({
+                text: (a.textContent || "").trim(),
+                page: a.getAttribute("data-page") || "",
+                href: a.getAttribute("href") || "",
+              }));
+              const aboutPanelLinks = [...document.querySelectorAll("#nav-about a")].map((a) => ({
+                text: (a.textContent || "").trim(),
+                page: a.getAttribute("data-page") || "",
+                href: a.getAttribute("href") || "",
+              }));
               const header = document.querySelector(".site-header__inner");
               const sponsor = document.querySelector(".header-actions .btn-sponsor");
               const navEl = document.querySelector(".site-nav__inner");
@@ -9465,8 +9876,13 @@ async function runSuite() {
               return {
                 order,
                 followHref: follow?.href || "",
+                prayHref: pray?.href || "",
+                aboutHref: about?.href || "",
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
                 aboutPresent: Boolean(aboutBtn),
+                prayPresent: Boolean(prayBtn),
+                prayPanelLinks,
+                aboutPanelLinks,
                 crowded,
                 wrapped,
                 followCurrent:
@@ -9480,8 +9896,16 @@ async function runSuite() {
               `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
               nav.followAfterPray &&
                 nav.aboutPresent &&
-                nav.order.join(",") === "route,join,planner,pray,follow" &&
-                /^\/follow\.html(\?|$)/.test(nav.followHref),
+                nav.prayPresent &&
+                nav.order.join(",") === "route,join,planner,pray,follow,about" &&
+                /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /pray\.html/i.test(nav.prayHref) &&
+                /about\.html/i.test(nav.aboutHref) &&
+                nav.prayPanelLinks.some(
+                  (i) => i.text === "Request a prayer" && i.page === "request-prayer",
+                ) &&
+                nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
+                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history"),
               JSON.stringify(nav),
             );
             if (vp.name === "desktop") {
@@ -9856,7 +10280,7 @@ async function runSuite() {
           "home has no intention card",
           (await page.locator("#home-intention").count()) === 0,
         );
-        const footerIntention = await page.locator('.site-footer a[href="/pray.html#intention"]').count();
+        const footerIntention = await page.locator('.site-footer a[href="/request-a-prayer.html"]').count();
         check("footer prayer intention link present", footerIntention >= 1, `count=${footerIntention}`);
         check(
           "home Fr Nicholas near top (right after hero, not deep footer)",

@@ -10,9 +10,13 @@ export type PageId =
   | "stages"
   | "join"
   | "pray"
+  | "request-prayer"
   | "follow"
+  | "about"
+  | "letter"
   | "history"
-  | "credits";
+  | "credits"
+  | "information-sources";
 
 let chromeWired = false;
 
@@ -25,36 +29,57 @@ function escapeAttr(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 }
 
-/** Close hamburger + About submenu (called on every SPA navigation). */
+function closeNavSubmenu(btnId: string, panelId: string): void {
+  const btn = document.querySelector<HTMLButtonElement>(`#${btnId}`);
+  const panel = document.querySelector<HTMLElement>(`#${panelId}`);
+  panel?.classList.remove("is-open");
+  panel?.setAttribute("hidden", "");
+  btn?.setAttribute("aria-expanded", "false");
+}
+
+/** Close hamburger + About/Pray submenus (called on every SPA navigation). */
 export function closeChromeNav(): void {
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
-  const aboutBtn = document.querySelector<HTMLButtonElement>("#nav-about-toggle");
-  const aboutPanel = document.querySelector<HTMLElement>("#nav-about");
   drawer?.classList.remove("is-open");
   toggle?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("nav-open");
-  aboutPanel?.classList.remove("is-open");
-  aboutPanel?.setAttribute("hidden", "");
-  aboutBtn?.setAttribute("aria-expanded", "false");
+  closeNavSubmenu("nav-about-toggle", "nav-about");
+  closeNavSubmenu("nav-pray-toggle", "nav-pray");
 }
 
 export function setActiveNav(current: PageId): void {
   // Stages + interactive map live under The Route in primary nav.
-  const navCurrent = current === "stages" || current === "stage" ? "route" : current;
+  let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
+  // Pray family: highlight Pray parent on Request a prayer too.
+  if (navCurrent === "request-prayer") navCurrent = "pray";
+  // About family: highlight About parent on Letter / History / Credits.
+  if (
+    navCurrent === "letter" ||
+    navCurrent === "history" ||
+    navCurrent === "credits" ||
+    navCurrent === "information-sources"
+  ) {
+    navCurrent = "about";
+  }
+
   document.querySelectorAll("#site-nav a[data-page]").forEach((a) => {
     a.removeAttribute("aria-current");
-    if (a.getAttribute("data-page") === navCurrent) a.setAttribute("aria-current", "page");
-  });
-  // About submenu: mark parent open-state when on an About child page
-  const aboutPages = new Set(["history", "credits"]);
-  const aboutBtn = document.querySelector<HTMLButtonElement>("#nav-about-toggle");
-  if (aboutBtn) {
-    if (aboutPages.has(navCurrent) || navCurrent === "home") {
-      /* letter lives on home — do not force About current for home */
+    const page = a.getAttribute("data-page");
+    // Exact page match (panel items) and section parent when on a family child.
+    if (page === current || (page === navCurrent && a.classList.contains("nav-submenu__parent"))) {
+      a.setAttribute("aria-current", "page");
     }
-    aboutBtn.classList.toggle("is-current", aboutPages.has(navCurrent));
-  }
+  });
+
+  const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
+  const prayPages = new Set(["pray", "request-prayer"]);
+  document
+    .querySelector<HTMLButtonElement>("#nav-about-toggle")
+    ?.classList.toggle("is-current", aboutPages.has(current));
+  document
+    .querySelector<HTMLButtonElement>("#nav-pray-toggle")
+    ?.classList.toggle("is-current", prayPages.has(current));
 }
 
 function sponsorButtonHTML(extraClass = ""): string {
@@ -66,24 +91,60 @@ function sponsorButtonHTML(extraClass = ""): string {
   return `<a class="${cls}" href="${escapeAttr(s.href)}" title="${escapeAttr(s.title)}" target="_blank" rel="noopener">${escapeAttr(s.label)}</a>`;
 }
 
+/** Parent link to the section page + caret that opens sub-items. */
+function navSubmenuHTML(opts: {
+  page: string;
+  href: string;
+  label: string;
+  toggleId: string;
+  panelId: string;
+  panel: string;
+}): string {
+  return `
+        <div class="nav-submenu">
+          <div class="nav-submenu__head">
+            <a data-page="${opts.page}" class="nav-submenu__parent" href="${opts.href}">${opts.label}</a>
+            <button
+              type="button"
+              class="nav-submenu__caret"
+              id="${opts.toggleId}"
+              aria-expanded="false"
+              aria-controls="${opts.panelId}"
+              aria-label="${opts.label} submenu"
+            >▾</button>
+          </div>
+          <div class="nav-submenu__panel" id="${opts.panelId}" hidden>
+            ${opts.panel}
+          </div>
+        </div>`;
+}
+
 function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
         <a data-page="join" href="./join.html">Join</a>
         <a data-page="planner" href="./planner.html">Planner</a>
-        <a data-page="pray" href="./pray.html">Pray</a>
+        ${navSubmenuHTML({
+          page: "pray",
+          href: "./pray.html",
+          label: "Pray",
+          toggleId: "nav-pray-toggle",
+          panelId: "nav-pray",
+          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>`,
+        })}
         <a data-page="follow" href="/follow.html">Follow</a>
-        <div class="nav-submenu">
-          <button type="button" id="nav-about-toggle" aria-expanded="false" aria-controls="nav-about">
-            About
-          </button>
-          <div class="nav-submenu__panel" id="nav-about" hidden>
-            <a href="./index.html#fr-nicholas">Letter</a>
+        ${navSubmenuHTML({
+          page: "about",
+          href: "./about.html",
+          label: "About",
+          toggleId: "nav-about-toggle",
+          panelId: "nav-about",
+          panel: `<a data-page="letter" href="./letter.html">Letter</a>
             <a data-page="history" href="./history.html">History</a>
             <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
             <a data-page="credits" href="./credits.html">Photo credits</a>
-          </div>
-        </div>`;
+            <a data-page="information-sources" href="./information-sources.html">Information sources</a>`,
+        })}`;
 }
 
 /**
@@ -122,6 +183,33 @@ export function ensureChrome(): void {
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   const aboutBtn = document.querySelector<HTMLButtonElement>("#nav-about-toggle");
   const aboutPanel = document.querySelector<HTMLElement>("#nav-about");
+  const prayBtn = document.querySelector<HTMLButtonElement>("#nav-pray-toggle");
+  const prayPanel = document.querySelector<HTMLElement>("#nav-pray");
+
+  function toggleSubmenu(
+    btn: HTMLButtonElement | null,
+    panel: HTMLElement | null,
+    otherBtn: HTMLButtonElement | null,
+    otherPanel: HTMLElement | null,
+  ): void {
+    if (!btn || !panel) return;
+    const open = panel.hasAttribute("hidden");
+    // Only one submenu open at a time.
+    if (otherPanel && !otherPanel.hasAttribute("hidden")) {
+      otherPanel.setAttribute("hidden", "");
+      otherPanel.classList.remove("is-open");
+      otherBtn?.setAttribute("aria-expanded", "false");
+    }
+    if (open) {
+      panel.removeAttribute("hidden");
+      panel.classList.add("is-open");
+      btn.setAttribute("aria-expanded", "true");
+    } else {
+      panel.setAttribute("hidden", "");
+      panel.classList.remove("is-open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  }
 
   if (toggle && drawer) {
     toggle.addEventListener("click", () => {
@@ -144,25 +232,22 @@ export function ensureChrome(): void {
   }
 
   aboutBtn?.addEventListener("click", () => {
-    if (!aboutPanel) return;
-    const open = aboutPanel.hasAttribute("hidden");
-    if (open) {
-      aboutPanel.removeAttribute("hidden");
-      aboutPanel.classList.add("is-open");
-      aboutBtn.setAttribute("aria-expanded", "true");
-    } else {
-      aboutPanel.setAttribute("hidden", "");
-      aboutPanel.classList.remove("is-open");
-      aboutBtn.setAttribute("aria-expanded", "false");
-    }
+    toggleSubmenu(aboutBtn, aboutPanel, prayBtn, prayPanel);
+  });
+
+  prayBtn?.addEventListener("click", () => {
+    toggleSubmenu(prayBtn, prayPanel, aboutBtn, aboutPanel);
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (prayPanel && !prayPanel.hasAttribute("hidden")) {
+        closeNavSubmenu("nav-pray-toggle", "nav-pray");
+        prayBtn?.focus();
+        return;
+      }
       if (aboutPanel && !aboutPanel.hasAttribute("hidden")) {
-        aboutPanel.setAttribute("hidden", "");
-        aboutPanel.classList.remove("is-open");
-        aboutBtn?.setAttribute("aria-expanded", "false");
+        closeNavSubmenu("nav-about-toggle", "nav-about");
         aboutBtn?.focus();
         return;
       }
@@ -323,12 +408,14 @@ export function footerHTML(): string {
             </span>
           </summary>
           <ul>
-            <li><a href="./index.html#fr-nicholas">Fr Nicholas’s letter</a></li>
+            <li><a href="./about.html">About</a></li>
+            <li><a href="./letter.html">Fr Nicholas’s letter</a></li>
             <li><a href="./history.html">History</a></li>
             <li><a href="./join.html">How to join</a></li>
             <li><a href="./pray.html">Pray</a></li>
-            <li><a href="/pray.html#intention">Send Fr Nicholas a prayer intention</a></li>
+            <li><a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a></li>
             <li><a href="./credits.html">Photo credits</a></li>
+            <li><a href="./information-sources.html">Information sources</a></li>
             <li>
               <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
                 Ordinariate of Our Lady of Walsingham
@@ -348,8 +435,10 @@ export function footerHTML(): string {
           <a href="./join.html">Join</a>
           <a href="./planner.html">Planner</a>
           <a href="./pray.html">Pray</a>
-          <a href="/pray.html#intention">Send Fr Nicholas a prayer intention</a>
+          <a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a>
           <a href="./follow.html">Follow</a>
+          <a href="./about.html">About</a>
+          <a href="./letter.html">Letter</a>
           <a href="./credits.html">Photo credits</a>
           ${sponsorText}
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>

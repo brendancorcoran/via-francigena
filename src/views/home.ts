@@ -134,7 +134,6 @@ export const homeView: ViewModule = {
     const rest = root.querySelector("#stat-rest");
     const span = root.querySelector("#stat-span");
     const dates = root.querySelector("#hero-dates");
-    const letterDistance = root.querySelector("#letter-distance");
     const tagline = root.querySelector(".home-hero__tagline");
     const mapLink = root.querySelector<HTMLAnchorElement>("a.home-hero__map");
     const mapCaption = root.querySelector(".home-hero__map-caption");
@@ -143,9 +142,6 @@ export const homeView: ViewModule = {
     if (rest) rest.textContent = String(stats.restDays);
     if (span) span.textContent = String(stats.totalEntries);
     if (dates) dates.textContent = `${stats.startLabel} – ${stats.endLabel}`;
-    if (letterDistance) {
-      letterDistance.textContent = `${kmExact} kilometres (${stats.totalMiles} miles)`;
-    }
     // Hero marketing totals — same source as stats / journey-credits (stages.json).
     if (tagline) {
       tagline.textContent = `Fr Nicholas Leviseur is walking ${kmRounded} km to Rome for the Ordinariate Clergy Support Fund.`;
@@ -163,12 +159,22 @@ export const homeView: ViewModule = {
     await galleryP;
     if (signal.aborted) return;
 
+    // Old deep link /index.html#fr-nicholas → dedicated Letter page.
+    if (ctx.hash === "#fr-nicholas" || location.hash === "#fr-nicholas") {
+      ctx.go("/letter.html", { replace: true });
+      return;
+    }
+
     if (ctx.hash) {
       const id = ctx.hash.slice(1);
       requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
     }
   },
   update(ctx) {
+    if (ctx.hash === "#fr-nicholas") {
+      ctx.go("/letter.html", { replace: true });
+      return true;
+    }
     if (ctx.hash) {
       const id = ctx.hash.slice(1);
       document.getElementById(id)?.scrollIntoView({ block: "start" });
