@@ -128,6 +128,7 @@ export const followView: ViewModule = {
       card.dataset.stageId = String(focus.cardStage.id);
       card.dataset.phase = focus.phase;
       card.dataset.date = focus.cardStage.date;
+      card.removeAttribute("aria-busy");
     }
 
     if (progressHost && progressLabel && progressTrack && progressFill) {

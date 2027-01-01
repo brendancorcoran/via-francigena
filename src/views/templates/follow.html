@@ -19,8 +19,17 @@
 
       <section class="follow-today-section" aria-labelledby="follow-today-heading">
         <h2 id="follow-today-heading" class="sr-only">Today</h2>
-        <p class="follow-status-line" id="follow-status-line" role="status"></p>
-        <article class="follow-today-card" id="follow-today-card"></article>
+        <p class="follow-status-line" id="follow-status-line" role="status">&nbsp;</p>
+        <article class="follow-today-card" id="follow-today-card" aria-busy="true">
+          <p class="follow-today-card__date">&nbsp;</p>
+          <h3 class="follow-today-card__title">&nbsp;</h3>
+          <p class="follow-today-card__route">&nbsp;</p>
+          <p class="follow-today-card__meta">&nbsp;</p>
+          <div class="follow-today-card__actions">
+            <span class="btn" aria-hidden="true">&nbsp;</span>
+            <span class="btn btn-ghost" aria-hidden="true">&nbsp;</span>
+          </div>
+        </article>
       </section>
 
       <section class="follow-progress" id="follow-progress" aria-labelledby="follow-progress-label" hidden>

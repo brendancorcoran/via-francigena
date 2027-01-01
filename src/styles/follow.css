@@ -12,15 +12,13 @@
 .follow-status-line {
   margin: 0 0 0.75rem;
   padding: 0.85rem 1rem;
+  min-height: 3.25rem;
   background: linear-gradient(125deg, rgba(8, 19, 29, 0.97), rgba(6, 32, 56, 0.94));
   color: var(--hero-cream, #f7f1e6);
   font-family: var(--font-display);
   font-size: clamp(1.05rem, 2.6vw, 1.35rem);
   border-left: 5px solid var(--color-accent);
-}
-
-.follow-status-line:empty {
-  display: none;
+  box-sizing: border-box;
 }
 
 .follow-today-card {
@@ -30,6 +28,9 @@
   background: var(--color-surface-alt, #ede6d4);
   display: grid;
   gap: 0.45rem;
+  /* Reserve card + actions so mount does not push Day by day / footer (CLS). */
+  min-height: 14rem;
+  box-sizing: border-box;
 }
 
 .follow-today-card__date {
@@ -117,11 +118,18 @@
   font-size: 0.92rem;
 }
 
-/* Reserve space so injecting ~60 rows does not spike CLS. */
+/* Reserve full calendar height so injecting ~60 rows does not shove the footer (CLS). */
 .follow-day-list {
   display: grid;
   gap: 0.4rem;
-  min-height: 36rem;
+  min-height: 220rem;
+}
+
+@media (max-width: 639px) {
+  .follow-day-list {
+    /* ~60 × 52px rows + gaps — measured ~5470px on 390-wide. */
+    min-height: 350rem;
+  }
 }
 
 .follow-day {
