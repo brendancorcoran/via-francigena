@@ -1668,6 +1668,13 @@ async function runExhaustiveInteractions(browser) {
           .first()
           .evaluate((el) => el.classList.contains("stage-region-group--whole"))),
     );
+    check(
+      "Sidebar Today control next to Whole route",
+      (await page.locator("#stage-list-today").count()) === 1 &&
+        /Today/i.test((await page.locator("#stage-list-today").textContent()) || "") &&
+        (await page.locator("#stage-list .stage-region-group").nth(1).locator("#stage-list-today").count()) ===
+          1,
+    );
     check("Route has no Reset map", (await page.locator("#reset-map").count()) === 0);
     const expanded = await page.locator("#stage-list .stage-region-header[aria-expanded='true']").count();
     check("Region groups collapsed by default", expanded === 0, String(expanded));
@@ -2342,6 +2349,19 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator("#nav-pray, #nav-pray-toggle").count()) === 0,
   );
 
+  {
+    const prayerCalHtml = readFileSync(join(root, "dist/prayer-calendar.html"), "utf8");
+    check(
+      "prayer-calendar.html redirects to follow.html",
+      /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCalHtml) &&
+        /href=["']\/follow\.html["']/.test(prayerCalHtml),
+    );
+    check(
+      "prayer-calendar.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(prayerCalHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(prayerCalHtml),
+    );
+  }
   await page.goto(`${BASE}/prayer-calendar.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS });
   check(
@@ -2407,57 +2427,82 @@ async function runExhaustiveInteractions(browser) {
       /CC BY 4\.0/i.test((await page.locator("main").innerText()) || ""),
   );
   await page.goto(`${BASE}/follow.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#follow-today-card", { timeout: SELECTOR_MS });
   check(
-    "Follow page countdown or today banner",
-    /Starts 29 May 2027|Rome · 27 July 2027|Stage /i.test((await page.locator("#follow-banner").textContent()) || ""),
+    "Follow page pre-walk countdown",
+    /days until the walk begins in Aigle/i.test(
+      (await page.locator("#follow-status-line").textContent()) || "",
+    ),
   );
-  const followMapOk = await page
+  check(
+    "Follow page has no embedded map",
+    (await page.locator("#follow-map").count()) === 0,
+  );
+  check(
+    "Follow pre-walk card is Stage 1",
+    (await page.locator("#follow-today-card").getAttribute("data-stage-id")) === "1" &&
+      (await page.locator("#follow-today-card").getAttribute("data-phase")) === "pre",
+  );
+  check(
+    "Follow day-by-day list populated",
+    (await page.locator("#follow-day-list .follow-day").count()) >= 50,
+  );
+  check(
+    "Follow news placeholder is short",
+    /News from the road will appear here during the walk/i.test(
+      (await page.locator("#follow-news").textContent()) || "",
+    ),
+  );
+  await page.goto(`${BASE}/follow.html?date=2027-06-22`, {
+    waitUntil: "domcontentloaded",
+    timeout: GOTO_MS,
+  });
+  await page.waitForSelector("#follow-today-card[data-stage-id='21']", { timeout: SELECTOR_MS });
+  const midCard = page.locator("#follow-today-card");
+  const midText = (await midCard.innerText()) || "";
+  check(
+    "Follow mid-walk card is Stage 21 Orio Litta → Piacenza",
+    (await midCard.getAttribute("data-stage-id")) === "21" &&
+      /Orio Litta/i.test(midText) &&
+      /Piacenza/i.test(midText) &&
+      /23\.9\s*km/i.test(midText),
+  );
+  check(
+    "Follow mid-walk progress Stage 21 of 50 · 1,086 km",
+    /Stage 21 of 50/i.test((await page.locator("#follow-progress-label").textContent()) || "") &&
+      /1,086\s*km/i.test((await page.locator("#follow-progress-label").textContent()) || ""),
+  );
+  check(
+    "Follow mid-walk highlights today in day list",
+    (await page.locator("#follow-day-list .follow-day.is-today").count()) === 1,
+  );
+  check(
+    "Follow Show on map deep-links to stage 21",
+    /route\.html/i.test((await page.locator("#follow-show-on-map").getAttribute("href")) || "") &&
+      /stage=21/.test((await page.locator("#follow-show-on-map").getAttribute("href")) || ""),
+  );
+
+  await page.goto(`${BASE}/route.html?date=2027-06-22`, {
+    waitUntil: "domcontentloaded",
+    timeout: GOTO_MS,
+  });
+  await page.waitForSelector("#stage-list-today", { timeout: SELECTOR_MS });
+  await page.click("#stage-list-today");
+  const todayFocused = await page
     .waitForFunction(
       () => {
-        const loading = document.querySelector("#follow-map-loading");
-        if (loading && !loading.hidden && /could not be loaded/i.test(loading.textContent || "")) {
-          return false;
-        }
-        const map = document.querySelector("#follow-map")?.__vfMap;
-        const canvas = document.querySelector("#follow-map canvas.maplibregl-canvas");
-        return Boolean(
-          map &&
-            canvas &&
-            canvas.width >= 64 &&
-            map.isStyleLoaded?.() &&
-            map.getLayer?.("vf-route-line") &&
-            (loading?.hidden ?? true),
-        );
+        const card = document.querySelector("#map-stage-card");
+        const active = document.querySelector(".stage-list__card.is-active, .stage-list__card.is-selected");
+        const text = `${card?.textContent || ""} ${active?.textContent || ""}`;
+        return /21/.test(text) && /Orio Litta|Piacenza/i.test(text);
       },
       null,
       { timeout: SELECTOR_MS },
     )
     .then(() => true)
     .catch(() => false);
-  check("Follow map paints route via shared map-app", followMapOk);
-  if (followMapOk) {
-    const followCoop = await page.evaluate(coopGestureState, "#follow-map");
-    check(
-      "Follow map keeps cooperative gestures (no expand)",
-      followCoop.enabled && followCoop.coopClass && followCoop.hasScreen,
-      JSON.stringify(followCoop),
-    );
-  }
-  await page.goto(`${BASE}/follow.html?date=2027-06-15`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  const followToday = await page
-    .waitForFunction(
-      () =>
-        Boolean(
-          document.querySelector("#follow-map")?.__vfMap?.getLayer?.("vf-route-line") &&
-            document.querySelector(".follow-today-marker"),
-        ),
-      null,
-      { timeout: SELECTOR_MS },
-    )
-    .then(() => true)
-    .catch(() => false);
-  check("Follow today marker with ?date= during walk", followToday);
+  check("Map Today with ?date=2027-06-22 focuses Stage 21", todayFocused, page.url());
+
   await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#history-page-title", { timeout: SELECTOR_MS });
   check("History page title", /History of the Via Francigena/i.test((await page.locator("#history-page-title").textContent()) || ""));
@@ -4685,6 +4730,14 @@ async function main() {
         !/rel=["']manifest["']/i.test(html) && !/manifest\.webmanifest/i.test(html),
       );
       check(`${page} no mobile-web-app-capable meta`, !/mobile-web-app-capable/i.test(html));
+    }
+    {
+      const prayerCal = readFileSync(join(root, "dist/prayer-calendar.html"), "utf8");
+      check(
+        "prayer-calendar.html is redirect stub (not SPA shell)",
+        !/id=["']app-view["']/.test(prayerCal) &&
+          /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCal),
+      );
     }
     const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
     check("sw.js inert (no fetch handler)", !/addEventListener\(\s*["']fetch["']/i.test(sw));
