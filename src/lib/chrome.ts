@@ -301,8 +301,8 @@ export function footerHTML(): string {
           </summary>
           <ul>
             <li><a href="./join.html">Join</a></li>
-            <li><a href="./travel.html">Travel</a></li>
             <li><a href="./preparation.html">Preparation</a></li>
+            <li><a href="./travel.html">Travel</a></li>
             <li><a href="./planner.html">Pilgrimage Planner</a></li>
           </ul>
         </details>
