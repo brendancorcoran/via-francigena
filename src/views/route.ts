@@ -70,6 +70,11 @@ let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
 let replaceUrlFn: ViewContext["replaceUrl"] | null = null;
+/**
+ * Bumps when the user picks a stage/region so a still-running updateRoute from
+ * Back/Forward cannot applyRegion/closeStageCard over the newer interaction.
+ */
+let routeSyncGen = 0;
 /** Whether the map elev strip is shown (user preference / default ON). */
 let elevStripOn = true;
 /** Slope colour overlay enabled (map options). */
@@ -1124,17 +1129,25 @@ function appendStageCard(host: HTMLElement, stage: Stage): void {
         </span>
       </div>`;
   const focusStage = (btn?: HTMLElement | null): void => {
+    // Invalidate in-flight Back/Forward updateRoute before we open a card.
+    routeSyncGen += 1;
+    const syncGen = routeSyncGen;
     btn?.classList.add("is-busy");
     btn?.setAttribute("aria-busy", "true");
     activeId = String(stage.id);
     ensureRegionExpanded(regionForStage(stage).id);
     renderList();
+    // Paint the card + ?stage= immediately — do not wait on MapLibre/tiles
+    // (stalled tiles otherwise leave Back→stage-focus hanging with no card).
+    void openStageCard(stage);
     void (async () => {
       try {
+        if (syncGen !== routeSyncGen) return;
         if (!mapReady) {
           showMapLoading("Loading map…");
           await initMap();
         }
+        if (syncGen !== routeSyncGen) return;
         await selectStage(stage, true);
       } finally {
         btn?.classList.remove("is-busy");
@@ -1990,6 +2003,9 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
   }
   const region = ctx.params.get("region");
   const focusId = stageIdFromParams(ctx.params);
+  // Snapshot only — focusStage bumps routeSyncGen so a later stage tap can
+  // cancel closeStageCard/applyRegion without blocking Back's region restore.
+  const syncGenAtStart = routeSyncGen;
 
   showMapLoading("Loading map…");
   suppressUrlSync = true;
@@ -2011,30 +2027,44 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
         syncElevStripDom();
         void fillStageCardThumb(stage);
       }
+    } else {
+      // Reconcile accordion from ?region= BEFORE awaiting the map. Otherwise Back
+      // leaves the previous region expanded while the URL already changed (flake
+      // in "Map + Planner Back" when map init is slow or tiles are stalled).
+      // Gate on routeSyncGen so a concurrent stage tap is not clobbered.
+      if (syncGenAtStart === routeSyncGen) {
+        if (activeId) {
+          activeId = null;
+          closeStageCard({ updateUrl: false });
+          restoreStageHighlight();
+        }
+        if (region && REGIONS.some((r) => r.id === region)) {
+          applyRegion(region, { updateUrl: false, animate: true });
+        } else if (!region) {
+          applyRegion(null, { updateUrl: false, animate: true });
+        }
+      }
     }
+  } finally {
+    // Release before map boot so a user stage tap can push ?stage= / open the
+    // card while tiles are still loading.
+    suppressUrlSync = false;
+  }
+  try {
     if (!mapReady) await initMap();
     if (focusId) {
+      if (syncGenAtStart !== routeSyncGen) return true;
       const stage = stages.find((s) => String(s.id) === focusId);
       if (stage) {
         await selectStage(stage, true);
         return true;
       }
-    } else if (activeId) {
-      activeId = null;
-      closeStageCard({ updateUrl: false });
-      restoreStageHighlight();
-    }
-    if (region && REGIONS.some((r) => r.id === region)) {
-      applyRegion(region, { updateUrl: false, animate: true });
-    } else if (!region) {
-      applyRegion(null, { updateUrl: false, animate: true });
     }
     if (!isMobileRouteLayout()) {
       layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     return true;
   } finally {
-    suppressUrlSync = false;
     hideMapLoading();
   }
 }

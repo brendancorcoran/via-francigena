@@ -80,9 +80,13 @@ const VIEW_FILE: Record<ViewId, string> = {
   stages: "stages.html",
   join: "join.html",
   pray: "pray.html",
+  "request-prayer": "request-a-prayer.html",
   follow: "follow.html",
+  about: "about.html",
+  letter: "letter.html",
   history: "history.html",
   credits: "credits.html",
+  "information-sources": "information-sources.html",
 };
 
 const TITLES: Record<ViewId, string> = {
@@ -93,9 +97,13 @@ const TITLES: Record<ViewId, string> = {
   stages: "Stages | Via Francigena 2027",
   join: "Join the pilgrimage | Via Francigena 2027",
   pray: "Pray | Via Francigena 2027",
+  "request-prayer": "Request a prayer | Via Francigena 2027",
   follow: "Follow the walk | Via Francigena 2027",
+  about: "About | Via Francigena 2027",
+  letter: "A word from Fr Nicholas Leviseur | Via Francigena 2027",
   history: "History of the Via Francigena | Via Francigena 2027",
   credits: "Photo Credits | Via Francigena 2027",
+  "information-sources": "Information sources | Via Francigena 2027",
 };
 
 function loadScrollMap(): void {
@@ -357,9 +365,17 @@ export function parseLocation(url: URL = new URL(location.href)): RouteState {
   }
   else if (/\/join\.html$/i.test(path) || path.endsWith("/join")) viewId = "join";
   else if (/\/pray\.html$/i.test(path) || path.endsWith("/pray")) viewId = "pray";
+  else if (/\/request-a-prayer\.html$/i.test(path) || path.endsWith("/request-a-prayer")) {
+    viewId = "request-prayer";
+  }
   else if (/\/follow\.html$/i.test(path) || path.endsWith("/follow")) viewId = "follow";
+  else if (/\/about\.html$/i.test(path) || path.endsWith("/about")) viewId = "about";
+  else if (/\/letter\.html$/i.test(path) || path.endsWith("/letter")) viewId = "letter";
   else if (/\/history\.html$/i.test(path) || path.endsWith("/history")) viewId = "history";
   else if (/\/credits\.html$/i.test(path) || path.endsWith("/credits")) viewId = "credits";
+  else if (/\/information-sources\.html$/i.test(path) || path.endsWith("/information-sources")) {
+    viewId = "information-sources";
+  }
   else viewId = "home";
 
   return {
@@ -562,7 +578,9 @@ function activate(
 function isSpaAppPath(pathname: string): boolean {
   const path = stripBase(pathname);
   return (
-    /\/(index|route|planner|stage|stages|join|pray|follow|history|credits)\.html$/i.test(path) ||
+    /\/(index|route|planner|stage|stages|join|pray|request-a-prayer|follow|about|letter|history|credits|information-sources)\.html$/i.test(
+      path,
+    ) ||
     path === "/" ||
     path === ""
   );

@@ -1,0 +1,119 @@
+.about-page {
+  padding: 1.5rem 0 3rem;
+}
+
+.about-index {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.about-index__link {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 48px;
+  padding: 1.1rem 1.2rem;
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow);
+  color: inherit;
+  text-decoration: none !important;
+}
+
+.about-index__link:hover {
+  border-color: var(--color-accent);
+}
+
+.about-index__link:focus-visible {
+  outline: 3px solid rgba(199, 173, 115, 0.75);
+  outline-offset: 2px;
+}
+
+.about-index__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.2rem, 2.6vw, 1.45rem);
+  line-height: 1.25;
+  color: var(--color-primary);
+}
+
+.about-index__lede {
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.letter-page {
+  padding: 0 0 3rem;
+}
+
+.letter-page .letter--featured {
+  margin-top: 1.25rem;
+}
+
+/*
+ * Desktop CI CLS ~0.10–0.11: Lora swap shortens the splash title ~26px, which
+ * pulls attribution + footer up. Reserve the taller fallback line-box.
+ */
+.page-splash:has(#information-sources-title) .page-splash__inner {
+  min-height: 11.5rem;
+}
+
+.page-splash:has(#information-sources-title) #information-sources-title {
+  min-height: 3.25rem;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+}
+
+.page-splash:has(#information-sources-title) .eyebrow {
+  min-height: 1.35rem;
+}
+
+.information-sources-page {
+  padding: 1.5rem 0 3rem;
+  /*
+   * Keep the footer below the first desktop viewport. A ~26px webfont shrink
+   * above otherwise pulls #app-chrome-footer into view and spikes CLS to ~0.11.
+   */
+  min-height: 46rem;
+}
+
+.information-sources-page .vf-history__sources {
+  max-width: 52rem;
+}
+
+.information-sources-page .vf-history__sources p {
+  margin: 0 0 0.85rem;
+  font-size: 0.98rem;
+  line-height: 1.62;
+  color: var(--ink);
+  /* rem — not ch — so webfont swap cannot reflow first-viewport copy (CLS). */
+  max-width: 36rem;
+}
+
+.information-sources-page .vf-history__sources a {
+  color: var(--color-accent-dark) !important;
+  text-underline-offset: 2px;
+}
+
+@media (min-width: 900px) {
+  .page-splash:has(#information-sources-title) .page-splash__inner {
+    min-height: 9.25rem;
+  }
+
+  .page-splash:has(#information-sources-title) #information-sources-title {
+    min-height: 2.85rem;
+  }
+
+  .information-sources-page .vf-history__sources p {
+    font-size: 0.95rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .about-index__link {
+    padding: 1rem 1.25rem;
+  }
+}

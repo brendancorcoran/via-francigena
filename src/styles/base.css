@@ -487,7 +487,7 @@ p {
 }
 
 .site-nav a,
-.nav-submenu > button {
+.nav-submenu__caret {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -505,12 +505,12 @@ p {
 }
 
 .site-nav a:hover,
-.nav-submenu > button:hover {
+.nav-submenu__caret:hover {
   color: var(--color-accent) !important;
 }
 
 .site-nav a[aria-current="page"],
-.nav-submenu > button.is-current {
+.nav-submenu__caret.is-current {
   color: var(--color-accent) !important;
 }
 
@@ -520,6 +520,30 @@ p {
   flex-direction: column;
   align-items: flex-end;
   position: relative;
+}
+
+.nav-submenu__head {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+  gap: 0.15rem;
+}
+
+.nav-submenu__parent {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nav-submenu__caret {
+  flex: 0 0 auto;
+  width: 48px;
+  min-width: 48px;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  padding-inline: 0;
 }
 
 .nav-submenu__panel {
@@ -583,7 +607,7 @@ p {
   }
 
   .site-nav a,
-  .nav-submenu > button {
+  .nav-submenu__caret {
     width: auto;
     min-height: 2.5rem;
     padding: 0.35rem 0.1rem;
@@ -597,18 +621,30 @@ p {
   }
 
   .site-nav a:hover,
-  .nav-submenu > button:hover {
+  .nav-submenu__caret:hover {
     color: var(--color-accent-dark) !important;
   }
 
   .site-nav a[aria-current="page"],
-  .nav-submenu > button.is-current {
+  .nav-submenu__caret.is-current {
     color: var(--color-accent-dark) !important;
   }
 
   .nav-submenu {
     width: auto;
     align-items: stretch;
+  }
+
+  .nav-submenu__head {
+    width: auto;
+    gap: 0;
+  }
+
+  .nav-submenu__caret {
+    width: 2rem;
+    min-width: 2rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0;
   }
 
   .nav-submenu__panel {
