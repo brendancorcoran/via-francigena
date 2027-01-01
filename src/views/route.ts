@@ -343,10 +343,13 @@ function clearElevTapMarker(): void {
 
 function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   if (!mapStageCardEl) return;
-  stageCardElevDestroy?.();
-  stageCardElevDestroy = null;
   // Invalidate in-flight openStageCard / selectStage paints from a prior tap.
   routeSyncGen += 1;
+  // Region hops call this with the card already closed. Rebuilding the elev
+  // strip here doubled that work on every chooser tap.
+  if (mapStageCardEl.hidden && opts.updateUrl === false) return;
+  stageCardElevDestroy?.();
+  stageCardElevDestroy = null;
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
@@ -433,9 +436,14 @@ function settleRegionFocusAfterCamera(regionId: string | null): void {
   }
   const publishWhenIdle = (): void => {
     if (gen !== regionFocusGen || map !== m) return;
-    // Camera moveend is not enough: slope colouring and the elev strip still
-    // run on the main thread and delayed the next chooser tap under 4× CPU.
-    void Promise.all([regionSlopeWork, regionElevWork])
+    // Camera moveend is not enough: slope colouring, the elev strip, and
+    // resumed hillshade DEM decode still run on the main thread.
+    mapApp?.resumeTerrariumHillshade(m);
+    void Promise.all([
+      regionSlopeWork,
+      regionElevWork,
+      mapApp?.waitTerrariumReady(m) ?? Promise.resolve(),
+    ])
       .catch(() => {})
       .finally(() => publish());
   };
@@ -602,6 +610,14 @@ function renderRouteSplashChrome(): void {
 /** Restore stride-decimated overview geometries after a focused-stage swap. */
 function restoreOverviewGeometries(): void {
   if (!map || !mapApp || !overviewFc) return;
+  const host =
+    map.getContainer().closest<HTMLElement>("#map-layout, #map-canvas-wrap, #map-wrap") ||
+    map.getContainer();
+  // Region hops do not swap in a detailed stage track. Re-pushing the overview
+  // collection re-tiles every stage line and showed up as repeated vf-route sourcedata.
+  if (host instanceof HTMLElement && !host.dataset.overviewAligned && map.getSource("vf-route")) {
+    return;
+  }
   mapApp.setRouteOverviewData(map, overviewFc);
 }
 
@@ -615,6 +631,9 @@ function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
   if (!map || !mapApp || viewAbort?.signal.aborted) return;
   if (activeRegion !== regionId) return;
 
+  // Drop DEM hillshade for the camera move. Terrarium PNG decode otherwise
+  // blocks the main thread on the long jump into a large region such as Tuscany.
+  mapApp.pauseTerrariumHillshade(map);
   restoreOverviewGeometries();
 
   if (regionId) {
@@ -715,6 +734,8 @@ function applyRegion(
 
 /** Grade-colour all walking stages in a region (legend visible). Generation-guarded. */
 let regionSlopeGen = 0;
+/** Walking-stage tracks already fetched for a region slope overlay. */
+const regionSlopeTrackCache = new Map<string, GeoJSON.Feature[]>();
 
 function safeRemoveSlopeRoute(): void {
   const app = mapApp;
@@ -735,12 +756,18 @@ async function colourRegionSlope(regionId: string): Promise<void> {
   const region = REGIONS.find((r) => r.id === regionId);
   if (!region) return;
   const walking = stages.filter((s) => region.stageIds.includes(String(s.id)) && !s.rest);
-  const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
+  let tracks = regionSlopeTrackCache.get(regionId);
+  if (!tracks) {
+    const features = await Promise.all(walking.map((s) => loadStageFeature(s)));
+    if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
+    if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
+    tracks = features.filter(
+      (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
+    );
+    regionSlopeTrackCache.set(regionId, tracks);
+  }
   if (gen !== regionSlopeGen || map !== m || mapApp !== app) return;
   if (activeId || activeRegion !== regionId || !slopeColoursOn) return;
-  const tracks = features.filter(
-    (f): f is GeoJSON.Feature => Boolean(f && app.featureHasElevations(f)),
-  );
   if (!tracks.length) {
     safeRemoveSlopeRoute();
     if (slopeLegend) slopeLegend.hidden = true;
@@ -1777,6 +1804,16 @@ async function doInitMap(): Promise<void> {
     }
     if (!map || !mapApp || viewAbort?.signal.aborted) return;
     mapApp.scheduleTerrariumHillshade(map);
+    const prefetchSlopeTracks = (): void => {
+      for (const stage of stages) {
+        if (!stage.rest) void loadStageFeature(stage);
+      }
+    };
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(prefetchSlopeTracks, { timeout: 1800 });
+    } else {
+      window.setTimeout(prefetchSlopeTracks, 500);
+    }
 
     mapReady = true;
   } finally {
@@ -1991,6 +2028,7 @@ function resetRouteState(): void {
   if (layoutEl) delete layoutEl.dataset.regionFocus;
   collapsedRegions.clear();
   elevProfileCache = null;
+  regionSlopeTrackCache.clear();
   stageFeatures = new Map();
   overviewFc = null;
   elevTapPopup = null;

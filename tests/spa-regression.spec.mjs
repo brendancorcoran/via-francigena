@@ -476,10 +476,24 @@ async function installGuards(page, { stallTiles = false } = {}) {
         return;
       }
       if (stallTiles && /arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
-        // Hold the body without occupying the page; abort so MapLibre cannot
-        // complete a tile — content/nav must not await success.
+        // Hold the body without occupying the page. Content/nav must not await
+        // success. Finish with a stub tile rather than abort("timedout"):
+        // Chromium logs net::ERR_TIMED_OUT and MapLibre logs AJAXError, which
+        // fails the mobile-stress console check even though the stall is ours.
         await new Promise((r) => setTimeout(r, 10000));
-        await route.abort("timedout");
+        try {
+          if (/\.pbf(\?|$)/i.test(url)) {
+            await route.fulfill({
+              status: 200,
+              contentType: "application/x-protobuf",
+              body: Buffer.alloc(0),
+            });
+          } else {
+            await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+          }
+        } catch {
+          /* page navigated or request already cancelled */
+        }
         return;
       }
       await fulfillExternalHangRisk(route);

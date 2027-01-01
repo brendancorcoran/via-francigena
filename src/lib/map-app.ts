@@ -540,12 +540,17 @@ const hillshadeLayerSpec = {
 };
 
 /** Insert terrarium DEM + hillshade above NE2, below vector fills / route / labels. */
-export function ensureTerrariumHillshade(map: MapLibreMap): void {
-  if (!mapStyleAlive(map)) return;
+export function ensureTerrariumHillshade(
+  map: MapLibreMap,
+  opts: { ignoreZoom?: boolean } = {},
+): void {
+  if (!mapStyleAlive(map) || hillshadePaused.has(map)) return;
   try {
     // Don't register the DEM source below the layer minzoom — even an unused
     // raster-dem source can pull tiles and starve GeoJSON under virtual time.
-    if (typeof map.getZoom === "function" && map.getZoom() < 8) return;
+    // Resume after a region fit may settle below z8; put the layer back if it
+    // was already armed so callers still see hillshade on the style.
+    if (!opts.ignoreZoom && typeof map.getZoom === "function" && map.getZoom() < 8) return;
     if (!map.getSource(TERRARIUM_SOURCE)) {
       map.addSource(TERRARIUM_SOURCE, terrariumSourceSpec);
     }
@@ -573,6 +578,10 @@ export function ensureTerrariumHillshade(map: MapLibreMap): void {
 }
 
 const hillshadeArmed = new WeakSet<object>();
+/** Region camera moves drop DEM work so hillshade decode cannot stall the hop. */
+const hillshadePaused = new WeakSet<object>();
+/** Hillshade had already been added before the current region camera move. */
+const hillshadeWasPresent = new WeakSet<object>();
 
 const HILLSHADE_EXAGGERATION = [
   "interpolate",
@@ -587,6 +596,114 @@ const HILLSHADE_EXAGGERATION = [
 ] as unknown as never;
 
 /**
+ * Drop hillshade + DEM for the duration of a region camera move.
+ * Terrarium PNG decode (createImageBitmap) blocked the main thread under 4× CPU,
+ * worst on the long jump into Tuscany.
+ */
+export function pauseTerrariumHillshade(map: MapLibreMap): void {
+  if (!mapStyleAlive(map)) return;
+  hillshadePaused.add(map);
+  try {
+    if (mapHasLayer(map, HILLSHADE_LAYER) || map.getSource(TERRARIUM_SOURCE)) {
+      hillshadeWasPresent.add(map);
+    }
+    if (mapHasLayer(map, HILLSHADE_LAYER)) map.removeLayer(HILLSHADE_LAYER);
+    if (map.getSource(TERRARIUM_SOURCE)) map.removeSource(TERRARIUM_SOURCE);
+  } catch {
+    /* style mid-teardown */
+  }
+}
+
+function revealTerrariumHillshade(map: MapLibreMap): void {
+  try {
+    if (!mapHasLayer(map, HILLSHADE_LAYER)) return;
+    map.setPaintProperty(HILLSHADE_LAYER, "hillshade-exaggeration", 0);
+    let reveals = 0;
+    const reveal = (): void => {
+      try {
+        if (!mapHasLayer(map, HILLSHADE_LAYER) || hillshadePaused.has(map)) return;
+        const demReady =
+          typeof map.isSourceLoaded === "function" ? map.isSourceLoaded(TERRARIUM_SOURCE) : true;
+        if (!demReady && reveals < 8) {
+          reveals += 1;
+          map.once("idle", reveal);
+          return;
+        }
+        map.setPaintProperty(HILLSHADE_LAYER, "hillshade-exaggeration", HILLSHADE_EXAGGERATION);
+      } catch {
+        /* ignore */
+      }
+    };
+    map.once("idle", reveal);
+    window.setTimeout(reveal, 2200);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Re-add DEM hillshade after the region camera has settled. */
+export function resumeTerrariumHillshade(map: MapLibreMap): void {
+  if (!mapStyleAlive(map)) return;
+  hillshadePaused.delete(map);
+  const restoreBelowMinzoom = hillshadeWasPresent.has(map);
+  hillshadeWasPresent.delete(map);
+  let zoom = 8;
+  try {
+    zoom = map.getZoom();
+  } catch {
+    return;
+  }
+  if (!restoreBelowMinzoom && zoom < 8) return;
+  ensureTerrariumHillshade(map, { ignoreZoom: restoreBelowMinzoom });
+  revealTerrariumHillshade(map);
+}
+
+/** Resolves when resumed DEM tiles are loaded, no DEM source is active, or timeout. */
+export function waitTerrariumReady(map: MapLibreMap, timeoutMs = 4000): Promise<void> {
+  return new Promise((resolve) => {
+    if (!mapStyleAlive(map) || hillshadePaused.has(map)) {
+      resolve();
+      return;
+    }
+    // A region fit can restore hillshade below z8. Still wait for those tiles
+    // so the next chooser tap does not start while PNG decode is on the main thread.
+    if (!map.getSource(TERRARIUM_SOURCE)) {
+      resolve();
+      return;
+    }
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      try {
+        map.off("idle", onIdle);
+      } catch {
+        /* ignore */
+      }
+      resolve();
+    };
+    const onIdle = (): void => {
+      try {
+        if (map.isSourceLoaded(TERRARIUM_SOURCE)) finish();
+      } catch {
+        finish();
+      }
+    };
+    try {
+      if (map.isSourceLoaded(TERRARIUM_SOURCE)) {
+        finish();
+        return;
+      }
+      map.on("idle", onIdle);
+    } catch {
+      finish();
+      return;
+    }
+    window.setTimeout(finish, timeoutMs);
+  });
+}
+
+/**
  * Add hillshade after the camera has settled (post fitBounds/flyTo).
  * Soft-starts exaggeration at 0 until the next idle so a single DEM tile
  * cannot flash as a pale rectangle over overzoomed NE2.
@@ -596,8 +713,20 @@ export function scheduleTerrariumHillshade(map: MapLibreMap): void {
   hillshadeArmed.add(map);
   let done = false;
   let waitingZoom = false;
+  let waitingPause = false;
   const run = (): void => {
     if (done || !mapStyleAlive(map)) return;
+    // A region camera move pauses DEM. Do not mark the schedule done while
+    // paused, or a zoom-in during the fly can permanently skip hillshade.
+    if (hillshadePaused.has(map)) {
+      if (waitingPause) return;
+      waitingPause = true;
+      window.setTimeout(() => {
+        waitingPause = false;
+        run();
+      }, 120);
+      return;
+    }
     // Defer DEM registration until the camera is past hillshade minzoom.
     if (typeof map.getZoom === "function" && map.getZoom() < 8) {
       if (waitingZoom) return;
