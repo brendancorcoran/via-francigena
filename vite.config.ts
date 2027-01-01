@@ -35,7 +35,6 @@ const SHELL_VIEWS: Record<string, string> = {
   "join.html": "join",
   "preparation.html": "preparation",
   "travel.html": "travel",
-  "waymarks.html": "waymarks",
   "pray.html": "pray",
   "request-a-prayer.html": "request-a-prayer",
   "follow.html": "follow",
@@ -117,7 +116,8 @@ function spaShellPlugin(): Plugin {
         if (
           baseName === "photo-credits.html" ||
           baseName === "walking-and-preparation.html" ||
-          baseName === "prayer-calendar.html"
+          baseName === "prayer-calendar.html" ||
+          baseName === "waymarks.html"
         ) {
           return injectGoatCounter(html);
         }

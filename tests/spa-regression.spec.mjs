@@ -2335,26 +2335,18 @@ async function runExhaustiveInteractions(browser) {
   );
 
   await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForURL(/waymarks\.html/i, { timeout: SELECTOR_MS });
-  check("Join #signs hash hops to waymarks.html", /waymarks\.html/i.test(page.url()));
+  await page.waitForURL(/preparation\.html.*#signs/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to preparation.html#signs", /preparation\.html.*#signs/i.test(page.url()));
 
   await page.goto(`${BASE}/waymarks.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#signs, #waymarks-title", { timeout: SELECTOR_MS });
-  check("Waymarks page title", /Waymarks/i.test((await page.locator("#waymarks-title").textContent()) || ""));
-  check("Waymarks breadcrumb is Home › The Route › Waymarks", await page.evaluate(() => {
-    const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
-      (el.textContent || "").trim(),
-    );
-    return crumbs.join(" › ") === "Home › The Route › Waymarks";
-  }));
+  await page.waitForURL(/preparation\.html.*#signs/i, { timeout: SELECTOR_MS });
   check(
-    "Waymarks has Overview|Map|Stages|Waymarks tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Route sections"] a').count()) === 4,
+    "waymarks.html redirects to preparation.html#signs",
+    /\/preparation\.html.*#signs/i.test(page.url()),
   );
-  check("Waymarks page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
 
   await page.goto(`${BASE}/preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#before, #passport, #preparation-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#before, #passport, #signs, #preparation-title", { timeout: SELECTOR_MS });
   check("Preparation page title", /Preparation/i.test((await page.locator("#preparation-title").textContent()) || ""));
   check("Preparation breadcrumb is Home › Join › Preparation", await page.evaluate(() => {
     const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
@@ -2386,7 +2378,33 @@ async function runExhaustiveInteractions(browser) {
     });
   }));
   check("Preparation has Pilgrim passport section", await page.locator("#passport").isVisible());
-  check("Preparation has no sign gallery", (await page.locator("img.join-sign__img").count()) === 0);
+  check(
+    "Preparation signs section is last expanded card",
+    await page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".join-sections > .join-card")];
+      const last = cards[cards.length - 1];
+      return (
+        last?.id === "signs" &&
+        last.tagName !== "DETAILS" &&
+        !last.querySelector(":scope > summary") &&
+        /Following the signs/i.test(last.querySelector("#signs-title")?.textContent || "")
+      );
+    }),
+  );
+  check("Preparation has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
+  check(
+    "Preparation Route family no longer has Waymarks tab",
+    (await page.locator('nav.route-section-tabs[aria-label="Route sections"] a').count()) === 0,
+  );
+  await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector('nav.route-section-tabs[aria-label="Route sections"]', {
+    timeout: SELECTOR_MS,
+  });
+  check(
+    "Route tabs are Overview|Map|Stages only",
+    (await page.locator('nav.route-section-tabs[aria-label="Route sections"] a').count()) === 3 &&
+      !(await page.locator('nav.route-section-tabs a:text-is("Waymarks")').count()),
+  );
   await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
   check(
@@ -4862,7 +4880,6 @@ async function main() {
       "join.html",
       "preparation.html",
       "travel.html",
-      "waymarks.html",
       "credits.html",
       "follow.html",
       "history.html",
@@ -4889,6 +4906,14 @@ async function main() {
         "prayer-calendar.html is redirect stub (not SPA shell)",
         !/id=["']app-view["']/.test(prayerCal) &&
           /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCal),
+      );
+    }
+    {
+      const waymarks = readFileSync(join(root, "dist/waymarks.html"), "utf8");
+      check(
+        "waymarks.html is redirect stub (not SPA shell)",
+        !/id=["']app-view["']/.test(waymarks) &&
+          /http-equiv=["']refresh["'][^>]*preparation\.html#signs/i.test(waymarks),
       );
     }
     const sw = readFileSync(join(root, "dist/sw.js"), "utf8");
