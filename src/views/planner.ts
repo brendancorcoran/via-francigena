@@ -128,10 +128,14 @@ function writeUrlSelection(startId: string, endId: string): void {
   if (url.searchParams.get("from") === startId && url.searchParams.get("to") === endId) {
     return;
   }
+  // First write (mount / deep-link normalize) replaces so we do not insert a
+  // phantom planner entry under the user's Back stack. Later range edits push.
+  const hadRange = url.searchParams.has("from") || url.searchParams.has("to");
   url.searchParams.set("from", startId);
   url.searchParams.set("to", endId);
-  // Push so Back restores the previous from/to (soft same-view update).
-  ctxRef.go(`${url.pathname}${url.search}${url.hash}`);
+  const href = `${url.pathname}${url.search}${url.hash}`;
+  if (hadRange) ctxRef.go(href);
+  else ctxRef.replaceUrl(href);
 }
 
 function optionsGrouped(stagesList: Stage[], labelFn: (s: Stage) => string): string {
