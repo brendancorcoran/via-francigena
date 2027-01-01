@@ -380,6 +380,10 @@ function assertCustomDomainBuild() {
       "sitemap includes preparation.html",
       /https:\/\/threescoreyearsandten\.org\/preparation\.html/i.test(xml),
     );
+    check(
+      "sitemap includes waymarks.html",
+      /https:\/\/threescoreyearsandten\.org\/waymarks\.html/i.test(xml),
+    );
     check("sitemap omits walking-and-preparation.html", !/walking-and-preparation\.html/i.test(xml));
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
@@ -515,6 +519,7 @@ function assertCustomDomainBuild() {
         /href=["']\/journey\.html["'][^>]*aria-current=["']page["']/i.test(journeyHtml) &&
         /href=["']\/route\.html["'][^>]*>\s*Map/i.test(journeyHtml) &&
         /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml) &&
+        /href=["']\/waymarks\.html["'][^>]*>\s*Waymarks/i.test(journeyHtml) &&
         !/<\/section>\s*<nav class=["']route-section-tabs/i.test(journeyHtml),
     );
     {
@@ -823,6 +828,7 @@ function assertCustomDomainBuild() {
     "join.html",
     "travel.html",
     "preparation.html",
+    "waymarks.html",
     "walking-and-preparation.html",
     "credits.html",
     "follow.html",
@@ -1161,6 +1167,7 @@ function assertSitewidePerfStaticBudgets() {
     "join.html",
     "travel.html",
     "preparation.html",
+    "waymarks.html",
     "walking-and-preparation.html",
     "pray.html",
     "request-a-prayer.html",
@@ -1763,7 +1770,8 @@ const PAGES = [
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "travel", path: "/travel.html", transferKb: 400 },
-  { id: "preparation", path: "/preparation.html", transferKb: 480 },
+  { id: "preparation", path: "/preparation.html", transferKb: 400 },
+  { id: "waymarks", path: "/waymarks.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
   { id: "follow", path: "/follow.html", transferKb: 480 },
@@ -3163,6 +3171,12 @@ async function runSuite() {
           currentHref: "/stages.html",
           ready: "#stages-title",
         },
+        {
+          name: "waymarks",
+          path: "/waymarks.html",
+          currentHref: "/waymarks.html",
+          ready: "#waymarks-title",
+        },
       ];
       for (const vp of [
         { name: "desktop-1440", width: 1440, height: 1000 },
@@ -3313,14 +3327,16 @@ async function runSuite() {
               JSON.stringify(tabs),
             );
             check(
-              `route tabs (${def.name}/${vp.name}): three links Overview/Map/Stages`,
-              tabs.count === 3 &&
+              `route tabs (${def.name}/${vp.name}): four links Overview/Map/Stages/Waymarks`,
+              tabs.count === 4 &&
                 tabs.hrefs.includes("/journey.html") &&
                 tabs.hrefs.includes("/route.html") &&
                 tabs.hrefs.includes("/stages.html") &&
+                tabs.hrefs.includes("/waymarks.html") &&
                 /Overview/i.test(tabs.labels.join(" ")) &&
                 /\bMap\b/i.test(tabs.labels.join(" ")) &&
-                /Stages/i.test(tabs.labels.join(" ")),
+                /Stages/i.test(tabs.labels.join(" ")) &&
+                /Waymarks/i.test(tabs.labels.join(" ")),
               JSON.stringify(tabs),
             );
             check(
@@ -3328,10 +3344,12 @@ async function runSuite() {
               tabs.currentHref === def.currentHref,
               JSON.stringify(tabs),
             );
+            // Desktop: one row of four. Mobile: 2×2 grid (two rows).
+            const rowOk = vp.width >= 900 ? tabs.oneRow : !tabs.oneRow || tabs.count === 4;
             check(
-              `route tabs (${def.name}/${vp.name}): ≥48px tap + one row`,
-              tabs.minH >= 48 && tabs.oneRow && tabs.crumbLinkMinH >= 48,
-              JSON.stringify(tabs),
+              `route tabs (${def.name}/${vp.name}): ≥48px tap + layout`,
+              tabs.minH >= 48 && rowOk && tabs.crumbLinkMinH >= 48,
+              JSON.stringify({ ...tabs, rowOk, vpW: vp.width }),
             );
             check(
               `route tabs (${def.name}/${vp.name}): no horizontal overflow`,
@@ -9899,7 +9917,7 @@ async function runSuite() {
             );
           }
 
-          // Header nav: Route·Join·Preparation·Planner·Pray·Follow·About — plain links only.
+          // Header nav: Route·Join·Planner·Pray·Follow·About — plain links only.
           {
             const nav = await page.evaluate(() => {
               const mobile = window.matchMedia("(max-width: 959px)").matches;
@@ -9918,7 +9936,7 @@ async function runSuite() {
               const pray = top.find((t) => t.page === "pray");
               const about = top.find((t) => t.page === "about");
               const joinIdx = order.indexOf("join");
-              const preparationIdx = order.indexOf("preparation");
+              const plannerIdx = order.indexOf("planner");
               const prayIdx = order.indexOf("pray");
               const followIdx = order.indexOf("follow");
               const caretCount = document.querySelectorAll(
@@ -9957,12 +9975,11 @@ async function runSuite() {
                 order,
                 followHref: follow?.href || "",
                 joinHref: join?.href || "",
-                preparationHref: preparation?.href || "",
-                preparationText: preparation?.text || "",
+                preparationPresent: Boolean(preparation),
                 prayHref: pray?.href || "",
                 aboutHref: about?.href || "",
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
-                preparationAfterJoin: joinIdx >= 0 && preparationIdx === joinIdx + 1,
+                plannerAfterJoin: joinIdx >= 0 && plannerIdx === joinIdx + 1,
                 caretCount,
                 panelCount,
                 allPlainLinks: top.every((t) => t.kind === "link"),
@@ -9973,29 +9990,32 @@ async function runSuite() {
                   document.querySelector('#site-nav a[data-page="follow"]')?.getAttribute(
                     "aria-current",
                   ) === "page",
-                preparationCurrent:
-                  document.querySelector('#site-nav a[data-page="preparation"]')?.getAttribute(
+                joinCurrent:
+                  document.querySelector('#site-nav a[data-page="join"]')?.getAttribute(
+                    "aria-current",
+                  ) === "page",
+                routeCurrent:
+                  document.querySelector('#site-nav a[data-page="route"]')?.getAttribute(
                     "aria-current",
                   ) === "page",
                 path: location.pathname,
               };
             });
-            const expectedOrder = "route,join,preparation,planner,pray,follow,about";
+            const expectedOrder = "route,join,planner,pray,follow,about";
             const navOk =
               nav.followAfterPray &&
-              nav.preparationAfterJoin &&
+              nav.plannerAfterJoin &&
               nav.order.join(",") === expectedOrder &&
               nav.allPlainLinks &&
               nav.caretCount === 0 &&
               nav.panelCount === 0 &&
+              !nav.preparationPresent &&
               /^\/follow\.html(\?|$)/.test(nav.followHref) &&
               /join\.html/i.test(nav.joinHref) &&
-              /preparation\.html/i.test(nav.preparationHref) &&
-              nav.preparationText === "Preparation" &&
               /pray\.html/i.test(nav.prayHref) &&
               /about\.html/i.test(nav.aboutHref);
             check(
-              `${label} header nav order Route·Join·Preparation·Planner·Pray·Follow·About`,
+              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
               navOk,
               JSON.stringify(nav),
             );
@@ -10008,8 +10028,15 @@ async function runSuite() {
             }
             if (pageDef.id === "preparation") {
               check(
-                `${label} Preparation nav aria-current=page`,
-                nav.preparationCurrent,
+                `${label} Preparation highlights Join in top nav`,
+                nav.joinCurrent,
+                JSON.stringify(nav),
+              );
+            }
+            if (pageDef.id === "waymarks") {
+              check(
+                `${label} Waymarks highlights The Route in top nav`,
+                nav.routeCurrent,
                 JSON.stringify(nav),
               );
             }
@@ -10424,6 +10451,7 @@ async function runSuite() {
         { name: "join", path: "/join.html" },
         { name: "travel", path: "/travel.html" },
         { name: "preparation", path: "/preparation.html" },
+        { name: "waymarks", path: "/waymarks.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
         { name: "about", path: "/about.html" },

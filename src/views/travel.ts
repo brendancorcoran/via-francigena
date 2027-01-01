@@ -1,7 +1,8 @@
 import "../styles/base.css";
 import "../styles/join.css";
 import "../styles/route-section-tabs.css";
-import { joinFamilyBreadcrumbHTML, joinSectionTabsHTML } from "../lib/route-section-tabs";
+import { breadcrumbHTML } from "../lib/breadcrumbs";
+import { joinSectionTabsHTML } from "../lib/route-section-tabs";
 import { getStages } from "../lib/stages";
 import { getTravelHubs, type TravelHubsFile } from "../lib/travel-hubs";
 import {
@@ -29,7 +30,13 @@ export const travelView: ViewModule = {
     ctx.signal.addEventListener("abort", () => abort?.abort(), { once: true });
 
     const crumb = root.querySelector("#travel-breadcrumb");
-    if (crumb) crumb.innerHTML = joinFamilyBreadcrumbHTML(false);
+    if (crumb) {
+      crumb.innerHTML = breadcrumbHTML([
+        { label: "Home", href: "./index.html" },
+        { label: "Join", href: "./join.html" },
+        { label: "Travel" },
+      ]);
+    }
 
     const tabsHost = root.querySelector("#join-section-tabs");
     if (tabsHost && !tabsHost.querySelector(".route-section-tabs")) {
