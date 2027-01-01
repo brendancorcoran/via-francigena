@@ -10611,6 +10611,11 @@ async function runSuite() {
               await fulfillExternalHangRisk(route);
               return;
             }
+            // Sprite sheets + glyphs must resolve instantly (same as TileJSON).
+            if (/openfreemap\.org\/sprites\//i.test(url) || /openfreemap\.org\/fonts\//i.test(url)) {
+              await fulfillExternalHangRisk(route);
+              return;
+            }
             // Stall tiles — content/nav must never wait on them.
             if (/arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
               await new Promise((r) => setTimeout(r, 10000));

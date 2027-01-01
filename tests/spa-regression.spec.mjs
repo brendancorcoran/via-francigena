@@ -442,6 +442,13 @@ async function installGuards(page, { stallTiles = false } = {}) {
         await fulfillExternalHangRisk(route);
         return;
       }
+      // Sprite sheets + glyphs are style assets, not tile bodies. Stalling
+      // ofm@2x.png aborts after 10s (ERR_TIMED_OUT) and can push region hops
+      // over the 2200/3000ms budgets on 4× CPU.
+      if (/openfreemap\.org\/sprites\//i.test(url) || /openfreemap\.org\/fonts\//i.test(url)) {
+        await fulfillExternalHangRisk(route);
+        return;
+      }
       if (stallTiles && /arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
         await new Promise((r) => setTimeout(r, 10000));
         await route.abort("timedout");
