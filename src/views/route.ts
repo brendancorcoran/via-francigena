@@ -332,6 +332,8 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   if (!mapStageCardEl) return;
   stageCardElevDestroy?.();
   stageCardElevDestroy = null;
+  // Invalidate in-flight openStageCard / selectStage paints from a prior tap.
+  routeSyncGen += 1;
   mapStageCardEl.hidden = true;
   mapStageCardEl.innerHTML = "";
   mapCanvasWrapEl?.classList.remove("is-stage-card-open");
@@ -373,6 +375,16 @@ function applyRegionCollapseState(regionId: string | null): void {
   for (const region of REGIONS) {
     if (!regionId || region.id !== regionId) collapsedRegions.add(region.id);
   }
+}
+
+/**
+ * Deterministic Back/hop signal: URL can update before the accordion DOM does
+ * under soft update. Tests wait on `data-active-region` instead of fixed timers.
+ */
+function publishActiveRegionSignal(regionId: string | null): void {
+  const value = regionId || "";
+  if (listEl) listEl.dataset.activeRegion = value;
+  if (layoutEl) layoutEl.dataset.activeRegion = value;
 }
 
 function scrollRegionHeaderIntoView(regionId: string): void {
@@ -597,6 +609,7 @@ function applyRegion(
   clearElevTapMarker();
   renderRouteSplashChrome();
   renderList();
+  publishActiveRegionSignal(regionId);
   syncMobileMapChrome();
 
   if (regionId && !isMobileRouteLayout()) {
@@ -1086,10 +1099,19 @@ async function fillStageCardThumb(stage: Stage): Promise<void> {
 
 async function openStageCard(stage: Stage, opts: { pushUrl?: boolean } = {}): Promise<void> {
   if (!mapStageCardEl) return;
+  // Soft history restore sets suppressUrlSync and owns card visibility. Painting
+  // here would reopen the card without ?stage= (Map Back flake).
+  if (suppressUrlSync) return;
+  const gen = routeSyncGen;
   // Publish ?stage= immediately — do not wait on optional stage photos / elev.
   // Default push so Back closes the card; cross-region already pushed region first.
   syncStageUrl(String(stage.id), { push: opts.pushUrl ?? true });
+  if (suppressUrlSync || gen !== routeSyncGen) return;
   paintStageCardShell(stage);
+  if (gen !== routeSyncGen) {
+    closeStageCard({ updateUrl: false });
+    return;
+  }
   syncElevStripDom();
   // Strip switches to this stage's profile (cached); card elev only if strip is Hide'd.
   if (elevStripOn) void updateElevStrip();
@@ -1333,6 +1355,8 @@ async function loadStageFeature(stage: Stage): Promise<GeoJSON.Feature | null> {
 }
 
 async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
+  // Capture at entry — Back's updateRoute bumps routeSyncGen to cancel us.
+  const gen = routeSyncGen;
   regionSlopeGen += 1;
   activeId = String(stage.id);
   const stageRegionId = regionForStage(stage).id;
@@ -1363,6 +1387,8 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   scrollStageCardIntoView(activeId);
   clearElevTapMarker();
 
+  if (gen !== routeSyncGen) return;
+
   if (!map || !mapApp) {
     if (openCard) void openStageCard(stage);
     syncMobileMapChrome();
@@ -1375,7 +1401,15 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   if (openCard) void openStageCard(stage);
 
   const feature = await loadStageFeature(stage);
-  if (!map || !mapApp || viewAbort?.signal.aborted || String(stage.id) !== activeId) return;
+  if (
+    gen !== routeSyncGen ||
+    !map ||
+    !mapApp ||
+    viewAbort?.signal.aborted ||
+    String(stage.id) !== activeId
+  ) {
+    return;
+  }
 
   if (feature) {
     if (overviewFc) {
@@ -1530,6 +1564,7 @@ async function doInitMap(): Promise<void> {
 
     const mapEl = document.querySelector<HTMLElement>("#map");
     if (!mapEl || viewAbort?.signal.aborted) return;
+    mapEl.dataset.routePaint = "pending";
     fitMapLayoutToViewport();
     map = mapApp.createMap(mapEl, "editorial", mapOpts);
     // Belt-and-suspenders: keep gestures aligned if createMap ignored the opt.
@@ -1604,11 +1639,15 @@ async function doInitMap(): Promise<void> {
       (s) => void selectStage(s, true),
     );
 
-    const focus = stageIdFromParams(params);
-    // Prefer live activeRegion over the URL snapshot taken at boot start — the
-    // user may have picked a region (or stage) while layers were still loading,
-    // when progressive was null and applyRegion's setForceDetail was a no-op.
-    const regionToApply = activeRegion || initialRegion;
+    // Prefer LIVE URL / in-memory focus over the boot-start snapshot. Soft Back
+    // + a stage tap during waitForRoutePaint used to lose the card when this
+    // tail re-applied a stale region-only focus (closes card, flakes Map Back).
+    const liveParams = new URLSearchParams(location.search);
+    const focus = activeId || stageIdFromParams(liveParams) || stageIdFromParams(params);
+    const regionToApply =
+      activeRegion ||
+      liveParams.get("region") ||
+      initialRegion;
 
     if (focus) {
       const stage = stages.find((s) => String(s.id) === focus);
@@ -1620,7 +1659,12 @@ async function doInitMap(): Promise<void> {
         mapApp.fitToCollection(map, overviewFc, 48, false);
       }
     } else if (regionToApply) {
-      applyRegion(regionToApply, { updateUrl: false, animate: false });
+      // Do not clobber a stage card opened while init was in flight.
+      if (!activeId && !stageIdFromParams(liveParams)) {
+        applyRegion(regionToApply, { updateUrl: false, animate: false });
+      } else {
+        applyRegionMapFocus(regionToApply, false);
+      }
     } else if (overviewFc) {
       mapApp.fitToCollection(map, overviewFc, 48, false);
     }
@@ -1630,6 +1674,9 @@ async function doInitMap(): Promise<void> {
     mapReady = true;
   } finally {
     hideMapLoading();
+    // Soft Back aborts mid-init: drop the settled promise so the re-armed
+    // updateRoute can start a fresh boot instead of returning a dead no-op.
+    if (!mapReady) mapInitPromise = null;
   }
 }
 
@@ -1906,6 +1953,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   }
   renderRouteSplashChrome();
   renderList();
+  publishActiveRegionSignal(activeRegion);
   syncMobileMapChrome();
   // Prefill chooser off the hop path so the first Choose-region tap is cheap.
   fillRegionChooser();
@@ -1997,17 +2045,25 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
 
 async function updateRoute(ctx: ViewContext): Promise<boolean> {
   replaceUrlFn = ctx.replaceUrl;
+  // Soft Back/Forward aborts the previous ctx.signal, which also aborted
+  // viewAbort via the mount listener. Re-arm so map init / selectStage stay live
+  // (otherwise doInitMap early-returns, mapReady stays false, and later Back
+  // steps race a dead abort signal).
+  viewAbort = new AbortController();
+  ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
+
   const stayId = ctx.params.get("stay");
   if (stayId) {
     return redirectLegacyStayDeepLink(stayId, ctx.go);
   }
   const region = ctx.params.get("region");
   const focusId = stageIdFromParams(ctx.params);
-  // Snapshot only — focusStage bumps routeSyncGen so a later stage tap can
-  // cancel closeStageCard/applyRegion without blocking Back's region restore.
+  // Invalidate in-flight focusStage→selectStage work from a prior tap. Without
+  // this, Back closes the card and then the older selectStage re-opens it
+  // (URL already cleared → Map Back waitForFunction hangs on card hidden).
+  routeSyncGen += 1;
   const syncGenAtStart = routeSyncGen;
 
-  showMapLoading("Loading map…");
   suppressUrlSync = true;
   try {
     // Soft Back/forward with ?stage= — show the card before map work finishes.
@@ -2026,23 +2082,22 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
         paintStageCardShell(stage);
         syncElevStripDom();
         void fillStageCardThumb(stage);
+        publishActiveRegionSignal(activeRegion);
       }
     } else {
-      // Reconcile accordion from ?region= BEFORE awaiting the map. Otherwise Back
-      // leaves the previous region expanded while the URL already changed (flake
-      // in "Map + Planner Back" when map init is slow or tiles are stalled).
-      // Gate on routeSyncGen so a concurrent stage tap is not clobbered.
-      if (syncGenAtStart === routeSyncGen) {
-        if (activeId) {
-          activeId = null;
-          closeStageCard({ updateUrl: false });
-          restoreStageHighlight();
-        }
-        if (region && REGIONS.some((r) => r.id === region)) {
-          applyRegion(region, { updateUrl: false, animate: true });
-        } else if (!region) {
-          applyRegion(null, { updateUrl: false, animate: true });
-        }
+      // Reconcile accordion from ?region= BEFORE map work. Otherwise Back leaves
+      // the previous region expanded while the URL already changed.
+      if (activeId) {
+        activeId = null;
+        closeStageCard({ updateUrl: false });
+        restoreStageHighlight();
+      }
+      if (region && REGIONS.some((r) => r.id === region)) {
+        applyRegion(region, { updateUrl: false, animate: true });
+      } else if (!region) {
+        applyRegion(null, { updateUrl: false, animate: true });
+      } else {
+        publishActiveRegionSignal(activeRegion);
       }
     }
   } finally {
@@ -2050,23 +2105,27 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
     // card while tiles are still loading.
     suppressUrlSync = false;
   }
-  try {
-    if (!mapReady) await initMap();
-    if (focusId) {
-      if (syncGenAtStart !== routeSyncGen) return true;
-      const stage = stages.find((s) => String(s.id) === focusId);
-      if (stage) {
+
+  // NEVER await initMap/selectStage here. Soft updates run on the SPA activate
+  // queue — blocking on MapLibre left later Back entries queued while the URL
+  // had already changed, so the stage card stayed open with no ?stage=
+  // (intermittent "Map + Planner Back" waitForFunction flake).
+  if (focusId) {
+    const stage = stages.find((s) => String(s.id) === focusId);
+    if (stage) {
+      void (async () => {
+        if (!mapReady) await initMap();
+        if (syncGenAtStart !== routeSyncGen) return;
         await selectStage(stage, true);
-        return true;
-      }
+      })();
     }
-    if (!isMobileRouteLayout()) {
-      layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    return true;
-  } finally {
-    hideMapLoading();
+  } else if (!mapReady) {
+    void initMap();
   }
+  if (!isMobileRouteLayout()) {
+    layoutEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  return true;
 }
 
 function unmountRoute(): void {

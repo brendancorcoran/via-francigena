@@ -384,9 +384,15 @@ export async function addRouteLayers(
     /* map torn down mid-apply */
   }
   // Fresh overview load is never stage-aligned (clears prior select swap hooks).
+  try {
+    map.getContainer().dataset.routePaint = "pending";
+  } catch {
+    /* ignore */
+  }
   const host =
     map.getContainer().closest("#stage-map-wrap, #map-wrap, .stage-map, .map-shell") ||
     map.getContainer();
+  if (host instanceof HTMLElement) host.dataset.routePaint = "pending";
   if (host instanceof HTMLElement) {
     delete host.dataset.overviewAligned;
     delete host.dataset.overviewAlignedPts;
@@ -837,6 +843,17 @@ export function waitForRoutePaint(map: MapLibreMap, timeoutMs = 10000): Promise<
         } catch {
           /* ignore */
         }
+      }
+      // Deterministic QA/screenshot signal — prefer this over fixed VT budgets.
+      try {
+        const host = map.getContainer();
+        host.dataset.routePaint = ok ? "ready" : "failed";
+        const shell =
+          host.closest<HTMLElement>("#follow-map, #map-canvas-wrap, #stage-map-wrap, #map-wrap") ||
+          host;
+        shell.dataset.routePaint = ok ? "ready" : "failed";
+      } catch {
+        /* map mid-teardown */
       }
       resolve(ok);
     };

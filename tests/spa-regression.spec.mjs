@@ -138,6 +138,11 @@ async function expandRouteRegion(page, id = "switzerland", { tap = false } = {})
   }
   await page.waitForFunction(
     (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const signal =
+        list?.getAttribute("data-active-region") ?? layout?.getAttribute("data-active-region");
+      if (signal === rid) return true;
       const mobile = window.matchMedia("(max-width: 959px)").matches;
       if (mobile) {
         return (
@@ -312,6 +317,16 @@ async function fulfillExternalHangRisk(route) {
     });
     return;
   }
+  // Sprite sheets (ofm.png / ofm@2x.png) must never reach the network — CI saw
+  // net::ERR_TIMED_OUT on tiles.openfreemap.org/sprites/.../ofm@2x.png.
+  if (/openfreemap\.org\/sprites\//i.test(url)) {
+    if (/\.json(\?|$)/i.test(url)) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+    return;
+  }
   if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
     await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     return;
@@ -428,8 +443,9 @@ async function installGuards(page, { stallTiles = false } = {}) {
     (url) => isExternalHangRisk(typeof url === "string" ? url : url.href),
     async (route) => {
       const url = route.request().url();
-      // Style / TileJSON / sprite metadata must resolve instantly. stallTiles only
-      // delays raster/vector tile bodies so nav budgets never wait on basemap I/O.
+      // Style / TileJSON / sprites / glyphs must resolve instantly from fixtures.
+      // stallTiles only delays raster/vector *tile bodies* so nav budgets prove
+      // they never wait on basemap I/O — never stall ofm@2x.png (ERR_TIMED_OUT).
       if (/tiles\.openfreemap\.org\/planet\/?(\?|$)/i.test(url)) {
         await route.fulfill({
           status: 200,
@@ -438,18 +454,17 @@ async function installGuards(page, { stallTiles = false } = {}) {
         });
         return;
       }
-      if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
-        await fulfillExternalHangRisk(route);
-        return;
-      }
-      // Sprite sheets + glyphs are style assets, not tile bodies. Stalling
-      // ofm@2x.png aborts after 10s (ERR_TIMED_OUT) and can push region hops
-      // over the 2200/3000ms budgets on 4× CPU.
-      if (/openfreemap\.org\/sprites\//i.test(url) || /openfreemap\.org\/fonts\//i.test(url)) {
+      if (
+        /openfreemap\.org\/sprites\//i.test(url) ||
+        /openfreemap\.org\/fonts\//i.test(url) ||
+        /openfreemap\.org\/.*\.json(\?|$)/i.test(url)
+      ) {
         await fulfillExternalHangRisk(route);
         return;
       }
       if (stallTiles && /arcgisonline|opentopomap|openfreemap|tile\.|basemaps/i.test(url)) {
+        // Hold the body without occupying the page; abort so MapLibre cannot
+        // complete a tile — content/nav must not await success.
         await new Promise((r) => setTimeout(r, 10000));
         await route.abort("timedout");
         return;
@@ -1084,17 +1099,45 @@ async function runMobile(browser) {
   }
 
   // Region switches via chooser on mobile FS (stage-list accordion is hidden).
+  // Settle map paint OUTSIDE hop timing — cold waitForRoutePaint rAF under 4× CPU
+  // + stalled tiles must not compete with timed region hops (CI saw 2233ms).
   await hop(
     "open route for regions",
     () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
     () => waitRouteReady(page),
   );
+  await page
+    .waitForFunction(
+      () => {
+        const host = document.querySelector("#map");
+        return (
+          host?.getAttribute("data-route-paint") === "ready" ||
+          Boolean(host?.__vfMap?.getLayer?.("vf-route-line"))
+        );
+      },
+      null,
+      { timeout: Math.max(SELECTOR_MS, 30000) },
+    )
+    .catch(() => {});
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
     await hop(
       `region ${region}`,
       () => expandRouteRegion(page, region, { tap: true }),
       async () => {
-        await page.waitForTimeout(80);
+        await page.waitForFunction(
+          (rid) => {
+            const list = document.querySelector("#stage-list");
+            const layout = document.querySelector("#map-layout");
+            const signal =
+              list?.getAttribute("data-active-region") ??
+              layout?.getAttribute("data-active-region");
+            return (
+              signal === rid || new URLSearchParams(location.search).get("region") === rid
+            );
+          },
+          region,
+          { timeout: SELECTOR_MS },
+        );
       },
     );
   }

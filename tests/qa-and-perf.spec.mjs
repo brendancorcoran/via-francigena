@@ -11,7 +11,7 @@
  * - CI sharding: VF_SHARD=1/4 (or VF_SHARD + VF_SHARDS) with optional VF_PERF_ISOLATE=1
  *   so performance-budget sections run alone on the last shard (no budget changes).
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import http from "node:http";
 import { gzipSync } from "node:zlib";
 import {
@@ -20,7 +20,6 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
   statSync,
   unlinkSync,
 } from "node:fs";
@@ -182,6 +181,52 @@ async function waitExpandedHeaderCount(page, n, timeout = SELECTOR_MS) {
   await page.waitForFunction(
     (want) => document.querySelectorAll("#stage-list .stage-region-header[aria-expanded='true']").length === want,
     n,
+    { timeout },
+  );
+}
+
+/** Wait until route soft-update published the active region (URL alone is too early). */
+async function waitActiveRegion(page, regionId, timeout = SELECTOR_MS) {
+  const want = regionId || "";
+  await page.waitForFunction(
+    (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const signal =
+        list?.getAttribute("data-active-region") ?? layout?.getAttribute("data-active-region");
+      if (signal !== rid) return false;
+      if (!rid) return true;
+      const mobile = window.matchMedia("(max-width: 959px)").matches;
+      if (mobile) {
+        return new URLSearchParams(location.search).get("region") === rid;
+      }
+      return (
+        document
+          .querySelector(
+            `#stage-list .stage-region-group[data-region="${rid}"] .stage-region-header`,
+          )
+          ?.getAttribute("aria-expanded") === "true" &&
+        document.querySelectorAll(
+          `#stage-list .stage-region-group[data-region="${rid}"] .stage-list__card [data-map-focus]`,
+        ).length > 0
+      );
+    },
+    want,
+    { timeout },
+  );
+}
+
+/** Wait until MapLibre reports the vf-route layer painted (data-route-paint). */
+async function waitRoutePaint(page, timeout = Math.max(SELECTOR_MS, 25000)) {
+  await page.waitForFunction(
+    () => {
+      const host =
+        document.querySelector("#follow-map") ||
+        document.querySelector("#map") ||
+        document.querySelector("#map-canvas-wrap");
+      return host?.getAttribute("data-route-paint") === "ready";
+    },
+    null,
     { timeout },
   );
 }
@@ -1730,7 +1775,7 @@ const PERF_SECTIONS = [
   "v3.19 multi-click site journey",
   "v3.18.2 Slow4G+4×CPU instant stage/route stays (tiles stalled 10s)",
   "Mobile Slow 4G + 4× CPU perf pass",
-  "Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)",
+  "Follow@1440 route+crest pixels after route-paint signal",
 ];
 
 const ALWAYS_SECTIONS = [
@@ -1967,7 +2012,16 @@ async function fulfillExternalHangRisk(route) {
     });
     return;
   }
-  // Glyphs / vector tiles / sprite JSON
+  // Sprite sheets (ofm.png / ofm@2x.png) + sprite JSON — never hit the network.
+  if (/openfreemap\.org\/sprites\//i.test(url)) {
+    if (/\.json(\?|$)/i.test(url)) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL_PNG });
+    return;
+  }
+  // Glyphs / vector tiles / other OpenFreeMap JSON
   if (/openfreemap\.org\/.*\.json(\?|$)/i.test(url)) {
     await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     return;
@@ -2975,9 +3029,7 @@ async function runSuite() {
               .locator('#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header')
               .click();
           }
-          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          await waitActiveRegion(page, "switzerland");
           // Same-region re-pick must not duplicate (mobile chooser; desktop skip —
           // accordion re-click means Whole route, which is a real view change).
           if (vp.mobile) {
@@ -2985,7 +3037,7 @@ async function runSuite() {
             await page.locator("#map-choose-region").click();
             await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
             await page.locator('#region-chooser-list button[data-region="switzerland"]').click();
-            await page.waitForTimeout(80);
+            await waitActiveRegion(page, "switzerland");
             const len2 = await page.evaluate(() => history.length);
             check(
               `map back (${vp.name}): same-region re-pick does not grow history`,
@@ -3003,13 +3055,11 @@ async function runSuite() {
               .locator('#stage-list .stage-region-group[data-region="piedmont"] .stage-region-header')
               .click();
           }
-          await page.waitForFunction(() => /region=piedmont/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          await waitActiveRegion(page, "piedmont");
           await page.goBack();
-          await page.waitForFunction(() => /region=switzerland/i.test(location.search), {
-            timeout: SELECTOR_MS,
-          });
+          // URL can update before soft updateRoute re-expands the accordion —
+          // wait on data-active-region + expanded cards, not location alone.
+          await waitActiveRegion(page, "switzerland");
           check(
             `map back (${vp.name}): Back from Piedmont → Switzerland`,
             /region=switzerland/i.test(page.url()),
@@ -3018,22 +3068,8 @@ async function runSuite() {
 
           // Stage card: Back closes card
           if (!vp.mobile) {
-            // Wait for Back's updateRoute to expand Switzerland (accordion only —
-            // do not wait on map-loading; tile stubs can leave the veil up).
-            await page.waitForFunction(
-              () =>
-                document
-                  .querySelector(
-                    '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
-                  )
-                  ?.getAttribute("aria-expanded") === "true" &&
-                document.querySelectorAll(
-                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card [data-map-focus]',
-                ).length > 0,
-              null,
-              { timeout: SELECTOR_MS },
-            );
             await expandRouteRegion(page, "switzerland");
+            await waitActiveRegion(page, "switzerland");
             const walking = page
               .locator(
                 '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card',
@@ -3055,6 +3091,7 @@ async function runSuite() {
               null,
               { timeout: SELECTOR_MS },
             );
+            await waitActiveRegion(page, "switzerland");
             check(
               `map back (${vp.name}): Back closes stage card`,
               /region=switzerland/i.test(page.url()) && !/[?&]stage=/i.test(page.url()),
@@ -12159,74 +12196,19 @@ async function runSuite() {
       }
     });
 
-    // Exact owner repro:
-    //   google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader
-    //     --virtual-time-budget=40000 --window-size=1440,1000 --screenshot …/follow.html
-    // CDP Emulation.advance is NOT equivalent (burns setTimeout before the GeoJSON
-    // worker thread runs). Use system Chrome when present; Playwright Chromium path
-    // only checks crest DOM + a non-VT settle fallback.
-    await section("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)", async () => {
-      logStep("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)");
-      const chromeBin =
-        process.env.CHROME_PATH ||
-        ["google-chrome", "google-chrome-stable", "chromium-browser", "chromium"].find((bin) => {
-          try {
-            return spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 5000 }).status === 0;
-          } catch {
-            return false;
-          }
-        });
-      const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
+    // Capture Follow only after the app's explicit route-paint signal.
+    // Blind Chrome --virtual-time-budget screenshots raced the GeoJSON worker
+    // (routeDark≈4) and also hit live OpenFreeMap — both forbidden for CI.
+    await section("Follow@1440 route+crest pixels after route-paint signal", async () => {
+      logStep("Follow@1440 route+crest pixels after route-paint signal");
+      const shotPath = join("/tmp", `vf-follow-paint-1440-${process.pid}.png`);
       try {
         unlinkSync(shotPath);
       } catch {
         /* ignore */
       }
 
-      // Crest naturalWidth via Playwright (prerender + preload; not VT-sensitive).
-      {
-        const context = await browser.newContext({
-          viewport: { width: 1440, height: 1000 },
-          deviceScaleFactor: 1,
-        });
-        try {
-          const page = await context.newPage();
-          await installRouteGuards(page);
-          await page.goto(`${BASE}/follow.html`, {
-            waitUntil: "domcontentloaded",
-            timeout: GOTO_MS,
-          });
-          await page.waitForFunction(
-            () => {
-              const crest = document.querySelector(".brand__crest");
-              return Boolean(crest && crest.complete && crest.naturalWidth > 0);
-            },
-            { timeout: 10000 },
-          ).catch(() => {});
-          const crestMeta = await page.evaluate(() => {
-            const crest = document.querySelector(".brand__crest");
-            return {
-              src: crest?.getAttribute("src") || "",
-              nw: crest?.naturalWidth || 0,
-              complete: Boolean(crest?.complete),
-            };
-          });
-          check(
-            "follow@1440 crest naturalWidth>0 (root-relative)",
-            crestMeta.nw > 0 &&
-              crestMeta.complete &&
-              /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
-            JSON.stringify(crestMeta),
-          );
-        } finally {
-          await context.close();
-        }
-      }
-
-      // Chrome VT + swiftshader occasionally screenshots before the navy route
-      // line paints (routeDark≈4). Retry with a longer virtual-time budget.
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const scoreFollowVtPng = (png) => {
+      const scoreFollowPng = (png) => {
         const { width, height, data } = png;
         let crestColorful = 0;
         const crestX0 = Math.floor(width * 0.09);
@@ -12265,150 +12247,93 @@ async function runSuite() {
         return { crestColorful, crestX0, crestX1, routeDark, mapY0, mapY1 };
       };
 
-      const captureFollowVtShot = async (vtBudgetMs, attempt) => {
-        // Chrome often writes the PNG then hangs on exit under swiftshader; poll
-        // for the file and SIGTERM once it lands (GHA 120s spawnSync timed out
-        // before the write on a cold runner).
-        const userData = join("/tmp", `vf-chrome-vt-${process.pid}-a${attempt}`);
-        try {
-          mkdirSync(userData, { recursive: true });
-        } catch {
-          /* ignore */
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        deviceScaleFactor: 1,
+      });
+      try {
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/follow.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
+        });
+        await page.waitForFunction(
+          () => {
+            const crest = document.querySelector(".brand__crest");
+            return Boolean(crest && crest.complete && crest.naturalWidth > 0);
+          },
+          { timeout: 10000 },
+        ).catch(() => {});
+        const crestMeta = await page.evaluate(() => {
+          const crest = document.querySelector(".brand__crest");
+          return {
+            src: crest?.getAttribute("src") || "",
+            nw: crest?.naturalWidth || 0,
+            complete: Boolean(crest?.complete),
+          };
+        });
+        check(
+          "follow@1440 crest naturalWidth>0 (root-relative)",
+          crestMeta.nw > 0 &&
+            crestMeta.complete &&
+            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
+          JSON.stringify(crestMeta),
+        );
+
+        // Explicit app signal — never screenshot on a fixed timer / VT budget.
+        await waitRoutePaint(page, Math.max(SELECTOR_MS, 30000));
+        await page
+          .waitForFunction(
+            () => {
+              const loading = document.querySelector("#follow-map-loading");
+              return !loading || loading.hidden === true;
+            },
+            null,
+            { timeout: SELECTOR_MS },
+          )
+          .catch(() => {});
+
+        await page.screenshot({
+          path: shotPath,
+          type: "png",
+          animations: "disabled",
+        });
+        const shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
+        let lastScore = null;
+        if (shotOk) {
+          try {
+            lastScore = scoreFollowPng(PNG.sync.read(readFileSync(shotPath)));
+          } catch (err) {
+            lastScore = { decodeError: String(err) };
+          }
         }
-        const cwdShot = join(process.cwd(), "screenshot.png");
+        check(
+          "Follow@1440 screenshot written after route-paint",
+          shotOk,
+          JSON.stringify({ shotPath, size: shotOk ? statSync(shotPath).size : 0, score: lastScore }),
+        );
+        if (shotOk && lastScore && !lastScore.decodeError) {
+          check(
+            "Follow@1440 crest paints (colorful pixels)",
+            lastScore.crestColorful > 80,
+            JSON.stringify(lastScore),
+          );
+          check(
+            "Follow@1440 route pixels present",
+            lastScore.routeDark > 40,
+            JSON.stringify(lastScore),
+          );
+        } else if (shotOk && lastScore?.decodeError) {
+          check("Follow@1440 PNG decode", false, lastScore.decodeError);
+        }
         try {
           unlinkSync(shotPath);
         } catch {
           /* ignore */
         }
-        try {
-          unlinkSync(cwdShot);
-        } catch {
-          /* ignore */
-        }
-        const args = [
-          "--headless=new",
-          "--no-sandbox",
-          "--disable-dev-shm-usage",
-          `--user-data-dir=${userData}`,
-          "--use-angle=swiftshader",
-          "--enable-unsafe-swiftshader",
-          `--virtual-time-budget=${vtBudgetMs}`,
-          "--window-size=1440,1000",
-          `--screenshot=${shotPath}`,
-          `${BASE}/follow.html`,
-        ];
-        let stderrTail = "";
-        const child = spawn(chromeBin, args, {
-          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
-          stdio: ["ignore", "ignore", "pipe"],
-        });
-        child.stderr?.on("data", (chunk) => {
-          stderrTail = (stderrTail + String(chunk)).slice(-600);
-        });
-        const deadline = Date.now() + 240000;
-        let shotOk = false;
-        while (Date.now() < deadline) {
-          if (existsSync(shotPath) && statSync(shotPath).size > 1000) {
-            shotOk = true;
-            break;
-          }
-          if (existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
-            try {
-              renameSync(cwdShot, shotPath);
-            } catch {
-              /* keep cwd path */
-            }
-            if (existsSync(shotPath) && statSync(shotPath).size > 1000) shotOk = true;
-            break;
-          }
-          if (child.exitCode != null && child.exitCode !== undefined) break;
-          await sleep(1000);
-        }
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          /* ignore */
-        }
-        await sleep(500);
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          /* ignore */
-        }
-        if (!shotOk && existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
-          try {
-            renameSync(cwdShot, shotPath);
-          } catch {
-            /* ignore */
-          }
-        }
-        shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
-        return {
-          shotOk,
-          exitCode: child.exitCode,
-          err: stderrTail.slice(-400),
-          size: shotOk ? statSync(shotPath).size : 0,
-          vtBudgetMs,
-          attempt,
-        };
-      };
-
-      let shotOk = false;
-      let lastScore = null;
-      let lastCaptureMeta = null;
-      if (!chromeBin) {
-        check("Chrome VT follow@1440 chrome binary available", false, "no google-chrome/chromium");
-      } else {
-        const budgets = [40000, 60000, 80000];
-        for (let attempt = 0; attempt < budgets.length; attempt += 1) {
-          lastCaptureMeta = await captureFollowVtShot(budgets[attempt], attempt + 1);
-          shotOk = lastCaptureMeta.shotOk;
-          if (!shotOk) continue;
-          let png;
-          try {
-            png = PNG.sync.read(readFileSync(shotPath));
-          } catch (err) {
-            lastScore = { decodeError: String(err) };
-            try {
-              unlinkSync(shotPath);
-            } catch {
-              /* ignore */
-            }
-            continue;
-          }
-          try {
-            unlinkSync(shotPath);
-          } catch {
-            /* ignore */
-          }
-          lastScore = scoreFollowVtPng(png);
-          if (lastScore.routeDark > 40 && lastScore.crestColorful > 80) break;
-        }
-        check(
-          "Chrome VT follow@1440 screenshot written",
-          shotOk,
-          JSON.stringify({
-            chromeBin,
-            ...lastCaptureMeta,
-            shotPath,
-            score: lastScore,
-          }),
-        );
-        if (shotOk && lastScore && !lastScore.decodeError) {
-          check(
-            "Chrome VT follow@1440 crest paints (colorful pixels)",
-            lastScore.crestColorful > 80,
-            JSON.stringify(lastScore),
-          );
-          check(
-            "Chrome VT follow@1440 route pixels present",
-            lastScore.routeDark > 40,
-            JSON.stringify(lastScore),
-          );
-        } else if (shotOk && lastScore?.decodeError) {
-          check("Chrome VT follow@1440 PNG decode", false, lastScore.decodeError);
-        }
+      } finally {
+        await context.close();
       }
     });
   } finally {

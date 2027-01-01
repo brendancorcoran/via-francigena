@@ -224,8 +224,14 @@ export const followView: ViewModule = {
         /* ignore */
       }
       if (loading) loading.hidden = painted;
+      // Mirror waitForRoutePaint's dataset onto the Follow host for QA screenshots.
+      mapEl.dataset.routePaint = painted ? "ready" : "failed";
+      if (painted) {
+        mapEl.dataset.mapIdle = "1";
+      }
     } catch (err) {
       console.error("Follow map failed", err);
+      mapEl.dataset.routePaint = "failed";
       if (loading) {
         loading.hidden = false;
         loading.textContent = "Map could not be loaded.";
