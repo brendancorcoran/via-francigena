@@ -486,8 +486,7 @@ p {
   padding: 0.75rem 0 1.1rem;
 }
 
-.site-nav a,
-.nav-submenu__caret {
+.site-nav a {
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -504,93 +503,12 @@ p {
   text-align: right;
 }
 
-.site-nav a:hover,
-.nav-submenu__caret:hover {
+.site-nav a:hover {
   color: var(--color-accent) !important;
 }
 
-.site-nav a[aria-current="page"],
-.nav-submenu__caret.is-current {
+.site-nav a[aria-current="page"] {
   color: var(--color-accent) !important;
-}
-
-.nav-submenu {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  position: relative;
-}
-
-.nav-submenu__head {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  width: 100%;
-  gap: 0.15rem;
-}
-
-.nav-submenu__parent {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.nav-submenu__caret {
-  flex: 0 0 auto;
-  width: 48px;
-  min-width: 48px;
-  justify-content: center;
-  text-align: center;
-  font-size: 0.95rem;
-  letter-spacing: 0;
-  padding-inline: 0;
-}
-
-.nav-submenu__panel {
-  display: none;
-  width: min(100%, 22rem);
-  background: var(--color-surface-alt);
-  padding: 0.35rem 0.85rem 0.55rem;
-  margin-bottom: 0.35rem;
-}
-
-.nav-submenu__panel.is-open,
-.nav-submenu__panel:not([hidden]).is-open {
-  display: flex;
-  flex-direction: column;
-}
-
-.nav-submenu__panel a {
-  color: var(--color-primary) !important;
-  justify-content: flex-start;
-  text-align: left;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
-.nav-submenu__panel a:hover {
-  color: var(--color-accent-dark) !important;
-}
-
-/*
- * Mobile hamburger: Join / Pray / About are plain top-level links (same as
- * The Route / Planner / Follow). Hide caret + expandable panels — sub-pages
- * live on Join tabs, Pray tabs, and the About landing. Desktop keeps ▾ dropdowns.
- */
-@media (max-width: 959px) {
-  .nav-submenu__caret,
-  .nav-submenu__panel {
-    display: none !important;
-  }
-
-  .nav-submenu__head {
-    display: block;
-    width: 100%;
-  }
-
-  .nav-submenu__parent {
-    width: 100%;
-  }
 }
 
 /* Desktop: horizontal top nav visible; hamburger hidden */
@@ -627,56 +545,25 @@ p {
     min-width: 0;
   }
 
-  .site-nav a,
-  .nav-submenu__caret {
+  .site-nav a {
     width: auto;
     min-height: 2.5rem;
     padding: 0.35rem 0.1rem;
     justify-content: center;
     text-align: center;
     color: var(--color-primary-dark) !important;
-    font-size: 0.68rem;
-    letter-spacing: 0.07em;
+    font-size: 0.66rem;
+    letter-spacing: 0.06em;
     white-space: nowrap;
     flex: 0 0 auto;
   }
 
-  .site-nav a:hover,
-  .nav-submenu__caret:hover {
+  .site-nav a:hover {
     color: var(--color-accent-dark) !important;
   }
 
-  .site-nav a[aria-current="page"],
-  .nav-submenu__caret.is-current {
+  .site-nav a[aria-current="page"] {
     color: var(--color-accent-dark) !important;
-  }
-
-  .nav-submenu {
-    width: auto;
-    align-items: stretch;
-  }
-
-  .nav-submenu__head {
-    width: auto;
-    gap: 0;
-  }
-
-  .nav-submenu__caret {
-    width: 2rem;
-    min-width: 2rem;
-    min-height: 2.5rem;
-    padding: 0.35rem 0;
-  }
-
-  .nav-submenu__panel {
-    position: absolute;
-    top: calc(100% + 0.15rem);
-    right: 0;
-    z-index: 95;
-    width: 14rem;
-    margin: 0;
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow);
   }
 
   .nav-toggle {

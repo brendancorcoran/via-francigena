@@ -151,7 +151,7 @@ export function applyPlannerPrefill(
   }
 }
 
-/** Old Join hashes that now live on Travel or Walking and preparation. */
+/** Old Join hashes that now live on Travel or Preparation. */
 export function joinFamilyPageForHash(hash: string): string | null {
   const h = (hash || "").toLowerCase();
   if (!h) return null;
@@ -168,9 +168,9 @@ export function joinFamilyPageForHash(hash: string): string | null {
     h.startsWith("#prep")
   ) {
     if (h === "#signs" || h === "#credential" || h === "#before" || h === "#fitness" || h === "#kit" || h === "#costs") {
-      return `/walking-and-preparation.html${h}`;
+      return `/preparation.html${h}`;
     }
-    return "/walking-and-preparation.html#before";
+    return "/preparation.html#before";
   }
   return null;
 }
@@ -329,7 +329,9 @@ export function wireSignImages(
         observerRef.current?.unobserve(img);
       }
     },
-    { rootMargin: "80px 0px", threshold: 0.01 },
+    // No prefetch margin — Preparation’s shorter splash would otherwise pull
+    // sign JPEGs into the first-viewport transfer budget on mobile.
+    { rootMargin: "0px 0px", threshold: 0.01 },
   );
   imgs.forEach((img) => observerRef.current?.observe(img));
 }

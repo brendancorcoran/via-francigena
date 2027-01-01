@@ -10,7 +10,7 @@ export type PageId =
   | "stages"
   | "join"
   | "travel"
-  | "walking-and-preparation"
+  | "preparation"
   | "pray"
   | "request-prayer"
   | "follow"
@@ -31,34 +31,23 @@ function escapeAttr(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 }
 
-function closeNavSubmenu(btnId: string, panelId: string): void {
-  const btn = document.querySelector<HTMLButtonElement>(`#${btnId}`);
-  const panel = document.querySelector<HTMLElement>(`#${panelId}`);
-  panel?.classList.remove("is-open");
-  panel?.setAttribute("hidden", "");
-  btn?.setAttribute("aria-expanded", "false");
-}
-
-/** Close hamburger + Join/About/Pray submenus (called on every SPA navigation). */
+/** Close hamburger drawer (called on every SPA navigation). */
 export function closeChromeNav(): void {
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   drawer?.classList.remove("is-open");
   toggle?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("nav-open");
-  closeNavSubmenu("nav-join-toggle", "nav-join");
-  closeNavSubmenu("nav-about-toggle", "nav-about");
-  closeNavSubmenu("nav-pray-toggle", "nav-pray");
 }
 
 export function setActiveNav(current: PageId): void {
   // Stages + interactive map live under The Route in primary nav.
   let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
-// Join family: highlight Join parent on Travel / Walking and preparation.
-  if (navCurrent === "travel" || navCurrent === "walking-and-preparation") navCurrent = "join";
-  // Pray family: highlight Pray parent on Request a prayer.
+  // Join family: highlight Join on Travel.
+  if (navCurrent === "travel") navCurrent = "join";
+  // Pray family: highlight Pray on Request a prayer.
   if (navCurrent === "request-prayer") navCurrent = "pray";
-  // About family: highlight About parent on Letter / History / Credits.
+  // About family: highlight About on Letter / History / Credits.
   if (
     navCurrent === "letter" ||
     navCurrent === "history" ||
@@ -71,24 +60,11 @@ export function setActiveNav(current: PageId): void {
   document.querySelectorAll("#site-nav a[data-page]").forEach((a) => {
     a.removeAttribute("aria-current");
     const page = a.getAttribute("data-page");
-    // Exact page match (panel items) and section parent when on a family child.
-    if (page === current || (page === navCurrent && a.classList.contains("nav-submenu__parent"))) {
+    if (page === current || page === navCurrent) {
       a.setAttribute("aria-current", "page");
     }
   });
 
-  const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
-  const prayPages = new Set(["pray", "request-prayer"]);
-  const joinPages = new Set(["join", "travel", "walking-and-preparation"]);
-  document
-    .querySelector<HTMLButtonElement>("#nav-about-toggle")
-    ?.classList.toggle("is-current", aboutPages.has(current));
-  document
-    .querySelector<HTMLButtonElement>("#nav-pray-toggle")
-    ?.classList.toggle("is-current", prayPages.has(current));
-  document
-    .querySelector<HTMLButtonElement>("#nav-join-toggle")
-    ?.classList.toggle("is-current", joinPages.has(current));
 }
 
 function sponsorButtonHTML(extraClass = ""): string {
@@ -100,72 +76,19 @@ function sponsorButtonHTML(extraClass = ""): string {
   return `<a class="${cls}" href="${escapeAttr(s.href)}" title="${escapeAttr(s.title)}" target="_blank" rel="noopener">${escapeAttr(s.label)}</a>`;
 }
 
-/** Parent link to the section page + caret that opens sub-items. */
-function navSubmenuHTML(opts: {
-  page: string;
-  href: string;
-  label: string;
-  toggleId: string;
-  panelId: string;
-  panel: string;
-}): string {
-  return `
-        <div class="nav-submenu">
-          <div class="nav-submenu__head">
-            <a data-page="${opts.page}" class="nav-submenu__parent" href="${opts.href}">${opts.label}</a>
-            <button
-              type="button"
-              class="nav-submenu__caret"
-              id="${opts.toggleId}"
-              aria-expanded="false"
-              aria-controls="${opts.panelId}"
-              aria-label="${opts.label} submenu"
-            >▾</button>
-          </div>
-          <div class="nav-submenu__panel" id="${opts.panelId}" hidden>
-            ${opts.panel}
-          </div>
-        </div>`;
-}
-
 function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
-        ${navSubmenuHTML({
-          page: "join",
-          href: "./join.html",
-          label: "Join",
-          toggleId: "nav-join-toggle",
-          panelId: "nav-join",
-          panel: `<a data-page="travel" href="./travel.html">Travel</a>
-            <a data-page="walking-and-preparation" href="./walking-and-preparation.html">Walking and preparation</a>`,
-        })}
+        <a data-page="join" href="./join.html">Join</a>
+        <a data-page="preparation" href="./preparation.html">Preparation</a>
         <a data-page="planner" href="./planner.html">Planner</a>
-        ${navSubmenuHTML({
-          page: "pray",
-          href: "./pray.html",
-          label: "Pray",
-          toggleId: "nav-pray-toggle",
-          panelId: "nav-pray",
-          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>`,
-        })}
+        <a data-page="pray" href="./pray.html">Pray</a>
         <a data-page="follow" href="/follow.html">Follow</a>
-        ${navSubmenuHTML({
-          page: "about",
-          href: "./about.html",
-          label: "About",
-          toggleId: "nav-about-toggle",
-          panelId: "nav-about",
-          panel: `<a data-page="letter" href="./letter.html">Letter</a>
-            <a data-page="history" href="./history.html">History</a>
-            <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
-            <a data-page="credits" href="./credits.html">Photo credits</a>
-            <a data-page="information-sources" href="./information-sources.html">Information sources</a>`,
-        })}`;
+        <a data-page="about" href="./about.html">About</a>`;
 }
 
 /**
- * Inject header/footer once and wire hamburger / About (once).
+ * Inject header/footer once and wire hamburger (once).
  * SPA navigations only update aria-current via setActiveNav.
  */
 export function ensureChrome(): void {
@@ -198,38 +121,6 @@ export function ensureChrome(): void {
 
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
-  const aboutBtn = document.querySelector<HTMLButtonElement>("#nav-about-toggle");
-  const aboutPanel = document.querySelector<HTMLElement>("#nav-about");
-  const prayBtn = document.querySelector<HTMLButtonElement>("#nav-pray-toggle");
-  const prayPanel = document.querySelector<HTMLElement>("#nav-pray");
-  const joinBtn = document.querySelector<HTMLButtonElement>("#nav-join-toggle");
-  const joinPanel = document.querySelector<HTMLElement>("#nav-join");
-
-  const submenuPairs: Array<{ btn: HTMLButtonElement | null; panel: HTMLElement | null; toggleId: string; panelId: string }> = [
-    { btn: joinBtn, panel: joinPanel, toggleId: "nav-join-toggle", panelId: "nav-join" },
-    { btn: prayBtn, panel: prayPanel, toggleId: "nav-pray-toggle", panelId: "nav-pray" },
-    { btn: aboutBtn, panel: aboutPanel, toggleId: "nav-about-toggle", panelId: "nav-about" },
-  ];
-
-  function toggleSubmenu(btn: HTMLButtonElement | null, panel: HTMLElement | null): void {
-    if (!btn || !panel) return;
-    const open = panel.hasAttribute("hidden");
-    // Only one submenu open at a time.
-    for (const other of submenuPairs) {
-      if (other.panel && other.panel !== panel && !other.panel.hasAttribute("hidden")) {
-        closeNavSubmenu(other.toggleId, other.panelId);
-      }
-    }
-    if (open) {
-      panel.removeAttribute("hidden");
-      panel.classList.add("is-open");
-      btn.setAttribute("aria-expanded", "true");
-    } else {
-      panel.setAttribute("hidden", "");
-      panel.classList.remove("is-open");
-      btn.setAttribute("aria-expanded", "false");
-    }
-  }
 
   if (toggle && drawer) {
     toggle.addEventListener("click", () => {
@@ -251,39 +142,10 @@ export function ensureChrome(): void {
     });
   }
 
-  aboutBtn?.addEventListener("click", () => {
-    toggleSubmenu(aboutBtn, aboutPanel);
-  });
-
-  prayBtn?.addEventListener("click", () => {
-    toggleSubmenu(prayBtn, prayPanel);
-  });
-
-  joinBtn?.addEventListener("click", () => {
-    toggleSubmenu(joinBtn, joinPanel);
-  });
-
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      if (joinPanel && !joinPanel.hasAttribute("hidden")) {
-        closeNavSubmenu("nav-join-toggle", "nav-join");
-        joinBtn?.focus();
-        return;
-      }
-      if (prayPanel && !prayPanel.hasAttribute("hidden")) {
-        closeNavSubmenu("nav-pray-toggle", "nav-pray");
-        prayBtn?.focus();
-        return;
-      }
-      if (aboutPanel && !aboutPanel.hasAttribute("hidden")) {
-        closeNavSubmenu("nav-about-toggle", "nav-about");
-        aboutBtn?.focus();
-        return;
-      }
-      if (drawer?.classList.contains("is-open")) {
-        closeChromeNav();
-        toggle?.focus();
-      }
+    if (e.key === "Escape" && drawer?.classList.contains("is-open")) {
+      closeChromeNav();
+      toggle?.focus();
     }
   });
 
@@ -392,6 +254,7 @@ export function footerHTML(): string {
       <div class="wrap site-footer__social-inner">
         <a href="./journey.html">The Via Francigena</a>
         <a href="./join.html">Join</a>
+        <a href="./preparation.html">Preparation</a>
         <a href="./planner.html">Planner</a>
         <a href="./pray.html">Pray</a>
         <a href="./follow.html">Follow</a>
@@ -438,8 +301,20 @@ export function footerHTML(): string {
           <ul>
             <li><a href="./join.html">Join</a></li>
             <li><a href="./travel.html">Travel</a></li>
-            <li><a href="./walking-and-preparation.html">Walking and preparation</a></li>
             <li><a href="./planner.html">Pilgrimage Planner</a></li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Preparation</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
+            <li><a href="./preparation.html">Preparation</a></li>
           </ul>
         </details>
         <details class="footer-col footer-col--accordion" open>

@@ -694,16 +694,14 @@ async function runDesktop(browser) {
         .getAttribute("aria-expanded")) === "true",
   );
 
-  // About submenu (desktop may show panel) — History is its own page
-  const aboutBtn = page.locator("#nav-about-toggle");
-  if (await aboutBtn.isVisible()) {
-    await aboutBtn.click();
-    await page.click('#nav-about a[href*="history.html"]');
-    await page.waitForTimeout(300);
-    check("About submenu → History no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
-    await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-    await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
-  }
+  // About is a plain top-level link — History is its own page via About landing/footer.
+  await page.click('#site-nav a[data-page="about"]');
+  await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+  await page.click('.about-index__link[href*="history.html"]');
+  await page.waitForTimeout(300);
+  check("About → History no getLayer crash", track.pageErrors.every((e) => !/getLayer/i.test(e)));
+  await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#stage-list, #map", { timeout: SELECTOR_MS });
 
   // Arrival / rest-day On map (no geojson tracks)
   track.geo404.length = 0;
@@ -1479,15 +1477,11 @@ async function runExhaustiveInteractions(browser) {
   await assertActiveNav(page, "route", "Route after hamburger");
   await page.setViewportSize({ width: 1366, height: 900 });
 
-  // About submenu open/close + Escape
-  const aboutBtn = page.locator("#nav-about-toggle");
-  if (await aboutBtn.isVisible()) {
-    await aboutBtn.click();
-    check("About panel open", !(await page.locator("#nav-about").getAttribute("hidden")));
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(60);
-    check("Escape closes About", (await page.locator("#nav-about").getAttribute("hidden")) !== null);
-  }
+  // Desktop top nav has no submenu carets/panels.
+  check(
+    "Desktop nav has no ▾ carets or submenu panels",
+    (await page.locator(".nav-submenu__caret, .nav-submenu__panel, #nav-about-toggle, #nav-pray-toggle, #nav-join-toggle").count()) === 0,
+  );
 
   // —— Home ——
   await navSpa(page, "home");
@@ -2169,8 +2163,8 @@ async function runExhaustiveInteractions(browser) {
   check("Join hub has steps section", await page.locator("#steps").isVisible());
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
   check(
-    "Join page has Join | Travel | Walking and preparation tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
+    "Join page has Join | Travel tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 2,
   );
   await page.click("#copy-email");
   await page.waitForTimeout(100);
@@ -2228,12 +2222,26 @@ async function runExhaustiveInteractions(browser) {
   );
 
   await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForURL(/walking-and-preparation\.html/i, { timeout: SELECTOR_MS });
-  check("Join #signs hash hops to walking-and-preparation.html", /walking-and-preparation\.html/i.test(page.url()));
+  await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to preparation.html", /preparation\.html/i.test(page.url()));
+  await page.goto(`${BASE}/preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#signs, #before, #preparation-title", { timeout: SELECTOR_MS });
+  check("Preparation page title", /Preparation/i.test((await page.locator("#preparation-title").textContent()) || ""));
+  check("Preparation breadcrumb is Home › Preparation", await page.evaluate(() => {
+    const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
+      (el.textContent || "").trim(),
+    );
+    return crumbs.join(" › ") === "Home › Preparation";
+  }));
+  check("Preparation page has no Join tabs", (await page.locator('nav.route-section-tabs[aria-label="Join sections"]').count()) === 0);
+  check("Preparation page has before-you-go section", await page.locator("#before").isVisible());
+  check("Preparation page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
   await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#signs, #before", { timeout: SELECTOR_MS });
-  check("Walking page has before-you-go section", await page.locator("#before").isVisible());
-  check("Walking page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
+  await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
+  check(
+    "walking-and-preparation.html redirects to preparation.html",
+    /\/preparation\.html/i.test(page.url()),
+  );
 
   // Planner prefill → planned-dates panel with travel notes
   await page.goto(
@@ -2251,7 +2259,7 @@ async function runExhaustiveInteractions(browser) {
   check("Join plan travel shows start town notes", /Aosta/i.test(planTravel));
   check("Join plan travel shows end town notes", /Lucca/i.test(planTravel));
 
-  // —— Pray / Request a prayer / Prayer calendar / Follow / History ——
+  // —— Pray / Request a prayer / Follow / History ——
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#pray-title", { timeout: SELECTOR_MS });
   check("Pray page has no calendar", (await page.locator("#pray-calendar").count()) === 0);
@@ -2268,7 +2276,14 @@ async function runExhaustiveInteractions(browser) {
       href: a.getAttribute("href") || "",
       current: a.getAttribute("aria-current") === "page",
     }));
-    return { cards, tabs, hasIntention: Boolean(document.querySelector("#intention")) };
+    const follow = document.querySelector(".pray-follow-link a");
+    return {
+      cards,
+      tabs,
+      hasIntention: Boolean(document.querySelector("#intention")),
+      followText: (follow?.textContent || "").trim(),
+      followHref: follow?.getAttribute("href") || "",
+    };
   });
   check(
     "Pray page shows prayers first with no intention box",
@@ -2287,6 +2302,12 @@ async function runExhaustiveInteractions(browser) {
       prayOrder.tabs[1]?.text === "Request a prayer" &&
       /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || ""),
     JSON.stringify(prayOrder.tabs),
+  );
+  check(
+    "Pray page links Follow the walk day by day",
+    prayOrder.followText === "Follow the walk day by day" &&
+      /\/follow\.html/i.test(prayOrder.followHref),
+    JSON.stringify({ text: prayOrder.followText, href: prayOrder.followHref }),
   );
 
   await page.goto(`${BASE}/request-a-prayer.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2316,23 +2337,16 @@ async function runExhaustiveInteractions(browser) {
     "Pray Copy briefly shows Copied",
     /Copied/i.test((await copyBtn.textContent()) || ""),
   );
-  // Nav: Pray parent link + caret submenu entry for Request a prayer (desktop)
+  // Nav: Pray is a plain top-level link (Request a prayer via Pray tabs).
   check(
-    "Nav Pray parent links to pray.html",
+    "Nav Pray links to pray.html",
     /pray\.html/i.test(
-      (await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("href")) ||
-        "",
+      (await page.locator('#site-nav a[data-page="pray"]').getAttribute("href")) || "",
     ),
   );
-  await page.click("#nav-pray-toggle");
-  await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", { timeout: SELECTOR_MS });
   check(
-    "Nav Pray submenu lists Request a prayer",
-    (await page.locator('#nav-pray a[data-page="request-prayer"]').count()) === 1,
-  );
-  check(
-    "Nav Pray submenu omits Prayer calendar",
-    (await page.locator('#nav-pray a[data-page="prayer-calendar"]').count()) === 0,
+    "Nav has no Pray submenu",
+    (await page.locator("#nav-pray, #nav-pray-toggle").count()) === 0,
   );
 
   {
@@ -2349,12 +2363,10 @@ async function runExhaustiveInteractions(browser) {
     );
   }
   await page.goto(`${BASE}/prayer-calendar.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS }).catch(() => {});
+  await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS });
   check(
-    "prayer-calendar.html navigation lands on Follow",
-    /follow\.html/i.test(page.url()) ||
-      (await page.locator("#follow-title, #follow-today-card").count()) > 0,
-    page.url(),
+    "prayer-calendar.html redirects to follow.html",
+    /\/follow\.html/i.test(page.url()),
   );
 
   // About landing + Letter
@@ -2366,17 +2378,18 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator('nav.route-section-tabs[aria-label="About sections"] a').count()) === 6,
   );
   check(
-    "Nav About parent links to about.html",
+    "Nav About links to about.html",
     /about\.html/i.test(
-      (await page.locator('#site-nav a.nav-submenu__parent[data-page="about"]').getAttribute("href")) ||
-        "",
+      (await page.locator('#site-nav a[data-page="about"]').getAttribute("href")) || "",
     ),
   );
-  await page.click("#nav-about-toggle");
-  await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
   check(
-    "Nav About submenu lists Letter",
-    (await page.locator('#nav-about a[data-page="letter"]').count()) === 1,
+    "Nav has no About submenu",
+    (await page.locator("#nav-about, #nav-about-toggle").count()) === 0,
+  );
+  check(
+    "About landing lists Letter",
+    (await page.locator('.about-index__link[href*="letter.html"]').count()) === 1,
   );
   await page.goto(`${BASE}/letter.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#fr-nicholas, #letter-distance", { timeout: SELECTOR_MS });
@@ -4146,26 +4159,20 @@ async function runAuditBugFixes(browser) {
         `${name}: menu opens`,
         await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
       );
-      // Mobile: Join/Pray/About are plain links (no ▾). About → landing, then History.
+      // All top-level items are plain links (no ▾). About → landing, then History.
       const mobileNavPlain = await page.evaluate(() => {
-        const joinCaret = document.querySelector("#nav-join-toggle");
-        const prayCaret = document.querySelector("#nav-pray-toggle");
-        const aboutCaret = document.querySelector("#nav-about-toggle");
-        const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
-        const pcs = prayCaret ? getComputedStyle(prayCaret) : null;
-        const acs = aboutCaret ? getComputedStyle(aboutCaret) : null;
-        return {
-          joinHidden: !joinCaret || jcs?.display === "none",
-          prayHidden: !prayCaret || pcs?.display === "none",
-          aboutHidden: !aboutCaret || acs?.display === "none",
-        };
+        const carets = document.querySelectorAll(
+          ".nav-submenu__caret, #nav-join-toggle, #nav-pray-toggle, #nav-about-toggle",
+        );
+        const panels = document.querySelectorAll(".nav-submenu__panel, #nav-join, #nav-pray, #nav-about");
+        return { caretCount: carets.length, panelCount: panels.length };
       });
       check(
-        `${name}: mobile menu hides Join/Pray/About ▾ carets`,
-        mobileNavPlain.joinHidden && mobileNavPlain.prayHidden && mobileNavPlain.aboutHidden,
+        `${name}: menu has no ▾ carets or submenu panels`,
+        mobileNavPlain.caretCount === 0 && mobileNavPlain.panelCount === 0,
         JSON.stringify(mobileNavPlain),
       );
-      await tapOrClick('#site-nav a.nav-submenu__parent[data-page="about"]');
+      await tapOrClick('#site-nav a[data-page="about"]');
       await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
       const menuAfterAbout = await page.evaluate(() => ({
         open: document.querySelector("#site-nav")?.classList.contains("is-open"),
@@ -4195,11 +4202,13 @@ async function runAuditBugFixes(browser) {
         `${name}: desktop top nav visible`,
         await page.locator("#site-nav").evaluate((el) => getComputedStyle(el).display !== "none"),
       );
-      await tapOrClick("#nav-about-toggle");
-      await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
-        timeout: SELECTOR_MS,
-      });
-      await tapOrClick('#nav-about a[href*="history.html"]');
+      check(
+        `${name}: desktop nav has no ▾ carets`,
+        (await page.locator(".nav-submenu__caret, #nav-about-toggle, #nav-pray-toggle, #nav-join-toggle").count()) === 0,
+      );
+      await tapOrClick('#site-nav a[data-page="about"]');
+      await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+      await tapOrClick('.about-index__link[href*="history.html"]');
       await page.waitForTimeout(200);
       const menuAfterAbout = await page.evaluate(() => ({
         open: document.querySelector("#site-nav")?.classList.contains("is-open"),
@@ -4208,7 +4217,7 @@ async function runAuditBugFixes(browser) {
         url: location.href,
       }));
       check(
-        `${name}: About→History closes menu`,
+        `${name}: About→History keeps body scroll unlocked`,
         !menuAfterAbout.open && !menuAfterAbout.navOpen,
         JSON.stringify(menuAfterAbout),
       );
@@ -4701,7 +4710,7 @@ async function main() {
       "planner.html",
       "join.html",
       "travel.html",
-      "walking-and-preparation.html",
+      "preparation.html",
       "credits.html",
       "follow.html",
       "history.html",

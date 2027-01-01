@@ -377,9 +377,10 @@ function assertCustomDomainBuild() {
       /https:\/\/threescoreyearsandten\.org\/travel\.html/i.test(xml),
     );
     check(
-      "sitemap includes walking-and-preparation.html",
-      /https:\/\/threescoreyearsandten\.org\/walking-and-preparation\.html/i.test(xml),
+      "sitemap includes preparation.html",
+      /https:\/\/threescoreyearsandten\.org\/preparation\.html/i.test(xml),
     );
+    check("sitemap omits walking-and-preparation.html", !/walking-and-preparation\.html/i.test(xml));
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const stagesPath = join(root, "dist/stages.html");
@@ -650,14 +651,47 @@ function assertCustomDomainBuild() {
         /href=["']\/credits\.html["']/.test(creditsHtml),
     );
   }
-  const prayerCalendarPath = join(root, "dist/prayer-calendar.html");
-  check("dist/prayer-calendar.html present", existsSync(prayerCalendarPath));
-  if (existsSync(prayerCalendarPath)) {
-    const prayerCalHtml = readFileSync(prayerCalendarPath, "utf8");
+  const walkingRedirectPath = join(root, "dist/walking-and-preparation.html");
+  check("dist/walking-and-preparation.html present", existsSync(walkingRedirectPath));
+  if (existsSync(walkingRedirectPath)) {
+    const walkingHtml = readFileSync(walkingRedirectPath, "utf8");
+    check(
+      "walking-and-preparation.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(walkingHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(walkingHtml),
+    );
+    check(
+      "walking-and-preparation.html canonical points to preparation.html",
+      /rel=["']canonical["'][^>]*href=["']https:\/\/threescoreyearsandten\.org\/preparation\.html["']/i.test(
+        walkingHtml,
+      ) ||
+        /href=["']https:\/\/threescoreyearsandten\.org\/preparation\.html["'][^>]*rel=["']canonical["']/i.test(
+          walkingHtml,
+        ),
+    );
+    check(
+      "walking-and-preparation.html redirects to preparation.html",
+      /http-equiv=["']refresh["'][^>]*preparation\.html/i.test(walkingHtml) &&
+        /href=["']\/preparation\.html["']/.test(walkingHtml),
+    );
+  }
+  const prayerCalendarRedirectPath = join(root, "dist/prayer-calendar.html");
+  check("dist/prayer-calendar.html present", existsSync(prayerCalendarRedirectPath));
+  if (existsSync(prayerCalendarRedirectPath)) {
+    const prayerCalHtml = readFileSync(prayerCalendarRedirectPath, "utf8");
     check(
       "prayer-calendar.html has robots noindex,nofollow",
       /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(prayerCalHtml) ||
         /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(prayerCalHtml),
+    );
+    check(
+      "prayer-calendar.html canonical points to follow.html",
+      /rel=["']canonical["'][^>]*href=["']https:\/\/threescoreyearsandten\.org\/follow\.html["']/i.test(
+        prayerCalHtml,
+      ) ||
+        /href=["']https:\/\/threescoreyearsandten\.org\/follow\.html["'][^>]*rel=["']canonical["']/i.test(
+          prayerCalHtml,
+        ),
     );
     check(
       "prayer-calendar.html redirects to follow.html",
@@ -788,6 +822,7 @@ function assertCustomDomainBuild() {
     "planner.html",
     "join.html",
     "travel.html",
+    "preparation.html",
     "walking-and-preparation.html",
     "credits.html",
     "follow.html",
@@ -1125,6 +1160,7 @@ function assertSitewidePerfStaticBudgets() {
     "planner.html",
     "join.html",
     "travel.html",
+    "preparation.html",
     "walking-and-preparation.html",
     "pray.html",
     "request-a-prayer.html",
@@ -1727,7 +1763,7 @@ const PAGES = [
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "travel", path: "/travel.html", transferKb: 400 },
-  { id: "walking", path: "/walking-and-preparation.html", transferKb: 480 },
+  { id: "preparation", path: "/preparation.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
   { id: "follow", path: "/follow.html", transferKb: 480 },
@@ -6443,6 +6479,21 @@ async function runSuite() {
               /request-a-prayer\.html/i.test(prayState.links[1]?.href || ""),
             JSON.stringify(prayState.links),
           );
+          const followLink = await page.evaluate(() => {
+            const a = document.querySelector(".pray-follow-link a");
+            return {
+              text: (a?.textContent || "").trim(),
+              href: a?.getAttribute("href") || "",
+              minH: a ? Math.round(a.getBoundingClientRect().height) : 0,
+            };
+          });
+          check(
+            `pray page links Follow the walk day by day (${vp.name})`,
+            followLink.text === "Follow the walk day by day" &&
+              /\/follow\.html/i.test(followLink.href) &&
+              followLink.minH >= 47,
+            JSON.stringify(followLink),
+          );
           check(
             `pray tabs left-aligned (${vp.name})`,
             prayState.tabLeftAligned,
@@ -6454,90 +6505,55 @@ async function runSuite() {
             JSON.stringify(prayState),
           );
 
-          // Nav: mobile = plain Pray link (no ▾); desktop keeps caret submenu.
+          // Nav: Pray / Join are plain top-level links on every viewport (no ▾).
           if (vp.name === "mobile360") {
             await page.click("#nav-toggle");
             await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
           }
-          const prayParent = await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("href");
+          const prayParent = await page.locator('#site-nav a[data-page="pray"]').getAttribute("href");
           check(
-            `nav Pray parent links to pray.html (${vp.name})`,
+            `nav Pray links to pray.html (${vp.name})`,
             /pray\.html/i.test(prayParent || ""),
             prayParent || "",
           );
-          if (vp.name === "mobile360") {
-            const mobilePrayNav = await page.evaluate(() => {
-              const caret = document.querySelector("#nav-pray-toggle");
-              const panel = document.querySelector("#nav-pray");
-              const parent = document.querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]');
-              const joinCaret = document.querySelector("#nav-join-toggle");
-              const joinPanel = document.querySelector("#nav-join");
-              const joinParent = document.querySelector(
-                '#site-nav a.nav-submenu__parent[data-page="join"]',
-              );
-              const cs = caret ? getComputedStyle(caret) : null;
-              const pcs = panel ? getComputedStyle(panel) : null;
-              const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
-              const jps = joinPanel ? getComputedStyle(joinPanel) : null;
-              const pr = parent?.getBoundingClientRect();
-              const jr = joinParent?.getBoundingClientRect();
-              return {
-                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
-                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
-                parentH: pr ? Math.round(pr.height) : 0,
-                parentText: (parent?.textContent || "").trim(),
-                joinCaretHidden:
-                  !joinCaret || jcs?.display === "none" || jcs?.visibility === "hidden",
-                joinPanelHidden:
-                  !joinPanel || jps?.display === "none" || joinPanel.hasAttribute("hidden"),
-                joinParentH: jr ? Math.round(jr.height) : 0,
-                joinParentText: (joinParent?.textContent || "").trim(),
-              };
-            });
-            check(
-              `mobile nav Pray is plain link (no ▾ submenu)`,
-              mobilePrayNav.caretHidden &&
-                mobilePrayNav.panelHidden &&
-                mobilePrayNav.parentText === "Pray" &&
-                // Same tap target as other mobile top-level nav links (--touch: 44px).
-                mobilePrayNav.parentH >= 44,
-              JSON.stringify(mobilePrayNav),
-            );
-            check(
-              `mobile nav Join is plain link (no ▾ submenu)`,
-              mobilePrayNav.joinCaretHidden &&
-                mobilePrayNav.joinPanelHidden &&
-                mobilePrayNav.joinParentText === "Join" &&
-                mobilePrayNav.joinParentH >= 44,
-              JSON.stringify(mobilePrayNav),
-            );
-          } else {
-            await page.click("#nav-pray-toggle");
-            await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
-              timeout: SELECTOR_MS,
-            });
-            const navPray = await page.evaluate(() => {
-              const panel = document.querySelector("#nav-pray");
-              const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
-                text: (a.textContent || "").trim(),
-                href: a.getAttribute("href") || "",
-                page: a.getAttribute("data-page") || "",
-              }));
-              return {
-                open: panel && !panel.hasAttribute("hidden"),
-                items,
-              };
-            });
-            check(
-              `nav Pray submenu has Request a prayer only (${vp.name})`,
-              navPray.open &&
-                navPray.items.length === 1 &&
-                navPray.items[0]?.text === "Request a prayer" &&
-                navPray.items[0]?.page === "request-prayer" &&
-                /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
-              JSON.stringify(navPray),
-            );
-          }
+          const plainPrayNav = await page.evaluate(() => {
+            const caret = document.querySelector("#nav-pray-toggle, .nav-submenu__caret");
+            const panel = document.querySelector("#nav-pray, .nav-submenu__panel");
+            const parent = document.querySelector('#site-nav a[data-page="pray"]');
+            const joinCaret = document.querySelector("#nav-join-toggle");
+            const joinPanel = document.querySelector("#nav-join");
+            const joinParent = document.querySelector('#site-nav a[data-page="join"]');
+            const pr = parent?.getBoundingClientRect();
+            const jr = joinParent?.getBoundingClientRect();
+            return {
+              noCaret: !caret,
+              noPanel: !panel,
+              parentH: pr ? Math.round(pr.height) : 0,
+              parentText: (parent?.textContent || "").trim(),
+              noJoinCaret: !joinCaret,
+              noJoinPanel: !joinPanel,
+              joinParentH: jr ? Math.round(jr.height) : 0,
+              joinParentText: (joinParent?.textContent || "").trim(),
+            };
+          });
+          // Desktop top links use min-height 2.5rem (40px); mobile menu keeps ≥44px targets.
+          const minNavH = vp.name === "desktop" ? 40 : 44;
+          check(
+            `nav Pray is plain link (no ▾ submenu) (${vp.name})`,
+            plainPrayNav.noCaret &&
+              plainPrayNav.noPanel &&
+              plainPrayNav.parentText === "Pray" &&
+              plainPrayNav.parentH >= minNavH,
+            JSON.stringify(plainPrayNav),
+          );
+          check(
+            `nav Join is plain link (no ▾ submenu) (${vp.name})`,
+            plainPrayNav.noJoinCaret &&
+              plainPrayNav.noJoinPanel &&
+              plainPrayNav.joinParentText === "Join" &&
+              plainPrayNav.joinParentH >= minNavH,
+            JSON.stringify(plainPrayNav),
+          );
 
           await page.goto(`${BASE}/request-a-prayer.html`, {
             waitUntil: "domcontentloaded",
@@ -6655,11 +6671,10 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS }).catch(() => {});
+          await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS });
           check(
-            `prayer-calendar navigation lands on Follow (${vp.name})`,
-            /follow\.html/i.test(page.url()) ||
-              (await page.locator("#follow-title, #follow-today-card").count()) > 0,
+            `prayer-calendar.html redirects to follow.html (${vp.name})`,
+            /\/follow\.html/i.test(page.url()),
             page.url(),
           );
         } finally {
@@ -6668,7 +6683,7 @@ async function runSuite() {
       }
     });
 
-    // About landing + Letter page + About tabs (route button look) + nav caret.
+    // About landing + Letter page + About tabs (route button look) + plain About nav.
     await section("About landing, Letter page, tabs (360 + desktop)", async () => {
       logStep("About landing, Letter page, tabs (360 + desktop)");
       for (const vp of [
@@ -6765,62 +6780,56 @@ async function runSuite() {
             await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
           }
           const aboutParent = await page
-            .locator('#site-nav a.nav-submenu__parent[data-page="about"]')
+            .locator('#site-nav a[data-page="about"]')
             .getAttribute("href");
           check(
-            `nav About parent links to about.html (${vp.name})`,
+            `nav About links to about.html (${vp.name})`,
             /about\.html/i.test(aboutParent || ""),
             aboutParent || "",
           );
-          if (vp.name === "mobile360") {
-            const mobileAboutNav = await page.evaluate(() => {
-              const caret = document.querySelector("#nav-about-toggle");
-              const panel = document.querySelector("#nav-about");
-              const parent = document.querySelector(
-                '#site-nav a.nav-submenu__parent[data-page="about"]',
-              );
-              const cs = caret ? getComputedStyle(caret) : null;
-              const pcs = panel ? getComputedStyle(panel) : null;
-              const pr = parent?.getBoundingClientRect();
-              return {
-                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
-                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
-                parentH: pr ? Math.round(pr.height) : 0,
-                parentText: (parent?.textContent || "").trim(),
-              };
+          const plainAboutNav = await page.evaluate(() => {
+            const caret = document.querySelector("#nav-about-toggle, .nav-submenu__caret");
+            const panel = document.querySelector("#nav-about, .nav-submenu__panel");
+            const parent = document.querySelector('#site-nav a[data-page="about"]');
+            const pr = parent?.getBoundingClientRect();
+            return {
+              noCaret: !caret,
+              noPanel: !panel,
+              parentH: pr ? Math.round(pr.height) : 0,
+              parentText: (parent?.textContent || "").trim(),
+            };
+          });
+          check(
+            `nav About is plain link (no ▾ submenu) (${vp.name})`,
+            plainAboutNav.noCaret &&
+              plainAboutNav.noPanel &&
+              plainAboutNav.parentText === "About" &&
+              plainAboutNav.parentH >= (vp.name === "desktop" ? 40 : 44),
+            JSON.stringify(plainAboutNav),
+          );
+          // Sub-pages remain on the About landing (not a nav dropdown).
+          if (vp.name === "desktop") {
+            await page.goto(`${BASE}/about.html`, {
+              waitUntil: "domcontentloaded",
+              timeout: GOTO_MS,
             });
-            check(
-              `mobile nav About is plain link (no ▾ submenu)`,
-              mobileAboutNav.caretHidden &&
-                mobileAboutNav.panelHidden &&
-                mobileAboutNav.parentText === "About" &&
-                // Same tap target as other mobile top-level nav links (--touch: 44px).
-                mobileAboutNav.parentH >= 44,
-              JSON.stringify(mobileAboutNav),
+            await page.waitForSelector(".about-index__link", { timeout: SELECTOR_MS });
+            const landingLinks = await page.evaluate(() =>
+              [...document.querySelectorAll(".about-index__link")].map((a) => ({
+                href: a.getAttribute("href") || "",
+                title: (a.querySelector(".about-index__title")?.textContent || "").trim(),
+              })),
             );
-          } else {
-            await page.click("#nav-about-toggle");
-            await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
-              timeout: SELECTOR_MS,
-            });
-            const navAbout = await page.evaluate(() => {
-              const panel = document.querySelector("#nav-about");
-              return {
-                open: panel && !panel.hasAttribute("hidden"),
-                items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
-                  (a.textContent || "").trim(),
-                ),
-              };
-            });
             check(
-              `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
-              navAbout.open &&
-                navAbout.items.includes("Letter") &&
-                navAbout.items.includes("History") &&
-                navAbout.items.includes("Ordinariate") &&
-                navAbout.items.includes("Photo credits") &&
-                navAbout.items.includes("Information sources"),
-              JSON.stringify(navAbout),
+              `About landing lists Letter/History/Photo credits/Information sources (${vp.name})`,
+              landingLinks.some((t) => /letter\.html/i.test(t.href) || /Fr Nicholas|Letter/i.test(t.title)) &&
+                landingLinks.some((t) => /history\.html/i.test(t.href) || /History/i.test(t.title)) &&
+                landingLinks.some((t) => /credits\.html/i.test(t.href) || /Photo credits/i.test(t.title)) &&
+                landingLinks.some(
+                  (t) =>
+                    /information-sources\.html/i.test(t.href) || /Information sources/i.test(t.title),
+                ),
+              JSON.stringify(landingLinks),
             );
           }
 
@@ -9890,142 +9899,120 @@ async function runSuite() {
             );
           }
 
-          // Header nav: Route·Join·Planner·Pray·Follow·About; desktop keeps ▾ panels,
-          // mobile hamburger shows plain Pray/About links (carets hidden).
+          // Header nav: Route·Join·Preparation·Planner·Pray·Follow·About — plain links only.
           {
             const nav = await page.evaluate(() => {
               const mobile = window.matchMedia("(max-width: 959px)").matches;
               const top = [
-                ...document.querySelectorAll(
-                  "#site-nav .site-nav__inner > a[data-page], #site-nav .site-nav__inner > .nav-submenu",
-                ),
-              ].map((el) => {
-                if (el.classList.contains("nav-submenu")) {
-                  const parent = el.querySelector("a.nav-submenu__parent");
-                  const btn = el.querySelector("button.nav-submenu__caret");
-                  const bcs = btn ? getComputedStyle(btn) : null;
-                  return {
-                    kind: "submenu",
-                    page: parent?.getAttribute("data-page") || "",
-                    href: parent?.getAttribute("href") || "",
-                    text: (parent?.textContent || "").trim(),
-                    caretId: btn?.id || "",
-                    caretVisible: Boolean(
-                      btn && bcs && bcs.display !== "none" && bcs.visibility !== "hidden",
-                    ),
-                  };
-                }
-                return {
-                  kind: "link",
-                  page: el.getAttribute("data-page"),
-                  href: el.getAttribute("href") || "",
-                  text: (el.textContent || "").trim(),
-                  caretVisible: false,
-                };
-              });
+                ...document.querySelectorAll("#site-nav .site-nav__inner > a[data-page]"),
+              ].map((el) => ({
+                kind: "link",
+                page: el.getAttribute("data-page"),
+                href: el.getAttribute("href") || "",
+                text: (el.textContent || "").trim(),
+              }));
               const order = top.map((t) => t.page);
               const follow = top.find((t) => t.page === "follow");
               const join = top.find((t) => t.page === "join");
+              const preparation = top.find((t) => t.page === "preparation");
               const pray = top.find((t) => t.page === "pray");
               const about = top.find((t) => t.page === "about");
+              const joinIdx = order.indexOf("join");
+              const preparationIdx = order.indexOf("preparation");
               const prayIdx = order.indexOf("pray");
               const followIdx = order.indexOf("follow");
-              const joinBtn = document.querySelector("#nav-join-toggle");
-              const aboutBtn = document.querySelector("#nav-about-toggle");
-              const prayBtn = document.querySelector("#nav-pray-toggle");
-              const joinPanelLinks = [...document.querySelectorAll("#nav-join a")].map((a) => ({
-                text: (a.textContent || "").trim(),
-                page: a.getAttribute("data-page") || "",
-                href: a.getAttribute("href") || "",
-              }));
-              const prayPanelLinks = [...document.querySelectorAll("#nav-pray a")].map((a) => ({
-                text: (a.textContent || "").trim(),
-                page: a.getAttribute("data-page") || "",
-                href: a.getAttribute("href") || "",
-              }));
-              const aboutPanelLinks = [...document.querySelectorAll("#nav-about a")].map((a) => ({
-                text: (a.textContent || "").trim(),
-                page: a.getAttribute("data-page") || "",
-                href: a.getAttribute("href") || "",
-              }));
+              const caretCount = document.querySelectorAll(
+                ".nav-submenu__caret, #nav-join-toggle, #nav-pray-toggle, #nav-about-toggle",
+              ).length;
+              const panelCount = document.querySelectorAll(
+                ".nav-submenu, .nav-submenu__panel, #nav-join, #nav-pray, #nav-about",
+              ).length;
               const header = document.querySelector(".site-header__inner");
               const sponsor = document.querySelector(".header-actions .btn-sponsor");
               const navEl = document.querySelector(".site-nav__inner");
               let crowded = false;
               let wrapped = false;
+              let evenSpacing = true;
               if (header && sponsor && navEl && window.innerWidth >= 960) {
                 const hr = header.getBoundingClientRect();
                 const sr = sponsor.getBoundingClientRect();
                 const nr = navEl.getBoundingClientRect();
                 crowded = sr.left < nr.right - 1 || sr.top > hr.top + hr.height * 0.6;
-                const tops = [...navEl.querySelectorAll(":scope > a, :scope > .nav-submenu")].map(
-                  (el) => el.getBoundingClientRect().top,
-                );
+                const links = [...navEl.querySelectorAll(":scope > a")];
+                const tops = links.map((el) => el.getBoundingClientRect().top);
                 wrapped = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8;
+                const gaps = [];
+                for (let i = 1; i < links.length; i++) {
+                  const prev = links[i - 1].getBoundingClientRect();
+                  const cur = links[i].getBoundingClientRect();
+                  gaps.push(cur.left - prev.right);
+                }
+                if (gaps.length > 1) {
+                  const avg = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+                  evenSpacing = gaps.every((g) => Math.abs(g - avg) <= 6);
+                }
               }
               return {
                 mobile,
                 order,
                 followHref: follow?.href || "",
                 joinHref: join?.href || "",
+                preparationHref: preparation?.href || "",
+                preparationText: preparation?.text || "",
                 prayHref: pray?.href || "",
                 aboutHref: about?.href || "",
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
-                joinPresent: Boolean(joinBtn),
-                aboutPresent: Boolean(aboutBtn),
-                prayPresent: Boolean(prayBtn),
-                joinCaretVisible: Boolean(join?.caretVisible),
-                prayCaretVisible: Boolean(pray?.caretVisible),
-                aboutCaretVisible: Boolean(about?.caretVisible),
-                joinPanelLinks,
-                prayPanelLinks,
-                aboutPanelLinks,
+                preparationAfterJoin: joinIdx >= 0 && preparationIdx === joinIdx + 1,
+                caretCount,
+                panelCount,
+                allPlainLinks: top.every((t) => t.kind === "link"),
                 crowded,
                 wrapped,
+                evenSpacing,
                 followCurrent:
                   document.querySelector('#site-nav a[data-page="follow"]')?.getAttribute(
+                    "aria-current",
+                  ) === "page",
+                preparationCurrent:
+                  document.querySelector('#site-nav a[data-page="preparation"]')?.getAttribute(
                     "aria-current",
                   ) === "page",
                 path: location.pathname,
               };
             });
-            const navOk = nav.mobile
-              ? nav.followAfterPray &&
-                nav.order.join(",") === "route,join,planner,pray,follow,about" &&
-                /^\/follow\.html(\?|$)/.test(nav.followHref) &&
-                /join\.html/i.test(nav.joinHref) &&
-                /pray\.html/i.test(nav.prayHref) &&
-                /about\.html/i.test(nav.aboutHref) &&
-                !nav.joinCaretVisible &&
-                !nav.prayCaretVisible &&
-                !nav.aboutCaretVisible
-              : nav.followAfterPray &&
-                nav.joinPresent &&
-                nav.aboutPresent &&
-                nav.prayPresent &&
-                nav.order.join(",") === "route,join,planner,pray,follow,about" &&
-                /^\/follow\.html(\?|$)/.test(nav.followHref) &&
-                /join\.html/i.test(nav.joinHref) &&
-                /pray\.html/i.test(nav.prayHref) &&
-                /about\.html/i.test(nav.aboutHref) &&
-                nav.joinCaretVisible &&
-                nav.prayCaretVisible &&
-                nav.aboutCaretVisible &&
-                nav.joinPanelLinks.some((i) => i.text === "Travel" && i.page === "travel") &&
-                nav.joinPanelLinks.some(
-                  (i) => i.text === "Walking and preparation" && i.page === "walking-and-preparation",
-                ) &&
-                nav.prayPanelLinks.length === 1 &&
-                nav.prayPanelLinks.some(
-                  (i) => i.text === "Request a prayer" && i.page === "request-prayer",
-                ) &&
-                nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
-                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history");
+            const expectedOrder = "route,join,preparation,planner,pray,follow,about";
+            const navOk =
+              nav.followAfterPray &&
+              nav.preparationAfterJoin &&
+              nav.order.join(",") === expectedOrder &&
+              nav.allPlainLinks &&
+              nav.caretCount === 0 &&
+              nav.panelCount === 0 &&
+              /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+              /join\.html/i.test(nav.joinHref) &&
+              /preparation\.html/i.test(nav.preparationHref) &&
+              nav.preparationText === "Preparation" &&
+              /pray\.html/i.test(nav.prayHref) &&
+              /about\.html/i.test(nav.aboutHref);
             check(
-              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
+              `${label} header nav order Route·Join·Preparation·Planner·Pray·Follow·About`,
               navOk,
               JSON.stringify(nav),
             );
+            if (vp.name === "desktop") {
+              check(
+                `${label} desktop nav items evenly spaced`,
+                nav.evenSpacing,
+                JSON.stringify(nav),
+              );
+            }
+            if (pageDef.id === "preparation") {
+              check(
+                `${label} Preparation nav aria-current=page`,
+                nav.preparationCurrent,
+                JSON.stringify(nav),
+              );
+            }
             if (vp.name === "desktop") {
               check(
                 `${label} desktop header nav does not wrap/crowd Sponsor`,
@@ -10436,7 +10423,7 @@ async function runSuite() {
         { name: "planner", path: "/planner.html" },
         { name: "join", path: "/join.html" },
         { name: "travel", path: "/travel.html" },
-        { name: "walking-and-preparation", path: "/walking-and-preparation.html" },
+        { name: "preparation", path: "/preparation.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
         { name: "about", path: "/about.html" },

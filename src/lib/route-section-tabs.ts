@@ -6,7 +6,7 @@
 
 export type RouteSectionTab = "overview" | "map" | "stages";
 export type PraySectionTab = "pray" | "request-prayer";
-export type JoinSectionTab = "join" | "travel" | "walking";
+export type JoinSectionTab = "join" | "travel";
 export type AboutSectionTab =
   | "about"
   | "letter"
@@ -31,7 +31,6 @@ const PRAY_TABS: TabDef[] = [
 const JOIN_TABS: TabDef[] = [
   { id: "join", label: "Join", href: "/join.html" },
   { id: "travel", label: "Travel", href: "/travel.html" },
-  { id: "walking", label: "Walking and preparation", href: "/walking-and-preparation.html" },
 ];
 
 const ABOUT_TABS: TabDef[] = [
@@ -99,7 +98,7 @@ export function praySectionTabsHTML(current: PraySectionTab): string {
   });
 }
 
-/** Join | Travel | Walking and preparation — same button look as Pray tabs. */
+/** Join | Travel — same button look as Pray tabs. */
 export function joinSectionTabsHTML(current: JoinSectionTab): string {
   return tabsHTML(JOIN_TABS, current, {
     ariaLabel: "Join sections",
