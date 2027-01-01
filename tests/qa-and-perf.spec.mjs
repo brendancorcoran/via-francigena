@@ -373,13 +373,22 @@ function assertCustomDomainBuild() {
       /https:\/\/threescoreyearsandten\.org\/information-sources\.html/i.test(xml),
     );
     check(
-      "sitemap includes travel.html",
-      /https:\/\/threescoreyearsandten\.org\/travel\.html/i.test(xml),
-    );
-    check(
       "sitemap includes preparation.html",
       /https:\/\/threescoreyearsandten\.org\/preparation\.html/i.test(xml),
     );
+    check(
+      "sitemap includes travel.html",
+      /https:\/\/threescoreyearsandten\.org\/travel\.html/i.test(xml),
+    );
+    {
+      const prepIdx = xml.search(/https:\/\/threescoreyearsandten\.org\/preparation\.html/i);
+      const travelIdx = xml.search(/https:\/\/threescoreyearsandten\.org\/travel\.html/i);
+      check(
+        "sitemap lists preparation.html before travel.html",
+        prepIdx >= 0 && travelIdx >= 0 && prepIdx < travelIdx,
+        `prep=${prepIdx} travel=${travelIdx}`,
+      );
+    }
     check(
       "sitemap includes waymarks.html",
       /https:\/\/threescoreyearsandten\.org\/waymarks\.html/i.test(xml),
@@ -826,8 +835,8 @@ function assertCustomDomainBuild() {
     "stage.html",
     "planner.html",
     "join.html",
-    "travel.html",
     "preparation.html",
+    "travel.html",
     "waymarks.html",
     "walking-and-preparation.html",
     "credits.html",
@@ -1165,8 +1174,8 @@ function assertSitewidePerfStaticBudgets() {
     "stages.html",
     "planner.html",
     "join.html",
-    "travel.html",
     "preparation.html",
+    "travel.html",
     "waymarks.html",
     "walking-and-preparation.html",
     "pray.html",
@@ -1769,8 +1778,8 @@ const PAGES = [
   { id: "planner", path: "/planner.html?from=6&to=12", transferKb: 1000 },
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
-  { id: "travel", path: "/travel.html", transferKb: 400 },
   { id: "preparation", path: "/preparation.html", transferKb: 400 },
+  { id: "travel", path: "/travel.html", transferKb: 400 },
   { id: "waymarks", path: "/waymarks.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
@@ -10449,8 +10458,8 @@ async function runSuite() {
         { name: "stage", path: "/stage.html?id=1" },
         { name: "planner", path: "/planner.html" },
         { name: "join", path: "/join.html" },
-        { name: "travel", path: "/travel.html" },
         { name: "preparation", path: "/preparation.html" },
+        { name: "travel", path: "/travel.html" },
         { name: "waymarks", path: "/waymarks.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
