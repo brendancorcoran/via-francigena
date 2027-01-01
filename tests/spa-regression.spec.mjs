@@ -2162,8 +2162,8 @@ async function runExhaustiveInteractions(browser) {
   check("Join hub has steps section", await page.locator("#steps").isVisible());
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
   check(
-    "Join page has Join | Travel | Walking and preparation tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
+    "Join page has Join | Travel tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 2,
   );
   await page.click("#copy-email");
   await page.waitForTimeout(100);
@@ -2221,12 +2221,26 @@ async function runExhaustiveInteractions(browser) {
   );
 
   await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForURL(/walking-and-preparation\.html/i, { timeout: SELECTOR_MS });
-  check("Join #signs hash hops to walking-and-preparation.html", /walking-and-preparation\.html/i.test(page.url()));
+  await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to preparation.html", /preparation\.html/i.test(page.url()));
+  await page.goto(`${BASE}/preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#signs, #before, #preparation-title", { timeout: SELECTOR_MS });
+  check("Preparation page title", /Preparation/i.test((await page.locator("#preparation-title").textContent()) || ""));
+  check("Preparation breadcrumb is Home › Preparation", await page.evaluate(() => {
+    const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
+      (el.textContent || "").trim(),
+    );
+    return crumbs.join(" › ") === "Home › Preparation";
+  }));
+  check("Preparation page has no Join tabs", (await page.locator('nav.route-section-tabs[aria-label="Join sections"]').count()) === 0);
+  check("Preparation page has before-you-go section", await page.locator("#before").isVisible());
+  check("Preparation page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
   await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#signs, #before", { timeout: SELECTOR_MS });
-  check("Walking page has before-you-go section", await page.locator("#before").isVisible());
-  check("Walking page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
+  await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
+  check(
+    "walking-and-preparation.html redirects to preparation.html",
+    /\/preparation\.html/i.test(page.url()),
+  );
 
   // Planner prefill → planned-dates panel with travel notes
   await page.goto(
@@ -4671,7 +4685,7 @@ async function main() {
       "planner.html",
       "join.html",
       "travel.html",
-      "walking-and-preparation.html",
+      "preparation.html",
       "credits.html",
       "follow.html",
       "history.html",

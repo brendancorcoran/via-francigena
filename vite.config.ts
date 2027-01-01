@@ -34,7 +34,7 @@ const SHELL_VIEWS: Record<string, string> = {
   "planner.html": "planner",
   "join.html": "join",
   "travel.html": "travel",
-  "walking-and-preparation.html": "walking-and-preparation",
+  "preparation.html": "preparation",
   "pray.html": "pray",
   "request-a-prayer.html": "request-a-prayer",
   "prayer-calendar.html": "prayer-calendar",
@@ -114,7 +114,9 @@ function spaShellPlugin(): Plugin {
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
         if (baseName === "journey.html") return injectGoatCounter(injectJourneyPage(html));
-        if (baseName === "photo-credits.html") return injectGoatCounter(html);
+        if (baseName === "photo-credits.html" || baseName === "walking-and-preparation.html") {
+          return injectGoatCounter(html);
+        }
         const viewId = SHELL_VIEWS[baseName];
         if (!viewId) return injectGoatCounter(html);
         const viewHtml = readViewHtml(viewId);
@@ -173,6 +175,7 @@ export default defineConfig({
         stages: resolve(root, "stages.html"),
         join: resolve(root, "join.html"),
         travel: resolve(root, "travel.html"),
+        preparation: resolve(root, "preparation.html"),
         walkingAndPreparation: resolve(root, "walking-and-preparation.html"),
         planner: resolve(root, "planner.html"),
         pray: resolve(root, "pray.html"),
