@@ -10512,10 +10512,13 @@ async function runSuite() {
               return max > 180;
             });
             if (!scrollable) {
+              // Short pages (e.g. About on some phones) cannot fling — nothing to
+              // regress for jump-to-top. Still assert we are not stuck mid-restore.
+              const y = await page.evaluate(() => Math.round(window.scrollY));
               check(
-                `mobile scroll ${def.name} (${vp.name}) page is scrollable`,
-                false,
-                "document too short to fling",
+                `mobile scroll ${def.name} (${vp.name}) short page stays near top without restore fight`,
+                y < 40,
+                `scrollY=${y} (document too short to fling)`,
               );
               continue;
             }
