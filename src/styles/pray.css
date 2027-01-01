@@ -126,6 +126,14 @@
   }
 }
 
+.pray-follow-link {
+  margin: 0.25rem 0 0;
+}
+
+.pray-follow-link .btn {
+  min-height: 48px;
+}
+
 /* Reserve space so injecting the 60-day calendar does not spike CLS. */
 .pray-calendar {
   display: grid;
