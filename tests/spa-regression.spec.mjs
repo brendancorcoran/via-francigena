@@ -4061,32 +4061,74 @@ async function runAuditBugFixes(browser) {
         `${name}: menu opens`,
         await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
       );
+      // Mobile: Pray/About are plain links (no ▾). About → landing, then History.
+      const mobileNavPlain = await page.evaluate(() => {
+        const prayCaret = document.querySelector("#nav-pray-toggle");
+        const aboutCaret = document.querySelector("#nav-about-toggle");
+        const pcs = prayCaret ? getComputedStyle(prayCaret) : null;
+        const acs = aboutCaret ? getComputedStyle(aboutCaret) : null;
+        return {
+          prayHidden: !prayCaret || pcs?.display === "none",
+          aboutHidden: !aboutCaret || acs?.display === "none",
+        };
+      });
+      check(
+        `${name}: mobile menu hides Pray/About ▾ carets`,
+        mobileNavPlain.prayHidden && mobileNavPlain.aboutHidden,
+        JSON.stringify(mobileNavPlain),
+      );
+      await tapOrClick('#site-nav a.nav-submenu__parent[data-page="about"]');
+      await page.waitForSelector("#about-title, .about-index__link", { timeout: SELECTOR_MS });
+      const menuAfterAbout = await page.evaluate(() => ({
+        open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+        navOpen: document.body.classList.contains("nav-open"),
+        url: location.href,
+      }));
+      check(
+        `${name}: About link closes menu`,
+        !menuAfterAbout.open && !menuAfterAbout.navOpen,
+        JSON.stringify(menuAfterAbout),
+      );
+      check(
+        `${name}: About link opens about.html`,
+        /about\.html/i.test(menuAfterAbout.url),
+        menuAfterAbout.url,
+      );
+      await tapOrClick('.about-index__link[href*="history.html"], a[href*="history.html"]');
+      await page.waitForTimeout(200);
+      check(
+        `${name}: About landing → History`,
+        /history\.html/i.test(page.url()),
+        page.url(),
+      );
     } else {
       check(
         `${name}: desktop top nav visible`,
         await page.locator("#site-nav").evaluate((el) => getComputedStyle(el).display !== "none"),
       );
+      await tapOrClick("#nav-about-toggle");
+      await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
+        timeout: SELECTOR_MS,
+      });
+      await tapOrClick('#nav-about a[href*="history.html"]');
+      await page.waitForTimeout(200);
+      const menuAfterAbout = await page.evaluate(() => ({
+        open: document.querySelector("#site-nav")?.classList.contains("is-open"),
+        navOpen: document.body.classList.contains("nav-open"),
+        bodyOv: getComputedStyle(document.body).overflow,
+        url: location.href,
+      }));
+      check(
+        `${name}: About→History closes menu`,
+        !menuAfterAbout.open && !menuAfterAbout.navOpen,
+        JSON.stringify(menuAfterAbout),
+      );
+      check(
+        `${name}: About→History opens history.html`,
+        /history\.html/i.test(menuAfterAbout.url),
+        menuAfterAbout.url,
+      );
     }
-    await tapOrClick("#nav-about-toggle");
-    await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", { timeout: SELECTOR_MS });
-    await tapOrClick('#nav-about a[href*="history.html"]');
-    await page.waitForTimeout(200);
-    const menuAfterAbout = await page.evaluate(() => ({
-      open: document.querySelector("#site-nav")?.classList.contains("is-open"),
-      navOpen: document.body.classList.contains("nav-open"),
-      bodyOv: getComputedStyle(document.body).overflow,
-      url: location.href,
-    }));
-    check(
-      `${name}: About→History closes menu`,
-      !menuAfterAbout.open && !menuAfterAbout.navOpen,
-      JSON.stringify(menuAfterAbout),
-    );
-    check(
-      `${name}: About→History opens history.html`,
-      /history\.html/i.test(menuAfterAbout.url),
-      menuAfterAbout.url,
-    );
     await assertPageScrollable(page, `${name}: after About menu link`);
 
     await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });

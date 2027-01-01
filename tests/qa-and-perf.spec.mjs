@@ -6417,7 +6417,7 @@ async function runSuite() {
             JSON.stringify(prayState),
           );
 
-          // Nav: Pray parent link + caret submenu → Request a prayer
+          // Nav: mobile = plain Pray link (no ▾); desktop keeps caret submenu.
           if (vp.name === "mobile360") {
             await page.click("#nav-toggle");
             await page.waitForSelector("#site-nav.is-open", { timeout: SELECTOR_MS });
@@ -6428,31 +6428,56 @@ async function runSuite() {
             /pray\.html/i.test(prayParent || ""),
             prayParent || "",
           );
-          await page.click("#nav-pray-toggle");
-          await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
-            timeout: SELECTOR_MS,
-          });
-          const navPray = await page.evaluate(() => {
-            const panel = document.querySelector("#nav-pray");
-            const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
-              text: (a.textContent || "").trim(),
-              href: a.getAttribute("href") || "",
-              page: a.getAttribute("data-page") || "",
-            }));
-            return {
-              open: panel && !panel.hasAttribute("hidden"),
-              items,
-            };
-          });
-          check(
-            `nav Pray submenu has Request a prayer (${vp.name})`,
-            navPray.open &&
-              navPray.items.length === 1 &&
-              navPray.items[0]?.text === "Request a prayer" &&
-              navPray.items[0]?.page === "request-prayer" &&
-              /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
-            JSON.stringify(navPray),
-          );
+          if (vp.name === "mobile360") {
+            const mobilePrayNav = await page.evaluate(() => {
+              const caret = document.querySelector("#nav-pray-toggle");
+              const panel = document.querySelector("#nav-pray");
+              const parent = document.querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]');
+              const cs = caret ? getComputedStyle(caret) : null;
+              const pcs = panel ? getComputedStyle(panel) : null;
+              const pr = parent?.getBoundingClientRect();
+              return {
+                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
+                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
+                parentH: pr ? Math.round(pr.height) : 0,
+                parentText: (parent?.textContent || "").trim(),
+              };
+            });
+            check(
+              `mobile nav Pray is plain link (no ▾ submenu)`,
+              mobilePrayNav.caretHidden &&
+                mobilePrayNav.panelHidden &&
+                mobilePrayNav.parentText === "Pray" &&
+                mobilePrayNav.parentH >= 48,
+              JSON.stringify(mobilePrayNav),
+            );
+          } else {
+            await page.click("#nav-pray-toggle");
+            await page.waitForSelector("#nav-pray:not([hidden]), #nav-pray.is-open", {
+              timeout: SELECTOR_MS,
+            });
+            const navPray = await page.evaluate(() => {
+              const panel = document.querySelector("#nav-pray");
+              const items = [...(panel?.querySelectorAll("a") || [])].map((a) => ({
+                text: (a.textContent || "").trim(),
+                href: a.getAttribute("href") || "",
+                page: a.getAttribute("data-page") || "",
+              }));
+              return {
+                open: panel && !panel.hasAttribute("hidden"),
+                items,
+              };
+            });
+            check(
+              `nav Pray submenu has Request a prayer (${vp.name})`,
+              navPray.open &&
+                navPray.items.length === 1 &&
+                navPray.items[0]?.text === "Request a prayer" &&
+                navPray.items[0]?.page === "request-prayer" &&
+                /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
+              JSON.stringify(navPray),
+            );
+          }
 
           await page.goto(`${BASE}/request-a-prayer.html`, {
             waitUntil: "domcontentloaded",
@@ -6662,29 +6687,56 @@ async function runSuite() {
             /about\.html/i.test(aboutParent || ""),
             aboutParent || "",
           );
-          await page.click("#nav-about-toggle");
-          await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
-            timeout: SELECTOR_MS,
-          });
-          const navAbout = await page.evaluate(() => {
-            const panel = document.querySelector("#nav-about");
-            return {
-              open: panel && !panel.hasAttribute("hidden"),
-              items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
-                (a.textContent || "").trim(),
-              ),
-            };
-          });
-          check(
-            `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
-            navAbout.open &&
-              navAbout.items.includes("Letter") &&
-              navAbout.items.includes("History") &&
-              navAbout.items.includes("Ordinariate") &&
-              navAbout.items.includes("Photo credits") &&
-              navAbout.items.includes("Information sources"),
-            JSON.stringify(navAbout),
-          );
+          if (vp.name === "mobile360") {
+            const mobileAboutNav = await page.evaluate(() => {
+              const caret = document.querySelector("#nav-about-toggle");
+              const panel = document.querySelector("#nav-about");
+              const parent = document.querySelector(
+                '#site-nav a.nav-submenu__parent[data-page="about"]',
+              );
+              const cs = caret ? getComputedStyle(caret) : null;
+              const pcs = panel ? getComputedStyle(panel) : null;
+              const pr = parent?.getBoundingClientRect();
+              return {
+                caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
+                panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
+                parentH: pr ? Math.round(pr.height) : 0,
+                parentText: (parent?.textContent || "").trim(),
+              };
+            });
+            check(
+              `mobile nav About is plain link (no ▾ submenu)`,
+              mobileAboutNav.caretHidden &&
+                mobileAboutNav.panelHidden &&
+                mobileAboutNav.parentText === "About" &&
+                mobileAboutNav.parentH >= 48,
+              JSON.stringify(mobileAboutNav),
+            );
+          } else {
+            await page.click("#nav-about-toggle");
+            await page.waitForSelector("#nav-about:not([hidden]), #nav-about.is-open", {
+              timeout: SELECTOR_MS,
+            });
+            const navAbout = await page.evaluate(() => {
+              const panel = document.querySelector("#nav-about");
+              return {
+                open: panel && !panel.hasAttribute("hidden"),
+                items: [...(panel?.querySelectorAll("a") || [])].map((a) =>
+                  (a.textContent || "").trim(),
+                ),
+              };
+            });
+            check(
+              `nav About submenu Letter/History/Ordinariate/Photo credits/Information sources (${vp.name})`,
+              navAbout.open &&
+                navAbout.items.includes("Letter") &&
+                navAbout.items.includes("History") &&
+                navAbout.items.includes("Ordinariate") &&
+                navAbout.items.includes("Photo credits") &&
+                navAbout.items.includes("Information sources"),
+              JSON.stringify(navAbout),
+            );
+          }
 
           await page.goto(`${BASE}/information-sources.html`, {
             waitUntil: "domcontentloaded",
@@ -9854,9 +9906,11 @@ async function runSuite() {
             );
           }
 
-          // Header nav: Pray (link+caret) then Follow then About (link+caret); root-relative /follow.html.
+          // Header nav: Route·Join·Planner·Pray·Follow·About; desktop keeps ▾ panels,
+          // mobile hamburger shows plain Pray/About links (carets hidden).
           {
             const nav = await page.evaluate(() => {
+              const mobile = window.matchMedia("(max-width: 959px)").matches;
               const top = [
                 ...document.querySelectorAll(
                   "#site-nav .site-nav__inner > a[data-page], #site-nav .site-nav__inner > .nav-submenu",
@@ -9865,12 +9919,16 @@ async function runSuite() {
                 if (el.classList.contains("nav-submenu")) {
                   const parent = el.querySelector("a.nav-submenu__parent");
                   const btn = el.querySelector("button.nav-submenu__caret");
+                  const bcs = btn ? getComputedStyle(btn) : null;
                   return {
                     kind: "submenu",
                     page: parent?.getAttribute("data-page") || "",
                     href: parent?.getAttribute("href") || "",
                     text: (parent?.textContent || "").trim(),
                     caretId: btn?.id || "",
+                    caretVisible: Boolean(
+                      btn && bcs && bcs.display !== "none" && bcs.visibility !== "hidden",
+                    ),
                   };
                 }
                 return {
@@ -9878,6 +9936,7 @@ async function runSuite() {
                   page: el.getAttribute("data-page"),
                   href: el.getAttribute("href") || "",
                   text: (el.textContent || "").trim(),
+                  caretVisible: false,
                 };
               });
               const order = top.map((t) => t.page);
@@ -9914,6 +9973,7 @@ async function runSuite() {
                 wrapped = tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 8;
               }
               return {
+                mobile,
                 order,
                 followHref: follow?.href || "",
                 prayHref: pray?.href || "",
@@ -9921,6 +9981,8 @@ async function runSuite() {
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
                 aboutPresent: Boolean(aboutBtn),
                 prayPresent: Boolean(prayBtn),
+                prayCaretVisible: Boolean(pray?.caretVisible),
+                aboutCaretVisible: Boolean(about?.caretVisible),
                 prayPanelLinks,
                 aboutPanelLinks,
                 crowded,
@@ -9932,20 +9994,31 @@ async function runSuite() {
                 path: location.pathname,
               };
             });
-            check(
-              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
-              nav.followAfterPray &&
+            const navOk = nav.mobile
+              ? nav.followAfterPray &&
+                nav.order.join(",") === "route,join,planner,pray,follow,about" &&
+                /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /pray\.html/i.test(nav.prayHref) &&
+                /about\.html/i.test(nav.aboutHref) &&
+                !nav.prayCaretVisible &&
+                !nav.aboutCaretVisible
+              : nav.followAfterPray &&
                 nav.aboutPresent &&
                 nav.prayPresent &&
                 nav.order.join(",") === "route,join,planner,pray,follow,about" &&
                 /^\/follow\.html(\?|$)/.test(nav.followHref) &&
                 /pray\.html/i.test(nav.prayHref) &&
                 /about\.html/i.test(nav.aboutHref) &&
+                nav.prayCaretVisible &&
+                nav.aboutCaretVisible &&
                 nav.prayPanelLinks.some(
                   (i) => i.text === "Request a prayer" && i.page === "request-prayer",
                 ) &&
                 nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
-                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history"),
+                nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history");
+            check(
+              `${label} header nav order Route·Join·Planner·Pray·Follow·About`,
+              navOk,
               JSON.stringify(nav),
             );
             if (vp.name === "desktop") {
