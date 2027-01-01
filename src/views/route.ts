@@ -2031,12 +2031,13 @@ async function updateRoute(ctx: ViewContext): Promise<boolean> {
       // Reconcile accordion from ?region= BEFORE awaiting the map. Otherwise Back
       // leaves the previous region expanded while the URL already changed (flake
       // in "Map + Planner Back" when map init is slow or tiles are stalled).
-      if (activeId && syncGenAtStart === routeSyncGen) {
-        activeId = null;
-        closeStageCard({ updateUrl: false });
-        restoreStageHighlight();
-      }
+      // Gate on routeSyncGen so a concurrent stage tap is not clobbered.
       if (syncGenAtStart === routeSyncGen) {
+        if (activeId) {
+          activeId = null;
+          closeStageCard({ updateUrl: false });
+          restoreStageHighlight();
+        }
         if (region && REGIONS.some((r) => r.id === region)) {
           applyRegion(region, { updateUrl: false, animate: true });
         } else if (!region) {

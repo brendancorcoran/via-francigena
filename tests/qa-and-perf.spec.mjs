@@ -2946,8 +2946,8 @@ async function runSuite() {
 
           // Stage card: Back closes card
           if (!vp.mobile) {
-            // Wait for Back's updateRoute to finish expanding Switzerland before
-            // opening a stage (avoids applyRegion closing a just-opened card).
+            // Wait for Back's updateRoute to expand Switzerland (accordion only —
+            // do not wait on map-loading; tile stubs can leave the veil up).
             await page.waitForFunction(
               () =>
                 document
@@ -2956,9 +2956,8 @@ async function runSuite() {
                   )
                   ?.getAttribute("aria-expanded") === "true" &&
                 document.querySelectorAll(
-                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card',
-                ).length > 0 &&
-                document.querySelector(".map-loading.is-done, .map-loading[hidden]"),
+                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card [data-map-focus]',
+                ).length > 0,
               null,
               { timeout: SELECTOR_MS },
             );
@@ -2971,6 +2970,7 @@ async function runSuite() {
               .first()
               .locator("[data-map-focus]");
             await walking.click();
+            // Card paints before MapLibre boot — assert shell, not map-ready.
             await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
             await page.waitForFunction(() => /[?&]stage=/i.test(location.search), {
               timeout: SELECTOR_MS,
