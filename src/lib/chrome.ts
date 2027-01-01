@@ -9,6 +9,8 @@ export type PageId =
   | "stage"
   | "stages"
   | "join"
+  | "travel"
+  | "walking-and-preparation"
   | "pray"
   | "request-prayer"
   | "follow"
@@ -37,13 +39,14 @@ function closeNavSubmenu(btnId: string, panelId: string): void {
   btn?.setAttribute("aria-expanded", "false");
 }
 
-/** Close hamburger + About/Pray submenus (called on every SPA navigation). */
+/** Close hamburger + Join/About/Pray submenus (called on every SPA navigation). */
 export function closeChromeNav(): void {
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   drawer?.classList.remove("is-open");
   toggle?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("nav-open");
+  closeNavSubmenu("nav-join-toggle", "nav-join");
   closeNavSubmenu("nav-about-toggle", "nav-about");
   closeNavSubmenu("nav-pray-toggle", "nav-pray");
 }
@@ -51,6 +54,8 @@ export function closeChromeNav(): void {
 export function setActiveNav(current: PageId): void {
   // Stages + interactive map live under The Route in primary nav.
   let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
+  // Join family: highlight Join parent on Travel / Walking and preparation.
+  if (navCurrent === "travel" || navCurrent === "walking-and-preparation") navCurrent = "join";
   // Pray family: highlight Pray parent on Request a prayer too.
   if (navCurrent === "request-prayer") navCurrent = "pray";
   // About family: highlight About parent on Letter / History / Credits.
@@ -74,12 +79,16 @@ export function setActiveNav(current: PageId): void {
 
   const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
   const prayPages = new Set(["pray", "request-prayer"]);
+  const joinPages = new Set(["join", "travel", "walking-and-preparation"]);
   document
     .querySelector<HTMLButtonElement>("#nav-about-toggle")
     ?.classList.toggle("is-current", aboutPages.has(current));
   document
     .querySelector<HTMLButtonElement>("#nav-pray-toggle")
     ?.classList.toggle("is-current", prayPages.has(current));
+  document
+    .querySelector<HTMLButtonElement>("#nav-join-toggle")
+    ?.classList.toggle("is-current", joinPages.has(current));
 }
 
 function sponsorButtonHTML(extraClass = ""): string {
@@ -122,7 +131,15 @@ function navSubmenuHTML(opts: {
 function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
-        <a data-page="join" href="./join.html">Join</a>
+        ${navSubmenuHTML({
+          page: "join",
+          href: "./join.html",
+          label: "Join",
+          toggleId: "nav-join-toggle",
+          panelId: "nav-join",
+          panel: `<a data-page="travel" href="./travel.html">Travel</a>
+            <a data-page="walking-and-preparation" href="./walking-and-preparation.html">Walking and preparation</a>`,
+        })}
         <a data-page="planner" href="./planner.html">Planner</a>
         ${navSubmenuHTML({
           page: "pray",
@@ -185,20 +202,23 @@ export function ensureChrome(): void {
   const aboutPanel = document.querySelector<HTMLElement>("#nav-about");
   const prayBtn = document.querySelector<HTMLButtonElement>("#nav-pray-toggle");
   const prayPanel = document.querySelector<HTMLElement>("#nav-pray");
+  const joinBtn = document.querySelector<HTMLButtonElement>("#nav-join-toggle");
+  const joinPanel = document.querySelector<HTMLElement>("#nav-join");
 
-  function toggleSubmenu(
-    btn: HTMLButtonElement | null,
-    panel: HTMLElement | null,
-    otherBtn: HTMLButtonElement | null,
-    otherPanel: HTMLElement | null,
-  ): void {
+  const submenuPairs: Array<{ btn: HTMLButtonElement | null; panel: HTMLElement | null; toggleId: string; panelId: string }> = [
+    { btn: joinBtn, panel: joinPanel, toggleId: "nav-join-toggle", panelId: "nav-join" },
+    { btn: prayBtn, panel: prayPanel, toggleId: "nav-pray-toggle", panelId: "nav-pray" },
+    { btn: aboutBtn, panel: aboutPanel, toggleId: "nav-about-toggle", panelId: "nav-about" },
+  ];
+
+  function toggleSubmenu(btn: HTMLButtonElement | null, panel: HTMLElement | null): void {
     if (!btn || !panel) return;
     const open = panel.hasAttribute("hidden");
     // Only one submenu open at a time.
-    if (otherPanel && !otherPanel.hasAttribute("hidden")) {
-      otherPanel.setAttribute("hidden", "");
-      otherPanel.classList.remove("is-open");
-      otherBtn?.setAttribute("aria-expanded", "false");
+    for (const other of submenuPairs) {
+      if (other.panel && other.panel !== panel && !other.panel.hasAttribute("hidden")) {
+        closeNavSubmenu(other.toggleId, other.panelId);
+      }
     }
     if (open) {
       panel.removeAttribute("hidden");
@@ -232,15 +252,24 @@ export function ensureChrome(): void {
   }
 
   aboutBtn?.addEventListener("click", () => {
-    toggleSubmenu(aboutBtn, aboutPanel, prayBtn, prayPanel);
+    toggleSubmenu(aboutBtn, aboutPanel);
   });
 
   prayBtn?.addEventListener("click", () => {
-    toggleSubmenu(prayBtn, prayPanel, aboutBtn, aboutPanel);
+    toggleSubmenu(prayBtn, prayPanel);
+  });
+
+  joinBtn?.addEventListener("click", () => {
+    toggleSubmenu(joinBtn, joinPanel);
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (joinPanel && !joinPanel.hasAttribute("hidden")) {
+        closeNavSubmenu("nav-join-toggle", "nav-join");
+        joinBtn?.focus();
+        return;
+      }
       if (prayPanel && !prayPanel.hasAttribute("hidden")) {
         closeNavSubmenu("nav-pray-toggle", "nav-pray");
         prayBtn?.focus();
