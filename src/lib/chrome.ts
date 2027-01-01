@@ -13,7 +13,6 @@ export type PageId =
   | "walking-and-preparation"
   | "pray"
   | "request-prayer"
-  | "prayer-calendar"
   | "follow"
   | "about"
   | "letter"
@@ -57,8 +56,8 @@ export function setActiveNav(current: PageId): void {
   let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
 // Join family: highlight Join parent on Travel / Walking and preparation.
   if (navCurrent === "travel" || navCurrent === "walking-and-preparation") navCurrent = "join";
-  // Pray family: highlight Pray parent on Request a prayer and Prayer calendar.
-  if (navCurrent === "request-prayer" || navCurrent === "prayer-calendar") navCurrent = "pray";
+  // Pray family: highlight Pray parent on Request a prayer.
+  if (navCurrent === "request-prayer") navCurrent = "pray";
   // About family: highlight About parent on Letter / History / Credits.
   if (
     navCurrent === "letter" ||
@@ -79,7 +78,7 @@ export function setActiveNav(current: PageId): void {
   });
 
   const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
-const prayPages = new Set(["pray", "request-prayer", "prayer-calendar"]);
+  const prayPages = new Set(["pray", "request-prayer"]);
   const joinPages = new Set(["join", "travel", "walking-and-preparation"]);
   document
     .querySelector<HTMLButtonElement>("#nav-about-toggle")
@@ -148,8 +147,7 @@ function primaryNavLinksHTML(): string {
           label: "Pray",
           toggleId: "nav-pray-toggle",
           panelId: "nav-pray",
-          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>
-            <a data-page="prayer-calendar" href="./prayer-calendar.html">Prayer calendar</a>`,
+          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>`,
         })}
         <a data-page="follow" href="/follow.html">Follow</a>
         ${navSubmenuHTML({
@@ -456,7 +454,6 @@ export function footerHTML(): string {
           <ul>
             <li><a href="./pray.html">Pray</a></li>
             <li><a href="/request-a-prayer.html">Request a prayer</a></li>
-            <li><a href="./prayer-calendar.html">Prayer calendar</a></li>
             <li><a href="./follow.html">Follow</a></li>
           </ul>
         </details>

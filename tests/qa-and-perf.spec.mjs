@@ -359,10 +359,7 @@ function assertCustomDomainBuild() {
       "sitemap includes request-a-prayer.html",
       /https:\/\/threescoreyearsandten\.org\/request-a-prayer\.html/i.test(xml),
     );
-    check(
-      "sitemap includes prayer-calendar.html",
-      /https:\/\/threescoreyearsandten\.org\/prayer-calendar\.html/i.test(xml),
-    );
+    check("sitemap omits prayer-calendar.html", !/prayer-calendar\.html/i.test(xml));
     check(
       "sitemap includes about.html",
       /https:\/\/threescoreyearsandten\.org\/about\.html/i.test(xml),
@@ -651,6 +648,21 @@ function assertCustomDomainBuild() {
       "photo-credits.html redirects to credits.html",
       /http-equiv=["']refresh["'][^>]*credits\.html/i.test(creditsHtml) &&
         /href=["']\/credits\.html["']/.test(creditsHtml),
+    );
+  }
+  const prayerCalendarPath = join(root, "dist/prayer-calendar.html");
+  check("dist/prayer-calendar.html present", existsSync(prayerCalendarPath));
+  if (existsSync(prayerCalendarPath)) {
+    const prayerCalHtml = readFileSync(prayerCalendarPath, "utf8");
+    check(
+      "prayer-calendar.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(prayerCalHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(prayerCalHtml),
+    );
+    check(
+      "prayer-calendar.html redirects to follow.html",
+      /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCalHtml) &&
+        /href=["']\/follow\.html["']/.test(prayerCalHtml),
     );
   }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
@@ -1682,7 +1694,7 @@ const PERF_SECTIONS = [
   "v3.19 multi-click site journey",
   "v3.18.2 Slow4G+4×CPU instant stage/route stays (tiles stalled 10s)",
   "Mobile Slow 4G + 4× CPU perf pass",
-  "Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)",
+  "Follow@1440 today card + crest smoke",
 ];
 
 const ALWAYS_SECTIONS = [
@@ -1718,8 +1730,7 @@ const PAGES = [
   { id: "walking", path: "/walking-and-preparation.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
-  { id: "prayer-calendar", path: "/prayer-calendar.html", transferKb: 480 },
-  { id: "follow", path: "/follow.html", transferKb: 1000 },
+  { id: "follow", path: "/follow.html", transferKb: 480 },
   // Overview (All) — same paint contract as region-zoomed route.
   { id: "route-all", path: "/route.html", transferKb: 1000 },
   { id: "about", path: "/about.html", transferKb: 400 },
@@ -6347,8 +6358,8 @@ async function runSuite() {
     });
 
     // Pray page: prayers first (no intention); tabs left-aligned; Request a prayer holds intention.
-    await section("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)", async () => {
-      logStep("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)");
+    await section("Pray tabs + Request a prayer intention + calendar redirect (360 + desktop)", async () => {
+      logStep("Pray tabs + Request a prayer intention + calendar redirect (360 + desktop)");
       for (const vp of [
         { name: "mobile360", width: 360, height: 740 },
         { name: "desktop", width: 1280, height: 900 },
@@ -6423,15 +6434,13 @@ async function runSuite() {
             JSON.stringify(prayState.cards),
           );
           check(
-            `pray page tabs Pray | Request a prayer | Prayer calendar (${vp.name})`,
-            prayState.links.length === 3 &&
+            `pray page tabs Pray | Request a prayer (${vp.name})`,
+            prayState.links.length === 2 &&
               prayState.links[0]?.text === "Pray" &&
               prayState.links[0]?.current === true &&
               /\/pray\.html/i.test(prayState.links[0]?.href || "") &&
               prayState.links[1]?.text === "Request a prayer" &&
-              /request-a-prayer\.html/i.test(prayState.links[1]?.href || "") &&
-              prayState.links[2]?.text === "Prayer calendar" &&
-              /prayer-calendar\.html/i.test(prayState.links[2]?.href || ""),
+              /request-a-prayer\.html/i.test(prayState.links[1]?.href || ""),
             JSON.stringify(prayState.links),
           );
           check(
@@ -6520,15 +6529,12 @@ async function runSuite() {
               };
             });
             check(
-              `nav Pray submenu has Request a prayer and Prayer calendar (${vp.name})`,
+              `nav Pray submenu has Request a prayer only (${vp.name})`,
               navPray.open &&
-                navPray.items.length === 2 &&
+                navPray.items.length === 1 &&
                 navPray.items[0]?.text === "Request a prayer" &&
                 navPray.items[0]?.page === "request-prayer" &&
-                /request-a-prayer\.html/i.test(navPray.items[0]?.href || "") &&
-                navPray.items[1]?.text === "Prayer calendar" &&
-                navPray.items[1]?.page === "prayer-calendar" &&
-                /prayer-calendar\.html/i.test(navPray.items[1]?.href || ""),
+                /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
               JSON.stringify(navPray),
             );
           }
@@ -6636,52 +6642,16 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await page.waitForSelector("#pray-calendar, #prayer-calendar-title", {
-            timeout: SELECTOR_MS,
-          });
-          await page.waitForFunction(
-            () => (document.querySelectorAll("#pray-calendar .pray-day").length || 0) > 10,
-            null,
-            { timeout: SELECTOR_MS },
-          );
-          const calState = await page.evaluate(() => {
-            const tabs = document.querySelector('nav.route-section-tabs[aria-label="Pray sections"]');
-            const links = [...(tabs?.querySelectorAll("a.route-section-tabs__link") || [])].map(
-              (a) => ({
-                text: (a.textContent || "").trim(),
-                current: a.getAttribute("aria-current") === "page",
-              }),
-            );
-            return {
-              title: (document.querySelector("#prayer-calendar-title")?.textContent || "").trim(),
-              lede: (document.querySelector(".page-splash .lede")?.textContent || "").trim(),
-              days: document.querySelectorAll("#pray-calendar .pray-day").length,
-              links,
-              prayNavCurrent:
-                document
-                  .querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]')
-                  ?.getAttribute("aria-current") === "page",
-            };
-          });
+          const calHtml = await page.content();
           check(
-            `prayer calendar page title + dates (${vp.name})`,
-            calState.title === "Prayer calendar" && /29 May to 27 July 2027/.test(calState.lede),
-            JSON.stringify(calState),
+            `prayer-calendar.html redirects to follow (${vp.name})`,
+            /http-equiv=["']refresh["'][^>]*follow\.html/i.test(calHtml) &&
+              /href=["']\/follow\.html["']/.test(calHtml) &&
+              !/id=["']app-view["']/.test(calHtml),
           );
           check(
-            `prayer calendar has days (${vp.name})`,
-            calState.days > 10,
-            String(calState.days),
-          );
-          check(
-            `prayer calendar tab current (${vp.name})`,
-            calState.links[2]?.text === "Prayer calendar" && calState.links[2]?.current === true,
-            JSON.stringify(calState.links),
-          );
-          check(
-            `prayer calendar highlights Pray nav (${vp.name})`,
-            calState.prayNavCurrent,
-            JSON.stringify(calState),
+            `prayer-calendar.html robots noindex (${vp.name})`,
+            /noindex/i.test(calHtml) && /nofollow/i.test(calHtml),
           );
         } finally {
           await context.close();
@@ -9793,170 +9763,68 @@ async function runSuite() {
           }
 
           if (pageDef.id === "follow") {
-            // Follow must leave "Loading map…" / never stick on "Map could not be loaded."
-            // Do NOT require isStyleLoaded — deferred DEM can keep that false.
-            const followPainted = await page
-              .waitForFunction(
-                () => {
-                  const host = document.querySelector("#follow-map");
-                  const loading = document.querySelector("#follow-map-loading");
-                  const map = host?.__vfMap;
-                  const canvas = host?.querySelector("canvas.maplibregl-canvas");
-                  if (!map || !canvas) return false;
-                  if (loading && !loading.hidden) {
-                    const t = (loading.textContent || "").toLowerCase();
-                    if (/could not be loaded/.test(t)) return false;
-                    return false;
-                  }
-                  if (canvas.width < 64 || canvas.height < 64) return false;
-                  const hasBasemap =
-                    Boolean(map.getLayer?.("ne2-shaded")) ||
-                    Boolean(map.getLayer?.("hillshade")) ||
-                    Boolean(map.getLayer?.("label_village"));
-                  const hasRoute = Boolean(map.getLayer?.("vf-route-line"));
-                  if (!hasBasemap || !hasRoute) return false;
-                  const W = host.clientWidth;
-                  const H = host.clientHeight;
-                  if (W < 64 || H < 64) return false;
-                  let routeHits = 0;
-                  try {
-                    routeHits = map.queryRenderedFeatures(
-                      [
-                        [2, 2],
-                        [Math.max(3, W - 2), Math.max(3, H - 2)],
-                      ],
-                      { layers: ["vf-route-line", "vf-route-halo"] },
-                    ).length;
-                  } catch {
-                    /* ignore */
-                  }
-                  if (routeHits < 1) {
-                    try {
-                      return map.querySourceFeatures("vf-route").length > 0;
-                    } catch {
-                      return false;
-                    }
-                  }
-                  return true;
-                },
-                null,
-                { timeout: Math.max(SELECTOR_MS, 20000) },
-              )
-              .then(() => true)
-              .catch(() => false);
-            const followInfo = await page.evaluate((sampleSrc) => {
-              const sampleRouteCanvasPixels = new Function(`return (${sampleSrc})`)();
-              const host = document.querySelector("#follow-map");
-              const loading = document.querySelector("#follow-map-loading");
-              const map = host?.__vfMap;
-              const canvas = host?.querySelector("canvas");
-              let routeHits = 0;
-              let sourceFeats = 0;
-              try {
-                if (map && host) {
-                  const W = host.clientWidth;
-                  const H = host.clientHeight;
-                  if (W >= 8 && H >= 8) {
-                    routeHits = map.queryRenderedFeatures(
-                      [
-                        [2, 2],
-                        [Math.max(3, W - 2), Math.max(3, H - 2)],
-                      ],
-                      { layers: ["vf-route-line", "vf-route-halo"] },
-                    ).length;
-                  }
-                  sourceFeats = map.querySourceFeatures("vf-route").length;
-                }
-              } catch {
-                /* ignore */
-              }
-              const pix = sampleRouteCanvasPixels(map, canvas);
-              const layers = map?.getStyle?.()?.layers?.map((l) => l.id) || [];
-              const hillIdx = layers.indexOf("hillshade");
-              const routeIdx = layers.indexOf("vf-route-line");
+            await page.waitForSelector("#follow-today-card", { timeout: SELECTOR_MS });
+            const followState = await page.evaluate(() => {
+              const status = (document.querySelector("#follow-status-line")?.textContent || "").trim();
+              const card = document.querySelector("#follow-today-card");
+              const days = document.querySelectorAll("#follow-day-list .follow-day").length;
+              const news = (document.querySelector("#follow-news")?.textContent || "").trim();
               return {
-                hasMap: Boolean(map),
-                loadingText: loading?.textContent || null,
-                loadingHidden: Boolean(loading?.hidden),
-                cw: canvas?.width || 0,
-                ch: canvas?.height || 0,
-                styleLoaded: map?.isStyleLoaded?.() ?? false,
-                tiles: map?.areTilesLoaded?.() ?? false,
-                ne2: Boolean(map?.getLayer?.("ne2-shaded")),
-                hillshade: Boolean(map?.getLayer?.("hillshade")),
-                route: Boolean(map?.getLayer?.("vf-route-line")),
-                routeHits,
-                sourceFeats,
-                navyPixels: pix.navyPixels,
-                navySamples: pix.samples,
-                hillIdx,
-                routeIdx,
-                orderOk: routeIdx > 0 && (hillIdx < 0 || routeIdx > hillIdx),
-                markers: document.querySelectorAll(
-                  "#follow-map .maplibregl-marker, .follow-today-marker",
-                ).length,
+                status,
+                stageId: card?.getAttribute("data-stage-id") || "",
+                phase: card?.getAttribute("data-phase") || "",
+                days,
+                news,
+                hasMap: Boolean(document.querySelector("#follow-map")),
               };
-            }, sampleRouteCanvasPixels.toString());
+            });
             check(
-              `${label} follow map not failed`,
-              !/could not be loaded/i.test(followInfo.loadingText || ""),
-              JSON.stringify(followInfo),
-            );
-            check(
-              `${label} follow map canvas paints (basemap+route)`,
-              followPainted &&
-                followInfo.hasMap &&
-                followInfo.route &&
-                followInfo.routeHits > 0 &&
-                followInfo.navyPixels > 0 &&
-                followInfo.orderOk &&
-                followInfo.cw >= 64,
-              JSON.stringify(followInfo),
-            );
-            check(
-              `${label} follow start/today marker present`,
-              followInfo.markers > 0,
-              JSON.stringify(followInfo),
+              `${label} follow pre-walk countdown + Stage 1 card`,
+              /days until the walk begins in Aigle/i.test(followState.status) &&
+                followState.stageId === "1" &&
+                followState.phase === "pre" &&
+                followState.days >= 50 &&
+                !followState.hasMap &&
+                /News from the road will appear here during the walk/i.test(followState.news),
+              JSON.stringify(followState),
             );
 
-            // During-walk today marker via ?date= override (shared calendar helper).
-            await page.goto(`${BASE}/follow.html?date=2027-06-15`, {
+            await page.goto(`${BASE}/follow.html?date=2027-06-22`, {
               waitUntil: "domcontentloaded",
               timeout: GOTO_MS,
             });
-            await page.waitForSelector("#follow-banner", { timeout: SELECTOR_MS });
-            const todayMarker = await page
-              .waitForFunction(
-                () => {
-                  const map = document.querySelector("#follow-map")?.__vfMap;
-                  const marker = document.querySelector(".follow-today-marker");
-                  if (!map || !marker || !map.getLayer?.("vf-route-line")) return false;
-                  const host = document.querySelector("#follow-map");
-                  const W = host?.clientWidth || 0;
-                  const H = host?.clientHeight || 0;
-                  if (W < 64 || H < 64) return false;
-                  try {
-                    return (
-                      map.queryRenderedFeatures(
-                        [
-                          [2, 2],
-                          [Math.max(3, W - 2), Math.max(3, H - 2)],
-                        ],
-                        { layers: ["vf-route-line", "vf-route-halo"] },
-                      ).length > 0
-                    );
-                  } catch {
-                    return false;
-                  }
-                },
-                null,
-                { timeout: Math.max(SELECTOR_MS, 20000) },
-              )
-              .then(() => true)
-              .catch(() => false);
+            await page.waitForSelector("#follow-today-card[data-stage-id='21']", {
+              timeout: SELECTOR_MS,
+            });
+            const mid = await page.evaluate(() => {
+              const card = document.querySelector("#follow-today-card");
+              const progress = (document.querySelector("#follow-progress-label")?.textContent || "").trim();
+              const todayRows = document.querySelectorAll("#follow-day-list .follow-day.is-today").length;
+              const mapHref = document.querySelector("#follow-show-on-map")?.getAttribute("href") || "";
+              return {
+                stageId: card?.getAttribute("data-stage-id") || "",
+                text: (card?.innerText || "").trim(),
+                progress,
+                todayRows,
+                mapHref,
+              };
+            });
             check(
-              `${label} follow today marker + route (?date=2027-06-15)`,
-              todayMarker,
+              `${label} follow mid-walk Stage 21 card (?date=2027-06-22)`,
+              mid.stageId === "21" &&
+                /Orio Litta/i.test(mid.text) &&
+                /Piacenza/i.test(mid.text) &&
+                /23\.9\s*km/i.test(mid.text),
+              JSON.stringify(mid),
+            );
+            check(
+              `${label} follow mid-walk progress + today row`,
+              /Stage 21 of 50/i.test(mid.progress) &&
+                /1,086\s*km/i.test(mid.progress) &&
+                mid.todayRows === 1 &&
+                /route\.html/i.test(mid.mapHref) &&
+                /stage=21/.test(mid.mapHref),
+              JSON.stringify(mid),
             );
           }
 
@@ -10138,11 +10006,9 @@ async function runSuite() {
                 nav.joinPanelLinks.some(
                   (i) => i.text === "Walking and preparation" && i.page === "walking-and-preparation",
                 ) &&
+                nav.prayPanelLinks.length === 1 &&
                 nav.prayPanelLinks.some(
                   (i) => i.text === "Request a prayer" && i.page === "request-prayer",
-                ) &&
-                nav.prayPanelLinks.some(
-                  (i) => i.text === "Prayer calendar" && i.page === "prayer-calendar",
                 ) &&
                 nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
                 nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history");
@@ -10311,6 +10177,11 @@ async function runSuite() {
                   !/region=/i.test(page.url()),
               );
               check(`${label} desktop has no Reset map`, (await page.locator("#reset-map").count()) === 0);
+              check(
+                `${label} desktop Today control next to Whole route`,
+                (await page.locator("#stage-list-today").count()) === 1 &&
+                  /Today/i.test((await page.locator("#stage-list-today").textContent()) || ""),
+              );
               await page.locator("#zoom-in").click().catch(() => null);
             }
             const hasRegionLayers = await page
@@ -10559,7 +10430,6 @@ async function runSuite() {
         { name: "walking-and-preparation", path: "/walking-and-preparation.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
-        { name: "prayer-calendar", path: "/prayer-calendar.html" },
         { name: "about", path: "/about.html" },
         { name: "letter", path: "/letter.html" },
         { name: "history", path: "/history.html" },
@@ -12209,258 +12079,55 @@ async function runSuite() {
       }
     });
 
-    // Exact owner repro:
-    //   google-chrome --headless=new --use-angle=swiftshader --enable-unsafe-swiftshader
-    //     --virtual-time-budget=40000 --window-size=1440,1000 --screenshot …/follow.html
-    // CDP Emulation.advance is NOT equivalent (burns setTimeout before the GeoJSON
-    // worker thread runs). Use system Chrome when present; Playwright Chromium path
-    // only checks crest DOM + a non-VT settle fallback.
-    await section("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)", async () => {
-      logStep("Chrome VT follow@1440 route+crest pixels (exact virtual-time-budget)");
-      const chromeBin =
-        process.env.CHROME_PATH ||
-        ["google-chrome", "google-chrome-stable", "chromium-browser", "chromium"].find((bin) => {
-          try {
-            return spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 5000 }).status === 0;
-          } catch {
-            return false;
-          }
-        });
-      const shotPath = join("/tmp", `vf-follow-vt40-1440-${process.pid}.png`);
+    // Follow no longer embeds MapLibre — keep a crest + today-card smoke at 1440.
+    await section("Follow@1440 today card + crest smoke", async () => {
+      logStep("Follow@1440 today card + crest smoke");
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 1000 },
+        deviceScaleFactor: 1,
+      });
       try {
-        unlinkSync(shotPath);
-      } catch {
-        /* ignore */
-      }
-
-      // Crest naturalWidth via Playwright (prerender + preload; not VT-sensitive).
-      {
-        const context = await browser.newContext({
-          viewport: { width: 1440, height: 1000 },
-          deviceScaleFactor: 1,
+        const page = await context.newPage();
+        await installRouteGuards(page);
+        await page.goto(`${BASE}/follow.html`, {
+          waitUntil: "domcontentloaded",
+          timeout: GOTO_MS,
         });
-        try {
-          const page = await context.newPage();
-          await installRouteGuards(page);
-          await page.goto(`${BASE}/follow.html`, {
-            waitUntil: "domcontentloaded",
-            timeout: GOTO_MS,
-          });
-          await page.waitForFunction(
-            () => {
-              const crest = document.querySelector(".brand__crest");
-              return Boolean(crest && crest.complete && crest.naturalWidth > 0);
-            },
-            { timeout: 10000 },
-          ).catch(() => {});
-          const crestMeta = await page.evaluate(() => {
-            const crest = document.querySelector(".brand__crest");
-            return {
-              src: crest?.getAttribute("src") || "",
-              nw: crest?.naturalWidth || 0,
-              complete: Boolean(crest?.complete),
-            };
-          });
-          check(
-            "follow@1440 crest naturalWidth>0 (root-relative)",
-            crestMeta.nw > 0 &&
-              crestMeta.complete &&
-              /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(crestMeta.src),
-            JSON.stringify(crestMeta),
-          );
-        } finally {
-          await context.close();
-        }
-      }
-
-      // Chrome VT + swiftshader occasionally screenshots before the navy route
-      // line paints (routeDark≈4). Retry with a longer virtual-time budget.
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      const scoreFollowVtPng = (png) => {
-        const { width, height, data } = png;
-        let crestColorful = 0;
-        const crestX0 = Math.floor(width * 0.09);
-        const crestX1 = Math.floor(width * 0.15);
-        const crestY1 = Math.min(90, height);
-        for (let y = 0; y < crestY1; y += 1) {
-          for (let x = crestX0; x < crestX1; x += 1) {
-            const i = (width * y + x) << 2;
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            if (a < 200) continue;
-            if (Math.max(r, g, b) - Math.min(r, g, b) > 50 && Math.max(r, g, b) > 100) {
-              crestColorful += 1;
-            }
-          }
-        }
-        let routeDark = 0;
-        const mapY0 = Math.floor(height * 0.52);
-        const mapY1 = Math.floor(height * 0.92);
-        const mapX0 = Math.floor(width * 0.1);
-        const mapX1 = Math.floor(width * 0.9);
-        for (let y = mapY0; y < mapY1; y += 2) {
-          for (let x = mapX0; x < mapX1; x += 2) {
-            const i = (width * y + x) << 2;
-            const r = data[i];
-            const g = data[i + 1];
-            const b = data[i + 2];
-            const a = data[i + 3];
-            if (a < 200) continue;
-            if (r < 50 && g < 55 && b < 70) routeDark += 1;
-            else if (b > r + 15 && b > g + 10 && r < 80 && g < 90 && b < 130) routeDark += 1;
-          }
-        }
-        return { crestColorful, crestX0, crestX1, routeDark, mapY0, mapY1 };
-      };
-
-      const captureFollowVtShot = async (vtBudgetMs, attempt) => {
-        // Chrome often writes the PNG then hangs on exit under swiftshader; poll
-        // for the file and SIGTERM once it lands (GHA 120s spawnSync timed out
-        // before the write on a cold runner).
-        const userData = join("/tmp", `vf-chrome-vt-${process.pid}-a${attempt}`);
-        try {
-          mkdirSync(userData, { recursive: true });
-        } catch {
-          /* ignore */
-        }
-        const cwdShot = join(process.cwd(), "screenshot.png");
-        try {
-          unlinkSync(shotPath);
-        } catch {
-          /* ignore */
-        }
-        try {
-          unlinkSync(cwdShot);
-        } catch {
-          /* ignore */
-        }
-        const args = [
-          "--headless=new",
-          "--no-sandbox",
-          "--disable-dev-shm-usage",
-          `--user-data-dir=${userData}`,
-          "--use-angle=swiftshader",
-          "--enable-unsafe-swiftshader",
-          `--virtual-time-budget=${vtBudgetMs}`,
-          "--window-size=1440,1000",
-          `--screenshot=${shotPath}`,
-          `${BASE}/follow.html`,
-        ];
-        let stderrTail = "";
-        const child = spawn(chromeBin, args, {
-          env: { ...process.env, HOME: process.env.HOME || "/tmp" },
-          stdio: ["ignore", "ignore", "pipe"],
+        await page.waitForSelector("#follow-today-card", { timeout: SELECTOR_MS });
+        const meta = await page.evaluate(() => {
+          const crest = document.querySelector(".brand__crest");
+          const card = document.querySelector("#follow-today-card");
+          const status = (document.querySelector("#follow-status-line")?.textContent || "").trim();
+          return {
+            crestNw: crest?.naturalWidth || 0,
+            crestSrc: crest?.getAttribute("src") || "",
+            stageId: card?.getAttribute("data-stage-id") || "",
+            phase: card?.getAttribute("data-phase") || "",
+            status,
+            hasMap: Boolean(document.querySelector("#follow-map")),
+            days: document.querySelectorAll("#follow-day-list .follow-day").length,
+          };
         });
-        child.stderr?.on("data", (chunk) => {
-          stderrTail = (stderrTail + String(chunk)).slice(-600);
-        });
-        const deadline = Date.now() + 240000;
-        let shotOk = false;
-        while (Date.now() < deadline) {
-          if (existsSync(shotPath) && statSync(shotPath).size > 1000) {
-            shotOk = true;
-            break;
-          }
-          if (existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
-            try {
-              renameSync(cwdShot, shotPath);
-            } catch {
-              /* keep cwd path */
-            }
-            if (existsSync(shotPath) && statSync(shotPath).size > 1000) shotOk = true;
-            break;
-          }
-          if (child.exitCode != null && child.exitCode !== undefined) break;
-          await sleep(1000);
-        }
-        try {
-          child.kill("SIGTERM");
-        } catch {
-          /* ignore */
-        }
-        await sleep(500);
-        try {
-          child.kill("SIGKILL");
-        } catch {
-          /* ignore */
-        }
-        if (!shotOk && existsSync(cwdShot) && statSync(cwdShot).size > 1000) {
-          try {
-            renameSync(cwdShot, shotPath);
-          } catch {
-            /* ignore */
-          }
-        }
-        shotOk = existsSync(shotPath) && statSync(shotPath).size > 1000;
-        return {
-          shotOk,
-          exitCode: child.exitCode,
-          err: stderrTail.slice(-400),
-          size: shotOk ? statSync(shotPath).size : 0,
-          vtBudgetMs,
-          attempt,
-        };
-      };
-
-      let shotOk = false;
-      let lastScore = null;
-      let lastCaptureMeta = null;
-      if (!chromeBin) {
-        check("Chrome VT follow@1440 chrome binary available", false, "no google-chrome/chromium");
-      } else {
-        const budgets = [40000, 60000, 80000];
-        for (let attempt = 0; attempt < budgets.length; attempt += 1) {
-          lastCaptureMeta = await captureFollowVtShot(budgets[attempt], attempt + 1);
-          shotOk = lastCaptureMeta.shotOk;
-          if (!shotOk) continue;
-          let png;
-          try {
-            png = PNG.sync.read(readFileSync(shotPath));
-          } catch (err) {
-            lastScore = { decodeError: String(err) };
-            try {
-              unlinkSync(shotPath);
-            } catch {
-              /* ignore */
-            }
-            continue;
-          }
-          try {
-            unlinkSync(shotPath);
-          } catch {
-            /* ignore */
-          }
-          lastScore = scoreFollowVtPng(png);
-          if (lastScore.routeDark > 40 && lastScore.crestColorful > 80) break;
-        }
         check(
-          "Chrome VT follow@1440 screenshot written",
-          shotOk,
-          JSON.stringify({
-            chromeBin,
-            ...lastCaptureMeta,
-            shotPath,
-            score: lastScore,
-          }),
+          "follow@1440 crest naturalWidth>0 (root-relative)",
+          meta.crestNw > 0 &&
+            /^\/assets\/branding\/ordinariate-crest\.png(\?|$)/.test(meta.crestSrc),
+          JSON.stringify(meta),
         );
-        if (shotOk && lastScore && !lastScore.decodeError) {
-          check(
-            "Chrome VT follow@1440 crest paints (colorful pixels)",
-            lastScore.crestColorful > 80,
-            JSON.stringify(lastScore),
-          );
-          check(
-            "Chrome VT follow@1440 route pixels present",
-            lastScore.routeDark > 40,
-            JSON.stringify(lastScore),
-          );
-        } else if (shotOk && lastScore?.decodeError) {
-          check("Chrome VT follow@1440 PNG decode", false, lastScore.decodeError);
-        }
+        check(
+          "follow@1440 today-first shell (no map)",
+          meta.stageId === "1" &&
+            meta.phase === "pre" &&
+            /days until the walk begins in Aigle/i.test(meta.status) &&
+            !meta.hasMap &&
+            meta.days >= 50,
+          JSON.stringify(meta),
+        );
+      } finally {
+        await context.close();
       }
     });
+
   } finally {
     logStep("Closing browser + server");
     try {

@@ -37,7 +37,6 @@ const SHELL_VIEWS: Record<string, string> = {
   "walking-and-preparation.html": "walking-and-preparation",
   "pray.html": "pray",
   "request-a-prayer.html": "request-a-prayer",
-  "prayer-calendar.html": "prayer-calendar",
   "follow.html": "follow",
   "about.html": "about",
   "letter.html": "letter",

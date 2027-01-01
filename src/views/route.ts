@@ -7,6 +7,8 @@ import { pushSpaState, replaceSpaState } from "../spa/router";
 import { loadStageFeature as storeLoadStageFeature } from "../spa/store";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { routeTemplate } from "./templates/route";
+import { calendarTodayISO } from "../lib/calendar-today";
+import { resolveFollowFocus } from "../lib/follow-day";
 import { formatShortDate, getStages } from "../lib/stages";
 import { isArrivalDay, nonWalkingLabel, stageBadgeText } from "../lib/stage-kind";
 import {
@@ -66,6 +68,8 @@ let regionChooserEl: HTMLElement | null = null;
 let regionChooserList: HTMLElement | null = null;
 let regionChooserWhole: HTMLButtonElement | null = null;
 let regionChooserWholeMeta: HTMLElement | null = null;
+let regionChooserToday: HTMLButtonElement | null = null;
+let routeParams: URLSearchParams = new URLSearchParams();
 let mapLoadingEl: HTMLElement | null = null;
 let resizeHandler: (() => void) | null = null;
 let viewAbort: AbortController | null = null;
@@ -114,7 +118,16 @@ function bindDom(): void {
   regionChooserList = document.querySelector<HTMLElement>("#region-chooser-list");
   regionChooserWhole = document.querySelector<HTMLButtonElement>("#region-chooser-whole");
   regionChooserWholeMeta = document.querySelector<HTMLElement>("#region-chooser-whole-meta");
+  regionChooserToday = document.querySelector<HTMLButtonElement>("#region-chooser-today");
   mapLoadingEl = document.querySelector<HTMLElement>("#map-loading");
+}
+
+/** Map "Today" — Stage 1 before the walk, today's entry during, Rome after. */
+function focusTodayStage(): void {
+  if (!stages.length) return;
+  const today = calendarTodayISO(routeParams);
+  const focus = resolveFollowFocus(stages, today);
+  void selectStage(focus.mapStage, true);
 }
 
 /** Fit padding when framing a region — ≥6% of the shorter map side on mobile. */
@@ -1264,6 +1277,26 @@ function renderList(): void {
   wholeGroup.appendChild(wholeBtn);
   listEl.appendChild(wholeGroup);
 
+  // Today — same row chrome as Whole route; focuses the calendar day's stage.
+  const todayGroup = document.createElement("li");
+  todayGroup.className = "stage-region-group stage-region-group--whole stage-region-group--today";
+  todayGroup.style.setProperty("--region-accent", "#7b6432");
+  const todayBtn = document.createElement("button");
+  todayBtn.type = "button";
+  todayBtn.id = "stage-list-today";
+  todayBtn.className = "stage-region-header stage-region-header--whole";
+  todayBtn.setAttribute("aria-pressed", "false");
+  todayBtn.innerHTML = `
+      <span class="stage-region-header__accent" aria-hidden="true"></span>
+      <span class="stage-region-header__chevron stage-region-header__chevron--spacer" aria-hidden="true"></span>
+      <span class="stage-region-header__name">Today</span>
+      <span class="stage-region-header__meta">Calendar day</span>`;
+  todayBtn.addEventListener("click", () => {
+    focusTodayStage();
+  });
+  todayGroup.appendChild(todayBtn);
+  listEl.appendChild(todayGroup);
+
   const byRegion = new Map<string, Stage[]>();
   for (const stage of visible) {
     const rid = regionForStage(stage).id;
@@ -1855,6 +1888,7 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   bindDom();
 
   const params = ctx.params;
+  routeParams = params;
   const legacyStay = params.get("stay");
   if (legacyStay) {
     const redirected = await redirectLegacyStayDeepLink(legacyStay, ctx.go);
@@ -1932,6 +1966,10 @@ async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   regionChooserWhole?.addEventListener("click", () => {
     closeRegionChooser();
     applyRegion(null, { updateUrl: true, animate: true });
+  });
+  regionChooserToday?.addEventListener("click", () => {
+    closeRegionChooser();
+    focusTodayStage();
   });
 
   mapElevHideBtn?.addEventListener("click", () => setElevStripOn(false));
