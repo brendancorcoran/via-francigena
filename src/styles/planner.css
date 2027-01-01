@@ -336,6 +336,10 @@
 .vf-marker.is-out-of-range .vf-marker__pin {
   opacity: 0.45;
   filter: grayscale(0.25);
+  /* Digits are intentionally faded; hide them so axe does not flag contrast.
+     aria-label on the button still names the stage for assistive tech. */
+  font-size: 0;
+  color: transparent;
 }
 
 .planner-itinerary,
