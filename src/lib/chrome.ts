@@ -11,7 +11,6 @@ export type PageId =
   | "join"
   | "travel"
   | "preparation"
-  | "waymarks"
   | "pray"
   | "request-prayer"
   | "follow"
@@ -42,9 +41,9 @@ export function closeChromeNav(): void {
 }
 
 export function setActiveNav(current: PageId): void {
-  // Stages + interactive map + Waymarks live under The Route in primary nav.
+  // Stages + interactive map live under The Route in primary nav.
   let navCurrent: PageId | string =
-    current === "stages" || current === "stage" || current === "waymarks" ? "route" : current;
+    current === "stages" || current === "stage" ? "route" : current;
   // Join family: highlight Join on Travel and Preparation.
   if (navCurrent === "travel" || navCurrent === "preparation") navCurrent = "join";
   // Pray family: highlight Pray on Request a prayer.
@@ -286,7 +285,6 @@ export function footerHTML(): string {
             <li><a href="./journey.html">The Via Francigena</a></li>
             <li><a href="./route.html">Map</a></li>
             <li><a href="./stages.html">Stages</a></li>
-            <li><a href="./waymarks.html">Waymarks</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>
           </ul>
         </details>

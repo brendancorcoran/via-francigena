@@ -151,15 +151,12 @@ export function applyPlannerPrefill(
   }
 }
 
-/** Old Join hashes that now live on Travel, Preparation, or Waymarks. */
+/** Old Join hashes that now live on Travel or Preparation. */
 export function joinFamilyPageForHash(hash: string): string | null {
   const h = (hash || "").toLowerCase();
   if (!h) return null;
   if (h === "#travel" || h.startsWith("#practical") || h.startsWith("#rest")) {
     return "/travel.html#travel";
-  }
-  if (h === "#signs") {
-    return "/waymarks.html#signs";
   }
   if (
     h === "#credential" ||
@@ -168,10 +165,18 @@ export function joinFamilyPageForHash(hash: string): string | null {
     h === "#fitness" ||
     h === "#kit" ||
     h === "#costs" ||
+    h === "#signs" ||
     h.startsWith("#prep")
   ) {
     if (h === "#credential") return "/preparation.html#passport";
-    if (h === "#passport" || h === "#before" || h === "#fitness" || h === "#kit" || h === "#costs") {
+    if (
+      h === "#passport" ||
+      h === "#before" ||
+      h === "#fitness" ||
+      h === "#kit" ||
+      h === "#costs" ||
+      h === "#signs"
+    ) {
       return `/preparation.html${h}`;
     }
     return "/preparation.html#before";
@@ -333,7 +338,7 @@ export function wireSignImages(
         observerRef.current?.unobserve(img);
       }
     },
-    // No prefetch margin — Waymarks’ shorter splash would otherwise pull
+    // No prefetch margin — Preparation’s shorter splash would otherwise pull
     // sign JPEGs into the first-viewport transfer budget on mobile.
     { rootMargin: "0px 0px", threshold: 0.01 },
   );

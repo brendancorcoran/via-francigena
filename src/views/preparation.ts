@@ -2,10 +2,12 @@ import "../styles/base.css";
 import "../styles/join.css";
 import "../styles/route-section-tabs.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
-import { scrollToHash } from "../lib/join-hub";
+import { scrollToHash, wireSignImages } from "../lib/join-hub";
 import { joinSectionTabsHTML } from "../lib/route-section-tabs";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { preparationTemplate } from "./templates/preparation";
+
+const signImageObserver: { current: IntersectionObserver | null } = { current: null };
 
 export const preparationView: ViewModule = {
   id: "preparation",
@@ -26,6 +28,8 @@ export const preparationView: ViewModule = {
       tabsHost.innerHTML = joinSectionTabsHTML("preparation");
     }
 
+    wireSignImages(root, signImageObserver);
+
     if (ctx.hash) {
       const hash = ctx.hash.toLowerCase() === "#credential" ? "#passport" : ctx.hash;
       scrollToHash(hash);
@@ -38,5 +42,8 @@ export const preparationView: ViewModule = {
     }
     return true;
   },
-  unmount() {},
+  unmount() {
+    signImageObserver.current?.disconnect();
+    signImageObserver.current = null;
+  },
 };

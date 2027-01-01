@@ -4,7 +4,7 @@
  * Keep button look identical; only the tab list/count differs.
  */
 
-export type RouteSectionTab = "overview" | "map" | "stages" | "waymarks";
+export type RouteSectionTab = "overview" | "map" | "stages";
 export type PraySectionTab = "pray" | "request-prayer";
 export type JoinSectionTab = "join" | "preparation" | "travel";
 export type AboutSectionTab =
@@ -21,7 +21,6 @@ const ROUTE_TABS: TabDef[] = [
   { id: "overview", label: "Overview", href: "/journey.html" },
   { id: "map", label: "Map", href: "/route.html" },
   { id: "stages", label: "Stages", href: "/stages.html" },
-  { id: "waymarks", label: "Waymarks", href: "/waymarks.html" },
 ];
 
 const PRAY_TABS: TabDef[] = [
@@ -77,7 +76,7 @@ function tabsHTML(
 }
 
 /**
- * HOME › THE ROUTE — same on all four Route pages so tab tops stay aligned.
+ * HOME › THE ROUTE — same on all three Route pages so tab tops stay aligned.
  * On journey, THE ROUTE is the current (unlinked) crumb; elsewhere it links to /journey.html.
  */
 export function routeFamilyBreadcrumbHTML(onJourney: boolean): string {

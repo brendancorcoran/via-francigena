@@ -2,37 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- v4.0 SPA: NEVER register a Service Worker. Purge any leftover Workbox/cleanup SW
-         before modules run — returning Android Chrome users otherwise keep a stale
-         NetworkFirst controller (intermittent ~10s HTML/JSON stalls). -->
     <script>
       (function () {
         if (!("serviceWorker" in navigator)) return;
         navigator.serviceWorker.getRegistrations().then(function (regs) {
-          regs.forEach(function (reg) { reg.unregister(); });
+          regs.forEach(function (reg) {
+            reg.unregister();
+          });
         });
         if (window.caches && caches.keys) {
           caches.keys().then(function (keys) {
-            keys.forEach(function (k) { caches.delete(k); });
+            keys.forEach(function (k) {
+              caches.delete(k);
+            });
           });
         }
       })();
     </script>
+    <script>
+      (function () {
+        var target = "/preparation.html" + location.search + "#signs";
+        try {
+          location.replace(target);
+        } catch (e) {
+          location.href = target;
+        }
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Waymarks | Via Francigena 2027</title>
-    <meta name="description" content="Via Francigena waymarks and signs from Switzerland through the Aosta Valley to Rome." />
-    <link rel="canonical" href="https://threescoreyearsandten.org/waymarks.html" />
+    <meta http-equiv="refresh" content="0; url=/preparation.html#signs" />
+    <link rel="canonical" href="https://threescoreyearsandten.org/preparation.html#signs" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Following the signs | Via Francigena 2027</title>
+    <meta
+      name="description"
+      content="Waymarks and path signs have moved to Preparation."
+    />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#08131d" />
-    <link rel="preload" href="/assets/branding/ordinariate-crest.png" as="image" type="image/png" fetchpriority="high" />
-    <meta property="og:title" content="Waymarks — Via Francigena 2027" />
-    <meta property="og:description" content="Following the signs on the Via Francigena from Aigle to Rome." />
-    <meta property="og:image" content="https://threescoreyearsandten.org/og-image.svg" />
   </head>
   <body>
-    <div id="app-chrome-header"></div>
-    <div id="app-view"></div>
-    <div id="app-chrome-footer"></div>
-    <script type="module" src="/src/app.ts"></script>
+    <main id="main" class="wrap">
+      <h1>Following the signs</h1>
+      <p>
+        Waymarks have moved to
+        <a href="/preparation.html#signs">Preparation</a>.
+      </p>
+    </main>
   </body>
 </html>

@@ -455,8 +455,8 @@ function assertCustomDomainBuild() {
       );
     }
     check(
-      "sitemap includes waymarks.html",
-      /https:\/\/threescoreyearsandten\.org\/waymarks\.html/i.test(xml),
+      "sitemap omits waymarks.html",
+      !/waymarks\.html/i.test(xml),
     );
     check("sitemap omits walking-and-preparation.html", !/walking-and-preparation\.html/i.test(xml));
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
@@ -593,7 +593,7 @@ function assertCustomDomainBuild() {
         /href=["']\/journey\.html["'][^>]*aria-current=["']page["']/i.test(journeyHtml) &&
         /href=["']\/route\.html["'][^>]*>\s*Map/i.test(journeyHtml) &&
         /href=["']\/stages\.html["'][^>]*>\s*Stages/i.test(journeyHtml) &&
-        /href=["']\/waymarks\.html["'][^>]*>\s*Waymarks/i.test(journeyHtml) &&
+        !/href=["']\/waymarks\.html["'][^>]*>\s*Waymarks/i.test(journeyHtml) &&
         !/<\/section>\s*<nav class=["']route-section-tabs/i.test(journeyHtml),
     );
     {
@@ -752,6 +752,31 @@ function assertCustomDomainBuild() {
       "walking-and-preparation.html redirects to preparation.html",
       /http-equiv=["']refresh["'][^>]*preparation\.html/i.test(walkingHtml) &&
         /href=["']\/preparation\.html["']/.test(walkingHtml),
+    );
+  }
+  const waymarksRedirectPath = join(root, "dist/waymarks.html");
+  check("dist/waymarks.html present", existsSync(waymarksRedirectPath));
+  if (existsSync(waymarksRedirectPath)) {
+    const waymarksHtml = readFileSync(waymarksRedirectPath, "utf8");
+    check(
+      "waymarks.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(waymarksHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(waymarksHtml),
+    );
+    check(
+      "waymarks.html canonical points to preparation.html#signs",
+      /rel=["']canonical["'][^>]*href=["']https:\/\/threescoreyearsandten\.org\/preparation\.html#signs["']/i.test(
+        waymarksHtml,
+      ) ||
+        /href=["']https:\/\/threescoreyearsandten\.org\/preparation\.html#signs["'][^>]*rel=["']canonical["']/i.test(
+          waymarksHtml,
+        ),
+    );
+    check(
+      "waymarks.html redirects to preparation.html#signs",
+      /http-equiv=["']refresh["'][^>]*preparation\.html#signs/i.test(waymarksHtml) &&
+        /href=["']\/preparation\.html#signs["']/.test(waymarksHtml) &&
+        !/id=["']app-view["']/.test(waymarksHtml),
     );
   }
   const prayerCalendarRedirectPath = join(root, "dist/prayer-calendar.html");
@@ -1845,7 +1870,6 @@ const PAGES = [
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "preparation", path: "/preparation.html", transferKb: 400 },
   { id: "travel", path: "/travel.html", transferKb: 400 },
-  { id: "waymarks", path: "/waymarks.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
   { id: "follow", path: "/follow.html", transferKb: 480 },
@@ -3237,12 +3261,6 @@ async function runSuite() {
           currentHref: "/stages.html",
           ready: "#stages-title",
         },
-        {
-          name: "waymarks",
-          path: "/waymarks.html",
-          currentHref: "/waymarks.html",
-          ready: "#waymarks-title",
-        },
       ];
       for (const vp of [
         { name: "desktop-1440", width: 1440, height: 1000 },
@@ -3393,16 +3411,16 @@ async function runSuite() {
               JSON.stringify(tabs),
             );
             check(
-              `route tabs (${def.name}/${vp.name}): four links Overview/Map/Stages/Waymarks`,
-              tabs.count === 4 &&
+              `route tabs (${def.name}/${vp.name}): three links Overview/Map/Stages`,
+              tabs.count === 3 &&
                 tabs.hrefs.includes("/journey.html") &&
                 tabs.hrefs.includes("/route.html") &&
                 tabs.hrefs.includes("/stages.html") &&
-                tabs.hrefs.includes("/waymarks.html") &&
+                !tabs.hrefs.includes("/waymarks.html") &&
                 /Overview/i.test(tabs.labels.join(" ")) &&
                 /\bMap\b/i.test(tabs.labels.join(" ")) &&
                 /Stages/i.test(tabs.labels.join(" ")) &&
-                /Waymarks/i.test(tabs.labels.join(" ")),
+                !/Waymarks/i.test(tabs.labels.join(" ")),
               JSON.stringify(tabs),
             );
             check(
@@ -3410,8 +3428,8 @@ async function runSuite() {
               tabs.currentHref === def.currentHref,
               JSON.stringify(tabs),
             );
-            // Desktop: one row of four. Mobile: 2×2 grid (two rows).
-            const rowOk = vp.width >= 900 ? tabs.oneRow : !tabs.oneRow || tabs.count === 4;
+            // Desktop + mobile: one clean row of three Route tabs.
+            const rowOk = tabs.oneRow;
             check(
               `route tabs (${def.name}/${vp.name}): ≥48px tap + layout`,
               tabs.minH >= 48 && rowOk && tabs.crumbLinkMinH >= 48,
@@ -10099,13 +10117,6 @@ async function runSuite() {
                 JSON.stringify(nav),
               );
             }
-            if (pageDef.id === "waymarks") {
-              check(
-                `${label} Waymarks highlights The Route in top nav`,
-                nav.routeCurrent,
-                JSON.stringify(nav),
-              );
-            }
             if (vp.name === "desktop") {
               check(
                 `${label} desktop header nav does not wrap/crowd Sponsor`,
@@ -10302,6 +10313,7 @@ async function runSuite() {
               : pageDef.id === "route" ||
                   pageDef.id === "route-all" ||
                   pageDef.id === "join" ||
+                  pageDef.id === "preparation" ||
                   pageDef.id === "journey"
                 ? 0.15
                 : 0.1;
@@ -10517,7 +10529,6 @@ async function runSuite() {
         { name: "join", path: "/join.html" },
         { name: "preparation", path: "/preparation.html" },
         { name: "travel", path: "/travel.html" },
-        { name: "waymarks", path: "/waymarks.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
         { name: "about", path: "/about.html" },
