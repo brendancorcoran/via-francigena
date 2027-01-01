@@ -2184,7 +2184,21 @@ async function runExhaustiveInteractions(browser) {
 
   // —— Planner ——
   await page.goto(`${BASE}/planner.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#free-from, #planner-summary, #tab-dates", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#free-from, #planner-summary, #tab-dates, #planner-title", {
+    timeout: SELECTOR_MS,
+  });
+  check(
+    "Planner intro lede is Choose the dates / places to join.",
+    ((await page.locator(".page-splash .lede").textContent()) || "").replace(/\s+/g, " ").trim() ===
+      "Choose the dates / places to join.",
+  );
+  check(
+    "Planner meta description is Choose the dates / places to join.",
+    await page.evaluate(() => {
+      const meta = document.querySelector('meta[name="description"]');
+      return (meta?.getAttribute("content") || "").trim() === "Choose the dates / places to join.";
+    }),
+  );
   check("Planner has date/places tabs", (await page.locator("#tab-dates").count()) === 1);
   check("Planner has no region pills", (await page.locator("#region-pills").count()) === 0);
   check("Planner has no preset wording", !/preset/i.test((await page.locator(".planner-controls").innerText()) || ""));

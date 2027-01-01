@@ -803,6 +803,30 @@ function assertCustomDomainBuild() {
         /href=["']\/follow\.html["']/.test(prayerCalHtml),
     );
   }
+  {
+    const plannerPath = join(root, "dist/planner.html");
+    check("dist/planner.html present", existsSync(plannerPath));
+    if (existsSync(plannerPath)) {
+      const plannerHtml = readFileSync(plannerPath, "utf8");
+      check(
+        "planner.html meta description is Choose the dates / places to join.",
+        /name=["']description["'][^>]*content=["']Choose the dates \/ places to join\.["']/i.test(
+          plannerHtml,
+        ) ||
+          /content=["']Choose the dates \/ places to join\.["'][^>]*name=["']description["']/i.test(
+            plannerHtml,
+          ),
+      );
+      check(
+        "planner.html splash lede is Choose the dates / places to join.",
+        /class=["']lede["'][^>]*>\s*Choose the dates \/ places to join\.\s*</i.test(plannerHtml),
+      );
+      check(
+        "planner.html has no old join-and-leave Fr Nicholas intro",
+        !/Choose the dates or places to join and leave Fr Nicholas/i.test(plannerHtml),
+      );
+    }
+  }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
   // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
   {
