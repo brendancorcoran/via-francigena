@@ -2218,10 +2218,10 @@ async function runExhaustiveInteractions(browser) {
   check("Join plan travel shows start town notes", /Aosta/i.test(planTravel));
   check("Join plan travel shows end town notes", /Lucca/i.test(planTravel));
 
-  // —— Pray / Request a prayer / Follow / History ——
+  // —— Pray / Request a prayer / Prayer calendar / Follow / History ——
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#pray-calendar, #pray-title", { timeout: SELECTOR_MS });
-  check("Pray page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  await page.waitForSelector("#pray-title", { timeout: SELECTOR_MS });
+  check("Pray page has no calendar", (await page.locator("#pray-calendar").count()) === 0);
   const prayOrder = await page.evaluate(() => {
     const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
       (el) => el.querySelector("h2")?.id || "",
@@ -2241,17 +2241,20 @@ async function runExhaustiveInteractions(browser) {
     "Pray page shows prayers first with no intention box",
     !prayOrder.hasIntention &&
       prayOrder.cards.indexOf("collect-guidance-title") === 0 &&
-      prayOrder.cards.indexOf("calendar-title") > 0 &&
-      !prayOrder.cards.includes("intention-title"),
+      prayOrder.cards.indexOf("itinerarium-title") > 0 &&
+      !prayOrder.cards.includes("intention-title") &&
+      !prayOrder.cards.includes("calendar-title"),
     JSON.stringify(prayOrder.cards),
   );
   check(
-    "Pray page has Pray | Request a prayer tabs",
-    prayOrder.tabs.length === 2 &&
+    "Pray page has Pray | Request a prayer | Prayer calendar tabs",
+    prayOrder.tabs.length === 3 &&
       prayOrder.tabs[0]?.text === "Pray" &&
       prayOrder.tabs[0]?.current === true &&
       prayOrder.tabs[1]?.text === "Request a prayer" &&
-      /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || ""),
+      /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || "") &&
+      prayOrder.tabs[2]?.text === "Prayer calendar" &&
+      /prayer-calendar\.html/i.test(prayOrder.tabs[2]?.href || ""),
     JSON.stringify(prayOrder.tabs),
   );
 
@@ -2295,6 +2298,32 @@ async function runExhaustiveInteractions(browser) {
   check(
     "Nav Pray submenu lists Request a prayer",
     (await page.locator('#nav-pray a[data-page="request-prayer"]').count()) === 1,
+  );
+  check(
+    "Nav Pray submenu lists Prayer calendar",
+    (await page.locator('#nav-pray a[data-page="prayer-calendar"]').count()) === 1,
+  );
+
+  await page.goto(`${BASE}/prayer-calendar.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#prayer-calendar-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#pray-calendar .pray-day", { timeout: SELECTOR_MS });
+  check(
+    "Prayer calendar page title",
+    /Prayer calendar/i.test((await page.locator("#prayer-calendar-title").textContent()) || ""),
+  );
+  check(
+    "Prayer calendar lede is the walk dates",
+    /29 May to 27 July 2027/.test((await page.locator(".page-splash .lede").textContent()) || ""),
+  );
+  check("Prayer calendar page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  check(
+    "Prayer calendar tab is current",
+    (await page.locator('nav.route-section-tabs[aria-label="Pray sections"] a[aria-current="page"]').textContent()) ===
+      "Prayer calendar",
+  );
+  check(
+    "Prayer calendar highlights Pray in nav",
+    (await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("aria-current")) === "page",
   );
 
   // About landing + Letter
@@ -4565,6 +4594,7 @@ async function main() {
       "history.html",
       "pray.html",
       "request-a-prayer.html",
+      "prayer-calendar.html",
       "about.html",
       "letter.html",
       "information-sources.html",

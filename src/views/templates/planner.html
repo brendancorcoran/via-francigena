@@ -6,8 +6,7 @@
         <div id="planner-breadcrumb" style="min-height: 1.6rem"></div>
         <h1 id="planner-title" class="eyebrow">Pilgrimage Planner</h1>
         <p class="lede">
-          Choose where you'd like to join Fr Nicholas and where you'll leave. The Planner shows the
-          distance, the days, where to stay and how to get there.
+          Choose the dates or places to join and leave Fr Nicholas.
         </p>
       </div>
     </section>
@@ -40,7 +39,7 @@
 
           <div class="planner-mode-panel" role="tabpanel" id="panel-dates" aria-labelledby="tab-dates">
             <form class="planner-fields planner-fields--dates" id="planner-dates-form" onsubmit="return false;">
-              <label for="free-from">I'm free from
+              <label for="free-from">Available from
                 <input type="date" id="free-from" name="free-from" required min="2027-05-29" max="2027-07-27" />
               </label>
               <label for="free-until">until
@@ -53,10 +52,10 @@
 
           <div class="planner-mode-panel" role="tabpanel" id="panel-places" aria-labelledby="tab-places" hidden>
             <form class="planner-fields" id="planner-form" onsubmit="return false;">
-              <label for="start-stage">Where will you start?
+              <label for="start-stage">Start
                 <select id="start-stage" required></select>
               </label>
-              <label for="end-stage">Where will you finish?
+              <label for="end-stage">Finish
                 <select id="end-stage" required></select>
               </label>
             </form>

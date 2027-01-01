@@ -11,6 +11,7 @@ export type PageId =
   | "join"
   | "pray"
   | "request-prayer"
+  | "prayer-calendar"
   | "follow"
   | "about"
   | "letter"
@@ -51,8 +52,8 @@ export function closeChromeNav(): void {
 export function setActiveNav(current: PageId): void {
   // Stages + interactive map live under The Route in primary nav.
   let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
-  // Pray family: highlight Pray parent on Request a prayer too.
-  if (navCurrent === "request-prayer") navCurrent = "pray";
+  // Pray family: highlight Pray parent on Request a prayer and Prayer calendar.
+  if (navCurrent === "request-prayer" || navCurrent === "prayer-calendar") navCurrent = "pray";
   // About family: highlight About parent on Letter / History / Credits.
   if (
     navCurrent === "letter" ||
@@ -73,7 +74,7 @@ export function setActiveNav(current: PageId): void {
   });
 
   const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
-  const prayPages = new Set(["pray", "request-prayer"]);
+  const prayPages = new Set(["pray", "request-prayer", "prayer-calendar"]);
   document
     .querySelector<HTMLButtonElement>("#nav-about-toggle")
     ?.classList.toggle("is-current", aboutPages.has(current));
@@ -130,7 +131,8 @@ function primaryNavLinksHTML(): string {
           label: "Pray",
           toggleId: "nav-pray-toggle",
           panelId: "nav-pray",
-          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>`,
+          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>
+            <a data-page="prayer-calendar" href="./prayer-calendar.html">Prayer calendar</a>`,
         })}
         <a data-page="follow" href="/follow.html">Follow</a>
         ${navSubmenuHTML({

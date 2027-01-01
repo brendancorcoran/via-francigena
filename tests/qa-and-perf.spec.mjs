@@ -360,6 +360,10 @@ function assertCustomDomainBuild() {
       /https:\/\/threescoreyearsandten\.org\/request-a-prayer\.html/i.test(xml),
     );
     check(
+      "sitemap includes prayer-calendar.html",
+      /https:\/\/threescoreyearsandten\.org\/prayer-calendar\.html/i.test(xml),
+    );
+    check(
       "sitemap includes about.html",
       /https:\/\/threescoreyearsandten\.org\/about\.html/i.test(xml),
     );
@@ -767,6 +771,7 @@ function assertCustomDomainBuild() {
     "history.html",
     "pray.html",
     "request-a-prayer.html",
+    "prayer-calendar.html",
     "about.html",
     "letter.html",
     "information-sources.html",
@@ -1098,6 +1103,7 @@ function assertSitewidePerfStaticBudgets() {
     "join.html",
     "pray.html",
     "request-a-prayer.html",
+    "prayer-calendar.html",
     "follow.html",
     "about.html",
     "letter.html",
@@ -1694,6 +1700,7 @@ const PAGES = [
   { id: "join", path: "/join.html", transferKb: 400 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
+  { id: "prayer-calendar", path: "/prayer-calendar.html", transferKb: 480 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },
   // Overview (All) — same paint contract as region-zoomed route.
   { id: "route-all", path: "/route.html", transferKb: 1000 },
@@ -6322,8 +6329,8 @@ async function runSuite() {
     });
 
     // Pray page: prayers first (no intention); tabs left-aligned; Request a prayer holds intention.
-    await section("Pray tabs + Request a prayer intention (360 + desktop)", async () => {
-      logStep("Pray tabs + Request a prayer intention (360 + desktop)");
+    await section("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)", async () => {
+      logStep("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)");
       for (const vp of [
         { name: "mobile360", width: 360, height: 740 },
         { name: "desktop", width: 1280, height: 900 },
@@ -6341,7 +6348,7 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await page.waitForSelector("#collect-guidance-title, #pray-calendar", {
+          await page.waitForSelector("#collect-guidance-title, #pray-title", {
             timeout: SELECTOR_MS,
           });
           await page.waitForTimeout(SETTLE_MS);
@@ -6387,23 +6394,26 @@ async function runSuite() {
             };
           });
           const collectIdx = prayState.cards.indexOf("collect-guidance-title");
-          const calIdx = prayState.cards.indexOf("calendar-title");
+          const itinerariumIdx = prayState.cards.indexOf("itinerarium-title");
           check(
             `pray page prayers first, no intention (${vp.name})`,
             !prayState.hasIntention &&
               collectIdx === 0 &&
-              calIdx > collectIdx &&
-              !prayState.cards.includes("intention-title"),
+              itinerariumIdx > collectIdx &&
+              !prayState.cards.includes("intention-title") &&
+              !prayState.cards.includes("calendar-title"),
             JSON.stringify(prayState.cards),
           );
           check(
-            `pray page tabs Pray | Request a prayer (${vp.name})`,
-            prayState.links.length === 2 &&
+            `pray page tabs Pray | Request a prayer | Prayer calendar (${vp.name})`,
+            prayState.links.length === 3 &&
               prayState.links[0]?.text === "Pray" &&
               prayState.links[0]?.current === true &&
               /\/pray\.html/i.test(prayState.links[0]?.href || "") &&
               prayState.links[1]?.text === "Request a prayer" &&
-              /request-a-prayer\.html/i.test(prayState.links[1]?.href || ""),
+              /request-a-prayer\.html/i.test(prayState.links[1]?.href || "") &&
+              prayState.links[2]?.text === "Prayer calendar" &&
+              /prayer-calendar\.html/i.test(prayState.links[2]?.href || ""),
             JSON.stringify(prayState.links),
           );
           check(
@@ -6445,12 +6455,15 @@ async function runSuite() {
             };
           });
           check(
-            `nav Pray submenu has Request a prayer (${vp.name})`,
+            `nav Pray submenu has Request a prayer and Prayer calendar (${vp.name})`,
             navPray.open &&
-              navPray.items.length === 1 &&
+              navPray.items.length === 2 &&
               navPray.items[0]?.text === "Request a prayer" &&
               navPray.items[0]?.page === "request-prayer" &&
-              /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
+              /request-a-prayer\.html/i.test(navPray.items[0]?.href || "") &&
+              navPray.items[1]?.text === "Prayer calendar" &&
+              navPray.items[1]?.page === "prayer-calendar" &&
+              /prayer-calendar\.html/i.test(navPray.items[1]?.href || ""),
             JSON.stringify(navPray),
           );
 
@@ -6552,6 +6565,58 @@ async function runSuite() {
               clip,
             );
           }
+
+          await page.goto(`${BASE}/prayer-calendar.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#pray-calendar, #prayer-calendar-title", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForFunction(
+            () => (document.querySelectorAll("#pray-calendar .pray-day").length || 0) > 10,
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          const calState = await page.evaluate(() => {
+            const tabs = document.querySelector('nav.route-section-tabs[aria-label="Pray sections"]');
+            const links = [...(tabs?.querySelectorAll("a.route-section-tabs__link") || [])].map(
+              (a) => ({
+                text: (a.textContent || "").trim(),
+                current: a.getAttribute("aria-current") === "page",
+              }),
+            );
+            return {
+              title: (document.querySelector("#prayer-calendar-title")?.textContent || "").trim(),
+              lede: (document.querySelector(".page-splash .lede")?.textContent || "").trim(),
+              days: document.querySelectorAll("#pray-calendar .pray-day").length,
+              links,
+              prayNavCurrent:
+                document
+                  .querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]')
+                  ?.getAttribute("aria-current") === "page",
+            };
+          });
+          check(
+            `prayer calendar page title + dates (${vp.name})`,
+            calState.title === "Prayer calendar" && /29 May to 27 July 2027/.test(calState.lede),
+            JSON.stringify(calState),
+          );
+          check(
+            `prayer calendar has days (${vp.name})`,
+            calState.days > 10,
+            String(calState.days),
+          );
+          check(
+            `prayer calendar tab current (${vp.name})`,
+            calState.links[2]?.text === "Prayer calendar" && calState.links[2]?.current === true,
+            JSON.stringify(calState.links),
+          );
+          check(
+            `prayer calendar highlights Pray nav (${vp.name})`,
+            calState.prayNavCurrent,
+            JSON.stringify(calState),
+          );
         } finally {
           await context.close();
         }

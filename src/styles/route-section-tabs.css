@@ -22,6 +22,11 @@
   .route-section-tabs-host--about {
     min-height: calc(3 * 68px + 2 * 0.3rem);
   }
+
+  /* Pray family: three tabs wrap to two rows on narrow phones. */
+  .route-section-tabs-host--pray {
+    min-height: calc(2 * 48px + 0.3rem);
+  }
 }
 
 .route-section-tabs {
@@ -102,12 +107,12 @@
   border-color: #fffaf2;
 }
 
-/* Two-tab families (Pray). */
+/* Two-tab families. */
 .route-section-tabs__list--2 {
   grid-template-columns: 1fr 1fr;
 }
 
-/* About (5 tabs): wrap on narrow screens; left-aligned. */
+/* About / Pray: wrap on narrow screens; left-aligned. */
 .route-section-tabs__list--wrap {
   display: flex;
   flex-wrap: wrap;

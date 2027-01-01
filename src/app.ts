@@ -20,6 +20,7 @@ import { plannerView } from "./views/planner";
 import { joinView } from "./views/join";
 import { prayView } from "./views/pray";
 import { requestPrayerView } from "./views/request-a-prayer";
+import { prayerCalendarView } from "./views/prayer-calendar";
 import { followView } from "./views/follow";
 import { aboutView } from "./views/about";
 import { letterView } from "./views/letter";
@@ -36,6 +37,7 @@ const views: Record<ViewId, ViewModule> = {
   join: joinView,
   pray: prayView,
   "request-prayer": requestPrayerView,
+  "prayer-calendar": prayerCalendarView,
   follow: followView,
   about: aboutView,
   letter: letterView,
