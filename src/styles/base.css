@@ -663,7 +663,7 @@ p {
   }
 
   .site-footer__grid--slim {
-    grid-template-columns: 1.4fr 1fr 1.1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -789,8 +789,8 @@ p {
 
 @media (min-width: 1024px) {
   .site-footer__grid {
-    grid-template-columns: 1.2fr 1fr 1fr 1.1fr;
-    gap: 1.5rem;
+    grid-template-columns: 1.3fr repeat(5, minmax(0, 1fr));
+    gap: 1.25rem;
   }
 
   .footer-col--brand {

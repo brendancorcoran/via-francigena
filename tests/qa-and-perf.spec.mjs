@@ -475,7 +475,7 @@ function assertCustomDomainBuild() {
     );
     check(
       "journey.html links to photo credits page",
-      /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
+      /href=["']\/credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
     );
     check(
       "journey.html band has HOME › THE ROUTE breadcrumb (no kicker / old eyebrow)",
@@ -636,8 +636,9 @@ function assertCustomDomainBuild() {
       !/site-nav[^]*href=["'][^"']*photo-credits\.html/i.test(creditsHtml),
     );
     check(
-      "photo-credits.html lists Wikimedia Commons entries",
-      /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
+      "photo-credits.html redirects to credits.html",
+      /http-equiv=["']refresh["'][^>]*credits\.html/i.test(creditsHtml) &&
+        /href=["']\/credits\.html["']/.test(creditsHtml),
     );
   }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
@@ -1381,12 +1382,12 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('class="home-hero"'),
       html.indexOf('id="fr-nicholas"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
-      html.indexOf('id="where"'),
       html.indexOf('class="stats"'),
+      html.indexOf('id="where"'),
       html.indexOf('id="history"'),
     ];
     check(
-      "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
+      "index.html section order: hero → Fr Nicholas → gallery → stats → locator → history",
       order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
       JSON.stringify(order),
     );
@@ -1396,7 +1397,7 @@ function assertSitewidePerfStaticBudgets() {
       /home-locator__map[\s\S]*href="\.\/route\.html"[\s\S]*via-locator\.svg/i.test(html) ||
         (/class="home-locator__map"/.test(html) &&
           /via-locator\.svg/.test(html) &&
-          /View the full route/i.test(html)),
+          /View the Map/i.test(html)),
     );
     check(
       "home template has no Route overview map section",

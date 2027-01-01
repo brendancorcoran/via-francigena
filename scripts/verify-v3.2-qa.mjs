@@ -49,7 +49,7 @@ await withPage({ width: 1440, height: 900 }, async (page, consoleErrors) => {
   check("home: no thanksgiving and witness", !/thanksgiving and witness/i.test(body));
   check(
     "home: new tagline present",
-    body.includes("The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027"),
+    body.includes("The Friends of The Ordinariate of Our Lady of Walsingham · Pilgrimage to Rome 2027"),
   );
 
   const hero = page.locator("#hero-gallery a.photo-scroller__card, #hero-gallery a");

@@ -2329,7 +2329,7 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator('#fr-nicholas a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) === 1,
   );
   await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#history-page-title, #useful-links-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#history-page-title", { timeout: SELECTOR_MS });
   check(
     "History page no longer embeds information sources section",
     (await page.locator("#sources-title").count()) === 0 &&

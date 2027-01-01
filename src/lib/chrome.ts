@@ -275,7 +275,7 @@ export function ensureChrome(): void {
   });
 
   if (window.matchMedia("(min-width: 768px)").matches) {
-    document.querySelectorAll<HTMLDetailsElement>(".footer-col--info").forEach((el) => {
+    document.querySelectorAll<HTMLDetailsElement>(".footer-col--accordion").forEach((el) => {
       el.open = true;
     });
   }
@@ -361,12 +361,12 @@ export function footerHTML(): string {
   <footer class="site-footer">
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
-        <a href="./journey.html">Route</a>
+        <a href="./journey.html">The Via Francigena</a>
         <a href="./join.html">Join</a>
         <a href="./planner.html">Planner</a>
         <a href="./pray.html">Pray</a>
         <a href="./follow.html">Follow</a>
-        <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
+        <a href="./about.html">About</a>
       </div>
     </div>
     <div class="site-footer__body">
@@ -379,11 +379,11 @@ export function footerHTML(): string {
             <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="eager" decoding="async" fetchpriority="low" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
-          <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
+          <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham · Pilgrimage to Rome 2027</p>
         </div>
         <details class="footer-col footer-col--accordion" open>
           <summary>
-            <h2>Explore</h2>
+            <h2>The Route</h2>
             <span class="footer-accordion-cue" aria-hidden="true">
               <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
                 <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -391,14 +391,45 @@ export function footerHTML(): string {
             </span>
           </summary>
           <ul>
-            <li><a href="./journey.html">The Route</a></li>
+            <li><a href="./journey.html">The Via Francigena</a></li>
             <li><a href="./route.html">Map</a></li>
-            <li><a href="./planner.html">Pilgrimage Planner</a></li>
-            <li><a href="./follow.html">Follow</a></li>
+            <li><a href="./stages.html">Stages</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>
           </ul>
         </details>
-        <details class="footer-col footer-col--accordion footer-col--info">
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Join and Pilgrimage Planner</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
+            <li><a href="./join.html">Join</a></li>
+            <li><a href="./travel.html">Travel</a></li>
+            <li><a href="./walking-and-preparation.html">Walking and preparation</a></li>
+            <li><a href="./planner.html">Pilgrimage Planner</a></li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Pray and Follow</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
+            <li><a href="./pray.html">Pray</a></li>
+            <li><a href="/request-a-prayer.html">Request a prayer</a></li>
+            <li><a href="./prayer-calendar.html">Prayer calendar</a></li>
+            <li><a href="./follow.html">Follow</a></li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion footer-col--info" open>
           <summary>
             <h2>About</h2>
             <span class="footer-accordion-cue" aria-hidden="true">
@@ -409,21 +440,29 @@ export function footerHTML(): string {
           </summary>
           <ul>
             <li><a href="./about.html">About</a></li>
-            <li><a href="./letter.html">Fr Nicholas’s letter</a></li>
+            <li><a href="./letter.html">Letter</a></li>
             <li><a href="./history.html">History</a></li>
-            <li><a href="./join.html">How to join</a></li>
-            <li><a href="./pray.html">Pray</a></li>
-            <li><a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a></li>
             <li><a href="./credits.html">Photo credits</a></li>
             <li><a href="./information-sources.html">Information sources</a></li>
             <li>
               <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
-                Ordinariate of Our Lady of Walsingham
+                Ordinariate
               </a>
             </li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Sponsor</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
             <li>${sponsorText}</li>
           </ul>
-          <a class="btn btn-accent" href="./join.html">Join →</a>
         </details>
       </div>
     </div>
@@ -431,23 +470,13 @@ export function footerHTML(): string {
       <div class="wrap">
         <nav aria-label="Footer">
           <a href="./index.html">Home</a>
-          <a href="./journey.html">Route</a>
-          <a href="./join.html">Join</a>
-          <a href="./planner.html">Planner</a>
-          <a href="./pray.html">Pray</a>
-          <a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a>
-          <a href="./follow.html">Follow</a>
-          <a href="./about.html">About</a>
-          <a href="./letter.html">Letter</a>
           <a href="./credits.html">Photo credits</a>
-          ${sponsorText}
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>
         </nav>
         <p>© Via Francigena 2027 · Friends of the Ordinariate of Our Lady of Walsingham</p>
         <p class="footer-muted" style="margin-top:0.35rem">
-          Landmark photographs via Wikimedia Commons —
+          Landmark photographs via Wikimedia Commons ·
           <a href="./credits.html" style="color:var(--color-accent)!important">Photo credits</a>.
-          <a href="./data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
         </p>
       </div>
     </div>
