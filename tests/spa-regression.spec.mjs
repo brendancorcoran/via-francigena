@@ -2222,10 +2222,34 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForSelector("#copy-email, #tell-us", { timeout: SELECTOR_MS });
   check("Join hub has steps section", await page.locator("#steps").isVisible());
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
-  check(
-    "Join page has Join | Travel | Preparation tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
-  );
+  {
+    const joinTabs = await page.evaluate(() =>
+      [...document.querySelectorAll('nav.route-section-tabs[aria-label="Join sections"] a')].map(
+        (a) => (a.textContent || "").trim(),
+      ),
+    );
+    check(
+      "Join page has Join | Preparation | Travel tabs",
+      joinTabs.length === 3 &&
+        joinTabs[0] === "Join" &&
+        joinTabs[1] === "Preparation" &&
+        joinTabs[2] === "Travel",
+      JSON.stringify(joinTabs),
+    );
+    const footerJoin = await page.evaluate(() => {
+      const col = [...document.querySelectorAll(".site-footer details.footer-col")].find((d) =>
+        /Join and Pilgrimage Planner/i.test(d.querySelector("h2")?.textContent || ""),
+      );
+      return [...(col?.querySelectorAll("ul a") || [])].map((a) => (a.textContent || "").trim());
+    });
+    check(
+      "Footer lists Join, Preparation, Travel under Join",
+      footerJoin[0] === "Join" &&
+        footerJoin[1] === "Preparation" &&
+        footerJoin[2] === "Travel",
+      JSON.stringify(footerJoin),
+    );
+  }
   await page.click("#copy-email");
   await page.waitForTimeout(100);
   const copyStatus = ((await page.locator("#copy-status").textContent()) || "").toLowerCase();
@@ -2244,6 +2268,21 @@ async function runExhaustiveInteractions(browser) {
 
   await page.goto(`${BASE}/travel.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#travel, #join-rest-list", { timeout: SELECTOR_MS });
+  {
+    const travelTabs = await page.evaluate(() =>
+      [...document.querySelectorAll('nav.route-section-tabs[aria-label="Join sections"] a')].map(
+        (a) => (a.textContent || "").trim(),
+      ),
+    );
+    check(
+      "Travel page has Join | Preparation | Travel tabs",
+      travelTabs.length === 3 &&
+        travelTabs[0] === "Join" &&
+        travelTabs[1] === "Preparation" &&
+        travelTabs[2] === "Travel",
+      JSON.stringify(travelTabs),
+    );
+  }
   check("Travel page has travel section", await page.locator("#travel").isVisible());
   check("Travel page has join-or-leave list", await page.locator("#join-rest-list").isVisible());
   check("Travel page town select", await page.locator("#join-town-select").isVisible());
@@ -2309,10 +2348,21 @@ async function runExhaustiveInteractions(browser) {
     );
     return crumbs.join(" › ") === "Home › Join › Preparation";
   }));
-  check(
-    "Preparation page has Join | Travel | Preparation tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
-  );
+  {
+    const prepTabs = await page.evaluate(() =>
+      [...document.querySelectorAll('nav.route-section-tabs[aria-label="Join sections"] a')].map(
+        (a) => (a.textContent || "").trim(),
+      ),
+    );
+    check(
+      "Preparation page has Join | Preparation | Travel tabs",
+      prepTabs.length === 3 &&
+        prepTabs[0] === "Join" &&
+        prepTabs[1] === "Preparation" &&
+        prepTabs[2] === "Travel",
+      JSON.stringify(prepTabs),
+    );
+  }
   check("Preparation page has before-you-go section", await page.locator("#before").isVisible());
   check("Preparation Fitness/Kit/Costs are plain sections (no details)", await page.evaluate(() => {
     const ids = ["fitness", "kit", "costs"];
@@ -4796,8 +4846,8 @@ async function main() {
       "stage.html",
       "planner.html",
       "join.html",
-      "travel.html",
       "preparation.html",
+      "travel.html",
       "waymarks.html",
       "credits.html",
       "follow.html",
