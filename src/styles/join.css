@@ -208,6 +208,24 @@
   color: var(--color-primary);
 }
 .join-plan-hub dd { margin: 0 0 0.35rem; }
+.join-prep-block {
+  margin-top: 1.15rem;
+}
+.join-prep-block:first-of-type {
+  margin-top: 0.85rem;
+}
+.join-prep-block h3 {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+  color: var(--color-primary);
+}
+.join-prep-block ul {
+  margin: 0.35rem 0 0;
+}
+.join-prep-block p {
+  margin: 0 0 0.65rem;
+}
 .join-details {
   border: 1px solid var(--color-border);
   background: #fffdf8;

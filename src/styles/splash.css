@@ -20,7 +20,8 @@
 .page-splash--journey,
 .page-splash--route,
 .page-splash--stages,
-.page-splash--stage {
+.page-splash--stage,
+.page-splash--waymarks {
   padding-top: 12px;
   padding-bottom: 0.65rem;
 }
@@ -47,7 +48,8 @@
   .page-splash--journey,
   .page-splash--route,
   .page-splash--stages,
-  .page-splash--stage {
+  .page-splash--stage,
+  .page-splash--waymarks {
     padding-top: 14px;
     padding-bottom: 0.7rem;
   }
@@ -123,7 +125,8 @@
 .page-splash--journey .breadcrumbs,
 .page-splash--route .breadcrumbs,
 .page-splash--stages .breadcrumbs,
-.page-splash--stage .breadcrumbs {
+.page-splash--stage .breadcrumbs,
+.page-splash--waymarks .breadcrumbs {
   display: block;
   margin-bottom: 0.4rem;
 }
@@ -131,7 +134,8 @@
 .page-splash--journey .breadcrumbs__item a,
 .page-splash--route .breadcrumbs__item a,
 .page-splash--stages .breadcrumbs__item a,
-.page-splash--stage .breadcrumbs__item a {
+.page-splash--stage .breadcrumbs__item a,
+.page-splash--waymarks .breadcrumbs__item a {
   /* Comfortable tap target on mobile without enlarging the type. */
   display: inline-flex;
   align-items: center;
@@ -142,7 +146,8 @@
 .page-splash--journey .breadcrumbs__item [aria-current="page"],
 .page-splash--route .breadcrumbs__item [aria-current="page"],
 .page-splash--stages .breadcrumbs__item [aria-current="page"],
-.page-splash--stage .breadcrumbs__item [aria-current="page"] {
+.page-splash--stage .breadcrumbs__item [aria-current="page"],
+.page-splash--waymarks .breadcrumbs__item [aria-current="page"] {
   display: inline-flex;
   align-items: center;
   min-height: 48px;

@@ -27,6 +27,16 @@
   .route-section-tabs-host--pray {
     min-height: calc(2 * 48px + 0.3rem);
   }
+
+  /* Route family: four tabs (Overview/Map/Stages/Waymarks) → two rows. */
+  .route-section-tabs-host:not(.route-section-tabs-host--join):not(.route-section-tabs-host--pray):not(.route-section-tabs-host--about) {
+    min-height: calc(2 * 48px + 0.3rem);
+  }
+
+  /* Join family: three tabs wrap to two rows on narrow phones. */
+  .route-section-tabs-host--join {
+    min-height: calc(2 * 48px + 0.3rem);
+  }
 }
 
 .route-section-tabs {
@@ -48,7 +58,8 @@
 
 .route-section-tabs__list {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  /* Four Route tabs (Overview/Map/Stages/Waymarks) on two rows under 900px. */
+  grid-template-columns: 1fr 1fr;
   gap: 0.3rem;
   margin: 0;
   padding: 0;

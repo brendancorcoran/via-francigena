@@ -11,6 +11,7 @@ export type PageId =
   | "join"
   | "travel"
   | "preparation"
+  | "waymarks"
   | "pray"
   | "request-prayer"
   | "follow"
@@ -41,10 +42,11 @@ export function closeChromeNav(): void {
 }
 
 export function setActiveNav(current: PageId): void {
-  // Stages + interactive map live under The Route in primary nav.
-  let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
-  // Join family: highlight Join on Travel.
-  if (navCurrent === "travel") navCurrent = "join";
+  // Stages + interactive map + Waymarks live under The Route in primary nav.
+  let navCurrent: PageId | string =
+    current === "stages" || current === "stage" || current === "waymarks" ? "route" : current;
+  // Join family: highlight Join on Travel and Preparation.
+  if (navCurrent === "travel" || navCurrent === "preparation") navCurrent = "join";
   // Pray family: highlight Pray on Request a prayer.
   if (navCurrent === "request-prayer") navCurrent = "pray";
   // About family: highlight About on Letter / History / Credits.
@@ -80,7 +82,6 @@ function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
         <a data-page="join" href="./join.html">Join</a>
-        <a data-page="preparation" href="./preparation.html">Preparation</a>
         <a data-page="planner" href="./planner.html">Planner</a>
         <a data-page="pray" href="./pray.html">Pray</a>
         <a data-page="follow" href="/follow.html">Follow</a>
@@ -254,7 +255,6 @@ export function footerHTML(): string {
       <div class="wrap site-footer__social-inner">
         <a href="./journey.html">The Via Francigena</a>
         <a href="./join.html">Join</a>
-        <a href="./preparation.html">Preparation</a>
         <a href="./planner.html">Planner</a>
         <a href="./pray.html">Pray</a>
         <a href="./follow.html">Follow</a>
@@ -286,6 +286,7 @@ export function footerHTML(): string {
             <li><a href="./journey.html">The Via Francigena</a></li>
             <li><a href="./route.html">Map</a></li>
             <li><a href="./stages.html">Stages</a></li>
+            <li><a href="./waymarks.html">Waymarks</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>
           </ul>
         </details>
@@ -301,20 +302,8 @@ export function footerHTML(): string {
           <ul>
             <li><a href="./join.html">Join</a></li>
             <li><a href="./travel.html">Travel</a></li>
-            <li><a href="./planner.html">Pilgrimage Planner</a></li>
-          </ul>
-        </details>
-        <details class="footer-col footer-col--accordion" open>
-          <summary>
-            <h2>Preparation</h2>
-            <span class="footer-accordion-cue" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
-                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
-          </summary>
-          <ul>
             <li><a href="./preparation.html">Preparation</a></li>
+            <li><a href="./planner.html">Pilgrimage Planner</a></li>
           </ul>
         </details>
         <details class="footer-col footer-col--accordion" open>

@@ -4,9 +4,9 @@
  * Keep button look identical; only the tab list/count differs.
  */
 
-export type RouteSectionTab = "overview" | "map" | "stages";
+export type RouteSectionTab = "overview" | "map" | "stages" | "waymarks";
 export type PraySectionTab = "pray" | "request-prayer";
-export type JoinSectionTab = "join" | "travel";
+export type JoinSectionTab = "join" | "travel" | "preparation";
 export type AboutSectionTab =
   | "about"
   | "letter"
@@ -21,6 +21,7 @@ const ROUTE_TABS: TabDef[] = [
   { id: "overview", label: "Overview", href: "/journey.html" },
   { id: "map", label: "Map", href: "/route.html" },
   { id: "stages", label: "Stages", href: "/stages.html" },
+  { id: "waymarks", label: "Waymarks", href: "/waymarks.html" },
 ];
 
 const PRAY_TABS: TabDef[] = [
@@ -31,6 +32,7 @@ const PRAY_TABS: TabDef[] = [
 const JOIN_TABS: TabDef[] = [
   { id: "join", label: "Join", href: "/join.html" },
   { id: "travel", label: "Travel", href: "/travel.html" },
+  { id: "preparation", label: "Preparation", href: "/preparation.html" },
 ];
 
 const ABOUT_TABS: TabDef[] = [
@@ -85,7 +87,7 @@ export function routeFamilyBreadcrumbHTML(onJourney: boolean): string {
   return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol class="breadcrumbs__list"><li class="breadcrumbs__item"><a href="/">Home</a></li><li class="breadcrumbs__sep" aria-hidden="true">›</li>${routeCrumb}</ol></nav>`;
 }
 
-/** Markup for the three Route section tabs (inside the navy band). */
+/** Markup for the Route section tabs (inside the navy band). */
 export function routeSectionTabsHTML(current: RouteSectionTab): string {
   return tabsHTML(ROUTE_TABS, current, { ariaLabel: "Route sections" });
 }
@@ -98,7 +100,7 @@ export function praySectionTabsHTML(current: PraySectionTab): string {
   });
 }
 
-/** Join | Travel — same button look as Pray tabs. */
+/** Join | Travel | Preparation — same button look as Pray tabs. */
 export function joinSectionTabsHTML(current: JoinSectionTab): string {
   return tabsHTML(JOIN_TABS, current, {
     ariaLabel: "Join sections",

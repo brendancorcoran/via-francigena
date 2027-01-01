@@ -2223,8 +2223,8 @@ async function runExhaustiveInteractions(browser) {
   check("Join hub has steps section", await page.locator("#steps").isVisible());
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
   check(
-    "Join page has Join | Travel tabs",
-    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 2,
+    "Join page has Join | Travel | Preparation tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
   );
   await page.click("#copy-email");
   await page.waitForTimeout(100);
@@ -2282,20 +2282,47 @@ async function runExhaustiveInteractions(browser) {
   );
 
   await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
-  check("Join #signs hash hops to preparation.html", /preparation\.html/i.test(page.url()));
-  await page.goto(`${BASE}/preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#signs, #before, #preparation-title", { timeout: SELECTOR_MS });
-  check("Preparation page title", /Preparation/i.test((await page.locator("#preparation-title").textContent()) || ""));
-  check("Preparation breadcrumb is Home › Preparation", await page.evaluate(() => {
+  await page.waitForURL(/waymarks\.html/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to waymarks.html", /waymarks\.html/i.test(page.url()));
+
+  await page.goto(`${BASE}/waymarks.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#signs, #waymarks-title", { timeout: SELECTOR_MS });
+  check("Waymarks page title", /Waymarks/i.test((await page.locator("#waymarks-title").textContent()) || ""));
+  check("Waymarks breadcrumb is Home › The Route › Waymarks", await page.evaluate(() => {
     const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
       (el.textContent || "").trim(),
     );
-    return crumbs.join(" › ") === "Home › Preparation";
+    return crumbs.join(" › ") === "Home › The Route › Waymarks";
   }));
-  check("Preparation page has no Join tabs", (await page.locator('nav.route-section-tabs[aria-label="Join sections"]').count()) === 0);
+  check(
+    "Waymarks has Overview|Map|Stages|Waymarks tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Route sections"] a').count()) === 4,
+  );
+  check("Waymarks page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
+
+  await page.goto(`${BASE}/preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#before, #passport, #preparation-title", { timeout: SELECTOR_MS });
+  check("Preparation page title", /Preparation/i.test((await page.locator("#preparation-title").textContent()) || ""));
+  check("Preparation breadcrumb is Home › Join › Preparation", await page.evaluate(() => {
+    const crumbs = [...document.querySelectorAll(".breadcrumbs__item")].map((el) =>
+      (el.textContent || "").trim(),
+    );
+    return crumbs.join(" › ") === "Home › Join › Preparation";
+  }));
+  check(
+    "Preparation page has Join | Travel | Preparation tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
+  );
   check("Preparation page has before-you-go section", await page.locator("#before").isVisible());
-  check("Preparation page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
+  check("Preparation Fitness/Kit/Costs are plain sections (no details)", await page.evaluate(() => {
+    const ids = ["fitness", "kit", "costs"];
+    return ids.every((id) => {
+      const el = document.getElementById(id);
+      return el && el.tagName !== "DETAILS" && !el.querySelector("summary");
+    });
+  }));
+  check("Preparation has Pilgrim passport section", await page.locator("#passport").isVisible());
+  check("Preparation has no sign gallery", (await page.locator("img.join-sign__img").count()) === 0);
   await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForURL(/preparation\.html/i, { timeout: SELECTOR_MS });
   check(
@@ -4771,6 +4798,7 @@ async function main() {
       "join.html",
       "travel.html",
       "preparation.html",
+      "waymarks.html",
       "credits.html",
       "follow.html",
       "history.html",
