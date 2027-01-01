@@ -65,6 +65,10 @@ let scrollRestoreGen = 0;
 let scrollRestoreObserver: ResizeObserver | null = null;
 /** Pending timeout ids from the latest scrollToYPersistent call. */
 let scrollRestoreTimeouts: number[] = [];
+/** Cleanup for user-gesture listeners that cancel an in-flight scroll restore. */
+let scrollRestoreGestureCleanup: (() => void) | null = null;
+/** Prior overflow-anchor value to restore when cancelling a persistent scroll. */
+let scrollRestorePrevAnchor: string | null = null;
 /**
  * While true, the scroll listener must not write scrollByIdx — async mount after
  * popstate can briefly sit at y=0/clamped and would clobber the remembered Y
@@ -278,24 +282,82 @@ function cancelScrollRestore(): void {
     /* ignore */
   }
   scrollRestoreObserver = null;
+  try {
+    scrollRestoreGestureCleanup?.();
+  } catch {
+    /* ignore */
+  }
+  scrollRestoreGestureCleanup = null;
+  if (scrollRestorePrevAnchor !== null) {
+    document.documentElement.style.overflowAnchor = scrollRestorePrevAnchor;
+    scrollRestorePrevAnchor = null;
+  }
+}
+
+/**
+ * Stop fighting the user: mobile URL-bar resizes + lazy layout used to keep
+ * re-applying a remembered Y (often 0) for ~3s via ResizeObserver/timeouts,
+ * which snapped the page back toward the top while scrolling.
+ */
+function armScrollRestoreUserCancel(gen: number): void {
+  const stop = () => {
+    if (gen !== scrollRestoreGen) return;
+    cancelScrollRestore();
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (gen !== scrollRestoreGen) return;
+    const key = event.key;
+    if (
+      key === "ArrowDown" ||
+      key === "ArrowUp" ||
+      key === "PageDown" ||
+      key === "PageUp" ||
+      key === "Home" ||
+      key === "End" ||
+      key === " " ||
+      key === "Spacebar"
+    ) {
+      stop();
+    }
+  };
+  const opts: AddEventListenerOptions = { capture: true, passive: true };
+  window.addEventListener("wheel", stop, opts);
+  window.addEventListener("touchstart", stop, opts);
+  window.addEventListener("keydown", onKey, true);
+  scrollRestoreGestureCleanup = () => {
+    window.removeEventListener("wheel", stop, opts);
+    window.removeEventListener("touchstart", stop, opts);
+    window.removeEventListener("keydown", onKey, true);
+  };
 }
 
 /**
  * Re-apply scroll after layout. Mobile remounts often clamp scrollY before
  * stay cards / images grow the document, so a single scrollTo loses the target.
  * Keep nudging until the document is tall enough (or a short deadline passes).
- * Cancelled when a newer restore / navigation starts so stale timers cannot
- * paint a previous page's Y onto the next one.
+ * Cancelled when a newer restore / navigation starts, or when the user scrolls,
+ * so stale timers cannot paint a previous page's Y onto the next one / fight flings.
  */
 function scrollToYPersistent(y: number): void {
   cancelScrollRestore();
+  // y≈0 needs no persistent fight — a single jump is enough, and re-applying 0
+  // on URL-bar resize is exactly the "jumps back to top" mobile bug.
+  if (!(y > 0)) {
+    scrollToY(0);
+    lastKnownScrollY = 0;
+    return;
+  }
   const gen = scrollRestoreGen;
   lastKnownScrollY = y;
+  armScrollRestoreUserCancel(gen);
   // Image/map layout above the fold can shift scroll via overflow anchoring;
   // pin the document while we re-apply the remembered Y.
   const root = document.documentElement;
-  const prevAnchor = root.style.overflowAnchor;
+  scrollRestorePrevAnchor = root.style.overflowAnchor;
   root.style.overflowAnchor = "none";
+  const tallEnough = () =>
+    document.documentElement.scrollHeight >= y + Math.min(240, window.innerHeight * 0.35);
+  const nearTarget = () => Math.abs(window.scrollY - y) <= 2;
   const apply = () => {
     if (gen !== scrollRestoreGen) return;
     scrollToY(y);
@@ -304,15 +366,29 @@ function scrollToYPersistent(y: number): void {
   const finish = () => {
     if (gen !== scrollRestoreGen) return;
     apply();
-    root.style.overflowAnchor = prevAnchor;
+    // Drop remaining timers/observers — do not keep re-pinning after success.
+    // cancelScrollRestore also restores overflow-anchor + clears gesture hooks.
+    cancelScrollRestore();
+  };
+  const maybeFinish = () => {
+    if (gen !== scrollRestoreGen) return;
+    if (tallEnough() && nearTarget()) finish();
   };
   apply();
   requestAnimationFrame(() => {
     apply();
-    requestAnimationFrame(apply);
+    requestAnimationFrame(() => {
+      apply();
+      maybeFinish();
+    });
   });
   for (const ms of [50, 120, 250, 400, 800, 1600]) {
-    scrollRestoreTimeouts.push(window.setTimeout(apply, ms));
+    scrollRestoreTimeouts.push(
+      window.setTimeout(() => {
+        apply();
+        maybeFinish();
+      }, ms),
+    );
   }
   scrollRestoreTimeouts.push(window.setTimeout(finish, 2000));
   if (typeof ResizeObserver === "undefined") return;
@@ -323,11 +399,10 @@ function scrollToYPersistent(y: number): void {
       return;
     }
     apply();
-    const tallEnough =
-      document.documentElement.scrollHeight >= y + Math.min(240, window.innerHeight * 0.35);
-    if (tallEnough || performance.now() - start > 2800) {
+    if (tallEnough() || performance.now() - start > 2800) {
       ro.disconnect();
       if (scrollRestoreObserver === ro) scrollRestoreObserver = null;
+      maybeFinish();
     }
   });
   scrollRestoreObserver = ro;

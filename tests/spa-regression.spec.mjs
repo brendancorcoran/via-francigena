@@ -2443,8 +2443,17 @@ async function runExhaustiveInteractions(browser) {
     ((await heroSponsor.getAttribute("href")) || "") ===
       "https://www.totalgiving.co.uk/mypage/threescoreyearsandten",
   );
+  const homeLetterText = (await page.locator("#fr-nicholas").innerText()) || "";
   check(
-    "Home letter teaser links to letter.html",
+    "Home letter is fully expanded (not a teaser)",
+    /three score years and ten/i.test(homeLetterText) &&
+      /sponsor me/i.test(homeLetterText) &&
+      (await page.locator("#fr-nicholas.letter--teaser").count()) === 0 &&
+      (await page.locator('#fr-nicholas #letter-distance').count()) === 1 &&
+      (await page.locator('#fr-nicholas img[src*="newman-portrait"]').count()) === 1,
+  );
+  check(
+    "Home letter keeps Letter page link",
     (await page.locator('#fr-nicholas a[href*="letter.html"]').count()) >= 1,
   );
   check(
@@ -4629,6 +4638,12 @@ async function main() {
         /activeIdx/.test(routerSrc) &&
         /scrollTrackingPaused/.test(routerSrc) &&
         /frozenScrollY/.test(routerSrc),
+    );
+    check(
+      "SPA scroll restore cancels on user scroll gestures",
+      /armScrollRestoreUserCancel/.test(routerSrc) &&
+        /touchstart/.test(routerSrc) &&
+        /y > 0/.test(routerSrc),
     );
     const routeTpl = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
     check("route template has no Stays toggle", !/toggle-stays|route-stays-toggle/.test(routeTpl));

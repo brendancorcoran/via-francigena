@@ -8808,9 +8808,18 @@ async function runSuite() {
                 noOverviewMap: !map,
                 hasFeatured: letter.classList.contains("letter--featured"),
                 hasTeaser: letter.classList.contains("letter--teaser"),
+                fullText: /three score years and ten/i.test(letter.innerText || ""),
+                selectable:
+                  (letter.innerText || "").length > 400 &&
+                  !letter.querySelector("details, [hidden], .letter--collapsed, .read-more"),
                 letterHref:
                   letter.querySelector('a[href*="letter.html"]')?.getAttribute("href") || "",
                 hasSponsor: Boolean(sponsor),
+                hasSponsorInLetter: Boolean(
+                  letter.querySelector('a[data-sponsor-link][href*="totalgiving.co.uk"]'),
+                ),
+                hasNewman: Boolean(letter.querySelector('img[src*="newman-portrait"]')),
+                hasDistance: Boolean(letter.querySelector("#letter-distance")),
                 heroRouteSrc: heroMap?.getAttribute("src") || "",
                 heroRouteAlt: heroMap?.getAttribute("alt") || "",
                 heroLink: document.querySelector(".home-hero__map")?.getAttribute("href") || "",
@@ -8875,9 +8884,22 @@ async function runSuite() {
               }),
             );
             check(
-              `${label} Fr Nicholas letter teaser links to letter.html`,
-              Boolean(letterTop?.hasFeatured && letterTop?.hasTeaser && /letter\.html/i.test(letterTop?.letterHref || "")),
+              `${label} Fr Nicholas letter fully expanded on home`,
+              Boolean(
+                letterTop?.hasFeatured &&
+                  !letterTop?.hasTeaser &&
+                  letterTop?.fullText &&
+                  letterTop?.selectable &&
+                  letterTop?.hasSponsorInLetter &&
+                  letterTop?.hasNewman &&
+                  letterTop?.hasDistance,
+              ),
               JSON.stringify(letterTop),
+            );
+            check(
+              `${label} home letter keeps Letter page link`,
+              /letter\.html/i.test(letterTop?.letterHref || ""),
+              JSON.stringify({ href: letterTop?.letterHref }),
             );
             check(
               `${label} hero static route image`,
@@ -10315,6 +10337,156 @@ async function runSuite() {
         );
       } finally {
         await context.close();
+      }
+    });
+
+    // Mobile document scroll must not snap back toward 0 while flinging
+    // (regression: SPA scrollToYPersistent re-applied remembered Y=0 on URL-bar resize).
+    await section("Mobile touch scroll does not jump back to top", async () => {
+      logStep("Mobile touch scroll does not jump back to top");
+      const scrollPages = [
+        { name: "home", path: "/index.html" },
+        { name: "journey", path: "/journey.html" },
+        { name: "map", path: "/route.html" },
+        { name: "stages", path: "/stages.html" },
+        { name: "stage", path: "/stage.html?id=1" },
+        { name: "planner", path: "/planner.html" },
+        { name: "join", path: "/join.html" },
+        { name: "pray", path: "/pray.html" },
+        { name: "request-prayer", path: "/request-a-prayer.html" },
+        { name: "about", path: "/about.html" },
+        { name: "letter", path: "/letter.html" },
+        { name: "history", path: "/history.html" },
+        { name: "information-sources", path: "/information-sources.html" },
+        { name: "follow", path: "/follow.html" },
+      ];
+      const viewports = [
+        { name: "412x915", width: 412, height: 915 },
+        { name: "390x844", width: 390, height: 844 },
+      ];
+
+      async function cdpTouchFling(cdp, page, fromY, toY, steps = 14) {
+        const x = Math.round((page.viewportSize()?.width || 390) * 0.5);
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x, y: fromY }],
+        });
+        for (let i = 1; i < steps; i += 1) {
+          const y = fromY + ((toY - fromY) * i) / steps;
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y }],
+          });
+          await page.waitForTimeout(12);
+        }
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      }
+
+      for (const vp of viewports) {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        try {
+          const page = await context.newPage();
+          await installRouteGuards(page);
+          const cdp = await context.newCDPSession(page);
+
+          for (const def of scrollPages) {
+            // Route fullscreen map owns the viewport — exit FS so document can scroll.
+            const url =
+              def.name === "map" ? `${BASE}/route.html?region=piedmont` : `${BASE}${def.path}`;
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+            await page.waitForTimeout(CI ? 350 : 500);
+
+            // Seed y=0 scroll memory + reload — the historical jump-to-top trigger.
+            await page.evaluate(() => {
+              try {
+                const st = history.state;
+                const idx = st && typeof st.idx === "number" ? st.idx : 1;
+                sessionStorage.setItem("vf.spa.scrollByIdx", JSON.stringify({ [String(idx)]: 0 }));
+              } catch {
+                /* private mode */
+              }
+            });
+            await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
+            await page.waitForTimeout(CI ? 350 : 500);
+
+            if (def.name === "map") {
+              // Leave mobile fullscreen map so the document (panel/footer) can scroll.
+              const closeBtn = page.locator("#map-close");
+              if ((await closeBtn.count()) > 0) {
+                await closeBtn.click({ force: true }).catch(() => null);
+                await page.waitForTimeout(200);
+              }
+              await page.evaluate(() => {
+                document.documentElement.classList.remove("route-map-fs", "vf-route-mobile");
+                document.body.classList.remove("route-map-fs");
+              });
+            }
+
+            const scrollable = await page.evaluate(() => {
+              const max =
+                Math.max(
+                  document.documentElement.scrollHeight,
+                  document.body.scrollHeight,
+                ) - window.innerHeight;
+              return max > 180;
+            });
+            if (!scrollable) {
+              check(
+                `mobile scroll ${def.name} (${vp.name}) page is scrollable`,
+                false,
+                "document too short to fling",
+              );
+              continue;
+            }
+
+            const samples = [];
+            await page.evaluate(() => window.scrollTo(0, 120));
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Slow fling.
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.78), Math.round(vp.height * 0.22), 16);
+            await page.waitForTimeout(80);
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Fast fling + URL-bar-like viewport resize (innerHeight churn).
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.82), Math.round(vp.height * 0.18), 8);
+            const grown = vp.height + 64;
+            await page.setViewportSize({ width: vp.width, height: grown });
+            await page.waitForTimeout(60);
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+            await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+            await page.waitForTimeout(120);
+            samples.push(await page.evaluate(() => Math.round(window.scrollY)));
+
+            // Keep scrolling down; remembered Y=0 must not win.
+            await page.evaluate(() => window.scrollBy(0, 280));
+            await page.waitForTimeout(100);
+            await cdpTouchFling(cdp, page, Math.round(vp.height * 0.75), Math.round(vp.height * 0.25), 12);
+            await page.waitForTimeout(150);
+            const finalY = await page.evaluate(() => Math.round(window.scrollY));
+            samples.push(finalY);
+
+            const maxY = Math.max(...samples);
+            const snappedToTop = samples.some((y, i) => i > 0 && y < 40 && samples[i - 1] > 120);
+            const endedNearTopAfterScroll = finalY < 50 && maxY > 160;
+
+            check(
+              `mobile scroll ${def.name} (${vp.name}) never snaps back to top`,
+              !snappedToTop && !endedNearTopAfterScroll && finalY > 80,
+              JSON.stringify({ samples, finalY, maxY, snappedToTop, endedNearTopAfterScroll }),
+            );
+          }
+        } finally {
+          await context.close();
+        }
       }
     });
 
