@@ -7,29 +7,49 @@
         <p class="eyebrow">Pilgrimage to Rome 2027</p>
         <h1 id="follow-title">Follow the walk</h1>
         <p class="lede" id="follow-lede">
-          News from the road will appear here in 2027. For now the map shows the calendar position for today’s date.
+          News from the road will appear here during the walk.
         </p>
       </div>
     </section>
     <main id="main" class="wrap follow-page">
       <!-- PLACEHOLDER: 2027 live updates feed — wire when the walk begins. Do not invent posts. -->
-      <section class="follow-status" aria-labelledby="follow-status-title">
-        <h2 id="follow-status-title" class="sr-only">Where Fr Nicholas is today</h2>
-        <p class="follow-status__banner" id="follow-banner" role="status">Starts 29 May 2027</p>
-        <p class="muted" id="follow-detail"></p>
+      <p class="follow-news muted" id="follow-news">
+        News from the road will appear here during the walk.
+      </p>
+
+      <section class="follow-today-section" aria-labelledby="follow-today-heading">
+        <h2 id="follow-today-heading" class="sr-only">Today</h2>
+        <p class="follow-status-line" id="follow-status-line" role="status">&nbsp;</p>
+        <article class="follow-today-card" id="follow-today-card" aria-busy="true">
+          <p class="follow-today-card__date">&nbsp;</p>
+          <h3 class="follow-today-card__title">&nbsp;</h3>
+          <p class="follow-today-card__route">&nbsp;</p>
+          <p class="follow-today-card__meta">&nbsp;</p>
+          <div class="follow-today-card__actions">
+            <span class="btn" aria-hidden="true">&nbsp;</span>
+            <span class="btn btn-ghost" aria-hidden="true">&nbsp;</span>
+          </div>
+        </article>
       </section>
 
-      <section class="follow-map-section" aria-label="Route map">
-        <div class="follow-map-shell" id="follow-map-shell">
-          <div id="follow-map" class="follow-map" aria-label="Via Francigena route map"></div>
-          <p class="follow-map-loading" id="follow-map-loading" hidden>Loading map…</p>
+      <section class="follow-progress" id="follow-progress" aria-labelledby="follow-progress-label" hidden>
+        <p class="follow-progress__label" id="follow-progress-label"></p>
+        <div
+          class="follow-progress__track"
+          id="follow-progress-track"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          aria-labelledby="follow-progress-label"
+        >
+          <span class="follow-progress__fill" id="follow-progress-fill"></span>
         </div>
       </section>
 
-      <p class="muted follow-footnote">
-        The marker uses today’s date and the stage calendar. It is not live GPS.
-        <a href="./route.html">Route map</a>
-        ·
-        <a href="./pray.html">Pray</a>
-      </p>
+      <section class="follow-days-section" aria-labelledby="follow-days-title">
+        <h2 id="follow-days-title" class="follow-section-title">Day by day</h2>
+        <p class="muted follow-days-lede">29 May to 27 July 2027.</p>
+        <div class="follow-day-list" id="follow-day-list" role="list"></div>
+      </section>
     </main>

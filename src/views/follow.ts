@@ -1,37 +1,82 @@
 import "../styles/base.css";
 import "../styles/follow.css";
 import { breadcrumbHTML } from "../lib/breadcrumbs";
+import { calendarTodayISO } from "../lib/calendar-today";
+import {
+  computeWalkProgress,
+  followDayLabel,
+  overnightBlurb,
+  resolveFollowFocus,
+} from "../lib/follow-day";
 import { formatLongDate, formatShortDate, getStages } from "../lib/stages";
-import { nonWalkingLabel } from "../lib/stage-kind";
-import { WALK_END_ISO, WALK_START_ISO } from "../lib/site-config";
-import { dataUrl } from "../lib/paths";
-import { destroyAllMaps } from "../runtime/map-registry";
+import { isArrivalDay, nonWalkingLabel } from "../lib/stage-kind";
 import type { ViewModule, ViewContext } from "../spa/types";
 import type { Stage } from "../lib/types";
 import { followTemplate } from "./templates/follow";
 
-let mapDestroy: (() => void) | null = null;
 let abort: AbortController | null = null;
 
-/** UTC calendar YYYY-MM-DD for "today" (or override via ?date= for QA). */
-function calendarTodayISO(params: URLSearchParams): string {
-  const override = params.get("date");
-  if (override && /^\d{4}-\d{2}-\d{2}$/.test(override)) return override;
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(now.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function escapeHtml(s: string): string {
+  return s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
-function daysUntil(fromIso: string, toIso: string): number {
-  const a = Date.parse(`${fromIso}T12:00:00Z`);
-  const b = Date.parse(`${toIso}T12:00:00Z`);
-  return Math.ceil((b - a) / 86_400_000);
+function stagePageHref(stage: Stage): string {
+  return `./stage.html?id=${encodeURIComponent(String(stage.id))}`;
 }
 
-function stageForDate(stages: Stage[], iso: string): Stage | undefined {
-  return stages.find((s) => s.date === iso);
+function mapStageHref(stage: Stage): string {
+  return `./route.html?stage=${encodeURIComponent(String(stage.id))}`;
+}
+
+function cardTitle(stage: Stage, phase: "pre" | "during" | "post"): string {
+  if (phase === "pre") return `Stage ${stage.id}`;
+  if (phase === "post") return "Rome";
+  if (stage.rest) return nonWalkingLabel(stage) || (isArrivalDay(stage) ? "Arrival" : "Rest day");
+  return `Stage ${stage.id}`;
+}
+
+function renderTodayCard(stage: Stage, phase: "pre" | "during" | "post"): string {
+  const dateLine =
+    phase === "pre"
+      ? `First stage · ${escapeHtml(formatLongDate(stage.date))}`
+      : phase === "post"
+        ? escapeHtml(formatLongDate(stage.date))
+        : escapeHtml(formatLongDate(stage.date));
+
+  const route =
+    stage.rest && phase !== "pre"
+      ? escapeHtml(stage.start || stage.end)
+      : escapeHtml(`${stage.start} → ${stage.end}`);
+
+  const metaParts: string[] = [];
+  if (!stage.rest && stage.distance > 0) {
+    metaParts.push(`${stage.distance} km`);
+  }
+  if (!stage.rest && stage.difficulty && stage.difficulty !== "Rest") {
+    metaParts.push(stage.difficulty);
+  }
+  if (phase === "pre") {
+    metaParts.unshift("Upcoming");
+  }
+
+  const stay = overnightBlurb(stage);
+  const actions = `<div class="follow-today-card__actions">
+      <a class="btn" href="${stagePageHref(stage)}">Stage page</a>
+      <a class="btn btn-ghost" href="${mapStageHref(stage)}" id="follow-show-on-map">Show on map</a>
+    </div>`;
+
+  return `
+    <p class="follow-today-card__date">${dateLine}</p>
+    <h3 class="follow-today-card__title">${escapeHtml(cardTitle(stage, phase))}</h3>
+    <p class="follow-today-card__route">${route}</p>
+    ${metaParts.length ? `<p class="follow-today-card__meta">${escapeHtml(metaParts.join(" · "))}</p>` : ""}
+    ${stay ? `<p class="follow-today-card__stay">${escapeHtml(stay)}</p>` : ""}
+    ${actions}
+  `;
 }
 
 export const followView: ViewModule = {
@@ -41,7 +86,6 @@ export const followView: ViewModule = {
   template: followTemplate,
   async mount(root: HTMLElement, ctx: ViewContext) {
     abort = new AbortController();
-    const signal = abort.signal;
     ctx.signal.addEventListener("abort", () => abort?.abort(), { once: true });
 
     const crumb = root.querySelector("#follow-breadcrumb");
@@ -53,196 +97,80 @@ export const followView: ViewModule = {
     }
 
     const today = calendarTodayISO(ctx.params);
-    const banner = root.querySelector<HTMLElement>("#follow-banner");
-    const detail = root.querySelector<HTMLElement>("#follow-detail");
     const stages = await getStages();
-    if (signal.aborted) return;
+    if (abort?.signal.aborted) return;
 
-    let focusStage: Stage | undefined;
-    if (today < WALK_START_ISO) {
-      const n = daysUntil(today, WALK_START_ISO);
-      if (banner) banner.textContent = `Starts 29 May 2027`;
-      if (detail) {
-        detail.textContent =
+    const focus = resolveFollowFocus(stages, today);
+    const status = root.querySelector<HTMLElement>("#follow-status-line");
+    const card = root.querySelector<HTMLElement>("#follow-today-card");
+    const progressHost = root.querySelector<HTMLElement>("#follow-progress");
+    const progressLabel = root.querySelector<HTMLElement>("#follow-progress-label");
+    const progressTrack = root.querySelector<HTMLElement>("#follow-progress-track");
+    const progressFill = root.querySelector<HTMLElement>("#follow-progress-fill");
+
+    if (status) {
+      if (focus.phase === "pre") {
+        const n = focus.daysUntilStart ?? 0;
+        status.textContent =
           n === 1
-            ? `1 day until the walk begins in Aigle (${formatLongDate(WALK_START_ISO)}).`
-            : `${n} days until the walk begins in Aigle (${formatLongDate(WALK_START_ISO)}).`;
-      }
-      focusStage = stages[0];
-    } else if (today > WALK_END_ISO) {
-      if (banner) banner.textContent = `Rome · 27 July 2027`;
-      if (detail) {
-        detail.textContent = `The stage calendar ended on ${formatLongDate(WALK_END_ISO)}.`;
-      }
-      focusStage = stages[stages.length - 1];
-    } else {
-      focusStage = stageForDate(stages, today) || stages.find((s) => s.date >= today);
-      if (banner && focusStage) {
-        const label = focusStage.rest
-          ? focusStage.title
-          : `Stage ${focusStage.id}: ${focusStage.start} → ${focusStage.end}`;
-        banner.textContent = `${formatShortDate(today)} · ${label}`;
-      }
-      if (detail && focusStage) {
-        detail.innerHTML = focusStage.rest
-          ? `${nonWalkingLabel(focusStage)} in <strong>${focusStage.end}</strong>. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`
-          : `${focusStage.distance} km. <a href="./stage.html?id=${encodeURIComponent(String(focusStage.id))}">Stage page →</a>`;
+            ? "1 day until the walk begins in Aigle"
+            : `${n} days until the walk begins in Aigle`;
+      } else if (focus.phase === "post") {
+        status.textContent = "Arrived in Rome";
+      } else {
+        status.textContent = formatShortDate(today);
       }
     }
 
-    const mapEl = root.querySelector<HTMLElement>("#follow-map");
-    const loading = root.querySelector<HTMLElement>("#follow-map-loading");
-    if (!mapEl) return;
-    if (loading) {
-      loading.hidden = false;
-      loading.textContent = "Loading map…";
+    if (card) {
+      card.innerHTML = renderTodayCard(focus.cardStage, focus.phase);
+      // Keep a stable id for tests that look for today's stage identity.
+      card.dataset.stageId = String(focus.cardStage.id);
+      card.dataset.phase = focus.phase;
+      card.dataset.date = focus.cardStage.date;
+      card.removeAttribute("aria-busy");
     }
 
-    try {
-      // Kick the overview GeoJSON fetch before map-app / style load so Chrome
-      // `--virtual-time-budget` (timers advance without waiting on network) still
-      // has FeatureCollection bytes ready when addRouteLayers runs.
-      const overviewUrl = dataUrl("data/geojson/stages-overview.geojson");
-      const overviewFetch = fetch(overviewUrl, { signal })
-        .then(async (res) => {
-          if (!res.ok) throw new Error(`overview ${res.status}`);
-          return (await res.json()) as GeoJSON.FeatureCollection;
+    if (progressHost && progressLabel && progressTrack && progressFill) {
+      if (focus.phase === "pre") {
+        progressHost.hidden = true;
+      } else {
+        const progress = computeWalkProgress(stages, today);
+        progressHost.hidden = false;
+        progressLabel.textContent = progress.label;
+        const pct = Math.round(progress.ratio * 100);
+        progressFill.style.width = `${pct}%`;
+        progressTrack.setAttribute("aria-valuenow", String(pct));
+      }
+    }
+
+    const list = root.querySelector("#follow-day-list");
+    if (list) {
+      list.innerHTML = stages
+        .map((s) => {
+          const label = followDayLabel(s);
+          const dist = s.rest ? nonWalkingLabel(s) : `${s.distance} km`;
+          const isToday = focus.phase === "during" && s.date === today;
+          const href = stagePageHref(s);
+          return `<a class="follow-day${isToday ? " is-today" : ""}" role="listitem" href="${href}" data-date="${escapeHtml(s.date)}"${isToday ? ' aria-current="date"' : ""}>
+            <time datetime="${escapeHtml(s.date)}">${escapeHtml(formatShortDate(s.date))}</time>
+            <span class="follow-day__label">${escapeHtml(label)}</span>
+            <span class="follow-day__meta">${escapeHtml(dist)}</span>
+          </a>`;
         })
-        .catch(() => null);
+        .join("");
 
-      const mapApp = await import("../lib/map-app");
-      if (signal.aborted) return;
-      // Two-phase boot (desktop VT / swiftshader):
-      // 1) Overview zoom so GeoJSON can ingest without competing with high-z tiles.
-      // 2) jumpTo the focus camera, then wait for paint again + kick setData so the
-      //    route line reappears (marker-only after jumpTo was the #48 live failure).
-      // DEM stays gated at zoom ≥ 8, so pre-walk z7.2 never arms terrarium mid-wait.
-      let focusCenter: [number, number] | null = null;
-      let focusZoom = 5.5;
-      let markerTitle = "";
-      if (focusStage && today >= WALK_START_ISO && today <= WALK_END_ISO) {
-        focusCenter = [focusStage.lon, focusStage.lat];
-        focusZoom = 9.2;
-        markerTitle = "Where Fr Nicholas is today";
-      } else if (focusStage && today < WALK_START_ISO) {
-        focusCenter = [focusStage.lon, focusStage.lat];
-        focusZoom = 7.2;
-        markerTitle = "Walk starts here (Aigle)";
-      } else if (focusStage) {
-        focusCenter = [focusStage.lon, focusStage.lat];
-        focusZoom = 7.2;
-        markerTitle = "End of the stage calendar";
-      }
-
-      const map = mapApp.createMap(mapEl, "editorial", {
-        center: [10.2, 44.2],
-        zoom: 5.5,
-      });
-      mapDestroy = () => {
-        map.remove();
-        mapDestroy = null;
-      };
-      try {
-        mapApp.resizeMapSoon(map);
-      } catch {
-        try {
-          map.resize();
-        } catch {
-          /* continue */
-        }
-      }
-      await mapApp.whenStyleReady(map);
-      if (signal.aborted) {
-        mapDestroy?.();
-        return;
-      }
-      try {
-        mapApp.resizeMapSoon(map);
-      } catch {
-        try {
-          map.resize();
-        } catch {
-          /* continue */
-        }
-      }
-      const overviewData = (await overviewFetch) || overviewUrl;
-      const overview = await mapApp.addRouteLayers(map, overviewData);
-      if (signal.aborted) {
-        mapDestroy?.();
-        return;
-      }
-
-      // Never jumpTo / place the DOM marker until the route source has painted.
-      // Under Chrome `--virtual-time-budget` a premature jump left marker-only on
-      // a faint NE2 plate (desktop 1440) while mobile sometimes still finished.
-      let painted = await mapApp.waitForRoutePaint(map, 16000);
-      if (signal.aborted) {
-        mapDestroy?.();
-        return;
-      }
-      if (!painted) {
-        console.warn("Follow map: route GeoJSON did not paint at overview");
-        if (loading) {
-          loading.hidden = false;
-          loading.textContent = "Map could not be loaded.";
-        }
-        return;
-      }
-
-      if (focusStage && markerTitle && focusCenter) {
-        const el = document.createElement("div");
-        el.className = "follow-today-marker";
-        el.title = markerTitle;
-        el.setAttribute("aria-hidden", "true");
-        new mapApp.Marker({ element: el, anchor: "center" })
-          .setLngLat([focusStage.lon, focusStage.lat])
-          .addTo(map);
-        map.jumpTo({ center: focusCenter, zoom: focusZoom });
-        painted = (await mapApp.waitForRoutePaint(map, 16000)) || painted;
-      } else if (overview) {
-        mapApp.fitToCollection(map, overview, 48, false);
-        painted = (await mapApp.waitForRoutePaint(map, 16000)) || painted;
-      }
-
-      // Soft-start hillshade only after the settled camera still has route ink.
-      mapApp.scheduleTerrariumHillshade(map);
-      if (signal.aborted) {
-        mapDestroy?.();
-        return;
-      }
-      if (!painted) {
-        console.warn("Follow map: route GeoJSON lost after camera move");
-      }
-      try {
-        mapApp.resizeMapSoon(map);
-      } catch {
-        /* mid-teardown */
-      }
-      try {
-        map.triggerRepaint?.();
-      } catch {
-        /* ignore */
-      }
-      if (loading) loading.hidden = painted;
-      // Mirror waitForRoutePaint's dataset onto the Follow host for QA screenshots.
-      mapEl.dataset.routePaint = painted ? "ready" : "failed";
-      if (painted) {
-        mapEl.dataset.mapIdle = "1";
-      }
-    } catch (err) {
-      console.error("Follow map failed", err);
-      mapEl.dataset.routePaint = "failed";
-      if (loading) {
-        loading.hidden = false;
-        loading.textContent = "Map could not be loaded.";
+      const todayRow = list.querySelector<HTMLElement>(".follow-day.is-today");
+      if (todayRow) {
+        // After layout: mark + scroll today's row into view (octogenarian scan).
+        requestAnimationFrame(() => {
+          todayRow.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+        });
       }
     }
   },
   unmount() {
     abort?.abort();
     abort = null;
-    mapDestroy?.();
-    mapDestroy = null;
-    destroyAllMaps();
   },
 };

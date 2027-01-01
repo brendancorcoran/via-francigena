@@ -7,11 +7,12 @@
  *   node scripts/verify-live.mjs https://threescoreyearsandten.org
  *   VF_CHROME_PATH=/usr/bin/google-chrome VF_OUT_DIR=/tmp/vf-live npm run verify:live
  *
- * Asserts route/stage/planner/follow maps drop their loading veil, paint a
+ * Asserts route/stage/planner maps drop their loading veil, paint a
  * non-blank canvas with route pixels, show slope colours at region zoom
  * (≥2 of gentle/moderate/steep via pixel sample on the route line), crest
  * naturalWidth>0, and no horizontal overflow — at 1440 and 390 (iPhone UA).
  * Screenshots are taken in the same tick the slope assertion passes.
+ * (Follow no longer embeds a map — covered by SPA/QA suites.)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -94,14 +95,6 @@ const PAGES = [
     mapSel: "#planner-map",
     loadingSel: null,
     expectSlope: true,
-    expectCrest: true,
-  },
-  {
-    id: "follow",
-    path: "/follow.html",
-    mapSel: "#follow-map, #map",
-    loadingSel: "#follow-map-loading",
-    expectSlope: false,
     expectCrest: true,
   },
 ];
@@ -302,8 +295,7 @@ function inspectInPage({ mapSel, loadingSel, expectSlope, sampleSrc }) {
     document.querySelector(mapSel) ||
     document.querySelector("#map") ||
     document.querySelector("#stage-map") ||
-    document.querySelector("#planner-map") ||
-    document.querySelector("#follow-map");
+    document.querySelector("#planner-map");
   const map = host?.__vfMap;
   const canvas =
     host?.querySelector?.("canvas.maplibregl-canvas") || host?.querySelector?.("canvas");
