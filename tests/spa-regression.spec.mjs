@@ -2157,43 +2157,10 @@ async function runExhaustiveInteractions(browser) {
   await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#copy-email, #tell-us", { timeout: SELECTOR_MS });
   check("Join hub has steps section", await page.locator("#steps").isVisible());
-  check("Join hub has travel section", await page.locator("#travel").isVisible());
-  check("Join hub has join-or-leave list", await page.locator("#join-rest-list").isVisible());
-  check("Join hub has before-you-go section", await page.locator("#before").isVisible());
-  check("Join hub town select", await page.locator("#join-town-select").isVisible());
-  await page.waitForFunction(
-    () => (document.querySelector("#join-gateways")?.textContent || "").includes("Geneva"),
-    null,
-    { timeout: SELECTOR_MS },
-  );
-  check(
-    "Join hub gateway airports",
-    /Geneva GVA/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Turin TRN/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Milan LIN/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Pisa PSA/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Florence FLR/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Rome FCO/.test((await page.locator("#join-gateways").textContent()) || ""),
-  );
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
-  const restItems = await page.locator("#join-rest-list > li").count();
-  check("Join hub lists 10 non-walking days (arrival + rest)", restItems === 10, `count=${restItems}`);
-  const joinRestText = (await page.locator("#join-rest-list").textContent()) || "";
   check(
-    "Join hub labels Arrival · Aigle (not Rest day · Aigle)",
-    /Arrival\s*·\s*Aigle/.test(joinRestText) && !/Rest day\s*·\s*Aigle/.test(joinRestText),
-    joinRestText.slice(0, 200),
-  );
-  check("Join hub still labels Rest day · Aosta", /Rest day\s*·\s*Aosta/.test(joinRestText));
-  await page.selectOption("#join-town-select", "Aosta");
-  await page.waitForFunction(
-    () => /Aosta FS|Turin/i.test(document.querySelector("#join-town-notes")?.textContent || ""),
-    null,
-    { timeout: SELECTOR_MS },
-  );
-  check(
-    "Join town select shows Aosta travel notes",
-    /Aosta FS/.test((await page.locator("#join-town-notes").textContent()) || ""),
+    "Join page has Join | Travel | Walking and preparation tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
   );
   await page.click("#copy-email");
   await page.waitForTimeout(100);
@@ -2201,6 +2168,62 @@ async function runExhaustiveInteractions(browser) {
   check("Copy email status", /cop|select|highlight/.test(copyStatus), copyStatus);
   check("Join mailto CTA", await page.locator("#join-email-cta").isVisible());
   check("Join steps mailto CTA", await page.locator("#join-email-steps").isVisible());
+  check(
+    "Join email buttons say Send an email",
+    /Send an email/i.test((await page.locator("#join-email-cta").textContent()) || "") &&
+      /Send an email/i.test((await page.locator("#join-email-steps").textContent()) || ""),
+  );
+
+  await page.goto(`${BASE}/join.html#travel`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForURL(/travel\.html/i, { timeout: SELECTOR_MS });
+  check("Join #travel hash hops to travel.html", /travel\.html/i.test(page.url()));
+
+  await page.goto(`${BASE}/travel.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#travel, #join-rest-list", { timeout: SELECTOR_MS });
+  check("Travel page has travel section", await page.locator("#travel").isVisible());
+  check("Travel page has join-or-leave list", await page.locator("#join-rest-list").isVisible());
+  check("Travel page town select", await page.locator("#join-town-select").isVisible());
+  await page.waitForFunction(
+    () => (document.querySelector("#join-gateways")?.textContent || "").includes("Geneva"),
+    null,
+    { timeout: SELECTOR_MS },
+  );
+  check(
+    "Travel page gateway airports",
+    /Geneva GVA/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Turin TRN/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Milan LIN/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Pisa PSA/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Florence FLR/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Rome FCO/.test((await page.locator("#join-gateways").textContent()) || ""),
+  );
+  const restItems = await page.locator("#join-rest-list > li").count();
+  check("Travel page lists 10 non-walking days (arrival + rest)", restItems === 10, `count=${restItems}`);
+  const joinRestText = (await page.locator("#join-rest-list").textContent()) || "";
+  check(
+    "Travel page labels Arrival · Aigle (not Rest day · Aigle)",
+    /Arrival\s*·\s*Aigle/.test(joinRestText) && !/Rest day\s*·\s*Aigle/.test(joinRestText),
+    joinRestText.slice(0, 200),
+  );
+  check("Travel page still labels Rest day · Aosta", /Rest day\s*·\s*Aosta/.test(joinRestText));
+  await page.selectOption("#join-town-select", "Aosta");
+  await page.waitForFunction(
+    () => /Aosta FS|Turin/i.test(document.querySelector("#join-town-notes")?.textContent || ""),
+    null,
+    { timeout: SELECTOR_MS },
+  );
+  check(
+    "Travel town select shows Aosta travel notes",
+    /Aosta FS/.test((await page.locator("#join-town-notes").textContent()) || ""),
+  );
+
+  await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForURL(/walking-and-preparation\.html/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to walking-and-preparation.html", /walking-and-preparation\.html/i.test(page.url()));
+  await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#signs, #before", { timeout: SELECTOR_MS });
+  check("Walking page has before-you-go section", await page.locator("#before").isVisible());
+  check("Walking page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
 
   // Planner prefill → planned-dates panel with travel notes
   await page.goto(
@@ -4560,6 +4583,8 @@ async function main() {
       "stage.html",
       "planner.html",
       "join.html",
+      "travel.html",
+      "walking-and-preparation.html",
       "credits.html",
       "follow.html",
       "history.html",

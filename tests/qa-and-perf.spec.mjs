@@ -371,6 +371,14 @@ function assertCustomDomainBuild() {
       "sitemap includes information-sources.html",
       /https:\/\/threescoreyearsandten\.org\/information-sources\.html/i.test(xml),
     );
+    check(
+      "sitemap includes travel.html",
+      /https:\/\/threescoreyearsandten\.org\/travel\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes walking-and-preparation.html",
+      /https:\/\/threescoreyearsandten\.org\/walking-and-preparation\.html/i.test(xml),
+    );
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
   const stagesPath = join(root, "dist/stages.html");
@@ -762,6 +770,8 @@ function assertCustomDomainBuild() {
     "stage.html",
     "planner.html",
     "join.html",
+    "travel.html",
+    "walking-and-preparation.html",
     "credits.html",
     "follow.html",
     "history.html",
@@ -1096,6 +1106,8 @@ function assertSitewidePerfStaticBudgets() {
     "stages.html",
     "planner.html",
     "join.html",
+    "travel.html",
+    "walking-and-preparation.html",
     "pray.html",
     "request-a-prayer.html",
     "follow.html",
@@ -1692,6 +1704,8 @@ const PAGES = [
   { id: "planner", path: "/planner.html?from=6&to=12", transferKb: 1000 },
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
+  { id: "travel", path: "/travel.html", transferKb: 400 },
+  { id: "walking", path: "/walking-and-preparation.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },

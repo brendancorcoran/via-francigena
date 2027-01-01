@@ -79,6 +79,8 @@ const VIEW_FILE: Record<ViewId, string> = {
   stage: "stage.html",
   stages: "stages.html",
   join: "join.html",
+  travel: "travel.html",
+  "walking-and-preparation": "walking-and-preparation.html",
   pray: "pray.html",
   "request-prayer": "request-a-prayer.html",
   follow: "follow.html",
@@ -95,7 +97,9 @@ const TITLES: Record<ViewId, string> = {
   planner: "Pilgrimage Planner | Via Francigena 2027",
   stage: "Stage details | Via Francigena 2027",
   stages: "Stages | Via Francigena 2027",
-  join: "Join the pilgrimage | Via Francigena 2027",
+  join: "How to join | Via Francigena 2027",
+  travel: "Travel | Via Francigena 2027",
+  "walking-and-preparation": "Walking and preparation | Via Francigena 2027",
   pray: "Pray | Via Francigena 2027",
   "request-prayer": "Request a prayer | Via Francigena 2027",
   follow: "Follow the walk | Via Francigena 2027",
@@ -364,6 +368,10 @@ export function parseLocation(url: URL = new URL(location.href)): RouteState {
     viewId = url.searchParams.get("id") ? "stage" : "stages";
   }
   else if (/\/join\.html$/i.test(path) || path.endsWith("/join")) viewId = "join";
+  else if (/\/travel\.html$/i.test(path) || path.endsWith("/travel")) viewId = "travel";
+  else if (/\/walking-and-preparation\.html$/i.test(path) || path.endsWith("/walking-and-preparation")) {
+    viewId = "walking-and-preparation";
+  }
   else if (/\/pray\.html$/i.test(path) || path.endsWith("/pray")) viewId = "pray";
   else if (/\/request-a-prayer\.html$/i.test(path) || path.endsWith("/request-a-prayer")) {
     viewId = "request-prayer";
@@ -578,7 +586,7 @@ function activate(
 function isSpaAppPath(pathname: string): boolean {
   const path = stripBase(pathname);
   return (
-    /\/(index|route|planner|stage|stages|join|pray|request-a-prayer|follow|about|letter|history|credits|information-sources)\.html$/i.test(
+    /\/(index|route|planner|stage|stages|join|travel|walking-and-preparation|pray|request-a-prayer|follow|about|letter|history|credits|information-sources)\.html$/i.test(
       path,
     ) ||
     path === "/" ||
