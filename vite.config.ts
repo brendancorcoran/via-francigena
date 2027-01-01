@@ -37,7 +37,6 @@ const SHELL_VIEWS: Record<string, string> = {
   "preparation.html": "preparation",
   "pray.html": "pray",
   "request-a-prayer.html": "request-a-prayer",
-  "prayer-calendar.html": "prayer-calendar",
   "follow.html": "follow",
   "about.html": "about",
   "letter.html": "letter",
@@ -114,7 +113,11 @@ function spaShellPlugin(): Plugin {
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
         if (baseName === "journey.html") return injectGoatCounter(injectJourneyPage(html));
-        if (baseName === "photo-credits.html" || baseName === "walking-and-preparation.html") {
+        if (
+          baseName === "photo-credits.html" ||
+          baseName === "walking-and-preparation.html" ||
+          baseName === "prayer-calendar.html"
+        ) {
           return injectGoatCounter(html);
         }
         const viewId = SHELL_VIEWS[baseName];

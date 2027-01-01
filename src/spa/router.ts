@@ -87,7 +87,6 @@ const VIEW_FILE: Record<ViewId, string> = {
   preparation: "preparation.html",
   pray: "pray.html",
   "request-prayer": "request-a-prayer.html",
-  "prayer-calendar": "prayer-calendar.html",
   follow: "follow.html",
   about: "about.html",
   letter: "letter.html",
@@ -107,7 +106,6 @@ const TITLES: Record<ViewId, string> = {
   preparation: "Preparation | Via Francigena 2027",
   pray: "Pray | Via Francigena 2027",
   "request-prayer": "Request a prayer | Via Francigena 2027",
-  "prayer-calendar": "Prayer calendar | Via Francigena 2027",
   follow: "Follow the walk | Via Francigena 2027",
   about: "About | Via Francigena 2027",
   letter: "A word from Fr Nicholas Leviseur | Via Francigena 2027",
@@ -453,9 +451,6 @@ export function parseLocation(url: URL = new URL(location.href)): RouteState {
   else if (/\/request-a-prayer\.html$/i.test(path) || path.endsWith("/request-a-prayer")) {
     viewId = "request-prayer";
   }
-  else if (/\/prayer-calendar\.html$/i.test(path) || path.endsWith("/prayer-calendar")) {
-    viewId = "prayer-calendar";
-  }
   else if (/\/follow\.html$/i.test(path) || path.endsWith("/follow")) viewId = "follow";
   else if (/\/about\.html$/i.test(path) || path.endsWith("/about")) viewId = "about";
   else if (/\/letter\.html$/i.test(path) || path.endsWith("/letter")) viewId = "letter";
@@ -666,7 +661,7 @@ function activate(
 function isSpaAppPath(pathname: string): boolean {
   const path = stripBase(pathname);
   return (
-/\/(index|route|planner|stage|stages|join|travel|preparation|pray|request-a-prayer|prayer-calendar|follow|about|letter|history|credits|information-sources)\.html$/i.test(
+/\/(index|route|planner|stage|stages|join|travel|preparation|pray|request-a-prayer|follow|about|letter|history|credits|information-sources)\.html$/i.test(
       path,
     ) ||
     path === "/" ||
