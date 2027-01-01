@@ -876,16 +876,18 @@ async function main() {
       .replaceAll("{{ROUTE_KM}}", totals.kmExact)
       .replaceAll("{{ROUTE_MILES}}", totals.miles)
       .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded)
+      .replaceAll("{{WALKING}}", String(totals.walkingStages))
       .replaceAll("{{SCHEDULE_CLAUSE}}", totals.scheduleClause);
   } else if (copy.opening?.lede) {
     copy.opening.lede = String(copy.opening.lede)
       .replaceAll("{{ROUTE_KM}}", totals.kmExact)
       .replaceAll("{{ROUTE_MILES}}", totals.miles)
       .replaceAll("{{ROUTE_KM_ROUNDED}}", totals.kmRounded)
+      .replaceAll("{{WALKING}}", String(totals.walkingStages))
       .replaceAll("{{SCHEDULE_CLAUSE}}", totals.scheduleClause)
       .replace(
-        /from Aigle to Rome:\s*[0-9][0-9,]*(?:\.[0-9]+)?\s*km\s*\([0-9][0-9,]*\s*miles\)/,
-        `from Aigle to Rome: ${totals.kmExact} km (${totals.miles} miles)`,
+        /The route is [0-9][0-9,]*(?:\.[0-9]+)? km \([0-9][0-9,]* miles\)/,
+        `The route is ${totals.kmExact} km (${totals.miles} miles)`,
       );
   }
   const firstDate = stages[0]?.date;
@@ -1120,7 +1122,7 @@ async function main() {
       </div>
     </nav>
     <h1 id="journey-title">${escapeHtml(copy.opening.title)}</h1>
-    <p class="splash-sub">Aigle to Rome · regions, stages, maps and pilgrim lodgings</p>
+    <p class="splash-sub">Aigle to Rome</p>
   </div>
 </section>
 <nav class="journey-stickynav" id="journey-stickynav" aria-label="Journey navigation">
@@ -1306,7 +1308,7 @@ async function main() {
   <p class="journey-close__meta muted">${totalKm} km · ${totalMiles} miles · ${walking.length} walking stages · ${
     arrivalDays.length === 1 ? "an arrival day" : `${arrivalDays.length} arrival days`
   } · ${restDays.length} rest days · ${formatDate(firstDate)} – ${formatDate(lastDate)}</p>
-  <p class="journey-photo-credits-link"><a href="/photo-credits.html">Photo credits</a></p>
+  <p class="journey-photo-credits-link"><a href="/credits.html">Photo credits</a></p>
 </section>`;
 
   writeFileSync(join(dataOut, "journey-content.fragment.html"), body);
@@ -1407,11 +1409,11 @@ async function main() {
   <div class="page-splash__inner">
     <p class="eyebrow">The Route</p>
     <h1 id="photo-credits-title">Photo credits</h1>
-    <p class="splash-sub">Photographs used on The Route and stage pages · Wikimedia Commons</p>
+    <p class="splash-sub">Photographs are from Wikimedia Commons.</p>
   </div>
 </section>
 <section class="photo-credits wrap">
-  <p class="photo-credits__lede">Subjects are taken from Wikimedia Commons titles and the curated stage-image data. Map tiles remain attributed on each map (OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors).</p>
+  <p class="photo-credits__lede">Photographs are from Wikimedia Commons. Map tiles remain attributed on each map (OpenFreeMap / OpenMapTiles · © OpenStreetMap contributors).</p>
   <p class="photo-credits__back"><a href="/journey.html">← Back to The Route</a></p>`;
 
   for (const gid of groupOrder) {

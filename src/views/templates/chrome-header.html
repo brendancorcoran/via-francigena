@@ -14,7 +14,16 @@
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <div class="site-nav__inner">
           <a data-page="route" href="./journey.html">The Route</a>
-          <a data-page="join" href="./join.html">Join</a>
+          <div class="nav-submenu">
+            <div class="nav-submenu__head">
+              <a data-page="join" class="nav-submenu__parent" href="./join.html">Join</a>
+              <button type="button" class="nav-submenu__caret" id="nav-join-toggle" aria-expanded="false" aria-controls="nav-join" aria-label="Join submenu">▾</button>
+            </div>
+            <div class="nav-submenu__panel" id="nav-join" hidden>
+              <a data-page="travel" href="./travel.html">Travel</a>
+              <a data-page="walking-and-preparation" href="./walking-and-preparation.html">Walking and preparation</a>
+            </div>
+          </div>
           <a data-page="planner" href="./planner.html">Planner</a>
           <div class="nav-submenu">
             <div class="nav-submenu__head">
@@ -23,6 +32,7 @@
             </div>
             <div class="nav-submenu__panel" id="nav-pray" hidden>
               <a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>
+              <a data-page="prayer-calendar" href="./prayer-calendar.html">Prayer calendar</a>
             </div>
           </div>
           <a data-page="follow" href="/follow.html">Follow</a>

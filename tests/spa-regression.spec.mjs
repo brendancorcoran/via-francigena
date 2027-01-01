@@ -1500,11 +1500,14 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForTimeout(200);
   check("Gallery next clickable", true);
   await page.locator("#gallery-prev").click();
-  const regionCard = page.locator("#region-grid a.region-card").first();
-  if (await regionCard.count()) {
-    await regionCard.click();
-    await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
-    check("Home region card → Route with region", /region=/i.test(page.url()));
+  const regionLink = page.locator("#region-list a").first();
+  if (await regionLink.count()) {
+    await regionLink.click();
+    await page.waitForSelector("#journey-title, #journey-fragment", { timeout: SELECTOR_MS });
+    check(
+      "Home region link → The Via Francigena",
+      /journey\.html/i.test(page.url()) && /#region-/i.test(page.url()),
+    );
   }
 
   // —— Route map controls ——
@@ -2157,43 +2160,10 @@ async function runExhaustiveInteractions(browser) {
   await page.goto(`${BASE}/join.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await page.waitForSelector("#copy-email, #tell-us", { timeout: SELECTOR_MS });
   check("Join hub has steps section", await page.locator("#steps").isVisible());
-  check("Join hub has travel section", await page.locator("#travel").isVisible());
-  check("Join hub has join-or-leave list", await page.locator("#join-rest-list").isVisible());
-  check("Join hub has before-you-go section", await page.locator("#before").isVisible());
-  check("Join hub town select", await page.locator("#join-town-select").isVisible());
-  await page.waitForFunction(
-    () => (document.querySelector("#join-gateways")?.textContent || "").includes("Geneva"),
-    null,
-    { timeout: SELECTOR_MS },
-  );
-  check(
-    "Join hub gateway airports",
-    /Geneva GVA/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Turin TRN/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Milan LIN/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Pisa PSA/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Florence FLR/.test((await page.locator("#join-gateways").textContent()) || "") &&
-      /Rome FCO/.test((await page.locator("#join-gateways").textContent()) || ""),
-  );
   check("Join plan summary hidden without selection", await page.locator("#join-plan-summary").isHidden());
-  const restItems = await page.locator("#join-rest-list > li").count();
-  check("Join hub lists 10 non-walking days (arrival + rest)", restItems === 10, `count=${restItems}`);
-  const joinRestText = (await page.locator("#join-rest-list").textContent()) || "";
   check(
-    "Join hub labels Arrival · Aigle (not Rest day · Aigle)",
-    /Arrival\s*·\s*Aigle/.test(joinRestText) && !/Rest day\s*·\s*Aigle/.test(joinRestText),
-    joinRestText.slice(0, 200),
-  );
-  check("Join hub still labels Rest day · Aosta", /Rest day\s*·\s*Aosta/.test(joinRestText));
-  await page.selectOption("#join-town-select", "Aosta");
-  await page.waitForFunction(
-    () => /Aosta FS|Turin/i.test(document.querySelector("#join-town-notes")?.textContent || ""),
-    null,
-    { timeout: SELECTOR_MS },
-  );
-  check(
-    "Join town select shows Aosta travel notes",
-    /Aosta FS/.test((await page.locator("#join-town-notes").textContent()) || ""),
+    "Join page has Join | Travel | Walking and preparation tabs",
+    (await page.locator('nav.route-section-tabs[aria-label="Join sections"] a').count()) === 3,
   );
   await page.click("#copy-email");
   await page.waitForTimeout(100);
@@ -2201,6 +2171,62 @@ async function runExhaustiveInteractions(browser) {
   check("Copy email status", /cop|select|highlight/.test(copyStatus), copyStatus);
   check("Join mailto CTA", await page.locator("#join-email-cta").isVisible());
   check("Join steps mailto CTA", await page.locator("#join-email-steps").isVisible());
+  check(
+    "Join email buttons say Send an email",
+    /Send an email/i.test((await page.locator("#join-email-cta").textContent()) || "") &&
+      /Send an email/i.test((await page.locator("#join-email-steps").textContent()) || ""),
+  );
+
+  await page.goto(`${BASE}/join.html#travel`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForURL(/travel\.html/i, { timeout: SELECTOR_MS });
+  check("Join #travel hash hops to travel.html", /travel\.html/i.test(page.url()));
+
+  await page.goto(`${BASE}/travel.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#travel, #join-rest-list", { timeout: SELECTOR_MS });
+  check("Travel page has travel section", await page.locator("#travel").isVisible());
+  check("Travel page has join-or-leave list", await page.locator("#join-rest-list").isVisible());
+  check("Travel page town select", await page.locator("#join-town-select").isVisible());
+  await page.waitForFunction(
+    () => (document.querySelector("#join-gateways")?.textContent || "").includes("Geneva"),
+    null,
+    { timeout: SELECTOR_MS },
+  );
+  check(
+    "Travel page gateway airports",
+    /Geneva GVA/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Turin TRN/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Milan LIN/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Pisa PSA/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Florence FLR/.test((await page.locator("#join-gateways").textContent()) || "") &&
+      /Rome FCO/.test((await page.locator("#join-gateways").textContent()) || ""),
+  );
+  const restItems = await page.locator("#join-rest-list > li").count();
+  check("Travel page lists 10 non-walking days (arrival + rest)", restItems === 10, `count=${restItems}`);
+  const joinRestText = (await page.locator("#join-rest-list").textContent()) || "";
+  check(
+    "Travel page labels Arrival · Aigle (not Rest day · Aigle)",
+    /Arrival\s*·\s*Aigle/.test(joinRestText) && !/Rest day\s*·\s*Aigle/.test(joinRestText),
+    joinRestText.slice(0, 200),
+  );
+  check("Travel page still labels Rest day · Aosta", /Rest day\s*·\s*Aosta/.test(joinRestText));
+  await page.selectOption("#join-town-select", "Aosta");
+  await page.waitForFunction(
+    () => /Aosta FS|Turin/i.test(document.querySelector("#join-town-notes")?.textContent || ""),
+    null,
+    { timeout: SELECTOR_MS },
+  );
+  check(
+    "Travel town select shows Aosta travel notes",
+    /Aosta FS/.test((await page.locator("#join-town-notes").textContent()) || ""),
+  );
+
+  await page.goto(`${BASE}/join.html#signs`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForURL(/walking-and-preparation\.html/i, { timeout: SELECTOR_MS });
+  check("Join #signs hash hops to walking-and-preparation.html", /walking-and-preparation\.html/i.test(page.url()));
+  await page.goto(`${BASE}/walking-and-preparation.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#signs, #before", { timeout: SELECTOR_MS });
+  check("Walking page has before-you-go section", await page.locator("#before").isVisible());
+  check("Walking page has sign images", (await page.locator("img.join-sign__img").count()) >= 4);
 
   // Planner prefill → planned-dates panel with travel notes
   await page.goto(
@@ -2218,10 +2244,10 @@ async function runExhaustiveInteractions(browser) {
   check("Join plan travel shows start town notes", /Aosta/i.test(planTravel));
   check("Join plan travel shows end town notes", /Lucca/i.test(planTravel));
 
-  // —— Pray / Request a prayer / Follow / History ——
+  // —— Pray / Request a prayer / Prayer calendar / Follow / History ——
   await page.goto(`${BASE}/pray.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#pray-calendar, #pray-title", { timeout: SELECTOR_MS });
-  check("Pray page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  await page.waitForSelector("#pray-title", { timeout: SELECTOR_MS });
+  check("Pray page has no calendar", (await page.locator("#pray-calendar").count()) === 0);
   const prayOrder = await page.evaluate(() => {
     const cards = [...document.querySelectorAll("main.pray-page > .pray-card")].map(
       (el) => el.querySelector("h2")?.id || "",
@@ -2241,17 +2267,20 @@ async function runExhaustiveInteractions(browser) {
     "Pray page shows prayers first with no intention box",
     !prayOrder.hasIntention &&
       prayOrder.cards.indexOf("collect-guidance-title") === 0 &&
-      prayOrder.cards.indexOf("calendar-title") > 0 &&
-      !prayOrder.cards.includes("intention-title"),
+      prayOrder.cards.indexOf("itinerarium-title") > 0 &&
+      !prayOrder.cards.includes("intention-title") &&
+      !prayOrder.cards.includes("calendar-title"),
     JSON.stringify(prayOrder.cards),
   );
   check(
-    "Pray page has Pray | Request a prayer tabs",
-    prayOrder.tabs.length === 2 &&
+    "Pray page has Pray | Request a prayer | Prayer calendar tabs",
+    prayOrder.tabs.length === 3 &&
       prayOrder.tabs[0]?.text === "Pray" &&
       prayOrder.tabs[0]?.current === true &&
       prayOrder.tabs[1]?.text === "Request a prayer" &&
-      /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || ""),
+      /request-a-prayer\.html/i.test(prayOrder.tabs[1]?.href || "") &&
+      prayOrder.tabs[2]?.text === "Prayer calendar" &&
+      /prayer-calendar\.html/i.test(prayOrder.tabs[2]?.href || ""),
     JSON.stringify(prayOrder.tabs),
   );
 
@@ -2296,6 +2325,32 @@ async function runExhaustiveInteractions(browser) {
     "Nav Pray submenu lists Request a prayer",
     (await page.locator('#nav-pray a[data-page="request-prayer"]').count()) === 1,
   );
+  check(
+    "Nav Pray submenu lists Prayer calendar",
+    (await page.locator('#nav-pray a[data-page="prayer-calendar"]').count()) === 1,
+  );
+
+  await page.goto(`${BASE}/prayer-calendar.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+  await page.waitForSelector("#prayer-calendar-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#pray-calendar .pray-day", { timeout: SELECTOR_MS });
+  check(
+    "Prayer calendar page title",
+    /Prayer calendar/i.test((await page.locator("#prayer-calendar-title").textContent()) || ""),
+  );
+  check(
+    "Prayer calendar lede is the walk dates",
+    /29 May to 27 July 2027/.test((await page.locator(".page-splash .lede").textContent()) || ""),
+  );
+  check("Prayer calendar page has calendar", (await page.locator("#pray-calendar .pray-day").count()) > 10);
+  check(
+    "Prayer calendar tab is current",
+    (await page.locator('nav.route-section-tabs[aria-label="Pray sections"] a[aria-current="page"]').textContent()) ===
+      "Prayer calendar",
+  );
+  check(
+    "Prayer calendar highlights Pray in nav",
+    (await page.locator('#site-nav a.nav-submenu__parent[data-page="pray"]').getAttribute("aria-current")) === "page",
+  );
 
   // About landing + Letter
   await page.goto(`${BASE}/about.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
@@ -2329,7 +2384,7 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator('#fr-nicholas a[data-sponsor-link][href*="totalgiving.co.uk"]').count()) === 1,
   );
   await page.goto(`${BASE}/history.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  await page.waitForSelector("#history-page-title, #useful-links-title", { timeout: SELECTOR_MS });
+  await page.waitForSelector("#history-page-title", { timeout: SELECTOR_MS });
   check(
     "History page no longer embeds information sources section",
     (await page.locator("#sources-title").count()) === 0 &&
@@ -4061,20 +4116,23 @@ async function runAuditBugFixes(browser) {
         `${name}: menu opens`,
         await page.locator("#site-nav").evaluate((el) => el.classList.contains("is-open")),
       );
-      // Mobile: Pray/About are plain links (no ▾). About → landing, then History.
+      // Mobile: Join/Pray/About are plain links (no ▾). About → landing, then History.
       const mobileNavPlain = await page.evaluate(() => {
+        const joinCaret = document.querySelector("#nav-join-toggle");
         const prayCaret = document.querySelector("#nav-pray-toggle");
         const aboutCaret = document.querySelector("#nav-about-toggle");
+        const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
         const pcs = prayCaret ? getComputedStyle(prayCaret) : null;
         const acs = aboutCaret ? getComputedStyle(aboutCaret) : null;
         return {
+          joinHidden: !joinCaret || jcs?.display === "none",
           prayHidden: !prayCaret || pcs?.display === "none",
           aboutHidden: !aboutCaret || acs?.display === "none",
         };
       });
       check(
-        `${name}: mobile menu hides Pray/About ▾ carets`,
-        mobileNavPlain.prayHidden && mobileNavPlain.aboutHidden,
+        `${name}: mobile menu hides Join/Pray/About ▾ carets`,
+        mobileNavPlain.joinHidden && mobileNavPlain.prayHidden && mobileNavPlain.aboutHidden,
         JSON.stringify(mobileNavPlain),
       );
       await tapOrClick('#site-nav a.nav-submenu__parent[data-page="about"]');
@@ -4611,11 +4669,14 @@ async function main() {
       "stage.html",
       "planner.html",
       "join.html",
+      "travel.html",
+      "walking-and-preparation.html",
       "credits.html",
       "follow.html",
       "history.html",
       "pray.html",
       "request-a-prayer.html",
+      "prayer-calendar.html",
       "about.html",
       "letter.html",
       "information-sources.html",

@@ -98,6 +98,22 @@
   text-underline-offset: 2px;
 }
 
+.information-sources-page .vf-history__section-title {
+  margin: 1.75rem 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--color-primary);
+}
+
+.information-sources-page .vf-history__links {
+  margin: 0;
+  padding: 0 0 0 1.15rem;
+}
+
+.information-sources-page .vf-history__links li {
+  margin: 0 0 0.45rem;
+}
+
 @media (min-width: 900px) {
   .page-splash:has(#information-sources-title) .page-splash__inner {
     min-height: 9.25rem;

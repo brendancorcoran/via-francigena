@@ -360,6 +360,10 @@ function assertCustomDomainBuild() {
       /https:\/\/threescoreyearsandten\.org\/request-a-prayer\.html/i.test(xml),
     );
     check(
+      "sitemap includes prayer-calendar.html",
+      /https:\/\/threescoreyearsandten\.org\/prayer-calendar\.html/i.test(xml),
+    );
+    check(
       "sitemap includes about.html",
       /https:\/\/threescoreyearsandten\.org\/about\.html/i.test(xml),
     );
@@ -370,6 +374,14 @@ function assertCustomDomainBuild() {
     check(
       "sitemap includes information-sources.html",
       /https:\/\/threescoreyearsandten\.org\/information-sources\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes travel.html",
+      /https:\/\/threescoreyearsandten\.org\/travel\.html/i.test(xml),
+    );
+    check(
+      "sitemap includes walking-and-preparation.html",
+      /https:\/\/threescoreyearsandten\.org\/walking-and-preparation\.html/i.test(xml),
     );
     check("sitemap omits photo-credits.html", !/photo-credits\.html/i.test(xml));
   }
@@ -475,7 +487,7 @@ function assertCustomDomainBuild() {
     );
     check(
       "journey.html links to photo credits page",
-      /href=["']\/photo-credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
+      /href=["']\/credits\.html["']/.test(journeyHtml) && /Photo credits/i.test(journeyHtml),
     );
     check(
       "journey.html band has HOME › THE ROUTE breadcrumb (no kicker / old eyebrow)",
@@ -636,8 +648,9 @@ function assertCustomDomainBuild() {
       !/site-nav[^]*href=["'][^"']*photo-credits\.html/i.test(creditsHtml),
     );
     check(
-      "photo-credits.html lists Wikimedia Commons entries",
-      /photo-credits__item/.test(creditsHtml) && /Wikimedia Commons/i.test(creditsHtml),
+      "photo-credits.html redirects to credits.html",
+      /http-equiv=["']refresh["'][^>]*credits\.html/i.test(creditsHtml) &&
+        /href=["']\/credits\.html["']/.test(creditsHtml),
     );
   }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
@@ -762,11 +775,14 @@ function assertCustomDomainBuild() {
     "stage.html",
     "planner.html",
     "join.html",
+    "travel.html",
+    "walking-and-preparation.html",
     "credits.html",
     "follow.html",
     "history.html",
     "pray.html",
     "request-a-prayer.html",
+    "prayer-calendar.html",
     "about.html",
     "letter.html",
     "information-sources.html",
@@ -1096,8 +1112,11 @@ function assertSitewidePerfStaticBudgets() {
     "stages.html",
     "planner.html",
     "join.html",
+    "travel.html",
+    "walking-and-preparation.html",
     "pray.html",
     "request-a-prayer.html",
+    "prayer-calendar.html",
     "follow.html",
     "about.html",
     "letter.html",
@@ -1381,14 +1400,17 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('class="home-hero"'),
       html.indexOf('id="fr-nicholas"'),
       html.indexOf('id="home-gallery"') >= 0 ? html.indexOf('id="home-gallery"') : html.indexOf("photo-scroller"),
-      html.indexOf('id="where"'),
       html.indexOf('class="stats"'),
+      html.indexOf('id="where"'),
       html.indexOf('id="history"'),
     ];
+    // DOM source order: hero → letter → gallery → locator → stats → history
+    // (stats index is before locator in the array below; swap for the check).
+    const orderCheck = [order[0], order[1], order[2], order[4], order[3], order[5]];
     check(
       "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
-      order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
-      JSON.stringify(order),
+      orderCheck.every((n) => n >= 0) && orderCheck.every((n, i) => i === 0 || n > orderCheck[i - 1]),
+      JSON.stringify({ order, orderCheck }),
     );
     check("home template has no intention card", !/id="home-intention"|home-intention__/i.test(html));
     check(
@@ -1396,7 +1418,7 @@ function assertSitewidePerfStaticBudgets() {
       /home-locator__map[\s\S]*href="\.\/route\.html"[\s\S]*via-locator\.svg/i.test(html) ||
         (/class="home-locator__map"/.test(html) &&
           /via-locator\.svg/.test(html) &&
-          /View the full route/i.test(html)),
+          /View the Map/i.test(html)),
     );
     check(
       "home template has no Route overview map section",
@@ -1692,8 +1714,11 @@ const PAGES = [
   { id: "planner", path: "/planner.html?from=6&to=12", transferKb: 1000 },
   // Join hub pulls shared travel-hubs + stages; budget leaves headroom for SPA chunk.
   { id: "join", path: "/join.html", transferKb: 400 },
+  { id: "travel", path: "/travel.html", transferKb: 400 },
+  { id: "walking", path: "/walking-and-preparation.html", transferKb: 480 },
   { id: "pray", path: "/pray.html", transferKb: 480 },
   { id: "request-prayer", path: "/request-a-prayer.html", transferKb: 400 },
+  { id: "prayer-calendar", path: "/prayer-calendar.html", transferKb: 480 },
   { id: "follow", path: "/follow.html", transferKb: 1000 },
   // Overview (All) — same paint contract as region-zoomed route.
   { id: "route-all", path: "/route.html", transferKb: 1000 },
@@ -6322,8 +6347,8 @@ async function runSuite() {
     });
 
     // Pray page: prayers first (no intention); tabs left-aligned; Request a prayer holds intention.
-    await section("Pray tabs + Request a prayer intention (360 + desktop)", async () => {
-      logStep("Pray tabs + Request a prayer intention (360 + desktop)");
+    await section("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)", async () => {
+      logStep("Pray tabs + Request a prayer intention + Prayer calendar (360 + desktop)");
       for (const vp of [
         { name: "mobile360", width: 360, height: 740 },
         { name: "desktop", width: 1280, height: 900 },
@@ -6341,7 +6366,7 @@ async function runSuite() {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          await page.waitForSelector("#collect-guidance-title, #pray-calendar", {
+          await page.waitForSelector("#collect-guidance-title, #pray-title", {
             timeout: SELECTOR_MS,
           });
           await page.waitForTimeout(SETTLE_MS);
@@ -6387,23 +6412,26 @@ async function runSuite() {
             };
           });
           const collectIdx = prayState.cards.indexOf("collect-guidance-title");
-          const calIdx = prayState.cards.indexOf("calendar-title");
+          const itinerariumIdx = prayState.cards.indexOf("itinerarium-title");
           check(
             `pray page prayers first, no intention (${vp.name})`,
             !prayState.hasIntention &&
               collectIdx === 0 &&
-              calIdx > collectIdx &&
-              !prayState.cards.includes("intention-title"),
+              itinerariumIdx > collectIdx &&
+              !prayState.cards.includes("intention-title") &&
+              !prayState.cards.includes("calendar-title"),
             JSON.stringify(prayState.cards),
           );
           check(
-            `pray page tabs Pray | Request a prayer (${vp.name})`,
-            prayState.links.length === 2 &&
+            `pray page tabs Pray | Request a prayer | Prayer calendar (${vp.name})`,
+            prayState.links.length === 3 &&
               prayState.links[0]?.text === "Pray" &&
               prayState.links[0]?.current === true &&
               /\/pray\.html/i.test(prayState.links[0]?.href || "") &&
               prayState.links[1]?.text === "Request a prayer" &&
-              /request-a-prayer\.html/i.test(prayState.links[1]?.href || ""),
+              /request-a-prayer\.html/i.test(prayState.links[1]?.href || "") &&
+              prayState.links[2]?.text === "Prayer calendar" &&
+              /prayer-calendar\.html/i.test(prayState.links[2]?.href || ""),
             JSON.stringify(prayState.links),
           );
           check(
@@ -6433,14 +6461,28 @@ async function runSuite() {
               const caret = document.querySelector("#nav-pray-toggle");
               const panel = document.querySelector("#nav-pray");
               const parent = document.querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]');
+              const joinCaret = document.querySelector("#nav-join-toggle");
+              const joinPanel = document.querySelector("#nav-join");
+              const joinParent = document.querySelector(
+                '#site-nav a.nav-submenu__parent[data-page="join"]',
+              );
               const cs = caret ? getComputedStyle(caret) : null;
               const pcs = panel ? getComputedStyle(panel) : null;
+              const jcs = joinCaret ? getComputedStyle(joinCaret) : null;
+              const jps = joinPanel ? getComputedStyle(joinPanel) : null;
               const pr = parent?.getBoundingClientRect();
+              const jr = joinParent?.getBoundingClientRect();
               return {
                 caretHidden: !caret || cs?.display === "none" || cs?.visibility === "hidden",
                 panelHidden: !panel || pcs?.display === "none" || panel.hasAttribute("hidden"),
                 parentH: pr ? Math.round(pr.height) : 0,
                 parentText: (parent?.textContent || "").trim(),
+                joinCaretHidden:
+                  !joinCaret || jcs?.display === "none" || jcs?.visibility === "hidden",
+                joinPanelHidden:
+                  !joinPanel || jps?.display === "none" || joinPanel.hasAttribute("hidden"),
+                joinParentH: jr ? Math.round(jr.height) : 0,
+                joinParentText: (joinParent?.textContent || "").trim(),
               };
             });
             check(
@@ -6449,6 +6491,14 @@ async function runSuite() {
                 mobilePrayNav.panelHidden &&
                 mobilePrayNav.parentText === "Pray" &&
                 mobilePrayNav.parentH >= 48,
+              JSON.stringify(mobilePrayNav),
+            );
+            check(
+              `mobile nav Join is plain link (no ▾ submenu)`,
+              mobilePrayNav.joinCaretHidden &&
+                mobilePrayNav.joinPanelHidden &&
+                mobilePrayNav.joinParentText === "Join" &&
+                mobilePrayNav.joinParentH >= 48,
               JSON.stringify(mobilePrayNav),
             );
           } else {
@@ -6469,12 +6519,15 @@ async function runSuite() {
               };
             });
             check(
-              `nav Pray submenu has Request a prayer (${vp.name})`,
+              `nav Pray submenu has Request a prayer and Prayer calendar (${vp.name})`,
               navPray.open &&
-                navPray.items.length === 1 &&
+                navPray.items.length === 2 &&
                 navPray.items[0]?.text === "Request a prayer" &&
                 navPray.items[0]?.page === "request-prayer" &&
-                /request-a-prayer\.html/i.test(navPray.items[0]?.href || ""),
+                /request-a-prayer\.html/i.test(navPray.items[0]?.href || "") &&
+                navPray.items[1]?.text === "Prayer calendar" &&
+                navPray.items[1]?.page === "prayer-calendar" &&
+                /prayer-calendar\.html/i.test(navPray.items[1]?.href || ""),
               JSON.stringify(navPray),
             );
           }
@@ -6577,6 +6630,58 @@ async function runSuite() {
               clip,
             );
           }
+
+          await page.goto(`${BASE}/prayer-calendar.html`, {
+            waitUntil: "domcontentloaded",
+            timeout: GOTO_MS,
+          });
+          await page.waitForSelector("#pray-calendar, #prayer-calendar-title", {
+            timeout: SELECTOR_MS,
+          });
+          await page.waitForFunction(
+            () => (document.querySelectorAll("#pray-calendar .pray-day").length || 0) > 10,
+            null,
+            { timeout: SELECTOR_MS },
+          );
+          const calState = await page.evaluate(() => {
+            const tabs = document.querySelector('nav.route-section-tabs[aria-label="Pray sections"]');
+            const links = [...(tabs?.querySelectorAll("a.route-section-tabs__link") || [])].map(
+              (a) => ({
+                text: (a.textContent || "").trim(),
+                current: a.getAttribute("aria-current") === "page",
+              }),
+            );
+            return {
+              title: (document.querySelector("#prayer-calendar-title")?.textContent || "").trim(),
+              lede: (document.querySelector(".page-splash .lede")?.textContent || "").trim(),
+              days: document.querySelectorAll("#pray-calendar .pray-day").length,
+              links,
+              prayNavCurrent:
+                document
+                  .querySelector('#site-nav a.nav-submenu__parent[data-page="pray"]')
+                  ?.getAttribute("aria-current") === "page",
+            };
+          });
+          check(
+            `prayer calendar page title + dates (${vp.name})`,
+            calState.title === "Prayer calendar" && /29 May to 27 July 2027/.test(calState.lede),
+            JSON.stringify(calState),
+          );
+          check(
+            `prayer calendar has days (${vp.name})`,
+            calState.days > 10,
+            String(calState.days),
+          );
+          check(
+            `prayer calendar tab current (${vp.name})`,
+            calState.links[2]?.text === "Prayer calendar" && calState.links[2]?.current === true,
+            JSON.stringify(calState.links),
+          );
+          check(
+            `prayer calendar highlights Pray nav (${vp.name})`,
+            calState.prayNavCurrent,
+            JSON.stringify(calState),
+          );
         } finally {
           await context.close();
         }
@@ -9941,12 +10046,19 @@ async function runSuite() {
               });
               const order = top.map((t) => t.page);
               const follow = top.find((t) => t.page === "follow");
+              const join = top.find((t) => t.page === "join");
               const pray = top.find((t) => t.page === "pray");
               const about = top.find((t) => t.page === "about");
               const prayIdx = order.indexOf("pray");
               const followIdx = order.indexOf("follow");
+              const joinBtn = document.querySelector("#nav-join-toggle");
               const aboutBtn = document.querySelector("#nav-about-toggle");
               const prayBtn = document.querySelector("#nav-pray-toggle");
+              const joinPanelLinks = [...document.querySelectorAll("#nav-join a")].map((a) => ({
+                text: (a.textContent || "").trim(),
+                page: a.getAttribute("data-page") || "",
+                href: a.getAttribute("href") || "",
+              }));
               const prayPanelLinks = [...document.querySelectorAll("#nav-pray a")].map((a) => ({
                 text: (a.textContent || "").trim(),
                 page: a.getAttribute("data-page") || "",
@@ -9976,13 +10088,17 @@ async function runSuite() {
                 mobile,
                 order,
                 followHref: follow?.href || "",
+                joinHref: join?.href || "",
                 prayHref: pray?.href || "",
                 aboutHref: about?.href || "",
                 followAfterPray: prayIdx >= 0 && followIdx === prayIdx + 1,
+                joinPresent: Boolean(joinBtn),
                 aboutPresent: Boolean(aboutBtn),
                 prayPresent: Boolean(prayBtn),
+                joinCaretVisible: Boolean(join?.caretVisible),
                 prayCaretVisible: Boolean(pray?.caretVisible),
                 aboutCaretVisible: Boolean(about?.caretVisible),
+                joinPanelLinks,
                 prayPanelLinks,
                 aboutPanelLinks,
                 crowded,
@@ -9998,21 +10114,33 @@ async function runSuite() {
               ? nav.followAfterPray &&
                 nav.order.join(",") === "route,join,planner,pray,follow,about" &&
                 /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /join\.html/i.test(nav.joinHref) &&
                 /pray\.html/i.test(nav.prayHref) &&
                 /about\.html/i.test(nav.aboutHref) &&
+                !nav.joinCaretVisible &&
                 !nav.prayCaretVisible &&
                 !nav.aboutCaretVisible
               : nav.followAfterPray &&
+                nav.joinPresent &&
                 nav.aboutPresent &&
                 nav.prayPresent &&
                 nav.order.join(",") === "route,join,planner,pray,follow,about" &&
                 /^\/follow\.html(\?|$)/.test(nav.followHref) &&
+                /join\.html/i.test(nav.joinHref) &&
                 /pray\.html/i.test(nav.prayHref) &&
                 /about\.html/i.test(nav.aboutHref) &&
+                nav.joinCaretVisible &&
                 nav.prayCaretVisible &&
                 nav.aboutCaretVisible &&
+                nav.joinPanelLinks.some((i) => i.text === "Travel" && i.page === "travel") &&
+                nav.joinPanelLinks.some(
+                  (i) => i.text === "Walking and preparation" && i.page === "walking-and-preparation",
+                ) &&
                 nav.prayPanelLinks.some(
                   (i) => i.text === "Request a prayer" && i.page === "request-prayer",
+                ) &&
+                nav.prayPanelLinks.some(
+                  (i) => i.text === "Prayer calendar" && i.page === "prayer-calendar",
                 ) &&
                 nav.aboutPanelLinks.some((i) => i.text === "Letter" && i.page === "letter") &&
                 nav.aboutPanelLinks.some((i) => i.text === "History" && i.page === "history");
@@ -10425,8 +10553,11 @@ async function runSuite() {
         { name: "stage", path: "/stage.html?id=1" },
         { name: "planner", path: "/planner.html" },
         { name: "join", path: "/join.html" },
+        { name: "travel", path: "/travel.html" },
+        { name: "walking-and-preparation", path: "/walking-and-preparation.html" },
         { name: "pray", path: "/pray.html" },
         { name: "request-prayer", path: "/request-a-prayer.html" },
+        { name: "prayer-calendar", path: "/prayer-calendar.html" },
         { name: "about", path: "/about.html" },
         { name: "letter", path: "/letter.html" },
         { name: "history", path: "/history.html" },

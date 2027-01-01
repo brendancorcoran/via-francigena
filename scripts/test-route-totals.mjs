@@ -82,8 +82,9 @@ check(`og-image has ${t.kmExact} km`, og.includes(`${t.kmExact} km`));
 const copy = JSON.parse(readFileSync(join(root, "src/data/journey-copy.json"), "utf8"));
 check("journey-copy has ledeTemplate", Boolean(copy.opening?.ledeTemplate));
 check(
-  "journey-copy ledeTemplate uses SCHEDULE_CLAUSE",
-  String(copy.opening?.ledeTemplate || "").includes("{{SCHEDULE_CLAUSE}}"),
+  "journey-copy ledeTemplate uses ROUTE_KM and WALKING",
+  String(copy.opening?.ledeTemplate || "").includes("{{ROUTE_KM}}") &&
+    String(copy.opening?.ledeTemplate || "").includes("{{WALKING}}"),
 );
 check(
   `journey-copy lede has ${t.kmExact} km (${t.miles} miles)`,

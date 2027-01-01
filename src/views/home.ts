@@ -1,59 +1,19 @@
 import "../styles/base.css";
 import "../styles/home.css";
 import "../styles/accommodations.css";
-import { computeStats, formatShortDate, getStages } from "../lib/stages";
-import { REGIONS, stagesInRegion } from "../lib/regions";
+import { computeStats, getStages } from "../lib/stages";
+import { REGIONS } from "../lib/regions";
 import { getHeroStrip, imageUrl } from "../lib/stage-images";
 import { sponsorLink } from "../lib/site-config";
 import type { ViewModule, ViewContext } from "../spa/types";
 import { homeTemplate } from "./templates/home";
-import type { Stage } from "../lib/types";
 
 let abort: AbortController | null = null;
 let galleryCleanup: (() => void) | null = null;
 const homeNumberFmt = new Intl.NumberFormat("en-GB");
 
-/** Representative photo per region (local images under /images/). */
-const REGION_PHOTOS: Record<string, { src: string; alt: string }> = {
-  switzerland: { src: "./images/stages/stage-01.jpg", alt: "Aigle, Switzerland" },
-  aosta: { src: "./images/stages/stage-06.jpg", alt: "Aosta Valley" },
-  piedmont: { src: "./images/stages/stage-11.jpg", alt: "Piedmont" },
-  lombardy: { src: "./images/stages/stage-18.jpg", alt: "Lombardy" },
-  emilia: { src: "./images/regions/emilia-romagna.jpg", alt: "Berceto, Emilia-Romagna" },
-  liguria: { src: "./images/regions/liguria.jpg", alt: "Brunella fortress, Aulla" },
-  tuscany: { src: "./images/stages/stage-36.jpg", alt: "San Gimignano, Tuscany" },
-  lazio: { src: "./images/stages/stage-50.jpg", alt: "St Peter’s Square, Rome" },
-};
-
 function escapeHtml(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-function compactRange(startIso: string, endIso: string): string {
-  if (!startIso || !endIso) return "";
-  const a = formatShortDate(startIso).replace(/ \d{4}$/, "");
-  const b = formatShortDate(endIso);
-  return `${a} – ${b}`;
-}
-
-function regionCardHTML(regionId: string, stages: Stage[]): string {
-  const region = REGIONS.find((r) => r.id === regionId);
-  if (!region) return "";
-  const regionStages = stagesInRegion(stages, region.id);
-  const walking = regionStages.filter((s) => !s.rest);
-  const km = Math.round(walking.reduce((sum, s) => sum + (s.distance || 0), 0) * 10) / 10;
-  const first = regionStages[0];
-  const last = regionStages[regionStages.length - 1];
-  const dates = compactRange(first?.date || "", last?.date || "");
-  const photo = REGION_PHOTOS[region.id] || REGION_PHOTOS.switzerland;
-  return `<a class="region-card" href="./route.html?region=${encodeURIComponent(region.id)}" style="--region-accent:${escapeHtml(region.accent)}">
-      <img class="region-card__photo" src="${escapeHtml(photo.src)}" width="640" height="427" alt="${escapeHtml(photo.alt)}" loading="lazy" decoding="async" />
-      <span class="region-card__body">
-        <strong>${escapeHtml(region.name)}</strong>
-        <span class="region-card__meta">${escapeHtml(dates)} · ${km} km</span>
-        <span>${escapeHtml(region.blurb)}</span>
-      </span>
-    </a>`;
 }
 
 async function initGallery(root: HTMLElement, signal: AbortSignal): Promise<void> {
@@ -121,9 +81,12 @@ export const homeView: ViewModule = {
     const stages = await getStages();
     if (signal.aborted) return;
 
-    const regionGrid = root.querySelector("#region-grid");
-    if (regionGrid) {
-      regionGrid.innerHTML = REGIONS.map((r) => regionCardHTML(r.id, stages)).join("");
+    const regionList = root.querySelector("#region-list");
+    if (regionList) {
+      regionList.innerHTML = REGIONS.map(
+        (r) =>
+          `<li><a href="/journey.html#region-${encodeURIComponent(r.id)}">${escapeHtml(r.name)}</a></li>`,
+      ).join("");
     }
 
     const stats = computeStats(stages);
