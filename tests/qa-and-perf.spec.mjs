@@ -1404,10 +1404,13 @@ function assertSitewidePerfStaticBudgets() {
       html.indexOf('id="where"'),
       html.indexOf('id="history"'),
     ];
+    // DOM source order: hero → letter → gallery → locator → stats → history
+    // (stats index is before locator in the array below; swap for the check).
+    const orderCheck = [order[0], order[1], order[2], order[4], order[3], order[5]];
     check(
-      "index.html section order: hero → Fr Nicholas → gallery → stats → locator → history",
-      order.every((n) => n >= 0) && order.every((n, i) => i === 0 || n > order[i - 1]),
-      JSON.stringify(order),
+      "index.html section order: hero → Fr Nicholas → gallery → locator → stats → history",
+      orderCheck.every((n) => n >= 0) && orderCheck.every((n, i) => i === 0 || n > orderCheck[i - 1]),
+      JSON.stringify({ order, orderCheck }),
     );
     check("home template has no intention card", !/id="home-intention"|home-intention__/i.test(html));
     check(

@@ -1500,11 +1500,14 @@ async function runExhaustiveInteractions(browser) {
   await page.waitForTimeout(200);
   check("Gallery next clickable", true);
   await page.locator("#gallery-prev").click();
-  const regionCard = page.locator("#region-grid a.region-card").first();
-  if (await regionCard.count()) {
-    await regionCard.click();
-    await page.waitForSelector("#stage-list", { timeout: SELECTOR_MS });
-    check("Home region card → Route with region", /region=/i.test(page.url()));
+  const regionLink = page.locator("#region-list a").first();
+  if (await regionLink.count()) {
+    await regionLink.click();
+    await page.waitForSelector("#journey-title, #journey-fragment", { timeout: SELECTOR_MS });
+    check(
+      "Home region link → The Via Francigena",
+      /journey\.html/i.test(page.url()) && /#region-/i.test(page.url()),
+    );
   }
 
   // —— Route map controls ——
