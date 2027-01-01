@@ -66,6 +66,7 @@ export function setActiveNav(current: PageId): void {
       a.setAttribute("aria-current", "page");
     }
   });
+
 }
 
 function sponsorButtonHTML(extraClass = ""): string {
