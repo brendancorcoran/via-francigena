@@ -566,7 +566,7 @@
   max-height: min(52vh, 560px);
 }
 
-/* Map tile attribution only (photo credits live on /photo-credits.html) */
+/* Map tile attribution only (photo credits live on /credits.html) */
 .journey-credit {
   margin: 0.35rem 0 0;
   font-size: 0.68rem;

@@ -9,8 +9,11 @@ export type PageId =
   | "stage"
   | "stages"
   | "join"
+  | "travel"
+  | "walking-and-preparation"
   | "pray"
   | "request-prayer"
+  | "prayer-calendar"
   | "follow"
   | "about"
   | "letter"
@@ -37,13 +40,14 @@ function closeNavSubmenu(btnId: string, panelId: string): void {
   btn?.setAttribute("aria-expanded", "false");
 }
 
-/** Close hamburger + About/Pray submenus (called on every SPA navigation). */
+/** Close hamburger + Join/About/Pray submenus (called on every SPA navigation). */
 export function closeChromeNav(): void {
   const toggle = document.querySelector<HTMLButtonElement>("#nav-toggle");
   const drawer = document.querySelector<HTMLElement>("#site-nav");
   drawer?.classList.remove("is-open");
   toggle?.setAttribute("aria-expanded", "false");
   document.body.classList.remove("nav-open");
+  closeNavSubmenu("nav-join-toggle", "nav-join");
   closeNavSubmenu("nav-about-toggle", "nav-about");
   closeNavSubmenu("nav-pray-toggle", "nav-pray");
 }
@@ -51,8 +55,10 @@ export function closeChromeNav(): void {
 export function setActiveNav(current: PageId): void {
   // Stages + interactive map live under The Route in primary nav.
   let navCurrent: PageId | string = current === "stages" || current === "stage" ? "route" : current;
-  // Pray family: highlight Pray parent on Request a prayer too.
-  if (navCurrent === "request-prayer") navCurrent = "pray";
+// Join family: highlight Join parent on Travel / Walking and preparation.
+  if (navCurrent === "travel" || navCurrent === "walking-and-preparation") navCurrent = "join";
+  // Pray family: highlight Pray parent on Request a prayer and Prayer calendar.
+  if (navCurrent === "request-prayer" || navCurrent === "prayer-calendar") navCurrent = "pray";
   // About family: highlight About parent on Letter / History / Credits.
   if (
     navCurrent === "letter" ||
@@ -73,13 +79,17 @@ export function setActiveNav(current: PageId): void {
   });
 
   const aboutPages = new Set(["about", "letter", "history", "credits", "information-sources"]);
-  const prayPages = new Set(["pray", "request-prayer"]);
+const prayPages = new Set(["pray", "request-prayer", "prayer-calendar"]);
+  const joinPages = new Set(["join", "travel", "walking-and-preparation"]);
   document
     .querySelector<HTMLButtonElement>("#nav-about-toggle")
     ?.classList.toggle("is-current", aboutPages.has(current));
   document
     .querySelector<HTMLButtonElement>("#nav-pray-toggle")
     ?.classList.toggle("is-current", prayPages.has(current));
+  document
+    .querySelector<HTMLButtonElement>("#nav-join-toggle")
+    ?.classList.toggle("is-current", joinPages.has(current));
 }
 
 function sponsorButtonHTML(extraClass = ""): string {
@@ -122,7 +132,15 @@ function navSubmenuHTML(opts: {
 function primaryNavLinksHTML(): string {
   return `
         <a data-page="route" href="./journey.html">The Route</a>
-        <a data-page="join" href="./join.html">Join</a>
+        ${navSubmenuHTML({
+          page: "join",
+          href: "./join.html",
+          label: "Join",
+          toggleId: "nav-join-toggle",
+          panelId: "nav-join",
+          panel: `<a data-page="travel" href="./travel.html">Travel</a>
+            <a data-page="walking-and-preparation" href="./walking-and-preparation.html">Walking and preparation</a>`,
+        })}
         <a data-page="planner" href="./planner.html">Planner</a>
         ${navSubmenuHTML({
           page: "pray",
@@ -130,7 +148,8 @@ function primaryNavLinksHTML(): string {
           label: "Pray",
           toggleId: "nav-pray-toggle",
           panelId: "nav-pray",
-          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>`,
+          panel: `<a data-page="request-prayer" href="./request-a-prayer.html">Request a prayer</a>
+            <a data-page="prayer-calendar" href="./prayer-calendar.html">Prayer calendar</a>`,
         })}
         <a data-page="follow" href="/follow.html">Follow</a>
         ${navSubmenuHTML({
@@ -185,20 +204,23 @@ export function ensureChrome(): void {
   const aboutPanel = document.querySelector<HTMLElement>("#nav-about");
   const prayBtn = document.querySelector<HTMLButtonElement>("#nav-pray-toggle");
   const prayPanel = document.querySelector<HTMLElement>("#nav-pray");
+  const joinBtn = document.querySelector<HTMLButtonElement>("#nav-join-toggle");
+  const joinPanel = document.querySelector<HTMLElement>("#nav-join");
 
-  function toggleSubmenu(
-    btn: HTMLButtonElement | null,
-    panel: HTMLElement | null,
-    otherBtn: HTMLButtonElement | null,
-    otherPanel: HTMLElement | null,
-  ): void {
+  const submenuPairs: Array<{ btn: HTMLButtonElement | null; panel: HTMLElement | null; toggleId: string; panelId: string }> = [
+    { btn: joinBtn, panel: joinPanel, toggleId: "nav-join-toggle", panelId: "nav-join" },
+    { btn: prayBtn, panel: prayPanel, toggleId: "nav-pray-toggle", panelId: "nav-pray" },
+    { btn: aboutBtn, panel: aboutPanel, toggleId: "nav-about-toggle", panelId: "nav-about" },
+  ];
+
+  function toggleSubmenu(btn: HTMLButtonElement | null, panel: HTMLElement | null): void {
     if (!btn || !panel) return;
     const open = panel.hasAttribute("hidden");
     // Only one submenu open at a time.
-    if (otherPanel && !otherPanel.hasAttribute("hidden")) {
-      otherPanel.setAttribute("hidden", "");
-      otherPanel.classList.remove("is-open");
-      otherBtn?.setAttribute("aria-expanded", "false");
+    for (const other of submenuPairs) {
+      if (other.panel && other.panel !== panel && !other.panel.hasAttribute("hidden")) {
+        closeNavSubmenu(other.toggleId, other.panelId);
+      }
     }
     if (open) {
       panel.removeAttribute("hidden");
@@ -232,15 +254,24 @@ export function ensureChrome(): void {
   }
 
   aboutBtn?.addEventListener("click", () => {
-    toggleSubmenu(aboutBtn, aboutPanel, prayBtn, prayPanel);
+    toggleSubmenu(aboutBtn, aboutPanel);
   });
 
   prayBtn?.addEventListener("click", () => {
-    toggleSubmenu(prayBtn, prayPanel, aboutBtn, aboutPanel);
+    toggleSubmenu(prayBtn, prayPanel);
+  });
+
+  joinBtn?.addEventListener("click", () => {
+    toggleSubmenu(joinBtn, joinPanel);
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (joinPanel && !joinPanel.hasAttribute("hidden")) {
+        closeNavSubmenu("nav-join-toggle", "nav-join");
+        joinBtn?.focus();
+        return;
+      }
       if (prayPanel && !prayPanel.hasAttribute("hidden")) {
         closeNavSubmenu("nav-pray-toggle", "nav-pray");
         prayBtn?.focus();
@@ -275,7 +306,7 @@ export function ensureChrome(): void {
   });
 
   if (window.matchMedia("(min-width: 768px)").matches) {
-    document.querySelectorAll<HTMLDetailsElement>(".footer-col--info").forEach((el) => {
+    document.querySelectorAll<HTMLDetailsElement>(".footer-col--accordion").forEach((el) => {
       el.open = true;
     });
   }
@@ -361,12 +392,12 @@ export function footerHTML(): string {
   <footer class="site-footer">
     <div class="site-footer__social">
       <div class="wrap site-footer__social-inner">
-        <a href="./journey.html">Route</a>
+        <a href="./journey.html">The Via Francigena</a>
         <a href="./join.html">Join</a>
         <a href="./planner.html">Planner</a>
         <a href="./pray.html">Pray</a>
         <a href="./follow.html">Follow</a>
-        <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">Ordinariate</a>
+        <a href="./about.html">About</a>
       </div>
     </div>
     <div class="site-footer__body">
@@ -379,11 +410,11 @@ export function footerHTML(): string {
             <img src="${lockup}" width="220" height="80" alt="Personal Ordinariate of Our Lady of Walsingham" loading="eager" decoding="async" fetchpriority="low" />
           </a>
           <p>Aigle to Rome · 29 May – 27 July 2027</p>
-          <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham — Pilgrimage to Rome 2027</p>
+          <p class="footer-muted">The Friends of The Ordinariate of Our Lady of Walsingham · Pilgrimage to Rome 2027</p>
         </div>
         <details class="footer-col footer-col--accordion" open>
           <summary>
-            <h2>Explore</h2>
+            <h2>The Route</h2>
             <span class="footer-accordion-cue" aria-hidden="true">
               <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
                 <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -391,14 +422,45 @@ export function footerHTML(): string {
             </span>
           </summary>
           <ul>
-            <li><a href="./journey.html">The Route</a></li>
+            <li><a href="./journey.html">The Via Francigena</a></li>
             <li><a href="./route.html">Map</a></li>
-            <li><a href="./planner.html">Pilgrimage Planner</a></li>
-            <li><a href="./follow.html">Follow</a></li>
+            <li><a href="./stages.html">Stages</a></li>
             <li><a href="./data/gpx/full-route.gpx" download>GPX download</a></li>
           </ul>
         </details>
-        <details class="footer-col footer-col--accordion footer-col--info">
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Join and Pilgrimage Planner</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
+            <li><a href="./join.html">Join</a></li>
+            <li><a href="./travel.html">Travel</a></li>
+            <li><a href="./walking-and-preparation.html">Walking and preparation</a></li>
+            <li><a href="./planner.html">Pilgrimage Planner</a></li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Pray and Follow</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
+            <li><a href="./pray.html">Pray</a></li>
+            <li><a href="/request-a-prayer.html">Request a prayer</a></li>
+            <li><a href="./prayer-calendar.html">Prayer calendar</a></li>
+            <li><a href="./follow.html">Follow</a></li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion footer-col--info" open>
           <summary>
             <h2>About</h2>
             <span class="footer-accordion-cue" aria-hidden="true">
@@ -409,21 +471,29 @@ export function footerHTML(): string {
           </summary>
           <ul>
             <li><a href="./about.html">About</a></li>
-            <li><a href="./letter.html">Fr Nicholas’s letter</a></li>
+            <li><a href="./letter.html">Letter</a></li>
             <li><a href="./history.html">History</a></li>
-            <li><a href="./join.html">How to join</a></li>
-            <li><a href="./pray.html">Pray</a></li>
-            <li><a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a></li>
             <li><a href="./credits.html">Photo credits</a></li>
             <li><a href="./information-sources.html">Information sources</a></li>
             <li>
               <a href="https://www.ordinariate.org.uk/" target="_blank" rel="noopener noreferrer">
-                Ordinariate of Our Lady of Walsingham
+                Ordinariate
               </a>
             </li>
+          </ul>
+        </details>
+        <details class="footer-col footer-col--accordion" open>
+          <summary>
+            <h2>Sponsor</h2>
+            <span class="footer-accordion-cue" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="14" height="14" focusable="false">
+                <path d="M5.2 7.4 L10 12.2 L14.8 7.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </summary>
+          <ul>
             <li>${sponsorText}</li>
           </ul>
-          <a class="btn btn-accent" href="./join.html">Join →</a>
         </details>
       </div>
     </div>
@@ -431,23 +501,13 @@ export function footerHTML(): string {
       <div class="wrap">
         <nav aria-label="Footer">
           <a href="./index.html">Home</a>
-          <a href="./journey.html">Route</a>
-          <a href="./join.html">Join</a>
-          <a href="./planner.html">Planner</a>
-          <a href="./pray.html">Pray</a>
-          <a href="/request-a-prayer.html">Send Fr Nicholas a prayer intention</a>
-          <a href="./follow.html">Follow</a>
-          <a href="./about.html">About</a>
-          <a href="./letter.html">Letter</a>
           <a href="./credits.html">Photo credits</a>
-          ${sponsorText}
           <a href="mailto:OLWViaFrancigena@proton.me">Email</a>
         </nav>
         <p>© Via Francigena 2027 · Friends of the Ordinariate of Our Lady of Walsingham</p>
         <p class="footer-muted" style="margin-top:0.35rem">
-          Landmark photographs via Wikimedia Commons —
+          Landmark photographs via Wikimedia Commons ·
           <a href="./credits.html" style="color:var(--color-accent)!important">Photo credits</a>.
-          <a href="./data/accommodations.csv" download style="color:var(--color-accent)!important">Download accommodations.csv</a>
         </p>
       </div>
     </div>

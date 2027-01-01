@@ -33,8 +33,11 @@ const SHELL_VIEWS: Record<string, string> = {
   "stages.html": "stages",
   "planner.html": "planner",
   "join.html": "join",
+  "travel.html": "travel",
+  "walking-and-preparation.html": "walking-and-preparation",
   "pray.html": "pray",
   "request-a-prayer.html": "request-a-prayer",
+  "prayer-calendar.html": "prayer-calendar",
   "follow.html": "follow",
   "about.html": "about",
   "letter.html": "letter",
@@ -68,20 +71,6 @@ function injectJourneyPage(html: string): string {
   const out = html.replace(
     '<div id="journey-fragment"></div>',
     `<div id="journey-fragment">${frag}</div>`,
-  );
-  return injectStandaloneChrome(out);
-}
-
-/** Companion photo-credits page for the journey guidebook. */
-function injectPhotoCreditsPage(html: string): string {
-  const fragPath = join(root, "public/data/photo-credits.fragment.html");
-  if (!existsSync(fragPath)) {
-    spawnSync("node", ["scripts/generate-journey-assets.mjs"], { cwd: root, stdio: "inherit" });
-  }
-  const frag = existsSync(fragPath) ? readFileSync(fragPath, "utf8") : "";
-  const out = html.replace(
-    '<div id="photo-credits-fragment"></div>',
-    `<div id="photo-credits-fragment">${frag}</div>`,
   );
   return injectStandaloneChrome(out);
 }
@@ -120,7 +109,7 @@ function spaShellPlugin(): Plugin {
       handler(html, ctx) {
         const baseName = (ctx.filename || "").split(/[/\\]/).pop() || "";
         if (baseName === "journey.html") return injectGoatCounter(injectJourneyPage(html));
-        if (baseName === "photo-credits.html") return injectGoatCounter(injectPhotoCreditsPage(html));
+        if (baseName === "photo-credits.html") return injectGoatCounter(html);
         const viewId = SHELL_VIEWS[baseName];
         if (!viewId) return injectGoatCounter(html);
         const viewHtml = readViewHtml(viewId);
@@ -178,9 +167,12 @@ export default defineConfig({
         stage: resolve(root, "stage.html"),
         stages: resolve(root, "stages.html"),
         join: resolve(root, "join.html"),
+        travel: resolve(root, "travel.html"),
+        walkingAndPreparation: resolve(root, "walking-and-preparation.html"),
         planner: resolve(root, "planner.html"),
         pray: resolve(root, "pray.html"),
         requestPrayer: resolve(root, "request-a-prayer.html"),
+        prayerCalendar: resolve(root, "prayer-calendar.html"),
         follow: resolve(root, "follow.html"),
         about: resolve(root, "about.html"),
         letter: resolve(root, "letter.html"),

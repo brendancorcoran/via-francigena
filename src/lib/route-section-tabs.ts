@@ -5,7 +5,8 @@
  */
 
 export type RouteSectionTab = "overview" | "map" | "stages";
-export type PraySectionTab = "pray" | "request-prayer";
+export type PraySectionTab = "pray" | "request-prayer" | "prayer-calendar";
+export type JoinSectionTab = "join" | "travel" | "walking";
 export type AboutSectionTab =
   | "about"
   | "letter"
@@ -25,6 +26,13 @@ const ROUTE_TABS: TabDef[] = [
 const PRAY_TABS: TabDef[] = [
   { id: "pray", label: "Pray", href: "/pray.html" },
   { id: "request-prayer", label: "Request a prayer", href: "/request-a-prayer.html" },
+  { id: "prayer-calendar", label: "Prayer calendar", href: "/prayer-calendar.html" },
+];
+
+const JOIN_TABS: TabDef[] = [
+  { id: "join", label: "Join", href: "/join.html" },
+  { id: "travel", label: "Travel", href: "/travel.html" },
+  { id: "walking", label: "Walking and preparation", href: "/walking-and-preparation.html" },
 ];
 
 const ABOUT_TABS: TabDef[] = [
@@ -84,12 +92,28 @@ export function routeSectionTabsHTML(current: RouteSectionTab): string {
   return tabsHTML(ROUTE_TABS, current, { ariaLabel: "Route sections" });
 }
 
-/** Pray | Request a prayer — same button look as Route tabs. */
+/** Pray | Request a prayer | Prayer calendar — same button look as Route tabs. */
 export function praySectionTabsHTML(current: PraySectionTab): string {
   return tabsHTML(PRAY_TABS, current, {
     ariaLabel: "Pray sections",
-    listClass: "route-section-tabs__list--2 route-section-tabs__list--auto",
+    listClass: "route-section-tabs__list--wrap route-section-tabs__list--auto",
   });
+}
+
+/** Join | Travel | Walking and preparation — same button look as Pray tabs. */
+export function joinSectionTabsHTML(current: JoinSectionTab): string {
+  return tabsHTML(JOIN_TABS, current, {
+    ariaLabel: "Join sections",
+    listClass: "route-section-tabs__list--wrap route-section-tabs__list--auto",
+  });
+}
+
+/** HOME › Join — shared crumb for Join family pages. */
+export function joinFamilyBreadcrumbHTML(onJoin: boolean): string {
+  const joinCrumb = onJoin
+    ? `<li class="breadcrumbs__item"><span aria-current="page">Join</span></li>`
+    : `<li class="breadcrumbs__item"><a href="/join.html">Join</a></li>`;
+  return `<nav class="breadcrumbs" aria-label="Breadcrumb"><ol class="breadcrumbs__list"><li class="breadcrumbs__item"><a href="/">Home</a></li><li class="breadcrumbs__sep" aria-hidden="true">›</li>${joinCrumb}</ol></nav>`;
 }
 
 /** About | Letter | History | Ordinariate | Photo credits | Information sources. */

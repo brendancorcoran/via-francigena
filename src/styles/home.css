@@ -271,8 +271,26 @@
   margin-bottom: 0;
 }
 
-.letter--featured + .photo-scroller {
+.letter--featured + .home-intro {
   margin-top: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.home-intro__head {
+  margin: 0 auto 0.75rem;
+}
+
+.home-intro__head h2,
+.home-locator__heading {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 1.7rem);
+  color: var(--color-primary);
+}
+
+.home-locator__heading {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  text-align: inherit;
 }
 
 /* Home teaser — title + pull quote + link to letter.html (full letter moved). */
@@ -368,13 +386,20 @@
   .home-locator__copy {
     align-items: flex-start;
   }
+
+  .home-locator__heading {
+    grid-column: 1 / -1;
+  }
 }
 
-/* Soft separation after the locator before stats / pilgrimage info. */
-.home-locator + .stats {
+.home-intro .stats {
+  /* QA locks locator→stats gap ≥ 32px */
   margin-top: clamp(2rem, 4vw, 2.75rem);
-  padding-top: clamp(1.1rem, 2.5vw, 1.5rem);
-  border-top: 1px solid color-mix(in srgb, var(--color-accent) 40%, var(--color-border, #c9c2b4));
+  margin-bottom: 0;
+}
+
+.home-intro .home-locator {
+  margin-top: clamp(1.25rem, 3vw, 1.75rem);
 }
 
 .home-join-band {
@@ -396,6 +421,15 @@
   margin: 0 0 0.35rem;
   font-family: var(--font-display);
   font-size: clamp(1.35rem, 2.8vw, 1.7rem);
+  color: var(--color-primary);
+}
+
+.home-join-band__invite {
+  margin: 0 0 0.85rem;
+  max-width: 42rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.2vw, 1.2rem);
+  line-height: 1.4;
   color: var(--color-primary);
 }
 
@@ -788,6 +822,25 @@
 
 .region-preview h2 {
   margin-bottom: 0.35rem;
+}
+
+.region-preview--compact {
+  margin-bottom: clamp(1.75rem, 4vw, 2.5rem);
+}
+
+.region-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  list-style: none;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+}
+
+.region-compact a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .region-grid {

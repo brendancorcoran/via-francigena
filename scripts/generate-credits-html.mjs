@@ -17,9 +17,29 @@ function esc(s) {
     .replaceAll('"', "&quot;");
 }
 
+function creditKey(img) {
+  return (img.commons_url || `${img.stage_number}:${img.author}:${img.landmark_name}`).trim();
+}
+
+function creditSubject(img) {
+  const name = String(img.landmark_name || "").trim();
+  const caption = String(img.caption || "").trim();
+  if (!caption || caption.toLowerCase() === name.toLowerCase()) return name || caption;
+  const prefix = `${name} — `;
+  const prefixAlt = `${name} - `;
+  if (
+    caption.toLowerCase().startsWith(prefix.toLowerCase()) ||
+    caption.toLowerCase().startsWith(prefixAlt.toLowerCase())
+  ) {
+    return caption;
+  }
+  return name ? `${name} — ${caption}` : caption;
+}
+
 const bundle = JSON.parse(readFileSync(join(publicData, "stage-images-bundle.json"), "utf8"));
 const heroStrip = JSON.parse(readFileSync(join(publicData, "hero-strip-v2.json"), "utf8"));
 const stages = JSON.parse(readFileSync(join(publicData, "stages.json"), "utf8"));
+const journeyCredits = JSON.parse(readFileSync(join(publicData, "journey-credits.json"), "utf8"));
 
 const byId = new Map(stages.map((s) => [String(s.id), s]));
 const seen = new Set();
@@ -29,12 +49,30 @@ for (const img of [
   ...(bundle.region_photos || []),
   ...(Array.isArray(heroStrip) ? heroStrip : []),
 ]) {
-  const key = (img.commons_url || `${img.stage_number}:${img.author}:${img.landmark_name}`).trim();
+  const key = creditKey(img);
   if (!key || seen.has(key)) continue;
   seen.add(key);
   combined.push(img);
 }
-combined.sort((a, b) => a.stage_number - b.stage_number || a.landmark_name.localeCompare(b.landmark_name));
+
+for (const entry of journeyCredits.credits || []) {
+  const commons = String(entry.commons_url || "").trim();
+  if (!commons || seen.has(commons)) continue;
+  seen.add(commons);
+  const stageNumber = Number(entry.stageId);
+  combined.push({
+    stage_number: Number.isFinite(stageNumber) ? stageNumber : 0,
+    town: entry.place || "",
+    landmark_name: entry.subject || entry.place || "Photograph",
+    caption: entry.subject || "",
+    author: entry.author,
+    license: entry.license,
+    license_url: entry.license_url,
+    commons_url: commons,
+  });
+}
+
+combined.sort((a, b) => a.stage_number - b.stage_number || String(a.landmark_name).localeCompare(String(b.landmark_name)));
 
 const heroIds = new Set([
   ...(bundle.hero_highlights || []),
@@ -51,16 +89,15 @@ const cards = combined
     const title = isRegion
       ? img.region_name || img.town || img.landmark_name
       : (stage?.title || "").replace(/^\d+\.\s*/, "") || img.town || img.landmark_name;
-    const subject =
-      img.caption && img.caption.trim().toLowerCase() !== img.landmark_name.trim().toLowerCase()
-        ? `${img.landmark_name} — ${img.caption}`
-        : img.landmark_name;
+    const subject = creditSubject(img);
     const license = img.license_url
       ? `<a href="${esc(img.license_url)}" target="_blank" rel="noopener noreferrer">${esc(img.license || "See Commons")}</a>`
       : esc(img.license || "See Commons");
     const heading = isRegion
       ? `Home · ${esc(title)}`
-      : `<a href="./stage.html?id=${encodeURIComponent(String(img.stage_number))}">Stage ${img.stage_number} · ${esc(title)}</a>`;
+      : img.stage_number
+        ? `<a href="./stage.html?id=${encodeURIComponent(String(img.stage_number))}">Stage ${img.stage_number} · ${esc(title)}</a>`
+        : esc(title);
     return `<article class="credit-card"${img.stage_number != null ? ` data-stage="${img.stage_number}"` : ""}${img.region_id ? ` data-region="${esc(img.region_id)}"` : ""}>
   <h2>${heading}</h2>
   <p class="credit-subject">${esc(subject)}</p>

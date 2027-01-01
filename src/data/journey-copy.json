@@ -1,11 +1,11 @@
 {
   "opening": {
     "title": "The Via Francigena",
-    "lede": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: 1,085.8 km (675 miles) through 8 regions in 50 walking stages, an arrival day and 9 rest days — 60 days from 29 May 2027 to 27 July 2027.",
-    "ledeTemplate": "Fr Nicholas Leviseur is walking the Via Francigena from Aigle to Rome: {{ROUTE_KM}} km ({{ROUTE_MILES}} miles) through 8 regions in {{SCHEDULE_CLAUSE}}."
+    "lede": "Fr Nicholas Leviseur is walking from Aigle to Rome from 29 May to 27 July 2027. The route is 1,085.8 km (675 miles), in 50 walking stages across 8 regions. There are also an arrival day and 9 rest days.",
+    "ledeTemplate": "Fr Nicholas Leviseur is walking from Aigle to Rome from 29 May to 27 July 2027. The route is {{ROUTE_KM}} km ({{ROUTE_MILES}} miles), in {{WALKING}} walking stages across 8 regions. There are also an arrival day and 9 rest days."
   },
   "closing": {
-    "paragraph": "The final stage ends at St Peter’s in Rome. To choose dates and stages, use the Pilgrimage Planner. To join for a day or longer, see Join."
+    "paragraph": "The final stage ends at St Peter’s in Rome."
   },
   "regions": {
     "switzerland": {
@@ -46,7 +46,7 @@
     },
     "tuscany": {
       "sentences": [
-        "Tuscany holds the longest stretch: from the Apuan foothills through Lucca, San Gimignano and Siena to the Val d’Orcia and Radicofani.",
+        "The longest stretch is in Tuscany, from the Apuan foothills through Lucca, San Gimignano and Siena to the Val d’Orcia and Radicofani.",
         "Lucca’s Renaissance walls and Siena’s cathedral are among the best-known sights on the Italian Via Francigena."
       ]
     },
@@ -84,7 +84,7 @@
     "Fornovo di Taro": "Fornovo di Taro lies at the foot of the Apennines where the route leaves the plain for the Cisa Pass.",
     "Cassio": "Cassio is a hamlet in the Apennines on the climb toward the Cisa Pass.",
     "Cisa Pass": "The Passo della Cisa (about 1,040 m) is the main Apennine crossing between Emilia-Romagna and Tuscany on this route.",
-    "Pontremoli": "Pontremoli is a historic town in the Lunigiana, long a gateway between the Apennines and the Magra valley.",
+    "Pontremoli": "Pontremoli is a historic town in the Lunigiana, between the Apennines and the Magra valley.",
     "Aulla": "Aulla sits in the Magra valley in the Lunigiana and grew around a medieval abbey and fortress.",
     "Sarzana": "Sarzana is a fortified town near the Magra estuary, close to the border of Liguria and Tuscany.",
     "Massa": "Massa is the provincial capital beneath the Apuan Alps, with a cathedral and the Malaspina castle.",
@@ -98,7 +98,7 @@
     "Siena": "Siena’s historic centre is a UNESCO World Heritage Site; the cathedral and Piazza del Campo dominate the city.",
     "Ponte d'Arbia": "Ponte d’Arbia is a small settlement on the Arbia river south of Siena, on the way into the Val d’Orcia.",
     "San Quirico d'Orcia": "San Quirico d’Orcia is a village in the Val d’Orcia, a UNESCO-listed cultural landscape.",
-    "Radicofani": "Radicofani is a hill town crowned by a fortress, near the southern edge of Tuscany.",
+    "Radicofani": "Radicofani is a hill town with a fortress, near the southern edge of Tuscany.",
     "Acquapendente": "Acquapendente is the first substantial town in Lazio on the Via Francigena after the Tuscan border.",
     "Bolsena": "Bolsena sits on the shore of Lake Bolsena, a volcanic crater lake north of Viterbo.",
     "Montefiascone": "Montefiascone stands on a volcanic ridge above Lake Bolsena and is known for its cathedral dome.",
