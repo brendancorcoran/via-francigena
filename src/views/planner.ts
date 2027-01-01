@@ -124,9 +124,14 @@ function parseUrlSelection(params: URLSearchParams): { start?: string; end?: str
 function writeUrlSelection(startId: string, endId: string): void {
   if (!ctxRef) return;
   const url = new URL(window.location.href);
+  // Same range already in the address — no duplicate history entry.
+  if (url.searchParams.get("from") === startId && url.searchParams.get("to") === endId) {
+    return;
+  }
   url.searchParams.set("from", startId);
   url.searchParams.set("to", endId);
-  ctxRef.replaceUrl(`${url.pathname}${url.search}${url.hash}`);
+  // Push so Back restores the previous from/to (soft same-view update).
+  ctxRef.go(`${url.pathname}${url.search}${url.hash}`);
 }
 
 function optionsGrouped(stagesList: Stage[], labelFn: (s: Stage) => string): string {

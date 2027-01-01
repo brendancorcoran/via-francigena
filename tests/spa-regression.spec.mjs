@@ -3130,9 +3130,9 @@ async function runHistoryAudit(browser) {
   await creditsLink.click();
   await expectView("credits", "end of chain");
 
-  // Back all the way. Region chooser/accordion uses replaceState (not push), so
-  // the rebuilt chain is credits→join→planner→stage→stage→route→home — one route.
-  const backStops = ["join", "planner", "stage", "stage", "route", "home"];
+  // Back all the way. Region accordion pushes, so the chain is
+  // credits→join→planner→stage→stage→route?region=→route→home.
+  const backStops = ["join", "planner", "stage", "stage", "route", "route", "home"];
   for (const stop of backStops) {
     await page.goBack();
     if (stop === "home") await expectView("home", "back");
@@ -3174,7 +3174,7 @@ async function runHistoryAudit(browser) {
   await page.waitForFunction(() => /id=2\b/.test(location.href), { timeout: SELECTOR_MS });
   check("Forward to stage?id=2", /id=2\b/.test(page.url()));
 
-  // Region + stage use replaceState — reload restores; Back from stage keeps the card.
+  // Region + stage pushState — reload restores; Back from stage keeps the card.
   await page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   await page
@@ -3182,7 +3182,7 @@ async function runHistoryAudit(browser) {
     .click();
   await page.waitForTimeout(2000);
   await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
-  check("Region accordion replaceState → ?region=tuscany", /region=tuscany/i.test(page.url()));
+  check("Region accordion pushState → ?region=tuscany", /region=tuscany/i.test(page.url()));
   await page.reload({ waitUntil: "domcontentloaded", timeout: GOTO_MS });
   await waitRouteReady(page);
   await page.waitForTimeout(500);
@@ -3211,7 +3211,7 @@ async function runHistoryAudit(browser) {
   });
   await waitRouteStageQuery(page);
   check(
-    "Stage card replaceState → ?stage=",
+    "Stage card pushState → ?stage=",
     /[?&](stage|id)=[A-Za-z0-9]+/i.test(page.url()),
   );
   await page.locator("#map-stage-card .map-stage-card__cta").first().click();
@@ -3304,7 +3304,7 @@ async function runHistoryAudit(browser) {
 }
 
 /** Mobile touch: fullscreen route map + region chooser + hamburger Escape. */
-/** Phone + desktop map history: mapFs sentinel, region/stage replaceState, deep links. */
+/** Phone + desktop map history: mapFs sentinel, region/stage pushState, deep links. */
 async function runMapHistoryAudit(browser) {
   console.log("\n=== Map history audit (phone + desktop) ===");
 
@@ -3352,7 +3352,7 @@ async function runMapHistoryAudit(browser) {
       ),
     );
 
-    // Region replaceState — still one Back to leave
+    // Region pushState — Back undoes region first; another Back leaves the map
     await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
     await page.locator('.route-section-tabs a[href*="route.html"]').click();
     await page.waitForTimeout(2000);
@@ -3363,9 +3363,27 @@ async function runMapHistoryAudit(browser) {
     await page.waitForTimeout(2000);
     await page.waitForFunction(() => /region=tuscany/i.test(location.href), { timeout: SELECTOR_MS });
     check(
-      "Phone: region chooser replaceState keeps mapFs",
+      "Phone: region chooser pushState keeps mapFs",
       await page.evaluate(
         () => /region=tuscany/i.test(location.href) && Boolean(history.state?.mapFs),
+      ),
+    );
+    await page.goBack();
+    await page.waitForFunction(
+      () =>
+        /route\.html/i.test(location.pathname) &&
+        !/region=tuscany/i.test(location.search) &&
+        document.body.classList.contains("route-map-fs"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Phone: Back after region undoes region, stays on map",
+      await page.evaluate(
+        () =>
+          /route\.html/i.test(location.pathname) &&
+          !/[?&]region=/i.test(location.search) &&
+          document.body.classList.contains("route-map-fs"),
       ),
     );
     await page.goBack();
@@ -3377,7 +3395,7 @@ async function runMapHistoryAudit(browser) {
       { timeout: SELECTOR_MS },
     );
     check(
-      "Phone: one Back after region still closes map",
+      "Phone: second Back after region closes map",
       await page.evaluate(
         () =>
           /journey\.html/i.test(location.pathname) ||
@@ -3419,24 +3437,29 @@ async function runMapHistoryAudit(browser) {
     await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
     await waitRouteStageQuery(page);
     check(
-      "Phone: stage card replaceState → ?stage=",
+      "Phone: stage card pushState → ?stage=",
       /[?&](stage|id)=/i.test(page.url()),
     );
     await page.goBack();
     await page.waitForFunction(
       () =>
-        /journey\.html/i.test(location.pathname) ||
-        !document.body.classList.contains("route-map-fs"),
+        /route\.html/i.test(location.pathname) &&
+        !/[?&](stage|id)=/i.test(location.search) &&
+        document.body.classList.contains("route-map-fs"),
       null,
       { timeout: SELECTOR_MS },
     );
     check(
-      "Phone: one Back after stage card closes map",
-      await page.evaluate(
-        () =>
-          /journey\.html/i.test(location.pathname) ||
-          !document.body.classList.contains("route-map-fs"),
-      ),
+      "Phone: Back after stage card closes card, stays on map",
+      await page.evaluate(() => {
+        const card = document.querySelector("#map-stage-card");
+        return (
+          /route\.html/i.test(location.pathname) &&
+          !/[?&](stage|id)=/i.test(location.search) &&
+          document.body.classList.contains("route-map-fs") &&
+          Boolean(card?.hasAttribute("hidden"))
+        );
+      }),
     );
 
     // Cold deep link ?region=&stage=
@@ -3482,7 +3505,7 @@ async function runMapHistoryAudit(browser) {
     await context.close();
   }
 
-  // —— Desktop: region + card replaceState restored on reload / Back from stage ——
+  // —— Desktop: region + card pushState restored on reload / Back from stage ——
   {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
@@ -3505,7 +3528,7 @@ async function runMapHistoryAudit(browser) {
     await page.waitForTimeout(500);
     const deskUrl = page.url();
     check(
-      "Desktop: region+stage replaceState in URL",
+      "Desktop: region+stage pushState in URL",
       /region=piedmont/i.test(deskUrl) && /[?&]stage=/i.test(deskUrl),
       deskUrl,
     );
