@@ -6638,20 +6638,29 @@ async function runSuite() {
             );
           }
 
+          {
+            const calHtml = readFileSync(join(root, "dist/prayer-calendar.html"), "utf8");
+            check(
+              `prayer-calendar.html redirects to follow (${vp.name})`,
+              /http-equiv=["']refresh["'][^>]*follow\.html/i.test(calHtml) &&
+                /href=["']\/follow\.html["']/.test(calHtml) &&
+                !/id=["']app-view["']/.test(calHtml),
+            );
+            check(
+              `prayer-calendar.html robots noindex (${vp.name})`,
+              /noindex/i.test(calHtml) && /nofollow/i.test(calHtml),
+            );
+          }
           await page.goto(`${BASE}/prayer-calendar.html`, {
             waitUntil: "domcontentloaded",
             timeout: GOTO_MS,
           });
-          const calHtml = await page.content();
+          await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS }).catch(() => {});
           check(
-            `prayer-calendar.html redirects to follow (${vp.name})`,
-            /http-equiv=["']refresh["'][^>]*follow\.html/i.test(calHtml) &&
-              /href=["']\/follow\.html["']/.test(calHtml) &&
-              !/id=["']app-view["']/.test(calHtml),
-          );
-          check(
-            `prayer-calendar.html robots noindex (${vp.name})`,
-            /noindex/i.test(calHtml) && /nofollow/i.test(calHtml),
+            `prayer-calendar navigation lands on Follow (${vp.name})`,
+            /follow\.html/i.test(page.url()) ||
+              (await page.locator("#follow-title, #follow-today-card").count()) > 0,
+            page.url(),
           );
         } finally {
           await context.close();

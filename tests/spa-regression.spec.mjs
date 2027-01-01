@@ -2335,17 +2335,26 @@ async function runExhaustiveInteractions(browser) {
     (await page.locator('#nav-pray a[data-page="prayer-calendar"]').count()) === 0,
   );
 
+  {
+    const prayerCalHtml = readFileSync(join(root, "dist/prayer-calendar.html"), "utf8");
+    check(
+      "prayer-calendar.html redirects to follow.html",
+      /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCalHtml) &&
+        /href=["']\/follow\.html["']/.test(prayerCalHtml),
+    );
+    check(
+      "prayer-calendar.html has robots noindex,nofollow",
+      /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(prayerCalHtml) ||
+        /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(prayerCalHtml),
+    );
+  }
   await page.goto(`${BASE}/prayer-calendar.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
-  const prayerCalHtml = await page.content();
+  await page.waitForURL(/follow\.html/i, { timeout: SELECTOR_MS }).catch(() => {});
   check(
-    "prayer-calendar.html redirects to follow.html",
-    /http-equiv=["']refresh["'][^>]*follow\.html/i.test(prayerCalHtml) &&
-      /href=["']\/follow\.html["']/.test(prayerCalHtml),
-  );
-  check(
-    "prayer-calendar.html has robots noindex,nofollow",
-    /name=["']robots["'][^>]*content=["']noindex\s*,\s*nofollow["']/i.test(prayerCalHtml) ||
-      /content=["']noindex\s*,\s*nofollow["'][^>]*name=["']robots["']/i.test(prayerCalHtml),
+    "prayer-calendar.html navigation lands on Follow",
+    /follow\.html/i.test(page.url()) ||
+      (await page.locator("#follow-title, #follow-today-card").count()) > 0,
+    page.url(),
   );
 
   // About landing + Letter
