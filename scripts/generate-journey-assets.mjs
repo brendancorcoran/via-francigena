@@ -1118,6 +1118,7 @@ async function main() {
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/journey.html" aria-current="page">Overview</a></li>
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/route.html">Map</a></li>
           <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/stages.html">Stages</a></li>
+          <li class="route-section-tabs__item"><a class="route-section-tabs__link" href="/waymarks.html">Waymarks</a></li>
         </ul>
       </div>
     </nav>
