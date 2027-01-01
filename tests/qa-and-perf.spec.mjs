@@ -2946,9 +2946,27 @@ async function runSuite() {
 
           // Stage card: Back closes card
           if (!vp.mobile) {
+            // Wait for Back's updateRoute to finish expanding Switzerland before
+            // opening a stage (avoids applyRegion closing a just-opened card).
+            await page.waitForFunction(
+              () =>
+                document
+                  .querySelector(
+                    '#stage-list .stage-region-group[data-region="switzerland"] .stage-region-header',
+                  )
+                  ?.getAttribute("aria-expanded") === "true" &&
+                document.querySelectorAll(
+                  '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card',
+                ).length > 0 &&
+                document.querySelector(".map-loading.is-done, .map-loading[hidden]"),
+              null,
+              { timeout: SELECTOR_MS },
+            );
             await expandRouteRegion(page, "switzerland");
             const walking = page
-              .locator("#stage-list .stage-list__card")
+              .locator(
+                '#stage-list .stage-region-group[data-region="switzerland"] .stage-list__card',
+              )
               .filter({ hasNotText: /Rest|Arrival/i })
               .first()
               .locator("[data-map-focus]");

@@ -52,8 +52,32 @@
   margin-top: 1.25rem;
 }
 
+/*
+ * Desktop CI CLS ~0.10–0.11: Lora swap shortens the splash title ~26px, which
+ * pulls attribution + footer up. Reserve the taller fallback line-box.
+ */
+.page-splash:has(#information-sources-title) .page-splash__inner {
+  min-height: 11.5rem;
+}
+
+.page-splash:has(#information-sources-title) #information-sources-title {
+  min-height: 3.25rem;
+  line-height: 1.15;
+  display: flex;
+  align-items: center;
+}
+
+.page-splash:has(#information-sources-title) .eyebrow {
+  min-height: 1.35rem;
+}
+
 .information-sources-page {
   padding: 1.5rem 0 3rem;
+  /*
+   * Keep the footer below the first desktop viewport. A ~26px webfont shrink
+   * above otherwise pulls #app-chrome-footer into view and spikes CLS to ~0.11.
+   */
+  min-height: 46rem;
 }
 
 .information-sources-page .vf-history__sources {
@@ -65,7 +89,8 @@
   font-size: 0.98rem;
   line-height: 1.62;
   color: var(--ink);
-  max-width: 62ch;
+  /* rem — not ch — so webfont swap cannot reflow first-viewport copy (CLS). */
+  max-width: 36rem;
 }
 
 .information-sources-page .vf-history__sources a {
@@ -74,6 +99,14 @@
 }
 
 @media (min-width: 900px) {
+  .page-splash:has(#information-sources-title) .page-splash__inner {
+    min-height: 9.25rem;
+  }
+
+  .page-splash:has(#information-sources-title) #information-sources-title {
+    min-height: 2.85rem;
+  }
+
   .information-sources-page .vf-history__sources p {
     font-size: 0.95rem;
   }

@@ -28,12 +28,23 @@
     <meta property="og:description" content="Route, map, elevation, stays, and photograph attributions for the pilgrimage site." />
     <meta property="og:image" content="https://threescoreyearsandten.org/og-image.svg" />
     <style>
-      /* Short About page: reserve wrapped About tabs before CSS (CLS ≤0.10). */
+      /* Short About page: reserve wrapped About tabs + splash before CSS (CLS ≤0.10). */
       @media (max-width: 899px) {
         .route-section-tabs-host--about {
           min-height: calc(3 * 68px + 2 * 0.3rem);
           box-sizing: border-box;
         }
+        .page-splash:has(#information-sources-title) .page-splash__inner {
+          min-height: 11.5rem;
+        }
+      }
+      @media (min-width: 900px) {
+        .page-splash:has(#information-sources-title) .page-splash__inner {
+          min-height: 8.5rem;
+        }
+      }
+      .information-sources-page {
+        min-height: 46rem;
       }
     </style>
   </head>
