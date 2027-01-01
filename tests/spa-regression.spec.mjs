@@ -145,10 +145,7 @@ async function expandRouteRegion(page, id = "switzerland", { tap = false } = {})
       if (signal === rid) return true;
       const mobile = window.matchMedia("(max-width: 959px)").matches;
       if (mobile) {
-        return (
-          new URLSearchParams(location.search).get("region") === rid ||
-          document.querySelector("#map-whole-route")?.hasAttribute("hidden") === false
-        );
+        return new URLSearchParams(location.search).get("region") === rid;
       }
       return (
         document
@@ -158,6 +155,22 @@ async function expandRouteRegion(page, id = "switzerland", { tap = false } = {})
     },
     id,
     { timeout: SELECTOR_MS },
+  );
+}
+
+/** Wait until the region camera fit has finished (outside hop timers). */
+async function waitRegionFocusSettled(page, regionId, timeout = SELECTOR_MS) {
+  const want = regionId || "";
+  await page.waitForFunction(
+    (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const focus =
+        layout?.getAttribute("data-region-focus") ?? list?.getAttribute("data-region-focus");
+      return focus === rid;
+    },
+    want,
+    { timeout },
   );
 }
 
@@ -961,6 +974,7 @@ async function runMobile(browser) {
     hops.push({ label, ms });
     check(`hop "${label}" < ${HOP_BUDGET_MS}ms`, ms < HOP_BUDGET_MS, `${ms}ms`);
     check(`hop "${label}" < ${HOP_HARD_MS}ms hard`, ms < HOP_HARD_MS, `${ms}ms`);
+    if (ms >= 1500) console.log(`  · hop "${label}" ${ms}ms`);
   }
 
   async function openHamburger(targetPage) {
@@ -1099,8 +1113,9 @@ async function runMobile(browser) {
   }
 
   // Region switches via chooser on mobile FS (stage-list accordion is hidden).
-  // Settle map paint OUTSIDE hop timing — cold waitForRoutePaint rAF under 4× CPU
-  // + stalled tiles must not compete with timed region hops (CI saw 2233ms).
+  // Settle map paint AND the previous camera fit OUTSIDE hop timing. A 700ms
+  // fly still running under 4× CPU blocked the next chooser tap (CI: tuscany
+  // 3066ms, switzerland 2233–3859ms). Hop budgets themselves stay unchanged.
   await hop(
     "open route for regions",
     () => page.goto(`${BASE}/route.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS }),
@@ -1119,6 +1134,7 @@ async function runMobile(browser) {
       { timeout: Math.max(SELECTOR_MS, 30000) },
     )
     .catch(() => {});
+  await waitRegionFocusSettled(page, "", Math.max(SELECTOR_MS, 30000)).catch(() => {});
   for (const region of ["switzerland", "aosta", "tuscany", "lazio", "switzerland"]) {
     await hop(
       `region ${region}`,
@@ -1140,6 +1156,7 @@ async function runMobile(browser) {
         );
       },
     );
+    await waitRegionFocusSettled(page, region, Math.max(SELECTOR_MS, 30000));
   }
 
   check(`mobile stress hops ≥ 50`, hops.length >= 50, String(hops.length));

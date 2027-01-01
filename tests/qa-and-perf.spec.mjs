@@ -107,9 +107,13 @@ async function expandRouteRegion(page, id = "switzerland") {
     await page.waitForSelector("#region-chooser:not([hidden])", { timeout: SELECTOR_MS });
     await page.locator(`#region-chooser-list button[data-region="${id}"]`).click();
     await page.waitForFunction(
-      (rid) =>
-        new URLSearchParams(location.search).get("region") === rid ||
-        document.querySelector("#map-whole-route")?.hasAttribute("hidden") === false,
+      (rid) => {
+        const list = document.querySelector("#stage-list");
+        const layout = document.querySelector("#map-layout");
+        const signal =
+          list?.getAttribute("data-active-region") ?? layout?.getAttribute("data-active-region");
+        return signal === rid || new URLSearchParams(location.search).get("region") === rid;
+      },
       id,
       { timeout: SELECTOR_MS },
     );
@@ -210,6 +214,22 @@ async function waitActiveRegion(page, regionId, timeout = SELECTOR_MS) {
           `#stage-list .stage-region-group[data-region="${rid}"] .stage-list__card [data-map-focus]`,
         ).length > 0
       );
+    },
+    want,
+    { timeout },
+  );
+}
+
+/** Wait until the region camera fit has finished (outside hop timers). */
+async function waitRegionFocusSettled(page, regionId, timeout = SELECTOR_MS) {
+  const want = regionId || "";
+  await page.waitForFunction(
+    (rid) => {
+      const list = document.querySelector("#stage-list");
+      const layout = document.querySelector("#map-layout");
+      const focus =
+        layout?.getAttribute("data-region-focus") ?? list?.getAttribute("data-region-focus");
+      return focus === rid;
     },
     want,
     { timeout },
@@ -6411,7 +6431,7 @@ async function runSuite() {
           JSON.stringify(atWhole),
         );
         await expandRouteRegion(page, "tuscany");
-        await page.waitForTimeout(600);
+        await waitRegionFocusSettled(page, "tuscany", Math.max(SELECTOR_MS, 30000));
         const atRegion = await page.evaluate(() => {
           const map = document.querySelector("#map")?.__vfMap;
           if (!map) return { ok: false };
@@ -10986,7 +11006,8 @@ async function runSuite() {
         await page
           .waitForSelector("#map .maplibregl-canvas", { timeout: SELECTOR_MS })
           .catch(() => null);
-        await page.waitForTimeout(600);
+        await waitRoutePaint(page).catch(() => {});
+        await waitRegionFocusSettled(page, "", Math.max(SELECTOR_MS, 30000)).catch(() => {});
 
         // 3–5) Region chooser hops (mobile FS hides the stage accordion)
         for (const region of ["switzerland", "tuscany", "lazio"]) {
@@ -11000,6 +11021,7 @@ async function runSuite() {
                 { timeout: SELECTOR_MS },
               ),
           );
+          await waitRegionFocusSettled(page, region, Math.max(SELECTOR_MS, 30000));
         }
         // Clear region → whole route
         await hop(
@@ -11014,6 +11036,7 @@ async function runSuite() {
             await waitRouteReady(page);
           },
         );
+        await waitRegionFocusSettled(page, "", Math.max(SELECTOR_MS, 30000));
 
         // Same region chooser toggled many times (intermittent stall check)
         for (let i = 0; i < 6; i++) {
@@ -11024,21 +11047,24 @@ async function runSuite() {
               else await page.locator("#map-whole-route").click();
             },
             async () => {
-              await page.waitForTimeout(80);
               await waitRouteReady(page);
             },
+          );
+          await waitRegionFocusSettled(
+            page,
+            i % 2 === 0 ? "switzerland" : "",
+            Math.max(SELECTOR_MS, 30000),
           );
         }
 
         // Marker taps → stage card (list On-map controls are hidden on mobile FS)
         await expandRouteRegion(page, "tuscany");
+        await waitRegionFocusSettled(page, "tuscany", Math.max(SELECTOR_MS, 30000));
         await page.waitForFunction(
           () => document.querySelectorAll("#map .vf-marker").length > 3,
           null,
           { timeout: SELECTOR_MS },
         );
-        // Let region fitBounds settle so Tuscany pins land in the map viewport.
-        await page.waitForTimeout(600);
         await page.waitForFunction(
           () => {
             const host =

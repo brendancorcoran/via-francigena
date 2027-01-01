@@ -400,6 +400,58 @@ function publishActiveRegionSignal(regionId: string | null): void {
   if (layoutEl) layoutEl.dataset.activeRegion = value;
 }
 
+/**
+ * Camera settle after a region fit. Hop timers wait on data-active-region;
+ * the next chooser tap must not start while the previous 700ms fly still
+ * occupies the main thread (CI saw region hops at 2.2–3.8s under 4× CPU).
+ */
+let regionFocusGen = 0;
+/** In-flight slope / elev work for the current region focus (settled with the camera). */
+let regionSlopeWork: Promise<void> = Promise.resolve();
+let regionElevWork: Promise<void> = Promise.resolve();
+
+function markRegionFocusPending(): void {
+  regionFocusGen += 1;
+  if (listEl) listEl.dataset.regionFocus = "pending";
+  if (layoutEl) layoutEl.dataset.regionFocus = "pending";
+}
+
+function publishRegionFocusSignal(regionId: string | null, gen: number): void {
+  if (gen !== regionFocusGen) return;
+  const value = regionId || "";
+  if (listEl) listEl.dataset.regionFocus = value;
+  if (layoutEl) layoutEl.dataset.regionFocus = value;
+}
+
+function settleRegionFocusAfterCamera(regionId: string | null): void {
+  const gen = regionFocusGen;
+  const m = map;
+  const publish = () => publishRegionFocusSignal(regionId, gen);
+  if (!m || viewAbort?.signal.aborted) {
+    publish();
+    return;
+  }
+  const publishWhenIdle = (): void => {
+    if (gen !== regionFocusGen || map !== m) return;
+    // Camera moveend is not enough: slope colouring and the elev strip still
+    // run on the main thread and delayed the next chooser tap under 4× CPU.
+    void Promise.all([regionSlopeWork, regionElevWork])
+      .catch(() => {})
+      .finally(() => publish());
+  };
+  const arm = (): void => {
+    if (gen !== regionFocusGen || map !== m) return;
+    if (m.isMoving()) {
+      m.once("moveend", publishWhenIdle);
+      return;
+    }
+    publishWhenIdle();
+  };
+  // fitBounds can start the camera on the following frame.
+  if (m.isMoving()) arm();
+  else requestAnimationFrame(arm);
+}
+
 function scrollRegionHeaderIntoView(regionId: string): void {
   if (isMobileRouteLayout()) return;
   const header = listEl.querySelector<HTMLElement>(
@@ -584,15 +636,22 @@ function applyRegionMapFocus(regionId: string | null, animate: boolean): void {
     }
     paintRegionEmphasis();
     if (slopeColoursOn) {
-      scheduleAfterPaint(() => {
-        if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
-        void colourRegionSlope(regionId);
+      regionSlopeWork = new Promise((resolve) => {
+        scheduleAfterPaint(() => {
+          if (viewAbort?.signal.aborted || activeRegion !== regionId) {
+            resolve();
+            return;
+          }
+          void colourRegionSlope(regionId).finally(() => resolve());
+        });
       });
     } else {
+      regionSlopeWork = Promise.resolve();
       safeRemoveSlopeRoute();
       if (slopeLegend) slopeLegend.hidden = true;
     }
   } else {
+    regionSlopeWork = Promise.resolve();
     progressive?.setActiveStageId(null);
     progressive?.setForceDetail(false);
     mapApp.highlightStageLine(map, null);
@@ -613,6 +672,7 @@ function applyRegion(
   activeRegion = regionId;
   activeId = null;
   if (collapseOthers) applyRegionCollapseState(regionId);
+  markRegionFocusPending();
 
   // Publish URL before card/list/map work so SPA hop ready checks settle early.
   // Chooser taps are timed until ?region= updates — keep that path sync + tiny.
@@ -631,13 +691,14 @@ function applyRegion(
 
   if (!map || !mapApp) {
     // Region chooser must not pay MapLibre boot; start it after URL/list settle.
+    // Leave data-region-focus=pending until initMap applies the camera fit.
     if (!mapReady && !mapInitPromise) {
       showMapLoading();
       void initMap();
     }
     scheduleAfterPaint(() => {
       if (viewAbort?.signal.aborted) return;
-      void updateElevStrip();
+      regionElevWork = updateElevStrip();
     });
     return;
   }
@@ -647,7 +708,8 @@ function applyRegion(
   scheduleAfterPaint(() => {
     if (viewAbort?.signal.aborted || activeRegion !== regionId) return;
     applyRegionMapFocus(regionId, animate);
-    void updateElevStrip();
+    regionElevWork = updateElevStrip();
+    settleRegionFocusAfterCamera(regionId);
   });
 }
 
@@ -960,6 +1022,12 @@ function onElevStripScrub(detail: ElevStripTapDetail): void {
  * Fix 6: while strip is on, card elev stays hidden (no duplicate).
  */
 async function updateElevStrip(): Promise<void> {
+  const run = updateElevStripBody();
+  regionElevWork = run;
+  return run;
+}
+
+async function updateElevStripBody(): Promise<void> {
   syncElevStripDom();
   if (!elevStripOn) return;
 
@@ -1689,17 +1757,23 @@ async function doInitMap(): Promise<void> {
       } else if (regionToApply) {
         applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else if (overviewFc) {
+        markRegionFocusPending();
         mapApp.fitToCollection(map, overviewFc, 48, false);
+        settleRegionFocusAfterCamera(null);
       }
     } else if (regionToApply) {
       // Do not clobber a stage card opened while init was in flight.
       if (!activeId && !stageIdFromParams(liveParams)) {
         applyRegion(regionToApply, { updateUrl: false, animate: false });
       } else {
+        markRegionFocusPending();
         applyRegionMapFocus(regionToApply, false);
+        settleRegionFocusAfterCamera(regionToApply);
       }
     } else if (overviewFc) {
+      markRegionFocusPending();
       mapApp.fitToCollection(map, overviewFc, 48, false);
+      settleRegionFocusAfterCamera(null);
     }
     if (!map || !mapApp || viewAbort?.signal.aborted) return;
     mapApp.scheduleTerrariumHillshade(map);
@@ -1911,6 +1985,10 @@ function resetRouteState(): void {
   progressive = null;
   activeId = null;
   activeRegion = null;
+  regionFocusGen += 1;
+  // resetRouteState runs before bindDom on first mount — listEl may be unset.
+  if (listEl) delete listEl.dataset.regionFocus;
+  if (layoutEl) delete layoutEl.dataset.regionFocus;
   collapsedRegions.clear();
   elevProfileCache = null;
   stageFeatures = new Map();
