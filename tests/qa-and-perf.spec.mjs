@@ -5560,11 +5560,15 @@ async function runSuite() {
           JSON.stringify(closed),
         );
 
-        // Close pops the stage entry (history.back), so the next Back leaves Switzerland
-        // for the prior region (Piedmont deep-link).
+        // × replaceState-cleared the card on the switzerland entry; Back leaves
+        // Switzerland for the prior region (Piedmont deep-link). Must not reopen
+        // the stage card.
         await page.goBack();
         await page.waitForFunction(
-          () => new URLSearchParams(location.search).get("region") === "piedmont",
+          () =>
+            new URLSearchParams(location.search).get("region") === "piedmont" &&
+            !new URLSearchParams(location.search).get("stage") &&
+            document.querySelector("#map-stage-card")?.hasAttribute("hidden") === true,
           null,
           { timeout: SELECTOR_MS },
         );
