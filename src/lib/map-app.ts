@@ -10,6 +10,7 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "../styles/maplibre-overrides.css";
 import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
 import { dataUrl } from "./paths";
 import { REGIONS } from "./regions";

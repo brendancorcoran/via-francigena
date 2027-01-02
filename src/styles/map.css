@@ -142,11 +142,17 @@
   display: none !important;
 }
 
+/* TR control size — set on map hosts so overlays (coop hint) can clear the column. */
+#map-canvas-wrap,
+.stage-map,
+.planner-map {
+  --map-tr-btn: 36px;
+}
+
 /* Route / Stage / Planner: top-right column — layers (slope) then zoom.
    Expanded legend grows left + down; zoom stays right-aligned under it. */
 .route-map-tr-controls,
 .map-tr-stack {
-  --map-tr-btn: 36px;
   position: absolute;
   z-index: 4;
   top: 0.75rem;
@@ -1845,6 +1851,8 @@ body.map-expanded-lock {
   outline-offset: -1px;
 }
 
+/* Coop-gesture TR clearance lives in maplibre-overrides.css (after MapLibre). */
+
 /* Icon-only Elevation (BL) + Locate me (BR).
    Default elev-on lift is CSS (avoids CLS from post-paint JS); --map-corner-lift
    adds extra clearance when a stage card (or Hide tab) sits above the strip. */
@@ -2402,8 +2410,9 @@ a.map-stage-card__cta:focus-visible {
     color: #f4efe4;
   }
 
-  .route-map-tr-controls,
-  .map-tr-stack {
+  #map-canvas-wrap,
+  .stage-map,
+  .planner-map {
     --map-tr-btn: 48px;
   }
 
@@ -2607,8 +2616,9 @@ a.map-stage-card__cta:focus-visible {
     font-size: 1.05rem;
   }
 
-  .route-map-tr-controls,
-  .map-tr-stack {
+  #map-canvas-wrap,
+  .stage-map,
+  .planner-map {
     --map-tr-btn: 36px;
   }
 

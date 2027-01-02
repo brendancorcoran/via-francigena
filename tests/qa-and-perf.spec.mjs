@@ -853,6 +853,15 @@ function assertCustomDomainBuild() {
           /map-zoom-stack--joined/.test(mapAppSrc) &&
           /map-tr-stack/.test(mapAppSrc),
       );
+      const maplibreOverrides = readFileSync(join(root, "src/styles/maplibre-overrides.css"), "utf8");
+      check(
+        "maplibre-overrides.css keeps coop-hint clear of TR zoom column",
+        /\.maplibregl-cooperative-gesture-screen\s*\{[^}]*padding-right:\s*calc\(\s*var\(--map-tr-btn/.test(
+          maplibreOverrides,
+        ) &&
+          /font-size:\s*1\.4em/.test(maplibreOverrides) &&
+          /maplibre-overrides\.css/.test(mapAppSrc),
+      );
     }
   }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
