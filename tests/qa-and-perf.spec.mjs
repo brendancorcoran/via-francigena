@@ -827,6 +827,19 @@ function assertCustomDomainBuild() {
       );
     }
   }
+  {
+    const mapAppSrc = readFileSync(join(root, "src/lib/map-app.ts"), "utf8");
+    check(
+      "map-app cooperative mobile hint mentions Expand",
+      /Use two fingers to move the map, or tap Expand to move it with one finger/.test(mapAppSrc) &&
+        /enableZoomControls/.test(mapAppSrc),
+    );
+    check(
+      "route.html prerenders zoom +/- stack",
+      /id=["']zoom-in["']/.test(readFileSync(join(root, "src/views/templates/route.html"), "utf8")) &&
+        /id=["']zoom-out["']/.test(readFileSync(join(root, "src/views/templates/route.html"), "utf8")),
+    );
+  }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
   // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
   {

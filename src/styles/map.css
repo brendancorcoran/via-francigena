@@ -325,7 +325,8 @@ button.map-corner-pill.route-stays-toggle {
   }
 }
 
-#map-canvas-wrap.is-map-expanded .map-glass--tl {
+#map-canvas-wrap.is-map-expanded .map-glass--tl,
+.is-map-expanded .map-glass--tl.map-zoom-stack {
   top: calc(0.75rem + env(safe-area-inset-top, 0px));
   left: calc(0.75rem + env(safe-area-inset-left, 0px));
 }

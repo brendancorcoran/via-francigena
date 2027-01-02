@@ -621,6 +621,7 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
   let mapApp: MapApp | null = null;
   let map: MapLibreMap | null = null;
   let mapExpand: ReturnType<MapApp["enableMapExpand"]> | null = null;
+  let mapZoom: ReturnType<MapApp["enableZoomControls"]> | null = null;
   let mapBootPromise: Promise<void> | null = null;
   let pendingFocusStay: Stay | null = null;
   let focusStayLive: ((stay: Stay) => void) | null = null;
@@ -712,6 +713,8 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
     if (!mapShell || !mapEl) return;
     map = mapApp.createMap(mapEl, "editorial", mapOpts);
     mapExpand = mapApp.enableMapExpand(map, mapShell);
+    mapZoom?.dispose();
+    mapZoom = mapApp.enableZoomControls(map, mapShell);
     const locateBtn = document.createElement("button");
     locateBtn.type = "button";
     locateBtn.id = "stage-locate-me";
@@ -1107,11 +1110,13 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
         /* ignore */
       }
       mapExpand = null;
-      clearMapExpandedLock();
       try {
+        mapZoom?.dispose();
       } catch {
         /* ignore */
       }
+      mapZoom = null;
+      clearMapExpandedLock();
       elevChart?.destroy();
       scrub?.remove();
       popup?.remove();
@@ -1148,6 +1153,12 @@ async function mountStageInner(ctx: ViewContext): Promise<void> {
       /* ignore */
     }
     mapExpand = null;
+    try {
+      mapZoom?.dispose();
+    } catch {
+      /* ignore */
+    }
+    mapZoom = null;
     clearMapExpandedLock();
     elevChart?.destroy();
     scrub?.remove();

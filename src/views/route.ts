@@ -1724,8 +1724,8 @@ async function doInitMap(): Promise<void> {
       mapResizeObserver.observe(mapCanvasWrap);
     }
     // Expand omitted — stage card needs the corner; mobile is already fullscreen.
-    document.querySelector("#zoom-in")?.addEventListener("click", () => map?.zoomIn());
-    document.querySelector("#zoom-out")?.addEventListener("click", () => map?.zoomOut());
+    // Zoom stack is prerendered in route.html; wire animated +/- via shared helper.
+    if (mapCanvasWrap) mapApp.enableZoomControls(map, mapCanvasWrap);
     const locateBtn = document.querySelector<HTMLButtonElement>("#locate-me");
     if (locateBtn) mapApp.enableLocate(map, locateBtn);
 

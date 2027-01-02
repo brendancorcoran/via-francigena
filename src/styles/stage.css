@@ -339,6 +339,16 @@
   right: calc(0.75rem + env(safe-area-inset-right, 0px));
 }
 
+/* Zoom stack: top-left, clear of slope legend (TR), Expand (BL), locate (BR). */
+.stage-map .map-zoom-stack {
+  z-index: 6;
+}
+
+.stage-map.is-map-expanded .map-zoom-stack {
+  top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  left: calc(0.75rem + env(safe-area-inset-left, 0px));
+}
+
 /* Locate me: bottom-right, clear of Expand (BL) and MapLibre (i) attribution. */
 .stage-map .map-corner-btn--br,
 .stage-map #stage-locate-me {
