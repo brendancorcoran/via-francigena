@@ -3,8 +3,8 @@
  * cascade over MapLibre defaults (map view CSS can load before the map chunk).
  *
  * Cooperative-gesture overlay: keep MapLibre's 1.4em size, but reserve the
- * right-hand layers+zoom column so the message centres in the remaining space
- * and never runs under +/- .
+ * right-hand layers+zoom(+compass when visible) column so the message centres
+ * in the remaining space and never runs under +/- or the compass.
  */
 .maplibregl-cooperative-gesture-screen {
   box-sizing: border-box;

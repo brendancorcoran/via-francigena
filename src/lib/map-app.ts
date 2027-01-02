@@ -25,7 +25,7 @@ import {
   MAP_EXPANDED_LOCK,
   MAP_EXPANDED_SHELL,
 } from "./map-expand-lock";
-import { iconClose, iconExpand } from "./map-icons";
+import { iconClose, iconCompassNeedle, iconExpand } from "./map-icons";
 import {
   STAGE_MARKER_PIN_PX,
   stageMarkerScaleForZoom,
@@ -145,6 +145,9 @@ export function createMap(
       "CooperativeGesturesHandler.MobileHelpText": COOP_GESTURE_MOBILE_HELP,
     },
     maxPitch: 70,
+    // Two-finger twist (and right/Ctrl-drag) rotate — compass reset-north needs this.
+    dragRotate: true,
+    touchPitch: true,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
     // Needed so QA / headless captures can sample navy route pixels from the canvas.
@@ -153,6 +156,15 @@ export function createMap(
   });
   trackMap(map);
   forceCollapsedAttribution(map);
+  // Ensure pinch-rotate stays on (MapLibre can leave rotation disabled after some handlers).
+  try {
+    map.touchZoomRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.dragRotate.enable();
+    map.touchPitch.enable();
+  } catch {
+    /* handlers optional in tests / teardown */
+  }
   // Test/debug hook: SPA regression inspects pitch, layers, and terrain.
   (map.getContainer() as HTMLElement & { __vfMap?: MapLibreMap }).__vfMap = map;
   map.once("remove", () => {
@@ -180,12 +192,21 @@ export type MapExpandControl = {
   dispose: () => void;
 };
 
+export type MapCompassControl = {
+  button: HTMLButtonElement;
+  dispose: () => void;
+};
+
 export type MapZoomControl = {
   stack: HTMLElement;
   zoomIn: HTMLButtonElement;
   zoomOut: HTMLButtonElement;
+  compass: MapCompassControl;
   dispose: () => void;
 };
+
+/** Degrees — treat as "north / flat" so the compass can hide (Google Maps style). */
+const COMPASS_IDLE_EPS = 0.5;
 
 export type { CollapsibleMapTools } from "./map-tools-ui";
 export { enableCollapsibleMapTools } from "./map-tools-ui";
@@ -213,10 +234,105 @@ function ensureMapTrStack(shell: HTMLElement): HTMLElement {
 }
 
 /**
+ * Google Maps-style reset-north compass under the +/− zoom pill.
+ * Hidden (no layout reservation) when bearing≈0 and pitch≈0; fades in on
+ * rotate/pitch; needle tracks −bearing; tap calls resetNorthPitch then hides.
+ */
+export function enableCompassControl(map: MapLibreMap, shell: HTMLElement): MapCompassControl {
+  try {
+    map.touchZoomRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.dragRotate.enable();
+    map.touchPitch.enable();
+  } catch {
+    /* handlers optional */
+  }
+
+  let btn = shell.querySelector<HTMLButtonElement>("button.map-compass");
+  let created = false;
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "map-compass";
+    btn.setAttribute("aria-label", "Reset map north");
+    btn.title = "Reset bearing to north";
+    btn.innerHTML = `<span class="map-compass__icon" aria-hidden="true">${iconCompassNeedle(18)}</span>`;
+    created = true;
+  }
+  const icon = btn.querySelector<HTMLElement>(".map-compass__icon") || btn;
+
+  const tr = ensureMapTrStack(shell);
+  const zoom = tr.querySelector<HTMLElement>(".map-zoom-stack");
+  if (btn.parentElement !== tr) {
+    if (zoom?.nextSibling) tr.insertBefore(btn, zoom.nextSibling);
+    else if (zoom) tr.appendChild(btn);
+    else tr.appendChild(btn);
+  } else if (zoom && btn.previousElementSibling !== zoom) {
+    // Keep compass directly under zoom (layers → zoom → compass).
+    tr.insertBefore(btn, zoom.nextSibling);
+  }
+
+  const isIdle = (): boolean => {
+    try {
+      return (
+        Math.abs(map.getBearing()) < COMPASS_IDLE_EPS && Math.abs(map.getPitch()) < COMPASS_IDLE_EPS
+      );
+    } catch {
+      return true;
+    }
+  };
+
+  const sync = (): void => {
+    try {
+      const bearing = map.getBearing();
+      icon.style.transform = `rotate(${-bearing}deg)`;
+      const show = !isIdle();
+      btn.classList.toggle("is-visible", show);
+      btn.setAttribute("aria-hidden", show ? "false" : "true");
+      btn.tabIndex = show ? 0 : -1;
+    } catch {
+      /* mid-teardown */
+    }
+  };
+
+  const onClick = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      // Keep visible through the ease; rotate/pitchend → sync hides at idle.
+      btn.classList.add("is-visible");
+      map.resetNorthPitch({ duration: 420 });
+    } catch {
+      /* mid-teardown */
+    }
+  };
+
+  map.on("rotate", sync);
+  map.on("pitch", sync);
+  map.on("rotateend", sync);
+  map.on("pitchend", sync);
+  btn.addEventListener("click", onClick);
+  sync();
+
+  return {
+    button: btn,
+    dispose: () => {
+      map.off("rotate", sync);
+      map.off("pitch", sync);
+      map.off("rotateend", sync);
+      map.off("pitchend", sync);
+      btn.removeEventListener("click", onClick);
+      if (created) btn.remove();
+    },
+  };
+}
+
+/**
  * Parchment +/− zoom stack for MapLibre shells (Route / Stage / Planner).
  * Reuses existing `#zoom-in` / `#zoom-out` (or `.map-zoom-in` / `.map-zoom-out`)
  * when present; otherwise builds a joined top-right stack under the layers control.
  * Animates with MapLibre's default ease so hop budgets stay stable.
+ * Also mounts the reset-north compass under the zoom pill.
  */
 export function enableZoomControls(
   map: MapLibreMap,
@@ -290,11 +406,15 @@ export function enableZoomControls(
   zoomIn.addEventListener("click", onIn);
   zoomOut.addEventListener("click", onOut);
 
+  const compass = enableCompassControl(map, shell);
+
   return {
     stack: stack!,
     zoomIn,
     zoomOut,
+    compass,
     dispose: () => {
+      compass.dispose();
       zoomIn?.removeEventListener("click", onIn);
       zoomOut?.removeEventListener("click", onOut);
       if (created) stack?.remove();
