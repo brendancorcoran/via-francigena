@@ -189,10 +189,32 @@ export type MapZoomControl = {
 export type { CollapsibleMapTools } from "./map-tools-ui";
 export { enableCollapsibleMapTools } from "./map-tools-ui";
 
+/** Host for slope/layers + zoom column in the map's top-right corner. */
+function ensureMapTrStack(shell: HTMLElement): HTMLElement {
+  const routeTr = shell.querySelector<HTMLElement>(".route-map-tr-controls");
+  if (routeTr) return routeTr;
+
+  let tr = shell.querySelector<HTMLElement>(".map-tr-stack");
+  if (tr) return tr;
+
+  tr = document.createElement("div");
+  tr.className = "map-tr-stack";
+  const legend = shell.querySelector<HTMLElement>(
+    "[data-slope-legend], .stage-slope-legend, .planner-slope-legend",
+  );
+  if (legend && legend.parentElement === shell) {
+    shell.insertBefore(tr, legend);
+    tr.appendChild(legend);
+  } else {
+    shell.appendChild(tr);
+  }
+  return tr;
+}
+
 /**
  * Parchment +/− zoom stack for MapLibre shells (Route / Stage / Planner).
  * Reuses existing `#zoom-in` / `#zoom-out` (or `.map-zoom-in` / `.map-zoom-out`)
- * when present; otherwise builds a top-left stack matching the Route chrome.
+ * when present; otherwise builds a joined top-right stack under the layers control.
  * Animates with MapLibre's default ease so hop budgets stay stable.
  */
 export function enableZoomControls(
@@ -213,10 +235,11 @@ export function enableZoomControls(
     opts.zoomOut ||
     shell.querySelector<HTMLButtonElement>("#zoom-out, .map-zoom-out");
   let created = false;
+  let createdTrHost: HTMLElement | null = null;
 
   if (!zoomIn || !zoomOut) {
     stack = document.createElement("div");
-    stack.className = "map-glass map-glass--tl map-zoom-stack";
+    stack.className = "map-zoom-stack map-zoom-stack--joined";
     stack.setAttribute("aria-label", "Zoom");
     zoomIn = document.createElement("button");
     zoomIn.type = "button";
@@ -229,11 +252,20 @@ export function enableZoomControls(
     zoomOut.setAttribute("aria-label", "Zoom out");
     zoomOut.textContent = "−";
     stack.append(zoomIn, zoomOut);
-    shell.appendChild(stack);
+    const tr = ensureMapTrStack(shell);
+    tr.appendChild(stack);
+    // Only auto-created Stage/Planner hosts are eligible for dispose teardown.
+    if (tr.classList.contains("map-tr-stack") && !shell.querySelector(".route-map-tr-controls")) {
+      createdTrHost = tr;
+    }
     created = true;
   } else if (stack) {
     zoomIn.classList.add("map-zoom-in");
     zoomOut.classList.add("map-zoom-out");
+    stack.classList.add("map-zoom-stack--joined");
+    stack.classList.remove("map-glass", "map-glass--tl", "map-glass--tr");
+    const tr = ensureMapTrStack(shell);
+    if (stack.parentElement !== tr) tr.appendChild(stack);
   }
 
   const onIn = (e: Event): void => {
@@ -265,6 +297,8 @@ export function enableZoomControls(
       zoomIn?.removeEventListener("click", onIn);
       zoomOut?.removeEventListener("click", onOut);
       if (created) stack?.remove();
+      // Drop empty host we created (leave legends that were re-parented alone).
+      if (createdTrHost && createdTrHost.childElementCount === 0) createdTrHost.remove();
     },
   };
 }

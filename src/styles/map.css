@@ -142,26 +142,44 @@
   display: none !important;
 }
 
-/* Route: top-right map controls (slope legend). Anchored to the map canvas
-   edge — the Regions panel is a sibling grid column, not an overlay. */
-.route-map-tr-controls {
+/* Route / Stage / Planner: top-right column — layers (slope) then zoom.
+   Expanded legend grows left + down; zoom stays right-aligned under it. */
+.route-map-tr-controls,
+.map-tr-stack {
+  --map-tr-btn: 36px;
   position: absolute;
   z-index: 4;
   top: 0.75rem;
   right: 0.75rem;
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 0.55rem; /* ~9px — visually separate controls */
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: flex-end;
+  gap: 0.35rem;
   max-width: calc(100% - 5.5rem);
-  /* Expanded legend grows left + down from the corner. */
   pointer-events: none;
 }
 
-.route-map-tr-controls > * {
+.route-map-tr-controls > *,
+.map-tr-stack > * {
   pointer-events: auto;
+}
+
+/* Collapsed layers control matches zoom column width. */
+.route-map-tr-controls > .slope-legend.is-collapsed,
+.map-tr-stack > .slope-legend.is-collapsed {
+  width: var(--map-tr-btn);
+  min-width: var(--map-tr-btn);
+  box-sizing: border-box;
+  padding: 0.2rem;
+}
+
+.route-map-tr-controls > .slope-legend.is-collapsed .slope-legend__toggle,
+.map-tr-stack > .slope-legend.is-collapsed .slope-legend__toggle {
+  width: 100%;
+  min-width: 0;
+  min-height: calc(var(--map-tr-btn) - 0.4rem);
 }
 
 .map-corner-pill {
@@ -325,20 +343,20 @@ button.map-corner-pill.route-stays-toggle {
   }
 }
 
-#map-canvas-wrap.is-map-expanded .map-glass--tl,
-.is-map-expanded .map-glass--tl.map-zoom-stack {
+#map-canvas-wrap.is-map-expanded .map-glass--tl {
   top: calc(0.75rem + env(safe-area-inset-top, 0px));
   left: calc(0.75rem + env(safe-area-inset-left, 0px));
 }
 
 #map-canvas-wrap.is-map-expanded .map-glass--tr,
-#map-canvas-wrap.is-map-expanded .route-map-tr-controls {
+#map-canvas-wrap.is-map-expanded .route-map-tr-controls,
+#map-canvas-wrap.is-map-expanded .map-tr-stack {
   top: calc(0.75rem + env(safe-area-inset-top, 0px));
   right: calc(0.75rem + env(safe-area-inset-right, 0px));
 }
 
 #map-canvas-wrap.is-map-expanded .map-expand-btn {
-  /* Keep Close clear of the top-left zoom/locate stack */
+  /* Keep Close clear of bottom-left chrome */
   top: auto;
   bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
   left: calc(0.75rem + env(safe-area-inset-left, 0px));
@@ -1779,6 +1797,52 @@ body.map-expanded-lock {
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.3rem;
+  position: relative;
+  z-index: 1;
+}
+
+/* Joined parchment +/− column under the layers control (TR). */
+.map-zoom-stack.map-zoom-stack--joined {
+  width: var(--map-tr-btn, 36px);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(250, 246, 238, 0.94);
+  border: 1px solid rgba(61, 42, 34, 0.14);
+  box-shadow: 0 8px 24px rgba(26, 36, 51, 0.14);
+  backdrop-filter: blur(12px);
+  align-self: flex-end;
+  flex: 0 0 auto;
+}
+
+.map-zoom-stack.map-zoom-stack--joined button {
+  width: 100%;
+  height: var(--map-tr-btn, 36px);
+  min-width: var(--map-tr-btn, 36px);
+  min-height: var(--map-tr-btn, 36px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-primary, #062038);
+  font: 700 1.15rem/1 var(--font-body, inherit);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.map-zoom-stack.map-zoom-stack--joined button + button {
+  border-top: 1px solid rgba(61, 42, 34, 0.14);
+}
+
+.map-zoom-stack.map-zoom-stack--joined button:hover,
+.map-zoom-stack.map-zoom-stack--joined button:focus-visible {
+  background: rgba(6, 32, 56, 0.06);
+  outline: 2px solid rgba(199, 173, 115, 0.55);
+  outline-offset: -1px;
 }
 
 /* Icon-only Elevation (BL) + Locate me (BR).
@@ -2338,13 +2402,13 @@ a.map-stage-card__cta:focus-visible {
     color: #f4efe4;
   }
 
-  .map-zoom-stack {
-    top: calc(3.35rem + env(safe-area-inset-top, 0px));
-    left: 0.55rem;
+  .route-map-tr-controls,
+  .map-tr-stack {
+    --map-tr-btn: 48px;
   }
 
-  .map-zoom-stack button {
-    width: 48px;
+  .map-zoom-stack.map-zoom-stack--joined button {
+    width: 100%;
     height: 48px;
     min-width: 48px;
     min-height: 48px;
@@ -2543,13 +2607,13 @@ a.map-stage-card__cta:focus-visible {
     font-size: 1.05rem;
   }
 
-  .map-zoom-stack {
-    top: 0.65rem;
-    left: 0.65rem;
+  .route-map-tr-controls,
+  .map-tr-stack {
+    --map-tr-btn: 36px;
   }
 
-  .map-zoom-stack button {
-    width: 36px;
+  .map-zoom-stack.map-zoom-stack--joined button {
+    width: 100%;
     height: 36px;
     min-width: 36px;
     min-height: 36px;

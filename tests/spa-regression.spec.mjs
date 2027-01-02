@@ -1343,6 +1343,53 @@ async function assertZoomControls(page, shellSel, mapSel, label) {
     `${label}: zoom +/- present when collapsed`,
     (await page.locator(zoomInSel).count()) >= 1 && (await page.locator(zoomOutSel).count()) >= 1,
   );
+  const chrome = await page.evaluate((sel) => {
+    const shell = document.querySelector(sel);
+    const stack = shell?.querySelector(".map-zoom-stack");
+    const zoomIn = shell?.querySelector(".map-zoom-in, #zoom-in");
+    const layers =
+      shell?.querySelector("[data-slope-legend], .stage-slope-legend, .planner-slope-legend, #slope-legend") ||
+      null;
+    const layersVisible = Boolean(layers && !layers.hasAttribute("hidden") && layers.getClientRects().length);
+    const locate =
+      shell?.querySelector("#stage-locate-me, #locate-me, .map-corner-btn--br") || null;
+    const sr = stack?.getBoundingClientRect();
+    const lr = layersVisible ? layers.getBoundingClientRect() : null;
+    const zr = zoomIn?.getBoundingClientRect();
+    const loc = locate?.getBoundingClientRect();
+    const host = stack?.closest(".route-map-tr-controls, .map-tr-stack");
+    return {
+      joined: Boolean(stack?.classList.contains("map-zoom-stack--joined")),
+      inTrHost: Boolean(host),
+      stackRight: sr ? Math.round(shell.getBoundingClientRect().right - sr.right) : null,
+      stackLeft: sr ? Math.round(sr.left - shell.getBoundingClientRect().left) : null,
+      layersVisible,
+      underLayers: lr && sr ? sr.top + 1 >= lr.bottom - 2 && Math.abs(sr.right - lr.right) <= 8 : null,
+      sameWidthAsLayers: lr && sr ? Math.abs(sr.width - lr.width) <= 4 : null,
+      btnH: zr ? Math.round(zr.height) : null,
+      btnW: zr ? Math.round(zr.width) : null,
+      clearOfLocate:
+        !loc ||
+        !sr ||
+        loc.height === 0 ||
+        loc.top >= sr.bottom - 1 ||
+        Math.abs(sr.right - loc.right) > 24,
+    };
+  }, shellSel);
+  check(`${label}: zoom stack joined pill under TR layers host`, chrome.joined && chrome.inTrHost, JSON.stringify(chrome));
+  check(
+    `${label}: zoom stack on the right (not left)`,
+    chrome.stackRight != null && chrome.stackLeft != null && chrome.stackRight < chrome.stackLeft,
+    JSON.stringify(chrome),
+  );
+  if (chrome.layersVisible) {
+    check(
+      `${label}: zoom stack under layers / same width when layers visible`,
+      chrome.underLayers === true && chrome.sameWidthAsLayers === true,
+      JSON.stringify(chrome),
+    );
+  }
+  check(`${label}: zoom clear of locate`, chrome.clearOfLocate === true, JSON.stringify(chrome));
   const z0 = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null, mapSel);
   await page.locator(zoomInSel).first().click();
   await page

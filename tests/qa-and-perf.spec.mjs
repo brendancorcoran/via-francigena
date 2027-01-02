@@ -834,11 +834,26 @@ function assertCustomDomainBuild() {
       /Use two fingers to move the map, or tap Expand to move it with one finger/.test(mapAppSrc) &&
         /enableZoomControls/.test(mapAppSrc),
     );
-    check(
-      "route.html prerenders zoom +/- stack",
-      /id=["']zoom-in["']/.test(readFileSync(join(root, "src/views/templates/route.html"), "utf8")) &&
-        /id=["']zoom-out["']/.test(readFileSync(join(root, "src/views/templates/route.html"), "utf8")),
-    );
+    {
+      const routeHtml = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
+      const zoomIdx = routeHtml.search(/id=["']zoom-in["']/);
+      const trIdx = routeHtml.search(/class=["'][^"']*route-map-tr-controls/);
+      check(
+        "route.html prerenders joined zoom +/- under TR layers controls",
+        zoomIdx > 0 &&
+          trIdx > 0 &&
+          zoomIdx > trIdx &&
+          /map-zoom-stack--joined/.test(routeHtml) &&
+          /id=["']zoom-out["']/.test(routeHtml) &&
+          !/map-glass--tl[^>]*>\s*<button[^>]*id=["']zoom-in["']/.test(routeHtml),
+      );
+      check(
+        "map-app mounts zoom under map-tr-stack / route-map-tr-controls",
+        /ensureMapTrStack/.test(mapAppSrc) &&
+          /map-zoom-stack--joined/.test(mapAppSrc) &&
+          /map-tr-stack/.test(mapAppSrc),
+      );
+    }
   }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
   // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
