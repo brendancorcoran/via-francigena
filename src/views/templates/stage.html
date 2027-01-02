@@ -59,8 +59,13 @@
         <div class="stage-actions" id="stage-actions"></div>
 
         <section class="panel stage-notes-panel" id="notes-section" aria-labelledby="notes-heading">
-          <h2 id="notes-heading">Notes &amp; travel</h2>
-          <div id="stage-notes"></div>
+          <!-- Collapsed by default — rarely used; content stays in DOM for SEO / find-in-page. -->
+          <details class="stage-notes-details">
+            <summary id="notes-heading" class="stage-notes-details__summary">
+              <span class="stage-notes-details__title">Notes &amp; travel</span>
+            </summary>
+            <div id="stage-notes" class="stage-notes-details__body"></div>
+          </details>
         </section>
 
         <section class="stay-section" aria-labelledby="stay-heading">

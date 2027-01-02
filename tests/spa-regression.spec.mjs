@@ -2464,9 +2464,10 @@ async function runExhaustiveInteractions(browser) {
     check("Stay card text drag-select works", selected.length > 0, selected);
     await page.waitForTimeout(400);
     const afterSelect = await stayCardMapState(page);
+    // Selection can scroll the focused text into view (~100px); map camera must stay put.
     check(
       "Stay card text select does not move the map",
-      stayCardMapUnchanged(beforeBodyClick, afterSelect),
+      stayCardMapUnchanged(beforeBodyClick, afterSelect, { scrollSlop: 160 }),
       JSON.stringify({ beforeBodyClick, afterSelect }),
     );
   }
@@ -4673,6 +4674,162 @@ async function runMapCloseDismissAudit(browser) {
   }
 }
 
+/**
+ * Notes & travel is collapsed by default (details/summary). Tap / Enter opens
+ * and reveals Rail/Airport lines; content stays in the DOM while closed.
+ */
+async function runStageNotesCollapseAudit(browser) {
+  console.log("\n=== Stage Notes & travel collapse audit ===");
+  const stageIds = ["30", "12", "9", "42"];
+
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+
+    for (const id of stageIds) {
+      await page.goto(`${BASE}/stage.html?id=${id}`, {
+        waitUntil: "domcontentloaded",
+        timeout: GOTO_MS,
+      });
+      await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+      await page.waitForFunction(
+        () => {
+          const section = document.querySelector("#notes-section");
+          if (!section || section.hasAttribute("hidden")) return false;
+          const details = section.querySelector("details.stage-notes-details");
+          const body = document.querySelector("#stage-notes");
+          return Boolean(details && body && body.childElementCount > 0);
+        },
+        null,
+        { timeout: SELECTOR_MS },
+      );
+      const closed = await page.evaluate(() => {
+        const details = document.querySelector("#notes-section details.stage-notes-details");
+        const summary = details?.querySelector("summary");
+        const body = document.querySelector("#stage-notes");
+        const sr = summary?.getBoundingClientRect();
+        return {
+          open: Boolean(details?.open),
+          hasSummary: Boolean(summary),
+          summaryH: sr ? Math.round(sr.height) : 0,
+          bodyInDom: Boolean(body && body.innerHTML.trim().length > 0),
+          bodyLaidOut: Boolean(body && body.getClientRects().length > 0),
+          text: (body?.textContent || "").replace(/\s+/g, " ").trim().slice(0, 160),
+        };
+      });
+      check(
+        `Stage ${id}: Notes & travel collapsed on load`,
+        closed.open === false &&
+          closed.hasSummary &&
+          closed.bodyInDom &&
+          closed.bodyLaidOut === false &&
+          closed.summaryH >= 48,
+        JSON.stringify(closed),
+      );
+      check(
+        `Stage ${id}: closed panel still holds travel copy in DOM`,
+        /Rail:|Airport:|Travel/i.test(closed.text),
+        closed.text,
+      );
+    }
+
+    // Tap opens on stage 30 (Sarzana → Massa hubs).
+    await page.goto(`${BASE}/stage.html?id=30`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#notes-section details.stage-notes-details:not([open])", {
+      timeout: SELECTOR_MS,
+    });
+    await page.locator("#notes-section summary.stage-notes-details__summary").tap();
+    await page.waitForSelector("#notes-section details.stage-notes-details[open]", {
+      timeout: SELECTOR_MS,
+    });
+    const opened = await page.evaluate(() => {
+      const details = document.querySelector("#notes-section details.stage-notes-details");
+      const body = document.querySelector("#stage-notes");
+      const text = (body?.textContent || "").replace(/\s+/g, " ").trim();
+      return {
+        open: Boolean(details?.open),
+        bodyVisible: Boolean(body && body.getClientRects().length > 0),
+        hasRail: /Rail:/i.test(text),
+        hasAirport: /Airport:/i.test(text),
+        hasStartEnd: /Start|End|Sarzana|Massa/i.test(text),
+        text: text.slice(0, 220),
+      };
+    });
+    check(
+      "Stage 30: tap opens Notes & travel with Rail/Airport",
+      opened.open && opened.bodyVisible && opened.hasRail && opened.hasAirport && opened.hasStartEnd,
+      JSON.stringify(opened),
+    );
+
+    // Keyboard Enter toggles closed → open (and a second Enter closes).
+    await page.locator("#notes-section summary.stage-notes-details__summary").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(
+      () => !document.querySelector("#notes-section details.stage-notes-details")?.open,
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    check(
+      "Stage 30: Enter closes Notes & travel",
+      (await page.evaluate(
+        () => !document.querySelector("#notes-section details.stage-notes-details")?.open,
+      )) === true,
+    );
+    await page.locator("#notes-section summary.stage-notes-details__summary").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector("#notes-section details.stage-notes-details[open]", {
+      timeout: SELECTOR_MS,
+    });
+    check(
+      "Stage 30: Enter re-opens Notes & travel",
+      (await page.evaluate(
+        () => Boolean(document.querySelector("#notes-section details.stage-notes-details")?.open),
+      )) === true,
+    );
+
+    await context.close();
+  }
+
+  // Desktop compact summary height (<48 is OK; still a full-row tap target).
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/stage.html?id=30`, {
+      waitUntil: "domcontentloaded",
+      timeout: GOTO_MS,
+    });
+    await page.waitForSelector("#notes-section details.stage-notes-details", {
+      timeout: SELECTOR_MS,
+    });
+    const desk = await page.evaluate(() => {
+      const details = document.querySelector("#notes-section details.stage-notes-details");
+      const summary = details?.querySelector("summary");
+      const sr = summary?.getBoundingClientRect();
+      return {
+        open: Boolean(details?.open),
+        summaryH: sr ? Math.round(sr.height) : 0,
+        summaryW: sr ? Math.round(sr.width) : 0,
+      };
+    });
+    check(
+      "Desktop: Notes & travel collapsed; summary is a wide tap target",
+      desk.open === false && desk.summaryH >= 36 && desk.summaryW >= 400,
+      JSON.stringify(desk),
+    );
+    await context.close();
+  }
+}
+
 async function runMobileInteractions(browser) {
   console.log("\n=== Mobile interaction audit ===");
 
@@ -5742,6 +5899,22 @@ async function main() {
     const stayCss = readFileSync(join(root, "src/styles/accommodations.css"), "utf8");
     check("stay-card CSS has no cursor:pointer", !/\.stay-card\s*\{[^}]*cursor:\s*pointer/s.test(stayCss));
     check("stay-card CSS has no hover click affordance", !/\.stay-card:hover/.test(stayCss));
+    {
+      const stageTpl = readFileSync(join(root, "src/views/templates/stage.html"), "utf8");
+      check(
+        "stage Notes & travel uses collapsed <details>/<summary>",
+        /<details class="stage-notes-details">/.test(stageTpl) &&
+          /summary[^>]*id=["']notes-heading["']/.test(stageTpl) &&
+          !/<details[^>]*\sopen[\s>]/.test(stageTpl) &&
+          /id=["']stage-notes["']/.test(stageTpl),
+      );
+      const stageNotesCss = readFileSync(join(root, "src/styles/stage.css"), "utf8");
+      check(
+        "stage notes summary is ≥48px on mobile",
+        /\.stage-notes-details__summary/.test(stageNotesCss) &&
+          /min-height:\s*48px/.test(stageNotesCss),
+      );
+    }
     check(
       "map-occlusion helper present",
       existsSync(join(root, "src/lib/map-occlusion.ts")),
@@ -5788,6 +5961,7 @@ async function main() {
     await section("history audit", () => runHistoryAudit(browser));
     await section("map history audit", () => runMapHistoryAudit(browser));
     await section("map close dismiss audit", () => runMapCloseDismissAudit(browser));
+    await section("stage notes collapse audit", () => runStageNotesCollapseAudit(browser));
     await section("mobile interactions", () => runMobileInteractions(browser));
     await section("mobile stress hops", async () => {
       hops = await runMobile(browser);
