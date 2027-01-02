@@ -28,6 +28,18 @@ export function iconClose(size = 16): string {
 </svg>`;
 }
 
+/**
+ * Compass needle for reset-north — bronze/red-brown north tip, navy south.
+ * Rotated via CSS transform on the outer button/icon (bearing → −bearing).
+ */
+export function iconCompassNeedle(size = 18): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" class="map-compass__needle">
+  <polygon points="12,2.8 15.6,12 12,10.4 8.4,12" fill="#9a5b3c"/>
+  <polygon points="12,21.2 15.6,12 12,13.6 8.4,12" fill="#062038"/>
+  <circle cx="12" cy="12" r="1.35" fill="#f4efe4" stroke="#062038" stroke-width="0.7"/>
+</svg>`;
+}
+
 /** Magnifying glass for collapsed search. */
 export function iconSearch(size = 16): string {
   return `<svg ${SVG_ATTRS} width="${size}" height="${size}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">

@@ -1407,8 +1407,228 @@ async function assertZoomControls(page, shellSel, mapSel, label) {
 }
 
 /**
+ * Compass (reset-north): hidden at idle; visible + icon rotated after rotateTo;
+ * tap resets bearing/pitch to 0 and hides again. Also checks TR placement and
+ * optional CDP two-finger twist when the map allows rotation.
+ */
+async function assertCompassControl(page, shellSel, mapSel, label) {
+  await page.waitForSelector(`${shellSel} .map-zoom-stack`, { timeout: SELECTOR_MS });
+  const placed = await page.evaluate((sel) => {
+    const shell = document.querySelector(sel);
+    const compass = shell?.querySelector("button.map-compass");
+    const zoom = shell?.querySelector(".map-zoom-stack");
+    const host = compass?.closest(".route-map-tr-controls, .map-tr-stack");
+    const locate =
+      shell?.querySelector("#stage-locate-me, #locate-me, .map-corner-btn--br") || null;
+    if (!compass || !zoom) {
+      return { ok: false, reason: "missing", hasCompass: Boolean(compass), hasZoom: Boolean(zoom) };
+    }
+    const cr = compass.getBoundingClientRect();
+    const zr = zoom.getBoundingClientRect();
+    const lr = locate?.getBoundingClientRect();
+    const visible =
+      compass.classList.contains("is-visible") &&
+      getComputedStyle(compass).display !== "none" &&
+      cr.height > 0;
+    return {
+      ok: true,
+      inTr: Boolean(host),
+      underZoom: compass.previousElementSibling === zoom || zr.bottom <= cr.top + 2,
+      sameWidth: Math.abs(zr.width - (cr.width || zr.width)) <= 4 || !visible,
+      btnW: Math.round(cr.width || parseFloat(getComputedStyle(compass).width) || 0),
+      btnH: Math.round(cr.height || parseFloat(getComputedStyle(compass).height) || 0),
+      hiddenAtLoad: !visible,
+      clearOfLocate:
+        !lr ||
+        lr.height === 0 ||
+        !visible ||
+        lr.top >= cr.bottom - 1 ||
+        Math.abs(cr.right - lr.right) > 24,
+      rotateEnabled: Boolean(
+        document.querySelector(sel.includes("planner") ? "#planner-map" : sel.includes("stage") ? "#stage-map" : "#map")
+          ?.__vfMap?.touchZoomRotate?.isEnabled?.(),
+      ),
+    };
+  }, shellSel);
+  // Prefer mapSel for rotate handler check
+  const rotateOn = await page.evaluate((sel) => {
+    const map = document.querySelector(sel)?.__vfMap;
+    if (!map?.touchZoomRotate) return null;
+    try {
+      return {
+        zoomRotate: Boolean(map.touchZoomRotate.isEnabled?.()),
+        // MapLibre exposes _rotationDisabled privately; enableRotation is the public API we call.
+        hasEnableRotation: typeof map.touchZoomRotate.enableRotation === "function",
+        dragRotate: Boolean(map.dragRotate?.isEnabled?.()),
+      };
+    } catch {
+      return null;
+    }
+  }, mapSel);
+  check(
+    `${label}: compass mounted under zoom in TR column`,
+    placed.ok && placed.inTr && placed.underZoom && placed.hiddenAtLoad,
+    JSON.stringify({ placed, rotateOn }),
+  );
+  check(
+    `${label}: touch/drag rotation enabled for compass`,
+    rotateOn && rotateOn.zoomRotate && rotateOn.dragRotate && rotateOn.hasEnableRotation,
+    JSON.stringify(rotateOn),
+  );
+
+  // Programmatic rotate — must reveal compass + rotate needle.
+  await page.evaluate((sel) => {
+    const map = document.querySelector(sel)?.__vfMap;
+    map?.rotateTo?.(45, { duration: 0 });
+  }, mapSel);
+  await page.waitForFunction(
+    ({ shell, map }) => {
+      const compass = document.querySelector(shell)?.querySelector("button.map-compass");
+      const bearing = document.querySelector(map)?.__vfMap?.getBearing?.() ?? 0;
+      if (!compass?.classList.contains("is-visible")) return false;
+      const icon = compass.querySelector(".map-compass__icon");
+      const t = icon?.style?.transform || "";
+      return Math.abs(bearing) > 1 && /rotate\(/i.test(t);
+    },
+    { shell: shellSel, map: mapSel },
+    { timeout: SELECTOR_MS },
+  );
+  const afterRotate = await page.evaluate(({ shell, map }) => {
+    const compass = document.querySelector(shell)?.querySelector("button.map-compass");
+    const icon = compass?.querySelector(".map-compass__icon");
+    const cr = compass?.getBoundingClientRect();
+    const zr = document.querySelector(shell)?.querySelector(".map-zoom-stack")?.getBoundingClientRect();
+    return {
+      visible: Boolean(compass?.classList.contains("is-visible") && cr && cr.height > 0),
+      bearing: document.querySelector(map)?.__vfMap?.getBearing?.() ?? null,
+      transform: icon?.style?.transform || "",
+      underZoom: zr && cr ? cr.top + 1 >= zr.bottom - 4 && Math.abs(cr.right - zr.right) <= 8 : false,
+      w: cr ? Math.round(cr.width) : 0,
+      h: cr ? Math.round(cr.height) : 0,
+    };
+  }, { shell: shellSel, map: mapSel });
+  check(
+    `${label}: compass visible + needle rotated after rotateTo(45)`,
+    afterRotate.visible &&
+      Math.abs(afterRotate.bearing) > 30 &&
+      /rotate\(/i.test(afterRotate.transform) &&
+      afterRotate.underZoom,
+    JSON.stringify(afterRotate),
+  );
+
+  // Optional CDP two-finger twist — best-effort; rotateTo already covers show.
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    const box = await page.locator(`${mapSel} canvas`).boundingBox();
+    if (box && box.width > 120 && box.height > 120) {
+      await page.evaluate((sel) => {
+        document.querySelector(sel)?.__vfMap?.resetNorthPitch?.({ duration: 0 });
+      }, mapSel);
+      await page.waitForTimeout(80);
+      const cx = box.x + box.width * 0.5;
+      const cy = box.y + box.height * 0.5;
+      const r = Math.min(box.width, box.height) * 0.18;
+      // Two fingers opposite sides; sweep ~40° around centre.
+      const pt = (ang) => ({
+        x: cx + Math.cos(ang) * r,
+        y: cy + Math.sin(ang) * r,
+      });
+      let a0 = -Math.PI / 2;
+      let a1 = Math.PI / 2;
+      const p0 = pt(a0);
+      const p1 = pt(a1);
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [
+          { x: p0.x, y: p0.y, id: 0 },
+          { x: p1.x, y: p1.y, id: 1 },
+        ],
+      });
+      for (let s = 1; s <= 10; s += 1) {
+        const da = (Math.PI / 5) * (s / 10);
+        const q0 = pt(a0 + da);
+        const q1 = pt(a1 + da);
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [
+            { x: q0.x, y: q0.y, id: 0 },
+            { x: q1.x, y: q1.y, id: 1 },
+          ],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(200);
+      const twist = await page.evaluate(({ shell, map }) => {
+        const bearing = document.querySelector(map)?.__vfMap?.getBearing?.() ?? 0;
+        const compass = document.querySelector(shell)?.querySelector("button.map-compass");
+        return {
+          bearing,
+          visible: Boolean(compass?.classList.contains("is-visible")),
+        };
+      }, { shell: shellSel, map: mapSel });
+      if (Math.abs(twist.bearing) > 2) {
+        check(
+          `${label}: CDP two-finger twist rotates map / shows compass`,
+          twist.visible && Math.abs(twist.bearing) > 2,
+          JSON.stringify(twist),
+        );
+      }
+      // Ensure known rotated state before tap-reset (twist may no-op under coop gestures).
+      if (!twist.visible) {
+        await page.evaluate((sel) => {
+          document.querySelector(sel)?.__vfMap?.rotateTo?.(40, { duration: 0 });
+        }, mapSel);
+        await page.waitForFunction(
+          (shell) =>
+            document.querySelector(shell)?.querySelector("button.map-compass")?.classList.contains(
+              "is-visible",
+            ),
+          shellSel,
+          { timeout: SELECTOR_MS },
+        );
+      }
+    }
+  } catch {
+    /* CDP twist optional */
+  }
+
+  // Tap compass → north + hide
+  await page.locator(`${shellSel} button.map-compass.is-visible`).first().click({ force: true });
+  await page.waitForFunction(
+    ({ shell, map }) => {
+      const mapObj = document.querySelector(map)?.__vfMap;
+      const bearing = Math.abs(mapObj?.getBearing?.() ?? 99);
+      const pitch = Math.abs(mapObj?.getPitch?.() ?? 99);
+      const compass = document.querySelector(shell)?.querySelector("button.map-compass");
+      const visible = compass?.classList.contains("is-visible");
+      return bearing < 0.75 && pitch < 0.75 && !visible;
+    },
+    { shell: shellSel, map: mapSel },
+    { timeout: SELECTOR_MS },
+  );
+  const afterTap = await page.evaluate(({ shell, map }) => {
+    const mapObj = document.querySelector(map)?.__vfMap;
+    const compass = document.querySelector(shell)?.querySelector("button.map-compass");
+    return {
+      bearing: mapObj?.getBearing?.() ?? null,
+      pitch: mapObj?.getPitch?.() ?? null,
+      visible: Boolean(compass?.classList.contains("is-visible")),
+      display: compass ? getComputedStyle(compass).display : null,
+    };
+  }, { shell: shellSel, map: mapSel });
+  check(
+    `${label}: compass tap resets north and hides`,
+    Math.abs(afterTap.bearing) < 0.75 &&
+      Math.abs(afterTap.pitch) < 0.75 &&
+      afterTap.visible === false &&
+      afterTap.display === "none",
+    JSON.stringify(afterTap),
+  );
+}
+
+/**
  * CDP one-finger drag to show the cooperative-gesture overlay, then assert the
- * mobile message box does not overlap the TR zoom stack.
+ * mobile message box does not overlap the TR zoom stack (or visible compass).
  */
 async function assertCoopHintClearsZoom(page, shellSel, mapSel, label) {
   await page.waitForSelector(`${shellSel} .map-zoom-stack`, { timeout: SELECTOR_MS });
@@ -1439,7 +1659,14 @@ async function assertCoopHintClearsZoom(page, shellSel, mapSel, label) {
   const overlap = await page.evaluate(({ shell, map }) => {
     const host = document.querySelector(shell);
     const mapEl = document.querySelector(map);
-    const zoom = host?.querySelector(".map-zoom-stack") || mapEl?.closest(".stage-map, .planner-map, #map-canvas-wrap")?.querySelector(".map-zoom-stack");
+    const zoom =
+      host?.querySelector(".map-zoom-stack") ||
+      mapEl?.closest(".stage-map, .planner-map, #map-canvas-wrap")?.querySelector(".map-zoom-stack");
+    const compass =
+      host?.querySelector("button.map-compass.is-visible") ||
+      mapEl?.closest(".stage-map, .planner-map, #map-canvas-wrap")?.querySelector(
+        "button.map-compass.is-visible",
+      );
     const msg =
       mapEl?.querySelector(".maplibregl-cooperative-gesture-screen .maplibregl-mobile-message") ||
       mapEl?.querySelector(".maplibregl-cooperative-gesture-screen");
@@ -1448,10 +1675,18 @@ async function assertCoopHintClearsZoom(page, shellSel, mapSel, label) {
       return { ok: false, reason: "missing-nodes", hasZoom: Boolean(zoom), hasMsg: Boolean(msg), hasScreen: Boolean(screen) };
     }
     const zr = zoom.getBoundingClientRect();
+    const cr = compass?.getBoundingClientRect();
+    // Union of zoom (+ visible compass) — hint must clear the whole TR column.
+    const col = {
+      left: Math.min(zr.left, cr?.left ?? zr.left),
+      right: Math.max(zr.right, cr?.right ?? zr.right),
+      top: Math.min(zr.top, cr?.top ?? zr.top),
+      bottom: Math.max(zr.bottom, cr?.bottom ?? zr.bottom),
+    };
     const mr = msg.getBoundingClientRect();
     const cs = getComputedStyle(screen);
     const overlaps =
-      mr.left < zr.right && mr.right > zr.left && mr.top < zr.bottom && mr.bottom > zr.top;
+      mr.left < col.right && mr.right > col.left && mr.top < col.bottom && mr.bottom > col.top;
     return {
       ok: !overlaps && mr.width > 0 && mr.height > 0,
       overlaps,
@@ -1469,6 +1704,14 @@ async function assertCoopHintClearsZoom(page, shellSel, mapSel, label) {
         b: Math.round(zr.bottom),
         w: Math.round(zr.width),
       },
+      compass: cr
+        ? {
+            l: Math.round(cr.left),
+            r: Math.round(cr.right),
+            t: Math.round(cr.top),
+            b: Math.round(cr.bottom),
+          }
+        : null,
       padRight: cs.paddingRight,
       fontSize: cs.fontSize,
       text: (msg.textContent || "").replace(/\s+/g, " ").trim(),
@@ -1516,6 +1759,7 @@ async function mapExpandProbe(page, shellSel, label) {
     JSON.stringify(coopBefore),
   );
   await assertZoomControls(page, shellSel, mapSel, `${label} (inline)`);
+  await assertCompassControl(page, shellSel, mapSel, `${label} (inline)`);
   await page.click(`${shellSel} .map-expand-btn`);
   const expanded = await page
     .waitForFunction(
@@ -1583,6 +1827,7 @@ async function mapExpandProbe(page, shellSel, label) {
       JSON.stringify({ zBefore, zAfter }),
     );
   }
+  await assertCompassControl(page, shellSel, mapSel, `${label} (expanded)`);
   // Real CDP one-finger drag must pan when cooperative gestures are off.
   {
     const cdp = await page.context().newCDPSession(page);
@@ -4469,6 +4714,8 @@ async function runMobileInteractions(browser) {
   await waitRouteReady(page);
   await waitMapReady(page, "#map");
   await page.locator("#zoom-in").tap();
+  await assertZoomControls(page, "#map-canvas-wrap", "#map", "Mobile Route FS");
+  await assertCompassControl(page, "#map-canvas-wrap", "#map", "Mobile Route FS");
 
   const mobileChrome = await page.evaluate(() => {
     const visible = (el) => {

@@ -853,6 +853,20 @@ function assertCustomDomainBuild() {
           /map-zoom-stack--joined/.test(mapAppSrc) &&
           /map-tr-stack/.test(mapAppSrc),
       );
+      check(
+        "map-app mounts reset-north compass under zoom (enableCompassControl)",
+        /function enableCompassControl/.test(mapAppSrc) &&
+          /enableCompassControl\(map,\s*shell\)/.test(mapAppSrc) &&
+          /resetNorthPitch/.test(mapAppSrc) &&
+          /touchZoomRotate\.enableRotation/.test(mapAppSrc) &&
+          /map-compass/.test(mapAppSrc),
+      );
+      const mapCss = readFileSync(join(root, "src/styles/map.css"), "utf8");
+      check(
+        "map.css compass hides without layout reservation (display:none until visible)",
+        /\.map-compass\s*\{[^}]*display:\s*none/s.test(mapCss) &&
+          /\.map-compass\.is-visible\s*\{[^}]*display:\s*inline-flex/s.test(mapCss),
+      );
       const maplibreOverrides = readFileSync(join(root, "src/styles/maplibre-overrides.css"), "utf8");
       check(
         "maplibre-overrides.css keeps coop-hint clear of TR zoom column",
