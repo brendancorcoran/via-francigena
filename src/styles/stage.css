@@ -451,10 +451,90 @@
 
 .stage-notes-panel {
   margin-bottom: 1.5rem;
+  /* Panel chrome wraps the disclosure; summary is the heading tap target. */
+  padding: 0;
 }
 
 .stage-notes-panel[hidden] {
   display: none !important;
+}
+
+.stage-notes-details {
+  margin: 0;
+}
+
+.stage-notes-details__summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  box-sizing: border-box;
+  /* Desktop compact; mobile media bumps to ≥48px. */
+  min-height: 2.5rem;
+  padding: 0.65rem 1.1rem;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-primary, #062038);
+  background: transparent;
+  border: 0;
+}
+
+.stage-notes-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.stage-notes-details__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Bronze open/closed marker — matches join-details / planner disclosure chrome. */
+.stage-notes-details__summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-accent-dark, #7b6432);
+}
+
+.stage-notes-details[open] > .stage-notes-details__summary::after {
+  content: "–";
+}
+
+.stage-notes-details__summary:focus-visible {
+  outline: 3px solid var(--color-accent, #c7ad73);
+  outline-offset: -2px;
+}
+
+.stage-notes-details__body {
+  padding: 0 1.1rem 1rem;
+}
+
+/*
+ * Author CSS can beat the UA details rule and leave closed content in layout
+ * (CLS + “collapsed” still tall). Force hide until [open].
+ */
+.stage-notes-details:not([open]) > .stage-notes-details__body {
+  display: none;
+}
+
+.stage-notes-details__body > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 959px) {
+  .stage-notes-details__summary {
+    min-height: 48px;
+    padding: 0.75rem 1rem;
+    font-size: 1.2rem;
+  }
 }
 
 @media (max-width: 959px) {

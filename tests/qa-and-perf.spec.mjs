@@ -1147,6 +1147,15 @@ function assertServiceWorkerBuildStamp() {
     );
   }
   const stageHtml = readFileSync(join(root, "dist/stage.html"), "utf8");
+  {
+    const stageTpl = readFileSync(join(root, "src/views/templates/stage.html"), "utf8");
+    check(
+      "stage Notes & travel is a collapsed details/summary disclosure",
+      /<details class="stage-notes-details">/.test(stageTpl) &&
+        /id=["']notes-heading["']/.test(stageTpl) &&
+        !/<details[^>]*\sopen[\s>]/.test(stageTpl),
+    );
+  }
   check(
     "stage.html does not preload accommodations.json",
     !/rel=["']preload["'][^>]+accommodations\.json/i.test(stageHtml) &&
