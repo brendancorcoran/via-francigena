@@ -27,7 +27,18 @@ export type SpaHistoryState = {
   vfMapFs?: boolean;
   /** Map page: this entry was pushed for an open stage card. */
   mapStage?: boolean;
+  /** Stage/Planner: this entry was pushed for map Expand. */
+  mapExpand?: boolean;
 };
+
+/** Transient history flags that dismiss controls must be able to strip. */
+export type SpaHistoryFlag =
+  | "mapFs"
+  | "vfMapFs"
+  | "mapStage"
+  | "mapExpand"
+  | "stayMap"
+  | "stayReturn";
 
 type RouterHooks = {
   getView: (id: ViewId) => ViewModule | Promise<ViewModule>;
@@ -209,22 +220,32 @@ function armScrollTracking(): void {
 /**
  * replaceState on the current entry, preserving idx (or assigning one).
  * Saves the leaving scroll first unless `saveScroll` is false.
+ *
+ * Pass `drop` to strip transient flags (mapFs / mapStage / stayMap / …) so
+ * on-screen Close/× can tidy history without calling history.back().
  */
 export function replaceSpaState(
   url: string,
   patch: Record<string, unknown> = {},
-  opts: { saveScroll?: boolean } = {},
+  opts: { saveScroll?: boolean; drop?: SpaHistoryFlag[] } = {},
 ): void {
   if (opts.saveScroll !== false) saveCurrentScroll();
   const prev = readState();
   const idx = typeof prev.idx === "number" ? prev.idx : allocIdx();
   noteIdx(idx);
-  const mapFs = Boolean(prev.mapFs || prev.vfMapFs || patch.mapFs);
-  history.replaceState(
-    { ...prev, ...patch, spa: true as const, idx, ...(mapFs ? { mapFs: true } : {}) },
-    "",
-    url,
+  const drop = new Set(opts.drop || []);
+  const next: Record<string, unknown> = { ...prev, ...patch, spa: true as const, idx };
+  for (const key of drop) {
+    if (!(key in patch)) delete next[key];
+  }
+  // mapFs is sticky via OR unless explicitly dropped (and not re-set in patch).
+  delete next.mapFs;
+  delete next.vfMapFs;
+  const keepMapFs = Boolean(
+    patch.mapFs || (!drop.has("mapFs") && !drop.has("vfMapFs") && (prev.mapFs || prev.vfMapFs)),
   );
+  if (keepMapFs) next.mapFs = true;
+  history.replaceState(next, "", url);
   setActiveIdx(idx);
 }
 
@@ -243,11 +264,13 @@ export function pushSpaState(url: string, patch: Record<string, unknown> = {}): 
     mapFs: _mf,
     vfMapFs: _vf,
     mapStage: _ms,
+    mapExpand: _me,
     ...rest
   } = prev;
   const idx = allocIdx();
   const mapFs = Boolean(patch.mapFs);
   const mapStage = Boolean(patch.mapStage);
+  const mapExpand = Boolean(patch.mapExpand);
   history.pushState(
     {
       ...rest,
@@ -256,6 +279,7 @@ export function pushSpaState(url: string, patch: Record<string, unknown> = {}): 
       idx,
       ...(mapFs ? { mapFs: true } : {}),
       ...(mapStage ? { mapStage: true } : {}),
+      ...(mapExpand ? { mapExpand: true } : {}),
     },
     "",
     url,

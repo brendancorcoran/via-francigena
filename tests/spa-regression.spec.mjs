@@ -3063,7 +3063,7 @@ async function runStayPopupNavAudit(browser) {
       const urlAfter = page.url();
       const before = new URL(urlBefore);
       const after = new URL(urlAfter);
-      // From a stay-map history entry, View details calls history.back() (drops #stay-map-).
+      // From a stay-map history entry, View details replaceState-drops stayMap (no history.back).
       check(
         `${label} View details stays on stage.html`,
         /\/stage\.html$/i.test(after.pathname) &&
@@ -3435,7 +3435,7 @@ async function runBackButtonScrollAudit(browser) {
       page2.url(),
     );
 
-    // --- popup View details → Back (history.back from stayMap) ---
+    // --- popup View details → restore card (replaceState, not history.back) ---
     await page2.evaluate(() => {
       document
         .querySelector('#stage-stay .stay-card[data-geo="1"]')
@@ -4181,6 +4181,248 @@ async function runMapHistoryAudit(browser) {
         return Boolean(card && !card.hasAttribute("hidden") && /[?&]stage=/i.test(location.search));
       }),
     );
+
+    await context.close();
+  }
+}
+
+/**
+ * On-screen Close/× must dismiss directly (never history.back() through picks).
+ * CDP touch on phone Route map + Stage expand.
+ */
+async function runMapCloseDismissAudit(browser) {
+  console.log("\n=== Map Close / stage-card × dismiss audit ===");
+
+  // —— Phone Route: regions + stage cards + × + Close ——
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+
+    await page.goto(`${BASE}/journey.html`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector(".route-section-tabs", { timeout: SELECTOR_MS });
+    await page.locator('.route-section-tabs a[href*="route.html"]').tap();
+    await waitRouteReady(page);
+    await page.waitForFunction(
+      () => document.body.classList.contains("route-map-fs") && Boolean(history.state?.mapFs),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+
+    // Tap 2–3 regions via CDP-friendly taps; settle camera so in-view
+    // markers belong to the last region (not a mid-fly leftover).
+    for (const rid of ["piedmont", "tuscany", "switzerland"]) {
+      await expandRouteRegion(page, rid, { tap: true });
+      await page.waitForFunction(
+        (id) => new URLSearchParams(location.search).get("region") === id,
+        rid,
+        { timeout: SELECTOR_MS },
+      );
+    }
+    await waitRegionFocusSettled(page, "switzerland");
+    const regionAfterPicks = await page.evaluate(
+      () => new URLSearchParams(location.search).get("region"),
+    );
+    check("Phone dismiss: last region is switzerland", regionAfterPicks === "switzerland");
+
+    // Open two stage cards in turn (tap in-view markers)
+    await page.waitForFunction(
+      () => {
+        const host = document.querySelector("#map-canvas-wrap") || document.querySelector("#map");
+        if (!host) return false;
+        const mapBox = host.getBoundingClientRect();
+        return [...document.querySelectorAll("#map .vf-marker")].some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.right > mapBox.left && r.left < mapBox.right;
+        });
+      },
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    await clickInViewMapMarker(page, 0);
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    const firstStage = await page.evaluate(
+      () => new URLSearchParams(location.search).get("stage"),
+    );
+    // Second card — prefer a different in-view marker when available
+    await clickInViewMapMarker(page, 1);
+    await page.waitForFunction(
+      (prev) => {
+        const card = document.querySelector("#map-stage-card");
+        const stage = new URLSearchParams(location.search).get("stage");
+        return Boolean(card && !card.hasAttribute("hidden") && stage && stage !== prev);
+      },
+      firstStage,
+      { timeout: SELECTOR_MS },
+    ).catch(() => null);
+    // If marker 1 was the same stage, card is still open — that's fine.
+    await page.waitForSelector("#map-stage-card:not([hidden])", { timeout: SELECTOR_MS });
+    // Region may follow a cross-chapter stage pick — × must preserve THAT
+    // committed region, not walk history back to an earlier chooser pick.
+    const regionBeforeX = await page.evaluate(
+      () => new URLSearchParams(location.search).get("region"),
+    );
+    const stageBeforeX = await page.evaluate(
+      () => new URLSearchParams(location.search).get("stage"),
+    );
+    const camBeforeX = await page.evaluate(() => {
+      const c = document.querySelector("#map")?.__vfMap?.getCenter?.();
+      const z = document.querySelector("#map")?.__vfMap?.getZoom?.();
+      return c && typeof z === "number" ? { lng: c.lng, lat: c.lat, z } : null;
+    });
+
+    // × once — card gone, map still FS, region preserved, camera stable
+    await page.locator("#map-stage-card-close").tap();
+    await page.waitForFunction(
+      () => {
+        const card = document.querySelector("#map-stage-card");
+        return Boolean(card?.hasAttribute("hidden")) && !/[?&]stage=/i.test(location.search);
+      },
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    const afterX = await page.evaluate(() => {
+      const card = document.querySelector("#map-stage-card");
+      const c = document.querySelector("#map")?.__vfMap?.getCenter?.();
+      const z = document.querySelector("#map")?.__vfMap?.getZoom?.();
+      return {
+        fs: document.body.classList.contains("route-map-fs"),
+        region: new URLSearchParams(location.search).get("region"),
+        stage: new URLSearchParams(location.search).get("stage"),
+        cardHidden: Boolean(card?.hasAttribute("hidden")),
+        mapStage: Boolean(history.state?.mapStage),
+        cam: c && typeof z === "number" ? { lng: c.lng, lat: c.lat, z } : null,
+      };
+    });
+    check(
+      "Phone ×: card closed in one tap, map still expanded",
+      afterX.fs && afterX.cardHidden && !afterX.stage && afterX.mapStage !== true,
+      JSON.stringify(afterX),
+    );
+    check(
+      "Phone ×: region preserved",
+      afterX.region === regionBeforeX,
+      JSON.stringify({ regionAfterPicks, regionBeforeX, afterX, stageBeforeX }),
+    );
+    if (camBeforeX && afterX.cam) {
+      const dLng = Math.abs(afterX.cam.lng - camBeforeX.lng);
+      const dLat = Math.abs(afterX.cam.lat - camBeforeX.lat);
+      const dZ = Math.abs(afterX.cam.z - camBeforeX.z);
+      check(
+        "Phone ×: no camera jump",
+        dLng < 0.05 && dLat < 0.05 && dZ < 0.35,
+        JSON.stringify({ camBeforeX, cam: afterX.cam, dLng, dLat, dZ }),
+      );
+    }
+
+    // Close map once — leave FS; region was preserved on the committed URL
+    await page.locator("#map-close").tap();
+    await page.waitForFunction(
+      () =>
+        /journey\.html/i.test(location.pathname) ||
+        !document.body.classList.contains("route-map-fs"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    const afterClose = await page.evaluate(() => ({
+      path: location.pathname,
+      fs: document.body.classList.contains("route-map-fs"),
+      mapFs: Boolean(history.state?.mapFs),
+    }));
+    check(
+      "Phone Close: exits expanded map in one tap",
+      !afterClose.fs && (/journey\.html/i.test(afterClose.path) || !afterClose.mapFs),
+      JSON.stringify(afterClose),
+    );
+
+    // Back once must not re-expand the map
+    await page.goBack();
+    await page.waitForTimeout(400);
+    const afterBack = await page.evaluate(() => ({
+      path: location.pathname,
+      fs: document.body.classList.contains("route-map-fs"),
+      mapFs: Boolean(history.state?.mapFs),
+    }));
+    check(
+      "Phone Close then Back: does not re-expand map",
+      !afterBack.fs || !afterBack.mapFs,
+      JSON.stringify(afterBack),
+    );
+
+    await context.close();
+  }
+
+  // —— Stage page: Expand → pan/zoom → Close once ——
+  {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    await installGuards(page);
+    await page.goto(`${BASE}/stage.html?id=9`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await page.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await page.locator("#stage-map-wrap").scrollIntoViewIfNeeded().catch(() => null);
+    await page.locator("#stage-map-wrap").tap({ position: { x: 40, y: 40 } }).catch(() => null);
+    await waitMapReady(page, "#stage-map");
+    await page.waitForSelector("#stage-map-wrap .map-expand-btn", { timeout: SELECTOR_MS });
+    await page.locator("#stage-map-wrap .map-expand-btn").tap();
+    await page.waitForFunction(
+      () => document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    // Zoom + CDP pan while expanded
+    const zoomIn = page.locator("#stage-map-wrap .map-zoom-in");
+    if (await zoomIn.count()) await zoomIn.tap();
+    const cdp = await page.context().newCDPSession(page);
+    const box = await page.locator("#stage-map canvas").boundingBox();
+    if (box && box.width > 80) {
+      const x0 = box.x + box.width * 0.55;
+      const y0 = box.y + box.height * 0.55;
+      const x1 = box.x + box.width * 0.25;
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: x0, y: y0 }],
+      });
+      for (let s = 1; s <= 8; s += 1) {
+        const t = s / 8;
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x0 + (x1 - x0) * t, y: y0 }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    await page.locator("#stage-map-wrap .map-expand-btn").tap();
+    await page.waitForFunction(
+      () => !document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+      null,
+      { timeout: SELECTOR_MS },
+    );
+    const stageClose = await page.evaluate(() => ({
+      expanded: document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+      lock: document.documentElement.classList.contains("map-expanded-lock"),
+      mapExpand: Boolean(history.state?.mapExpand),
+    }));
+    check(
+      "Stage Close: collapses in one tap, history tidy",
+      stageClose.expanded === false && stageClose.lock === false && stageClose.mapExpand !== true,
+      JSON.stringify(stageClose),
+    );
+    await page.goBack().catch(() => null);
+    await page.waitForTimeout(300);
+    const stageBack = await page.evaluate(() =>
+      document.querySelector("#stage-map-wrap")?.classList.contains("is-map-expanded"),
+    );
+    check("Stage Close then Back: does not re-expand", stageBack !== true);
 
     await context.close();
   }
@@ -5215,8 +5457,9 @@ async function main() {
     );
     check(
       "stage Show on map writes stayReturn + stayMap history",
-      /stayReturn:\s*\{\s*id:\s*stayId,\s*y\s*\}/.test(stageViewSrc) &&
-        /#stay-map-\$\{stayId\}/.test(stageViewSrc) &&
+      /stayReturn\s*=\s*\{\s*id:\s*stayId,\s*y\s*\}/.test(stageViewSrc) &&
+        /pushSpaState\(`\$\{here\}#stay-map-\$\{stayId\}`/.test(stageViewSrc) &&
+        /stayMap:\s*stayId/.test(stageViewSrc) &&
         /st\.stayMap/.test(stageViewSrc),
     );
     const routerSrc = readFileSync(join(root, "src/spa/router.ts"), "utf8");
@@ -5256,6 +5499,28 @@ async function main() {
       "map-occlusion helper present",
       existsSync(join(root, "src/lib/map-occlusion.ts")),
     );
+    {
+      const routeSrc = readFileSync(join(root, "src/views/route.ts"), "utf8");
+      check(
+        "route closeStageCard does not history.back()",
+        /function closeStageCard/.test(routeSrc) &&
+          !/function closeStageCard[\s\S]*?history\.back\(\)/.test(
+            routeSrc.slice(routeSrc.indexOf("function closeStageCard"), routeSrc.indexOf("function closeStageCard") + 1200),
+          ),
+      );
+      check(
+        "route closeMapNavigation uses history.go stack pop (not single back)",
+        /function closeMapNavigation[\s\S]*?history\.go\(-\(depth/.test(routeSrc),
+      );
+      const stageSrc = readFileSync(join(root, "src/views/stage.ts"), "utf8");
+      check(
+        "stage stay-jump does not history.back()",
+        /stay-jump-card/.test(stageSrc) &&
+          !/stay-jump-card[\s\S]{0,900}?history\.back\(\s*\)/.test(
+            stageSrc.replace(/\/\/[^\n]*history\.back\(\)[^\n]*/g, ""),
+          ),
+      );
+    }
     const occlusionSrc = readFileSync(join(root, "src/lib/map-occlusion.ts"), "utf8");
     check("occlusion uses map.project", /map\.project\(/.test(occlusionSrc));
     check("occlusion throttles via rAF", /requestAnimationFrame/.test(occlusionSrc));
@@ -5275,6 +5540,7 @@ async function main() {
     await section("back-button scroll audit", () => runBackButtonScrollAudit(browser));
     await section("history audit", () => runHistoryAudit(browser));
     await section("map history audit", () => runMapHistoryAudit(browser));
+    await section("map close dismiss audit", () => runMapCloseDismissAudit(browser));
     await section("mobile interactions", () => runMobileInteractions(browser));
     await section("mobile stress hops", async () => {
       hops = await runMobile(browser);

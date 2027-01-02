@@ -85,6 +85,12 @@ let elevStripOn = true;
 let slopeColoursOn = true;
 /** Mobile fullscreen history sentinel pushed this session (`history.state.mapFs`). */
 let pushedMapFs = false;
+/**
+ * How many history entries since (and including) the mapFs sentinel were pushed
+ * this session. Close uses this to exit the map in one go without stepping
+ * back through region/stage picks.
+ */
+let mapFsStackDepth = 0;
 /** True while Close/Back is navigating away — block soft updates from re-applying FS. */
 let leavingMapFs = false;
 let popstateHandler: ((e: PopStateEvent) => void) | null = null;
@@ -364,13 +370,9 @@ function closeStageCard(opts: { updateUrl?: boolean } = {}): void {
   if (opts.updateUrl === false) return;
   const curStage = stageIdFromParams(new URLSearchParams(location.search));
   if (!curStage) return;
-  // Pop a stage entry we pushed so Back/Forward stay aligned with the card.
-  const st = history.state as MapHistoryState | null;
-  if (st?.mapStage) {
-    history.back();
-    return;
-  }
-  syncStageUrl(null);
+  // Dismiss directly: clear ?stage= + mapStage via replaceState.
+  // Never history.back() — that walked prior region/stage picks.
+  syncStageUrl(null, { push: false });
 }
 
 type MapApp = typeof import("../lib/map-app");
@@ -524,14 +526,18 @@ function replaceMapUrl(mutate: (url: URL) => void, patch: Record<string, unknown
 
 /**
  * pushState for a meaningful map step (region change, stage card open).
- * Back walks these entries; mapFs is preserved so Close/Back still leave the map.
+ * Hardware Back walks these entries; on-screen Close/× must not.
  */
 function pushMapUrl(mutate: (url: URL) => void, patch: Record<string, unknown> = {}): void {
   if (suppressUrlSync) return;
   const next = nextMapHref(mutate);
   if (!next) return;
+  const fs = Boolean(mapFsPatch().mapFs || patch.mapFs);
   pushSpaState(next, { ...mapFsPatch(), ...patch });
-  if (mapFsPatch().mapFs) pushedMapFs = true;
+  if (fs) {
+    pushedMapFs = true;
+    mapFsStackDepth += 1;
+  }
 }
 
 /**
@@ -563,27 +569,46 @@ function syncRegionUrl(regionId: string | null, opts: { push?: boolean } = {}): 
 }
 
 /**
- * Stage card URL: opening a different stage pushes (Back closes / prior stage).
- * Re-opening the same stage is a no-op. Closing defaults to replace unless the
- * caller pops via history.back() (see closeStageCard).
+ * Stage card URL: first open pushes so hardware Back can close the card.
+ * Switching cards (or closing via ×) uses replaceState so only one card entry
+ * sits on the stack — × must never history.back() through prior picks.
  */
 function syncStageUrl(stageId: string | null, opts: { push?: boolean } = {}): void {
   const cur = stageIdFromParams(new URLSearchParams(location.search));
   const changing = (cur || null) !== (stageId || null);
   if (!changing) return;
-  // Default: push when opening a stage; replace when clearing.
-  const shouldPush = opts.push ?? stageId !== null;
-  const write = shouldPush ? pushMapUrl : replaceMapUrl;
-  const patch = shouldPush && stageId ? { mapStage: true } : {};
-  write((url) => {
-    if (stageId) {
-      url.searchParams.set("stage", stageId);
-      if (activeRegion) url.searchParams.set("region", activeRegion);
-      else url.searchParams.delete("region");
-    } else {
-      url.searchParams.delete("stage");
-    }
-  }, patch);
+  const st = history.state as MapHistoryState | null;
+  // Default: push when opening a stage on a non-card entry; replace when
+  // clearing or replacing an already-open card entry.
+  const opening = stageId !== null;
+  const alreadyCard = Boolean(st?.mapStage);
+  const shouldPush = opts.push ?? (opening && !alreadyCard);
+  if (opening) {
+    const write = shouldPush ? pushMapUrl : replaceMapUrl;
+    write(
+      (url) => {
+        url.searchParams.set("stage", stageId);
+        if (activeRegion) url.searchParams.set("region", activeRegion);
+        else url.searchParams.delete("region");
+      },
+      { mapStage: true },
+    );
+    return;
+  }
+  // Close × / dismiss: replace current entry, drop mapStage flag.
+  const next = nextMapHref((url) => {
+    url.searchParams.delete("stage");
+  });
+  if (!next) {
+    // URL already clear of ?stage= — still strip the flag.
+    replaceSpaState(`${location.pathname}${location.search}${location.hash}`, {}, {
+      saveScroll: false,
+      drop: ["mapStage"],
+    });
+    return;
+  }
+  replaceSpaState(next, mapFsPatch(), { saveScroll: false, drop: ["mapStage"] });
+  if (mapFsPatch().mapFs) pushedMapFs = true;
 }
 
 function stageIdFromParams(params: URLSearchParams): string | null {
@@ -1492,9 +1517,11 @@ async function selectStage(stage: Stage, openCard: boolean): Promise<void> {
   // stays Whole route — pill/polygon/accordion do not flip to a chapter.
   const switchingRegion = Boolean(activeRegion) && activeRegion !== stageRegionId;
   if (switchingRegion) {
-    // Own history entry for the region change (no stage yet), then stage pushes
-    // on top — Close/Back pops the stage; another Back returns to the prior region.
-    syncRegionUrl(stageRegionId, { push: true });
+    // Apply the stage's region in memory only — do NOT push a region-only
+    // history entry. openStageCard → syncStageUrl pushes one entry with both
+    // region= + stage=. × then replaceState-clears stage (stays on this region);
+    // hardware Back returns to the prior region. A separate region push would
+    // leave a duplicate region entry after × so Back would appear to no-op.
     activeRegion = stageRegionId;
     applyRegionCollapseState(stageRegionId);
     paintRegionEmphasis();
@@ -1894,6 +1921,7 @@ function closeRegionChooser(): void {
 function leaveMapToJourney(): void {
   leavingMapFs = true;
   pushedMapFs = false;
+  mapFsStackDepth = 0;
   setRouteMapFullscreen(false);
   // journey.html is a standalone page (not in the SPA view map). Using go()
   // would pushState /journey.html then parseLocation → home.
@@ -1902,12 +1930,22 @@ function leaveMapToJourney(): void {
 }
 
 function closeMapNavigation(): void {
-  // Prefer the same path as browser Back: pop {mapFs}; onMapFsPopState may
-  // history.back() again when the under-entry is still /route.html.
-  // Do not set leavingMapFs here — that blocked the second Back and the old
-  // 80ms fallback then SPA-navigated to /journey.html while rendering home.
+  // On-screen Close must exit the map in ONE tap — never step back through
+  // region/stage picks (that is reserved for the browser/hardware Back button).
   if (pushedMapFs || historyHasMapFs()) {
-    history.back();
+    leavingMapFs = true;
+    const depth = Math.max(1, mapFsStackDepth || (historyHasMapFs() ? 1 : 0));
+    mapFsStackDepth = 0;
+    pushedMapFs = false;
+    closeRegionChooser();
+    setRouteMapFullscreen(false);
+    // Keep the current region/stage URL on this entry, but strip mapFs so a
+    // later Back into it cannot re-enter fullscreen.
+    const url = `${location.pathname}${location.search}${location.hash}`;
+    replaceSpaState(url, {}, { saveScroll: false, drop: ["mapFs", "vfMapFs", "mapStage"] });
+    // Pop the mapFs stack + the under-route SPA entry to return to the opener
+    // (journey/stage/…). One gesture — not N× history.back().
+    history.go(-(depth + 1));
     return;
   }
   leaveMapToJourney();
@@ -1918,6 +1956,8 @@ function onMapFsPopState(e: PopStateEvent): void {
   const stillFs = historyHasMapFs(e.state);
   if (stillFs) {
     pushedMapFs = true;
+    // Hardware Back undid one region/stage entry while staying on the map.
+    if (mapFsStackDepth > 1) mapFsStackDepth -= 1;
     return;
   }
   if (!pushedMapFs) return;
@@ -1925,6 +1965,7 @@ function onMapFsPopState(e: PopStateEvent): void {
   // full load). One more Back returns to whoever opened Map (stage, journey, …).
   // Do not hard-navigate to journey here — that trapped stage→Map→Back on journey.
   pushedMapFs = false;
+  mapFsStackDepth = 0;
   setRouteMapFullscreen(false);
   if (location.pathname.includes("route")) {
     history.back();
@@ -1956,6 +1997,7 @@ function pushMapFsHistory(): void {
   if (leavingMapFs || !isMobileRouteLayout()) return;
   if (historyHasMapFs()) {
     pushedMapFs = true;
+    if (mapFsStackDepth < 1) mapFsStackDepth = 1;
     return;
   }
   if (pushedMapFs) return;
@@ -1966,6 +2008,7 @@ function pushMapFsHistory(): void {
   const navType = nav?.type || "navigate";
   if (navType === "reload" || navType === "back_forward") {
     pushedMapFs = historyHasMapFs();
+    if (pushedMapFs && mapFsStackDepth < 1) mapFsStackDepth = 1;
     return;
   }
 
@@ -1977,6 +2020,7 @@ function pushMapFsHistory(): void {
   const url = `${location.pathname}${location.search}${location.hash}`;
   history.pushState(mapHistoryState({ mapFs: true }), "", url);
   pushedMapFs = true;
+  mapFsStackDepth = 1;
 }
 
 function setSlopeColoursOn(on: boolean): void {
@@ -2043,6 +2087,7 @@ function resetRouteState(): void {
 async function mountRoute(_root: HTMLElement, ctx: ViewContext): Promise<void> {
   resetRouteState();
   leavingMapFs = false;
+  mapFsStackDepth = 0;
   viewAbort = new AbortController();
   ctx.signal.addEventListener("abort", () => viewAbort?.abort(), { once: true });
   replaceUrlFn = ctx.replaceUrl;
@@ -2292,6 +2337,7 @@ function unmountRoute(): void {
     popstateHandler = null;
   }
   pushedMapFs = false;
+  mapFsStackDepth = 0;
   leavingMapFs = false;
   setRouteMapFullscreen(false);
   closeRegionChooser();

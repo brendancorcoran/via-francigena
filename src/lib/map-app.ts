@@ -326,6 +326,10 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
 
   let expanded = false;
   let disposed = false;
+  /** True when this session pushed a mapExpand history entry. */
+  let pushedExpand = false;
+  /** When true, setExpanded(false) is from popstate — do not replaceState again. */
+  let collapsingFromPop = false;
 
   const setCooperativeGestures = (enabled: boolean): void => {
     try {
@@ -336,6 +340,27 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     } catch {
       /* map mid-teardown */
     }
+  };
+
+  const readState = (): Record<string, unknown> => {
+    const st = history.state;
+    return st && typeof st === "object" ? { ...(st as Record<string, unknown>) } : {};
+  };
+
+  const pushExpandHistory = (): void => {
+    if (pushedExpand) return;
+    const prev = readState();
+    history.pushState({ ...prev, mapExpand: true }, "", `${location.pathname}${location.search}${location.hash}`);
+    pushedExpand = true;
+  };
+
+  /** Close/Escape: strip mapExpand from this entry so Back cannot re-expand. */
+  const clearExpandHistory = (): void => {
+    if (!pushedExpand && !(readState() as { mapExpand?: boolean }).mapExpand) return;
+    const prev = readState();
+    const { mapExpand: _me, ...rest } = prev as { mapExpand?: boolean } & Record<string, unknown>;
+    history.replaceState(rest, "", `${location.pathname}${location.search}${location.hash}`);
+    pushedExpand = false;
   };
 
   const setExpanded = (next: boolean): void => {
@@ -355,6 +380,12 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
     btn.innerHTML = next
       ? `<span class="map-expand-btn__icon" aria-hidden="true">${iconClose()}</span><span class="map-expand-btn__label">Close</span>`
       : `<span class="map-expand-btn__icon" aria-hidden="true">${iconExpand()}</span><span class="map-expand-btn__label">Expand</span>`;
+    if (next) {
+      pushExpandHistory();
+    } else if (!collapsingFromPop) {
+      // On-screen Close / Escape — tidy history without history.back().
+      clearExpandHistory();
+    }
     try {
       resizeMapSoon(map);
     } catch {
@@ -376,6 +407,21 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
   };
   document.addEventListener("keydown", onKey);
 
+  const onPop = (): void => {
+    if (disposed) return;
+    const st = history.state as { mapExpand?: boolean } | null;
+    if (expanded && !st?.mapExpand) {
+      collapsingFromPop = true;
+      try {
+        setExpanded(false);
+      } finally {
+        collapsingFromPop = false;
+        pushedExpand = false;
+      }
+    }
+  };
+  window.addEventListener("popstate", onPop);
+
   shell.appendChild(btn);
   return {
     button: btn,
@@ -386,10 +432,12 @@ export function enableMapExpand(map: MapLibreMap, shell: HTMLElement): MapExpand
       if (disposed) return;
       disposed = true;
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onPop);
       if (expanded) {
         expanded = false;
         shell.classList.remove(MAP_EXPANDED_SHELL);
         setCooperativeGestures(true);
+        clearExpandHistory();
       }
       clearMapExpandedLock();
       btn.remove();
