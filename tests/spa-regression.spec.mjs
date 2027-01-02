@@ -1316,13 +1316,175 @@ function coopGestureState(sel) {
   const canvas = host?.querySelector(".maplibregl-canvas-container");
   const screen = host?.querySelector(".maplibregl-cooperative-gesture-screen");
   const hint = (screen?.textContent || "").replace(/\s+/g, " ").trim();
+  const mobileHint = (
+    screen?.querySelector(".maplibregl-mobile-message")?.textContent || ""
+  )
+    .replace(/\s+/g, " ")
+    .trim();
   return {
     enabled: Boolean(map?.cooperativeGestures?.isEnabled?.()),
     coopClass: Boolean(canvas?.classList.contains("maplibregl-cooperative-gestures")),
     hasScreen: Boolean(screen),
+    hint,
+    mobileHint,
     hintHasTwoFingers: /two fingers/i.test(hint),
+    hintHasExpand: /tap Expand|Expand/i.test(mobileHint || hint),
     hintHasCtrl: /ctrl|⌘|cmd/i.test(hint),
   };
+}
+
+async function assertZoomControls(page, shellSel, mapSel, label) {
+  await page.waitForSelector(`${shellSel} .map-zoom-stack .map-zoom-in, ${shellSel} #zoom-in`, {
+    timeout: SELECTOR_MS,
+  });
+  const zoomInSel = `${shellSel} .map-zoom-in, ${shellSel} #zoom-in`;
+  const zoomOutSel = `${shellSel} .map-zoom-out, ${shellSel} #zoom-out`;
+  check(
+    `${label}: zoom +/- present when collapsed`,
+    (await page.locator(zoomInSel).count()) >= 1 && (await page.locator(zoomOutSel).count()) >= 1,
+  );
+  const chrome = await page.evaluate((sel) => {
+    const shell = document.querySelector(sel);
+    const stack = shell?.querySelector(".map-zoom-stack");
+    const zoomIn = shell?.querySelector(".map-zoom-in, #zoom-in");
+    const layers =
+      shell?.querySelector("[data-slope-legend], .stage-slope-legend, .planner-slope-legend, #slope-legend") ||
+      null;
+    const layersVisible = Boolean(layers && !layers.hasAttribute("hidden") && layers.getClientRects().length);
+    const locate =
+      shell?.querySelector("#stage-locate-me, #locate-me, .map-corner-btn--br") || null;
+    const sr = stack?.getBoundingClientRect();
+    const lr = layersVisible ? layers.getBoundingClientRect() : null;
+    const zr = zoomIn?.getBoundingClientRect();
+    const loc = locate?.getBoundingClientRect();
+    const host = stack?.closest(".route-map-tr-controls, .map-tr-stack");
+    return {
+      joined: Boolean(stack?.classList.contains("map-zoom-stack--joined")),
+      inTrHost: Boolean(host),
+      stackRight: sr ? Math.round(shell.getBoundingClientRect().right - sr.right) : null,
+      stackLeft: sr ? Math.round(sr.left - shell.getBoundingClientRect().left) : null,
+      layersVisible,
+      underLayers: lr && sr ? sr.top + 1 >= lr.bottom - 2 && Math.abs(sr.right - lr.right) <= 8 : null,
+      sameWidthAsLayers: lr && sr ? Math.abs(sr.width - lr.width) <= 4 : null,
+      btnH: zr ? Math.round(zr.height) : null,
+      btnW: zr ? Math.round(zr.width) : null,
+      clearOfLocate:
+        !loc ||
+        !sr ||
+        loc.height === 0 ||
+        loc.top >= sr.bottom - 1 ||
+        Math.abs(sr.right - loc.right) > 24,
+    };
+  }, shellSel);
+  check(`${label}: zoom stack joined pill under TR layers host`, chrome.joined && chrome.inTrHost, JSON.stringify(chrome));
+  check(
+    `${label}: zoom stack on the right (not left)`,
+    chrome.stackRight != null && chrome.stackLeft != null && chrome.stackRight < chrome.stackLeft,
+    JSON.stringify(chrome),
+  );
+  if (chrome.layersVisible) {
+    check(
+      `${label}: zoom stack under layers / same width when layers visible`,
+      chrome.underLayers === true && chrome.sameWidthAsLayers === true,
+      JSON.stringify(chrome),
+    );
+  }
+  check(`${label}: zoom clear of locate`, chrome.clearOfLocate === true, JSON.stringify(chrome));
+  const z0 = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null, mapSel);
+  await page.locator(zoomInSel).first().click();
+  await page
+    .waitForFunction(
+      ({ sel, prev }) => {
+        const z = document.querySelector(sel)?.__vfMap?.getZoom?.();
+        return typeof z === "number" && typeof prev === "number" && z > prev + 0.05;
+      },
+      { sel: mapSel, prev: z0 },
+      { timeout: SELECTOR_MS },
+    )
+    .catch(() => null);
+  const z1 = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null, mapSel);
+  check(`${label}: zoom-in increases zoom`, z0 != null && z1 != null && z1 > z0, JSON.stringify({ z0, z1 }));
+}
+
+/**
+ * CDP one-finger drag to show the cooperative-gesture overlay, then assert the
+ * mobile message box does not overlap the TR zoom stack.
+ */
+async function assertCoopHintClearsZoom(page, shellSel, mapSel, label) {
+  await page.waitForSelector(`${shellSel} .map-zoom-stack`, { timeout: SELECTOR_MS });
+  const cdp = await page.context().newCDPSession(page);
+  const box = await page.locator(`${mapSel} canvas`).boundingBox();
+  check(`${label}: canvas box for coop-hint clearance`, Boolean(box && box.width > 80 && box.height > 80));
+  if (!box) return;
+  const x0 = box.x + box.width * 0.45;
+  const y0 = box.y + box.height * 0.55;
+  const x1 = box.x + box.width * 0.15;
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: x0, y: y0 }],
+  });
+  for (let s = 1; s <= 12; s += 1) {
+    const t = s / 12;
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x0 + (x1 - x0) * t, y: y0 }],
+    });
+  }
+  await page
+    .waitForSelector(`${mapSel} .maplibregl-cooperative-gesture-screen.maplibregl-show`, {
+      timeout: SELECTOR_MS,
+    })
+    .catch(() => null);
+  await page.waitForTimeout(80);
+  const overlap = await page.evaluate(({ shell, map }) => {
+    const host = document.querySelector(shell);
+    const mapEl = document.querySelector(map);
+    const zoom = host?.querySelector(".map-zoom-stack") || mapEl?.closest(".stage-map, .planner-map, #map-canvas-wrap")?.querySelector(".map-zoom-stack");
+    const msg =
+      mapEl?.querySelector(".maplibregl-cooperative-gesture-screen .maplibregl-mobile-message") ||
+      mapEl?.querySelector(".maplibregl-cooperative-gesture-screen");
+    const screen = mapEl?.querySelector(".maplibregl-cooperative-gesture-screen");
+    if (!zoom || !msg || !screen) {
+      return { ok: false, reason: "missing-nodes", hasZoom: Boolean(zoom), hasMsg: Boolean(msg), hasScreen: Boolean(screen) };
+    }
+    const zr = zoom.getBoundingClientRect();
+    const mr = msg.getBoundingClientRect();
+    const cs = getComputedStyle(screen);
+    const overlaps =
+      mr.left < zr.right && mr.right > zr.left && mr.top < zr.bottom && mr.bottom > zr.top;
+    return {
+      ok: !overlaps && mr.width > 0 && mr.height > 0,
+      overlaps,
+      msg: {
+        l: Math.round(mr.left),
+        r: Math.round(mr.right),
+        t: Math.round(mr.top),
+        b: Math.round(mr.bottom),
+        w: Math.round(mr.width),
+      },
+      zoom: {
+        l: Math.round(zr.left),
+        r: Math.round(zr.right),
+        t: Math.round(zr.top),
+        b: Math.round(zr.bottom),
+        w: Math.round(zr.width),
+      },
+      padRight: cs.paddingRight,
+      fontSize: cs.fontSize,
+      text: (msg.textContent || "").replace(/\s+/g, " ").trim(),
+    };
+  }, { shell: shellSel, map: mapSel });
+  check(
+    `${label}: coop hint text does not overlap zoom stack`,
+    overlap.ok === true,
+    JSON.stringify(overlap),
+  );
+  check(
+    `${label}: coop hint keeps MapLibre font size (1.4em → ~16.8px on map)`,
+    typeof overlap.fontSize === "string" && Number.parseFloat(overlap.fontSize) >= 16,
+    JSON.stringify({ fontSize: overlap.fontSize }),
+  );
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }).catch(() => null);
 }
 
 async function mapExpandProbe(page, shellSel, label) {
@@ -1349,10 +1511,11 @@ async function mapExpandProbe(page, shellSel, label) {
     JSON.stringify(coopBefore),
   );
   check(
-    `${label}: cooperative hint mentions two fingers / Ctrl`,
-    coopBefore.hintHasTwoFingers || coopBefore.hintHasCtrl,
+    `${label}: cooperative hint mentions two fingers / Expand`,
+    coopBefore.hintHasTwoFingers && coopBefore.hintHasExpand,
     JSON.stringify(coopBefore),
   );
+  await assertZoomControls(page, shellSel, mapSel, `${label} (inline)`);
   await page.click(`${shellSel} .map-expand-btn`);
   const expanded = await page
     .waitForFunction(
@@ -1385,6 +1548,7 @@ async function mapExpandProbe(page, shellSel, label) {
       canvasH: shell?.querySelector("canvas")?.getBoundingClientRect().height || 0,
       mapContainerH: map?.getContainer?.()?.clientHeight ?? null,
       coopEnabled: Boolean(map?.cooperativeGestures?.isEnabled?.()),
+      zoomInVisible: Boolean(shell?.querySelector(".map-zoom-in, #zoom-in")),
     };
   }, shellSel);
   check(
@@ -1397,6 +1561,73 @@ async function mapExpandProbe(page, shellSel, label) {
     mid.coopEnabled === false,
     JSON.stringify({ coopEnabled: mid.coopEnabled }),
   );
+  check(`${label}: zoom +/- present when expanded`, mid.zoomInVisible === true, JSON.stringify(mid));
+  {
+    const zoomInSel = `${shellSel} .map-zoom-in, ${shellSel} #zoom-in`;
+    const zBefore = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null, mapSel);
+    await page.locator(zoomInSel).first().click();
+    await page
+      .waitForFunction(
+        ({ sel, prev }) => {
+          const z = document.querySelector(sel)?.__vfMap?.getZoom?.();
+          return typeof z === "number" && typeof prev === "number" && z > prev + 0.05;
+        },
+        { sel: mapSel, prev: zBefore },
+        { timeout: SELECTOR_MS },
+      )
+      .catch(() => null);
+    const zAfter = await page.evaluate((sel) => document.querySelector(sel)?.__vfMap?.getZoom?.() ?? null, mapSel);
+    check(
+      `${label}: expanded zoom-in increases zoom`,
+      zBefore != null && zAfter != null && zAfter > zBefore,
+      JSON.stringify({ zBefore, zAfter }),
+    );
+  }
+  // Real CDP one-finger drag must pan when cooperative gestures are off.
+  {
+    const cdp = await page.context().newCDPSession(page);
+    const box = await page.locator(`${mapSel} canvas`).boundingBox();
+    if (box && box.width > 80 && box.height > 80) {
+      const beforeCenter = await page.evaluate((sel) => {
+        const c = document.querySelector(sel)?.__vfMap?.getCenter?.();
+        return c ? { lng: c.lng, lat: c.lat } : null;
+      }, mapSel);
+      const x0 = box.x + box.width * 0.55;
+      const y0 = box.y + box.height * 0.55;
+      const x1 = box.x + box.width * 0.25;
+      const y1 = box.y + box.height * 0.55;
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: x0, y: y0 }],
+      });
+      for (let s = 1; s <= 8; s += 1) {
+        const t = s / 8;
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(120);
+      const afterCenter = await page.evaluate((sel) => {
+        const c = document.querySelector(sel)?.__vfMap?.getCenter?.();
+        return c ? { lng: c.lng, lat: c.lat } : null;
+      }, mapSel);
+      const moved =
+        beforeCenter &&
+        afterCenter &&
+        (Math.abs(beforeCenter.lng - afterCenter.lng) > 1e-5 ||
+          Math.abs(beforeCenter.lat - afterCenter.lat) > 1e-5);
+      check(
+        `${label}: expanded one-finger pan moves map (CDP)`,
+        Boolean(moved),
+        JSON.stringify({ beforeCenter, afterCenter }),
+      );
+    } else {
+      check(`${label}: expanded one-finger pan moves map (CDP)`, false, "no canvas box");
+    }
+    await cdp.detach().catch(() => null);
+  }
   await page.click(`${shellSel} .map-expand-btn`);
   const collapsed = await page
     .waitForFunction(
@@ -3957,6 +4188,31 @@ async function runMapHistoryAudit(browser) {
 
 async function runMobileInteractions(browser) {
   console.log("\n=== Mobile interaction audit ===");
+
+  // 390px Stage 12: cooperative-gesture message must clear the TR zoom pill.
+  {
+    const hintContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      deviceScaleFactor: 2,
+    });
+    const hintPage = await hintContext.newPage();
+    await installGuards(hintPage);
+    await hintPage.goto(`${BASE}/stage.html?id=12`, { waitUntil: "domcontentloaded", timeout: GOTO_MS });
+    await hintPage.waitForSelector("#stage-title", { timeout: SELECTOR_MS });
+    await hintPage.locator("#stage-map-wrap").scrollIntoViewIfNeeded().catch(() => null);
+    await hintPage.locator("#stage-map-wrap").click({ position: { x: 40, y: 40 } }).catch(() => null);
+    await waitMapReady(hintPage, "#stage-map");
+    await hintPage.waitForSelector("#stage-map-wrap .map-zoom-stack .map-zoom-in", { timeout: SELECTOR_MS });
+    check(
+      "Mobile 390: viewport width is 390",
+      await hintPage.evaluate(() => window.innerWidth === 390),
+    );
+    await assertCoopHintClearsZoom(hintPage, "#stage-map-wrap", "#stage-map", "Mobile 390 Stage 12");
+    await hintContext.close();
+  }
+
   const context = await browser.newContext({
     viewport: { width: 412, height: 915 },
     hasTouch: true,

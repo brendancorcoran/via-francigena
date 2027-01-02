@@ -47,6 +47,7 @@ import { wireSlopeLegend } from "../lib/slope-legend";
 type MapApp = typeof import("../lib/map-app");
 type MapLibreMap = import("maplibre-gl").Map;
 type MapExpandControl = import("../lib/map-app").MapExpandControl;
+type MapZoomControl = import("../lib/map-app").MapZoomControl;
 type ProgressiveMarkers = import("../lib/map-app").ProgressiveMarkers;
 type ElevChart = import("chart.js").Chart;
 type PlannerMode = "dates" | "places";
@@ -55,6 +56,7 @@ let stages: Stage[] = [];
 let mapApp: MapApp | null = null;
 let map: MapLibreMap | null = null;
 let plannerMapExpand: MapExpandControl | null = null;
+let plannerMapZoom: MapZoomControl | null = null;
 let progressive: ProgressiveMarkers | null = null;
 let mapReady = false;
 let mapBootPromise: Promise<void> | null = null;
@@ -794,6 +796,8 @@ async function bootMap(): Promise<void> {
   if (plannerShell) {
     plannerMapExpand?.dispose();
     plannerMapExpand = mapApp.enableMapExpand(map, plannerShell);
+    plannerMapZoom?.dispose();
+    plannerMapZoom = mapApp.enableZoomControls(map, plannerShell);
   }
 
   const onStyleReady = async () => {
@@ -1266,6 +1270,12 @@ export const plannerView: ViewModule = {
       /* ignore */
     }
     plannerMapExpand = null;
+    try {
+      plannerMapZoom?.dispose();
+    } catch {
+      /* ignore */
+    }
+    plannerMapZoom = null;
     clearMapExpandedLock();
     mapReady = false;
     mapBootPromise = null;

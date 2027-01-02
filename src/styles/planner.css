@@ -300,6 +300,13 @@
   height: 100%;
 }
 
+.planner-map .map-tr-stack {
+  z-index: 6;
+  top: 0.55rem;
+  right: 0.55rem;
+  max-width: min(17.5rem, calc(100% - 3.75rem));
+}
+
 .planner-slope-legend {
   position: absolute;
   z-index: 6;
@@ -307,6 +314,19 @@
   right: 0.55rem;
   max-width: min(17.5rem, calc(100% - 3.75rem));
   padding: 0.35rem 0.5rem;
+}
+
+.planner-map .map-tr-stack .planner-slope-legend {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  max-width: min(17.5rem, calc(100vw - 5.5rem));
+}
+
+.planner-map.is-map-expanded .map-tr-stack {
+  top: calc(0.55rem + env(safe-area-inset-top, 0px));
+  right: calc(0.55rem + env(safe-area-inset-right, 0px));
 }
 
 /* Do not put max-width/height on the WebGL canvas — it desyncs MapLibre's

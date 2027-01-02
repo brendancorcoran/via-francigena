@@ -1,0 +1,22 @@
+/*
+ * Loaded from map-app.ts immediately after maplibre-gl.css so these win the
+ * cascade over MapLibre defaults (map view CSS can load before the map chunk).
+ *
+ * Cooperative-gesture overlay: keep MapLibre's 1.4em size, but reserve the
+ * right-hand layers+zoom column so the message centres in the remaining space
+ * and never runs under +/- .
+ */
+.maplibregl-cooperative-gesture-screen {
+  box-sizing: border-box;
+  padding: 1rem;
+  /* control width + map right inset + breathing gap before the column */
+  padding-right: calc(var(--map-tr-btn, 48px) + 0.75rem + 0.85rem);
+  font-size: 1.4em;
+}
+
+.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message,
+.maplibregl-cooperative-gesture-screen .maplibregl-desktop-message {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: break-word;
+}

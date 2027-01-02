@@ -827,6 +827,43 @@ function assertCustomDomainBuild() {
       );
     }
   }
+  {
+    const mapAppSrc = readFileSync(join(root, "src/lib/map-app.ts"), "utf8");
+    check(
+      "map-app cooperative mobile hint mentions Expand",
+      /Use two fingers to move the map, or tap Expand to move it with one finger/.test(mapAppSrc) &&
+        /enableZoomControls/.test(mapAppSrc),
+    );
+    {
+      const routeHtml = readFileSync(join(root, "src/views/templates/route.html"), "utf8");
+      const zoomIdx = routeHtml.search(/id=["']zoom-in["']/);
+      const trIdx = routeHtml.search(/class=["'][^"']*route-map-tr-controls/);
+      check(
+        "route.html prerenders joined zoom +/- under TR layers controls",
+        zoomIdx > 0 &&
+          trIdx > 0 &&
+          zoomIdx > trIdx &&
+          /map-zoom-stack--joined/.test(routeHtml) &&
+          /id=["']zoom-out["']/.test(routeHtml) &&
+          !/map-glass--tl[^>]*>\s*<button[^>]*id=["']zoom-in["']/.test(routeHtml),
+      );
+      check(
+        "map-app mounts zoom under map-tr-stack / route-map-tr-controls",
+        /ensureMapTrStack/.test(mapAppSrc) &&
+          /map-zoom-stack--joined/.test(mapAppSrc) &&
+          /map-tr-stack/.test(mapAppSrc),
+      );
+      const maplibreOverrides = readFileSync(join(root, "src/styles/maplibre-overrides.css"), "utf8");
+      check(
+        "maplibre-overrides.css keeps coop-hint clear of TR zoom column",
+        /\.maplibregl-cooperative-gesture-screen\s*\{[^}]*padding-right:\s*calc\(\s*var\(--map-tr-btn/.test(
+          maplibreOverrides,
+        ) &&
+          /font-size:\s*1\.4em/.test(maplibreOverrides) &&
+          /maplibre-overrides\.css/.test(mapAppSrc),
+      );
+    }
+  }
   // Journey elevation profiles: path + km + per-profile scale (axis labels are
   // HTML overlays in journey.html — SVGs carry data-elev-scale-* only).
   {

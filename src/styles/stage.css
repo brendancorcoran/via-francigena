@@ -276,6 +276,13 @@
   inset: 0;
 }
 
+.stage-map .map-tr-stack {
+  z-index: 6;
+  top: 0.75rem;
+  right: 0.75rem;
+  max-width: min(17.5rem, calc(100% - 4.25rem));
+}
+
 .stage-slope-legend {
   position: absolute;
   z-index: 6;
@@ -285,6 +292,15 @@
   padding: 0.35rem 0.5rem;
   /* Expanded swatches grow left from the map's top-right corner. */
   margin-left: auto;
+}
+
+/* When hosted in the TR stack with zoom, legend is in-flow (not absolutely pinned). */
+.stage-map .map-tr-stack .stage-slope-legend {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: auto;
+  max-width: min(17.5rem, calc(100vw - 5.5rem));
 }
 
 .map-tools-toggle {
@@ -327,26 +343,41 @@
 }
 
 @media (max-width: 420px) {
+  .stage-map .map-tr-stack,
   .stage-slope-legend {
     max-width: calc(100% - 4.25rem);
+  }
+
+  .stage-slope-legend {
     font-size: 0.68rem;
     gap: 0.28rem;
   }
 }
 
+.stage-map.is-map-expanded .map-tr-stack,
 .stage-map.is-map-expanded .stage-slope-legend {
   top: calc(0.75rem + env(safe-area-inset-top, 0px));
   right: calc(0.75rem + env(safe-area-inset-right, 0px));
 }
 
-/* Locate me: bottom-right, clear of Expand (BL) and MapLibre (i) attribution. */
+.stage-map.is-map-expanded .map-tr-stack .stage-slope-legend {
+  top: auto;
+  right: auto;
+}
+
+/* Zoom stack lives in the TR column under layers; locate stays BR. */
+.stage-map .map-zoom-stack {
+  z-index: 6;
+}
+
+/* Locate me: bottom-right, clear of Expand (BL), MapLibre (i), and the TR zoom column. */
 .stage-map .map-corner-btn--br,
 .stage-map #stage-locate-me {
   top: auto;
   left: auto;
   right: 0.55rem;
-  /* Compact attrib control is ~24–30px; sit clearly above it. */
-  bottom: calc(0.55rem + 2.75rem);
+  /* Compact attrib ~24–30px; sit just above it so the TR zoom stack stays clear. */
+  bottom: calc(0.4rem + 1.85rem);
   z-index: 6;
 }
 
@@ -355,7 +386,7 @@
   top: auto;
   left: auto;
   right: calc(0.55rem + env(safe-area-inset-right, 0px));
-  bottom: calc(0.55rem + env(safe-area-inset-bottom, 0px) + 2.75rem);
+  bottom: calc(0.45rem + env(safe-area-inset-bottom, 0px) + 1.85rem);
 }
 
 .elev-panel {

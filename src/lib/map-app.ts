@@ -10,6 +10,7 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "../styles/maplibre-overrides.css";
 import { editorialStyle, topoStyle, ROUTE_COLOR, ROUTE_HALO } from "./map-styles";
 import { dataUrl } from "./paths";
 import { REGIONS } from "./regions";
@@ -106,6 +107,10 @@ export function forceCollapsedAttribution(map: MapLibreMap): void {
   );
 }
 
+/** Mobile cooperative-gesture overlay copy (locale patch). */
+export const COOP_GESTURE_MOBILE_HELP =
+  "Use two fingers to move the map, or tap Expand to move it with one finger.";
+
 export function createMap(
   container: HTMLElement,
   basemap: BasemapId = "editorial",
@@ -136,6 +141,9 @@ export function createMap(
     // Ctrl/Cmd+scroll move the map (MapLibre hint overlay). Expanded maps
     // disable this in enableMapExpand for one-finger pan.
     cooperativeGestures: opts.cooperativeGestures ?? true,
+    locale: {
+      "CooperativeGesturesHandler.MobileHelpText": COOP_GESTURE_MOBILE_HELP,
+    },
     maxPitch: 70,
     // Drop in-flight tiles while the user pans/zooms — frees connections for nav.
     cancelPendingTileRequestsWhileZooming: true,
@@ -172,8 +180,129 @@ export type MapExpandControl = {
   dispose: () => void;
 };
 
+export type MapZoomControl = {
+  stack: HTMLElement;
+  zoomIn: HTMLButtonElement;
+  zoomOut: HTMLButtonElement;
+  dispose: () => void;
+};
+
 export type { CollapsibleMapTools } from "./map-tools-ui";
 export { enableCollapsibleMapTools } from "./map-tools-ui";
+
+/** Host for slope/layers + zoom column in the map's top-right corner. */
+function ensureMapTrStack(shell: HTMLElement): HTMLElement {
+  const routeTr = shell.querySelector<HTMLElement>(".route-map-tr-controls");
+  if (routeTr) return routeTr;
+
+  let tr = shell.querySelector<HTMLElement>(".map-tr-stack");
+  if (tr) return tr;
+
+  tr = document.createElement("div");
+  tr.className = "map-tr-stack";
+  const legend = shell.querySelector<HTMLElement>(
+    "[data-slope-legend], .stage-slope-legend, .planner-slope-legend",
+  );
+  if (legend && legend.parentElement === shell) {
+    shell.insertBefore(tr, legend);
+    tr.appendChild(legend);
+  } else {
+    shell.appendChild(tr);
+  }
+  return tr;
+}
+
+/**
+ * Parchment +/− zoom stack for MapLibre shells (Route / Stage / Planner).
+ * Reuses existing `#zoom-in` / `#zoom-out` (or `.map-zoom-in` / `.map-zoom-out`)
+ * when present; otherwise builds a joined top-right stack under the layers control.
+ * Animates with MapLibre's default ease so hop budgets stay stable.
+ */
+export function enableZoomControls(
+  map: MapLibreMap,
+  shell: HTMLElement,
+  opts: {
+    zoomIn?: HTMLButtonElement | null;
+    zoomOut?: HTMLButtonElement | null;
+  } = {},
+): MapZoomControl {
+  let stack =
+    shell.querySelector<HTMLElement>(".map-zoom-stack") ||
+    shell.querySelector<HTMLElement>("#map-zoom-stack");
+  let zoomIn =
+    opts.zoomIn ||
+    shell.querySelector<HTMLButtonElement>("#zoom-in, .map-zoom-in");
+  let zoomOut =
+    opts.zoomOut ||
+    shell.querySelector<HTMLButtonElement>("#zoom-out, .map-zoom-out");
+  let created = false;
+  let createdTrHost: HTMLElement | null = null;
+
+  if (!zoomIn || !zoomOut) {
+    stack = document.createElement("div");
+    stack.className = "map-zoom-stack map-zoom-stack--joined";
+    stack.setAttribute("aria-label", "Zoom");
+    zoomIn = document.createElement("button");
+    zoomIn.type = "button";
+    zoomIn.className = "map-zoom-in";
+    zoomIn.setAttribute("aria-label", "Zoom in");
+    zoomIn.textContent = "+";
+    zoomOut = document.createElement("button");
+    zoomOut.type = "button";
+    zoomOut.className = "map-zoom-out";
+    zoomOut.setAttribute("aria-label", "Zoom out");
+    zoomOut.textContent = "−";
+    stack.append(zoomIn, zoomOut);
+    const tr = ensureMapTrStack(shell);
+    tr.appendChild(stack);
+    // Only auto-created Stage/Planner hosts are eligible for dispose teardown.
+    if (tr.classList.contains("map-tr-stack") && !shell.querySelector(".route-map-tr-controls")) {
+      createdTrHost = tr;
+    }
+    created = true;
+  } else if (stack) {
+    zoomIn.classList.add("map-zoom-in");
+    zoomOut.classList.add("map-zoom-out");
+    stack.classList.add("map-zoom-stack--joined");
+    stack.classList.remove("map-glass", "map-glass--tl", "map-glass--tr");
+    const tr = ensureMapTrStack(shell);
+    if (stack.parentElement !== tr) tr.appendChild(stack);
+  }
+
+  const onIn = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      map.zoomIn({ duration: 280 });
+    } catch {
+      /* mid-teardown */
+    }
+  };
+  const onOut = (e: Event): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      map.zoomOut({ duration: 280 });
+    } catch {
+      /* mid-teardown */
+    }
+  };
+  zoomIn.addEventListener("click", onIn);
+  zoomOut.addEventListener("click", onOut);
+
+  return {
+    stack: stack!,
+    zoomIn,
+    zoomOut,
+    dispose: () => {
+      zoomIn?.removeEventListener("click", onIn);
+      zoomOut?.removeEventListener("click", onOut);
+      if (created) stack?.remove();
+      // Drop empty host we created (leave legends that were re-parented alone).
+      if (createdTrHost && createdTrHost.childElementCount === 0) createdTrHost.remove();
+    },
+  };
+}
 
 /**
  * Full-viewport Expand / Close for Stage, Route, and Planner map shells.
